@@ -142,8 +142,13 @@ internal static class StreamValidator
     {
         if (r.Line is not null)
             return $"rules[{r.Id}] 는 alarm 규칙이라 line 을 줄 수 없다(구역 안 개수 조건이다)";
-        if (r.StableFrames is not null || r.StableSeconds is not null)
-            return $"rules[{r.Id}] 는 alarm 규칙이라 stable_frames · stable_seconds 를 줄 수 없다(count 의 것이다) — for_seconds 로 지속 시간을 준다";
+        // 조건에 쓰는 개수를 count 와 같은 정의로 안정화한다(프레임마다 튀는 검출이 올리기 전의 지속 시간을 다시 세지 않게). 생략하면 프레임마다 판정.
+        if (r.StableFrames is not null && r.StableSeconds is not null)
+            return $"rules[{r.Id}] 는 stable_frames 와 stable_seconds 를 함께 줄 수 없다 — 안정 구간은 프레임 수나 시간 하나로 정한다";
+        if (r.StableFrames is < 1 or > MaxFrames)
+            return $"rules[{r.Id}].stable_frames 는 1~{MaxFrames}";
+        if (r.StableSeconds is { } st && !(st > 0 && st <= MaxSeconds))
+            return $"rules[{r.Id}].stable_seconds 는 0 초과 {MaxSeconds:0} 이하";
         if ((r.MinCount is null) == (r.MaxCount is null))
             return $"rules[{r.Id}] 는 min_count(이상일 때 경보) 와 max_count(이하일 때 경보) 중 정확히 하나를 줘야 한다 — 존재는 min_count 1, 부재는 max_count 0";
         if (r.MinCount is < 1 or > MaxCount)

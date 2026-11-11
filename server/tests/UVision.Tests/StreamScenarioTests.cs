@@ -151,7 +151,11 @@ public class StreamScenarioTests : IClassFixture<PinFactory>
         Alarm(r => r with { ForSeconds = 0 }, "for_seconds");
         Alarm(r => r with { ClearSeconds = -1 }, "clear_seconds");
         Alarm(r => r with { Zone = null, Line = "door" }, "line");
-        Alarm(r => r with { StableFrames = 3 }, "stable_frames");
+        Alarm(r => r with { StableFrames = 3, StableSeconds = 2 }, "함께");
+        Alarm(r => r with { StableFrames = 0 }, "stable_frames");
+        Alarm(r => r with { StableSeconds = 0 }, "stable_seconds");
+        Assert.Null(EffectiveScenario.Validate(WithRule("empty", r => r with { MaxCount = null, MinCount = 1, StableFrames = 3 })));      // 안정화 — count 와 같은 정의
+        Assert.Null(EffectiveScenario.Validate(WithRule("empty", r => r with { MaxCount = null, MinCount = 1, StableSeconds = 2.5 })));
         Assert.Null(EffectiveScenario.Validate(WithRule("empty", r => r with { MaxCount = null, MinCount = 1, ClearSeconds = 10 })));
     }
 

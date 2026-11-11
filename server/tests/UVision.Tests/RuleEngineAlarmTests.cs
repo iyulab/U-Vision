@@ -47,6 +47,53 @@ public class RuleEngineAlarmTests
 
     private static List<RuleEvent> Run(RuleEngine engine, IEnumerable<TrackFrame> frames) => [.. frames.SelectMany(engine.Process)];
 
+    // 부재 경보 + 안정화: 선반에 상자가 10 초 없으면 올라간다. 상자가 보이는 한두 프레임(손이 옮기는 순간)은 세지 않는다.
+    private static StreamRule AbsenceStable(int? frames = null, double? seconds = null) => new()
+    {
+        Id = "empty", Kind = "alarm", Source = "cam1", Zone = "shelf", Class = "box", MaxCount = 0, ForSeconds = 10, StableFrames = frames, StableSeconds = seconds,
+    };
+
+    private static IEnumerable<TrackFrame> BoxBlip(int from, int to) =>
+        Enumerable.Range(0, 24).Select(s => s >= from && s <= to ? Frame(s, Box()) : Frame(s));
+
+    [Fact]
+    public void StableAlarm_AShortBlipDoesNotRestartTheCountdown()
+    {
+        // 상자 없음 0..5 초, 6..7 초 두 프레임 상자(손), 다시 없음. 안정 3 프레임이라 두 프레임은 안정이 못 된다.
+        var events = Run(new RuleEngine([Scenario([AbsenceStable(frames: 3)])]), BoxBlip(6, 7));
+        var raised = Assert.Single(events);
+        Assert.Equal("alarm_raised", raised.Kind);
+        Assert.Equal(T0.AddSeconds(10), raised.Time);                       // 안정이 시작된 0 초부터 10 초
+        Assert.Equal(T0, Get<DateTimeOffset>(raised, "since"));
+        Assert.Equal(0, Get<int>(raised, "count"));
+    }
+
+    [Fact]
+    public void WithoutStabilization_TheSameBlipRestartsTheCountdown()
+    {
+        // 이전 동작 그대로(안정화를 주지 않으면 프레임마다 판정) — 같은 프레임 열에서 8 초부터 다시 센다.
+        var events = Run(new RuleEngine([Scenario([Absence(forSeconds: 10)])]), BoxBlip(6, 7));
+        var raised = Assert.Single(events);
+        Assert.Equal(T0.AddSeconds(18), raised.Time);
+        Assert.Equal(T0.AddSeconds(8), Get<DateTimeOffset>(raised, "since"));
+    }
+
+    [Fact]
+    public void StableAlarm_ALongerExcursionDoesBreakTheHold_AndCountsFromWhenTheNewCountSettled()
+    {
+        // 3 프레임 이상 이어지는 상자는 안정된 개수가 된다 — 조건이 깨지고, 다시 없어진 개수가 안정이 된 시작(6 초)부터 10 초.
+        var events = Run(new RuleEngine([Scenario([AbsenceStable(frames: 3)])]), Enumerable.Range(0, 20).Select(s => s is >= 3 and <= 5 ? Frame(s, Box()) : Frame(s)));
+        var raised = Assert.Single(events);
+        Assert.Equal(T0.AddSeconds(16), raised.Time);
+        Assert.Equal(T0.AddSeconds(6), Get<DateTimeOffset>(raised, "since"));
+    }
+
+    [Fact]
+    public void StableAlarm_SaysNothingBeforeTheFirstStableCount()
+    {
+        Assert.Empty(Run(new RuleEngine([Scenario([AbsenceStable(seconds: 5)])]), Enumerable.Range(0, 5).Select(s => Frame(s))));
+    }
+
     // --- alarm ---
 
     [Fact]

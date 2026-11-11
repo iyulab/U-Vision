@@ -28,6 +28,12 @@ public sealed class CameraRunner(string alias, ILineSink sink, IDetector detecto
 {
     public const int DegradedAfter = 3;
 
+    /// <summary>
+    /// <c>UVISION_TRACE_FRAMES=1</c> — 프레임마다 검출 개수와 점수를 로그에 남긴다. 실효 처리 속도(CPU 에서 프레임당 ~1.4 초)와 규칙의 안정 구간이
+    /// 어긋나는 문제를 «로그 없이는 사슬 끝의 사건만 보고 추측» 하던 것을 값으로 읽게 한다. 기본 꺼짐(로그가 프레임 수만큼 늘어난다).
+    /// </summary>
+    private static readonly bool TraceFrames = Environment.GetEnvironmentVariable("UVISION_TRACE_FRAMES") == "1";
+
     private readonly IouTracker _tracker = new();
     private string _announced = CameraState.Ok;
     private int _announcedOnConnection = -1;
@@ -105,6 +111,8 @@ public sealed class CameraRunner(string alias, ILineSink sink, IDetector detecto
                 failures = 0;
                 await SetStateAsync(CameraState.Ok, ct);
                 var tracks = _tracker.Update(detections);
+                if (TraceFrames)
+                    log?.Invoke($"trace t={time:HH:mm:ss.fff} det={detections.Count} tracks={tracks.Count} scores={string.Join(',', detections.Select(d => d.Score.ToString("0.00")))}");
                 await sink.SendAsync(Wire.TracksLine(alias, _seq++, time, tracks), ct);
             }
             // The reader finished: a normal end, or the source failed (then the exception comes out here).
