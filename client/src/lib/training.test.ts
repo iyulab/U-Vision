@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { readinessLine } from './training'
+import { metricsText, readinessLine, trainingLine } from './training'
 import type { TrainingReadiness } from './types'
 
 const base: TrainingReadiness = {
@@ -37,5 +37,38 @@ describe('readinessLine', () => {
 
   it('모델이 배운 데이터셋을 모르면 세지 않는다', () => {
     expect(readinessLine({ ...base, active_version: 'v1' }).text).toContain('셀 수 없습니다')
+  })
+})
+
+describe('trainingLine', () => {
+  const base = { run_id: 'r', scenario_id: 's', export_id: 'e', job_id: 'j', model_name: 'uv-s', started_by: '', started_at: 't', updated_at: 't' }
+
+  it('기록이 없으면 null', () => {
+    expect(trainingLine([])).toBeNull()
+  })
+
+  it('진행 중(대기 · 학습 중)은 active', () => {
+    expect(trainingLine([{ ...base, state: 'queued' }])).toMatchObject({ active: true, tone: 'active', text: '학습 대기 중…' })
+    expect(trainingLine([{ ...base, state: 'running' }])).toMatchObject({ active: true, text: '학습 중…' })
+  })
+
+  it('완료는 후보 판 · 실험 · 지표를 담고 후보를 돌려준다', () => {
+    const line = trainingLine([{ ...base, state: 'completed', registered_version: 'v2', experiment: 'exp-9', metrics: { macro_accuracy: 0.5 } }])
+    expect(line).toMatchObject({ active: false, tone: 'done', candidate: 'v2' })
+    expect(line?.text).toBe('최근 학습 완료 — 후보 판 v2 · 실험 exp-9 · 정확도 0.500')
+  })
+
+  it('실패는 이유를 담는다 · 최근 것만 본다', () => {
+    const line = trainingLine([{ ...base, state: 'failed', message: '왜' }, { ...base, state: 'completed', registered_version: 'v1' }])
+    expect(line).toMatchObject({ tone: 'failed', candidate: null })
+    expect(line?.text).toBe('최근 학습 실패 — 왜')
+  })
+})
+
+describe('metricsText', () => {
+  it('정확도 · log_loss 만, 없으면 빈 문자열', () => {
+    expect(metricsText(undefined)).toBe('')
+    expect(metricsText({ other: 1 })).toBe('')
+    expect(metricsText({ macro_accuracy: 1, log_loss: 0.02256444 })).toBe('정확도 1.000 · log_loss 0.0226')
   })
 })

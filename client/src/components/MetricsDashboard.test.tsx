@@ -15,6 +15,7 @@ vi.mock('../lib/api', () => ({
   getMemory: (id: string, date: string, days?: number) => getMemory(id, date, days),
   getFlywheel: (id: string, date: string, bucket: number) => getFlywheel(id, date, bucket),
   getTrainingReadiness: () => Promise.reject(new Error('준비 없음')),
+  getTraining: () => Promise.reject(new Error('학습 호출 없음')),
   getSolverTrust: () => Promise.reject(new Error('심은 문제 없음')),
   getAmbiguity: () => Promise.reject(new Error('닫힌 문제 없음')),
 }))

@@ -1,0 +1,125 @@
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+
+import type { RunWithPin } from '../hooks/usePin'
+import type { TrainingList, TrainingRun } from '../lib/types'
+
+const getTraining = vi.fn<(id: string) => Promise<TrainingList>>()
+const startTraining = vi.fn<(id: string, pin: string, by?: string) => Promise<TrainingRun>>()
+const promoteModel = vi.fn<(id: string, version: string, pin: string) => Promise<void>>()
+
+vi.mock('../lib/api', () => ({
+  getTraining: (id: string) => getTraining(id),
+  startTraining: (id: string, pin: string, by?: string) => startTraining(id, pin, by),
+  promoteModel: (id: string, version: string, pin: string) => promoteModel(id, version, pin),
+}))
+
+import { TrainingPanel } from './TrainingPanel'
+
+function run(over: Partial<TrainingRun> = {}): TrainingRun {
+  return {
+    run_id: 'r1',
+    scenario_id: 's1',
+    state: 'completed',
+    export_id: 'e1',
+    job_id: 'job-1',
+    model_name: 'uv-s1',
+    started_by: '',
+    started_at: '2026-11-12T10:00:00Z',
+    updated_at: '2026-11-12T10:01:00Z',
+    experiment: 'exp-003',
+    registered_version: 'v1',
+    metrics: { macro_accuracy: 1, log_loss: 0.0226 },
+    ...over,
+  }
+}
+
+const list = (enabled: boolean, runs: TrainingRun[] = []): TrainingList => ({ enabled, provider: enabled ? 'mloop' : 'none', runs })
+
+// PIN 을 이미 쥔 러너 — 단추가 액션에 PIN 을 넘기는지만 본다.
+const runWithPin: RunWithPin = async (action) => {
+  await action('1234')
+  return 'ok'
+}
+
+beforeEach(() => {
+  getTraining.mockReset()
+  startTraining.mockReset()
+  promoteModel.mockReset()
+})
+afterEach(cleanup)
+
+describe('TrainingPanel', () => {
+  it('학습 호출이 꺼져 있으면 아무것도 그리지 않는다', async () => {
+    getTraining.mockResolvedValue(list(false))
+    const { container } = render(<TrainingPanel scenarioId="s1" activeVersion={undefined} runWithPin={runWithPin} />)
+    await waitFor(() => expect(getTraining).toHaveBeenCalled())
+    expect(container.firstChild).toBeNull()
+  })
+
+  it('기록이 없으면 «아직 학습한 적이 없습니다» 와 학습 시작 단추를 보이고, 누르면 PIN 으로 시작한다', async () => {
+    getTraining.mockResolvedValue(list(true))
+    startTraining.mockResolvedValue(run({ state: 'queued', experiment: undefined, registered_version: undefined }))
+    render(<TrainingPanel scenarioId="s1" activeVersion={undefined} runWithPin={runWithPin} />)
+    expect(await screen.findByText(/아직 학습한 적이 없습니다/)).toBeTruthy()
+
+    fireEvent.click(screen.getByRole('button', { name: '학습 시작' }))
+
+    await waitFor(() => expect(startTraining).toHaveBeenCalledWith('s1', '1234', undefined))
+    await waitFor(() => expect(getTraining.mock.calls.length).toBeGreaterThanOrEqual(2)) // 시작 뒤 다시 읽는다
+  })
+
+  it('진행 중인 학습이 있으면 새 학습을 시작할 수 없다', async () => {
+    getTraining.mockResolvedValue(list(true, [run({ state: 'running', experiment: undefined, registered_version: undefined, metrics: undefined })]))
+    render(<TrainingPanel scenarioId="s1" activeVersion={undefined} runWithPin={runWithPin} />)
+    expect(await screen.findByText(/학습 중/)).toBeTruthy()
+    expect((screen.getByRole('button', { name: '학습 시작' }) as HTMLButtonElement).disabled).toBe(true)
+  })
+
+  it('완료한 학습은 후보 판 · 실험 · 지표를 보이고, 승격은 사람이 단추로 한다', async () => {
+    getTraining.mockResolvedValue(list(true, [run()]))
+    promoteModel.mockResolvedValue()
+    render(<TrainingPanel scenarioId="s1" activeVersion={undefined} runWithPin={runWithPin} />)
+    expect(await screen.findByText(/후보 판 v1 · 실험 exp-003 · 정확도 1\.000 · log_loss 0\.0226/)).toBeTruthy()
+
+    fireEvent.click(screen.getByRole('button', { name: '후보 판 v1 승격' }))
+
+    await waitFor(() => expect(promoteModel).toHaveBeenCalledWith('s1', 'v1', '1234'))
+  })
+
+  it('후보가 이미 지금의 판이면 승격 단추를 보이지 않는다', async () => {
+    getTraining.mockResolvedValue(list(true, [run()]))
+    render(<TrainingPanel scenarioId="s1" activeVersion="v1" runWithPin={runWithPin} />)
+    await screen.findByText(/최근 학습 완료/)
+    expect(screen.queryByRole('button', { name: /승격/ })).toBeNull()
+  })
+
+  it('실패한 학습은 이유를 보이고 다시 시작할 수 있다', async () => {
+    getTraining.mockResolvedValue(list(true, [run({ state: 'failed', message: '학습기가 이 잡을 알지 못한다' })]))
+    render(<TrainingPanel scenarioId="s1" activeVersion={undefined} runWithPin={runWithPin} />)
+    expect(await screen.findByText(/최근 학습 실패 — 학습기가 이 잡을 알지 못한다/)).toBeTruthy()
+    expect((screen.getByRole('button', { name: '학습 시작' }) as HTMLButtonElement).disabled).toBe(false)
+  })
+
+  it('서버가 시작을 거절하면 그 이유를 보인다', async () => {
+    getTraining.mockResolvedValue(list(true))
+    startTraining.mockRejectedValue(new Error('학습할 데이터가 모자란다'))
+    render(<TrainingPanel scenarioId="s1" activeVersion={undefined} runWithPin={runWithPin} />)
+    fireEvent.click(await screen.findByRole('button', { name: '학습 시작' }))
+    expect(await screen.findByText('학습할 데이터가 모자란다')).toBeTruthy()
+  })
+
+  it('권장 라벨 수에 못 미치면 알리되 시작은 막지 않는다', async () => {
+    getTraining.mockResolvedValue(list(true))
+    render(<TrainingPanel scenarioId="s1" activeVersion={undefined} belowRecommended runWithPin={runWithPin} />)
+    expect(await screen.findByText(/권장 라벨 수에 못 미친/)).toBeTruthy()
+    expect((screen.getByRole('button', { name: '학습 시작' }) as HTMLButtonElement).disabled).toBe(false)
+  })
+
+  it('PIN 러너가 없으면 읽기 전용 — 단추가 없다', async () => {
+    getTraining.mockResolvedValue(list(true, [run()]))
+    render(<TrainingPanel scenarioId="s1" activeVersion={undefined} />)
+    await screen.findByText(/최근 학습 완료/)
+    expect(screen.queryByRole('button')).toBeNull()
+  })
+})

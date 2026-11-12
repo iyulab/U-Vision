@@ -191,6 +191,7 @@ export function Console({ onClose, onChanged, activeScenarioId }: ConsoleProps) 
             <MetricsDashboard
               scenarios={scenarios}
               initialScenarioId={activeScenarioId}
+              runWithPin={runWithPin}
               onApplyMemoryDistance={async (scenario, distance) => {
                 const result = await runWithPin(async (pin) => {
                   await updateScenario(scenario.scenario_id, distanceUpdateInput(scenario, distance), pin)

@@ -1,4 +1,4 @@
-import type { AdminStatus, Ambiguity, AnomalyMap, AuthorityState, DecisionEvidence, DetectionUnavailable, EdgeNode, EdgeNodeEvents, EdgeTokenInput, EdgeTokenIssued, RejudgeResponse, EventsStatus, FlywheelReport, HealthStatus, InspectResult, InspectResultV2, MemoryReport, MetricsSummary, MlResult, Question, QuestionAnswer, Reference, RetentionPurgeInput, RetentionPurgeResponse, Scenario, SolverTrust, ScenarioInput, StoredLabel, StoredResult, TrainingReadiness } from './types'
+import type { AdminStatus, Ambiguity, AnomalyMap, AuthorityState, DecisionEvidence, DetectionUnavailable, EdgeNode, EdgeNodeEvents, EdgeTokenInput, EdgeTokenIssued, RejudgeResponse, EventsStatus, FlywheelReport, HealthStatus, InspectResult, InspectResultV2, MemoryReport, MetricsSummary, MlResult, Question, QuestionAnswer, Reference, RetentionPurgeInput, RetentionPurgeResponse, Scenario, SolverTrust, ScenarioInput, StoredLabel, StoredResult, TrainingList, TrainingReadiness, TrainingRun } from './types'
 import type { QuestionAnswerInput } from './contract.gen'
 import type { AuthorityStage } from './authority'
 import { resolveApiBase } from './runtimeConfig'
@@ -357,6 +357,36 @@ export async function getTrainingReadiness(scenarioId: string): Promise<Training
   const res = await fetch(`${API_BASE}/datasets/readiness?scenario_id=${encodeURIComponent(scenarioId)}`)
   await ensureOk(res, '학습 준비 조회')
   return (await res.json()) as TrainingReadiness
+}
+
+/**
+ * 전용 ML 학습 호출의 켜짐 여부와 학습 기록(무인증 읽기). 진행 중인 기록은 읽을 때 서버가 학습기에서 상태를 당겨 오고,
+ * 완료하면 후보 판을 등록한다 — 그래서 열려 있는 동안 다시 읽는 것이 곧 «완료 확인» 이다.
+ */
+export async function getTraining(scenarioId: string): Promise<TrainingList> {
+  const res = await fetch(`${API_BASE}/scenarios/${encodeURIComponent(scenarioId)}/training`)
+  await ensureOk(res, '학습 상태 조회')
+  return (await res.json()) as TrainingList
+}
+
+/** 전용 ML 학습 시작(PIN) — 서버가 지금의 사람 라벨로 데이터셋을 만들어 학습기에 시킨다. 202 + 학습 기록. */
+export async function startTraining(scenarioId: string, pin: string, by?: string): Promise<TrainingRun> {
+  const res = await fetch(`${API_BASE}/scenarios/${encodeURIComponent(scenarioId)}/training`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', [PIN_HEADER]: pin },
+    body: JSON.stringify({ by }),
+  })
+  await ensureOk(res, '학습 시작')
+  return (await res.json()) as TrainingRun
+}
+
+/** 모델 판을 현재 판으로 올린다(PIN) — 판정에 쓰이는 것은 사람이 정한다(권한 단계가 쓰이는 정도를 가른다). */
+export async function promoteModel(scenarioId: string, version: string, pin: string, by?: string): Promise<void> {
+  const res = await fetch(
+    `${API_BASE}/scenarios/${encodeURIComponent(scenarioId)}/models/${encodeURIComponent(version)}/promote${by ? `?by=${encodeURIComponent(by)}` : ''}`,
+    { method: 'POST', headers: { [PIN_HEADER]: pin } },
+  )
+  await ensureOk(res, '모델 판 승격')
 }
 
 /** 서버 상태(무인증 읽기) — 판정원 이름과 데이터 볼륨 여유(읽을 수 있을 때). */

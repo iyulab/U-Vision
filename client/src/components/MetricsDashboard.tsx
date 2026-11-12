@@ -9,6 +9,8 @@ import { auditAgreementLine, datasetNotice, emptyMetricsNotice, falseAlarmLead, 
 import { hasClosedQuestions } from '../lib/ambiguity'
 import { hasPlants } from '../lib/solverTrust'
 import { readinessLine } from '../lib/training'
+import type { RunWithPin } from '../hooks/usePin'
+import { TrainingPanel } from './TrainingPanel'
 import type { MemoryReport, MetricsSummary, Scenario } from '../lib/types'
 import { AmbiguityPanel } from './AmbiguityPanel'
 import { ClassificationPanel } from './ClassificationPanel'
@@ -28,11 +30,14 @@ export function MetricsDashboard({
   scenarios,
   initialScenarioId,
   onApplyMemoryDistance,
+  runWithPin,
 }: {
   scenarios: Scenario[]
   initialScenarioId: string | null
   /** 추천 문턱을 시나리오에 적용한다(관리 PIN 필요). 없으면 추천만 보이고 적용 단추는 없다. */
   onApplyMemoryDistance?: (scenario: Scenario, distance: number) => Promise<ApplyDistanceResult>
+  /** 있으면 «학습 시작» · 후보 판 승격 단추가 보인다(관리 PIN). 없으면 학습 상태만 읽는다. */
+  runWithPin?: RunWithPin
 }) {
   const [scenarioId, setScenarioId] = useState(
     () => initialScenarioId ?? scenarios[0]?.scenario_id ?? '',
@@ -127,6 +132,16 @@ export function MetricsDashboard({
       </div>
 
       {error && <div className="rounded-lg bg-red-600/90 px-4 py-2 text-sm">{error}</div>}
+
+      {scenarioId && !counting && (
+        <TrainingPanel
+          scenarioId={scenarioId}
+          activeVersion={readiness.data?.active_version}
+          belowRecommended={readiness.data?.build_ready === false}
+          runWithPin={runWithPin}
+          onChanged={() => void readiness.reload()}
+        />
+      )}
 
       {readiness.data && <ReadinessLine
           line={readinessLine(readiness.data, classNameOf(scenarios.find((s) => s.scenario_id === scenarioId)))}
