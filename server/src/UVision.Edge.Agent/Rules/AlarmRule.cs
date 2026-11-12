@@ -44,6 +44,13 @@ internal sealed class AlarmState : IRuleState
     private DateTimeOffset? _holdSince;     // 올라가기 전: 조건이 연속으로 참이 된 시각 · 올라간 뒤: 조건이 연속으로 거짓이 된 시각
     private DateTimeOffset _raisedAt;
 
+    // 소스가 돌아온 뒤의 재확인(IRuleState.OnSourceRecovered): 알린 적이 있어야 확인할 것이 있다.
+    private bool _announced;
+    private bool _confirmPending;
+    private bool _evaluated;                // 이 프레임이 조건 판정까지 갔다(안정화 중이면 아직 아니다)
+    private int _evaluatedCount;
+    private DateTimeOffset _evaluatedSince;
+
     public AlarmState(string scenarioId, StreamRule rule, string cameraRef, StreamZone? zone)
     {
         _scenarioId = scenarioId;
@@ -63,6 +70,33 @@ internal sealed class AlarmState : IRuleState
     public string CameraRef { get; }
 
     public IEnumerable<RuleEvent> OnFrame(TrackFrame frame)
+    {
+        _evaluated = false;
+        var events = Step(frame).ToList();
+        if (events.Count > 0)
+        {
+            _announced = true;
+            _confirmPending = false;        // 올림 · 내림 사건이 곧 새 확인이다
+        }
+        else if (_confirmPending && _evaluated)
+        {
+            _confirmPending = false;
+            events.Add(Event(RuleEventKinds.StateConfirmed, frame.Time, _evaluatedCount, _evaluatedSince, raisedAt: null, state: _raised ? "raised" : "cleared"));
+        }
+        return events;
+    }
+
+    public void OnSourceRecovered()
+    {
+        // 끊긴 동안은 관찰이 아니다 — 안정 구간 · 지속 시간을 처음부터 다시 센다(알린 상태 _raised 는 그대로: 아직 «마지막으로 알린 것» 이다).
+        _candidate = null;
+        _candidateFrames = 0;
+        _stableCount = null;
+        _holdSince = null;
+        _confirmPending = _announced;
+    }
+
+    private IEnumerable<RuleEvent> Step(TrackFrame frame)
     {
         var count = ZoneCounter.CountInside(frame, _rule.Class, _polygon);
         var runStart = frame.Time;     // 조건이 참(또는 거짓)이 된 개수가 시작된 시각
@@ -92,6 +126,7 @@ internal sealed class AlarmState : IRuleState
             runStart = _stableSince;
         }
 
+        (_evaluated, _evaluatedCount, _evaluatedSince) = (true, count, runStart);
         var met = _rule.MinCount is { } min ? count >= min : count <= (_rule.MaxCount ?? 0);
 
         // 올라가기 전에는 «참» 이 이어져야 하고, 올라간 뒤에는 «거짓» 이 이어져야 한다 — 방향만 다른 같은 상태 기계.
@@ -122,7 +157,7 @@ internal sealed class AlarmState : IRuleState
         }
     }
 
-    private RuleEvent Event(string kind, DateTimeOffset time, int count, DateTimeOffset since, DateTimeOffset? raisedAt)
+    private RuleEvent Event(string kind, DateTimeOffset time, int count, DateTimeOffset since, DateTimeOffset? raisedAt, string? state = null)
     {
         var fields = new Dictionary<string, object?>
         {
@@ -136,6 +171,7 @@ internal sealed class AlarmState : IRuleState
             ["since"] = since, // 올림은 조건이 참이 되기 시작한 시각, 내림은 조건이 깨지기 시작한 시각
         };
         if (raisedAt is { } at) fields["raised_at"] = at;
+        if (state is not null) fields["state"] = state;     // 재확인 사건만 — 올림 · 내림은 사건 종류가 상태다
         return new RuleEvent(_scenarioId, kind, time, RuleData.Of(fields));
     }
 }

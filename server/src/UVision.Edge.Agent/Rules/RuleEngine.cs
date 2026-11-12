@@ -185,6 +185,13 @@ public sealed class RuleEngine
             return [];
         _cameraState[message.CameraRef] = message.State;
 
+        // ok 가 아니었다가 돌아왔다 — 끊긴 동안은 관찰이 아니다(규칙이 지속 시간을 다시 세고 알린 값을 다시 확인한다).
+        // 프레임이 오지 않는 사이 평가가 없다는 것은 규칙의 약속이고, 그 사이를 «이어진 시간» 으로 세는 것은 보지 않은 시간을 근거로 삼는 것이다.
+        if (message.State == SourceStates.Ok)
+            foreach (var rule in _states)
+                if (rule.CameraRef == message.CameraRef)
+                    rule.OnSourceRecovered();
+
         var events = new List<RuleEvent>();
         foreach (var (scenarioId, sourceId) in users)
         {
@@ -235,7 +242,10 @@ public sealed class RuleEngine
         [.. _cameras.Keys.SelectMany(camera => OnSourceState(new SourceStateMessage(camera, SourceStates.NoSignal, time)))];
 
     // outputs 생략 = 규칙이 낼 수 있는 모든 사건. 있으면 목록에 있는 것만(rule 을 적었으면 그 규칙의 것만; source_state 는 규칙이 없다).
+    // state_confirmed 는 규칙의 사건을 받겠다는 사람에게 따라간다 — 규칙이 알린 값을 «다시 확인했다» 는 그 값과 한 묶음이라, 빠지면 받는 쪽은 영영 낡은 값으로 읽는다.
     private bool Allowed(RuleEvent e, string ruleId) =>
         !_outputs.TryGetValue(e.ScenarioId, out var filters) || filters is null
-        || filters.Any(f => f.Event == e.Kind && (f.Rule is null || f.Rule == ruleId));
+        || filters.Any(f => f.Event == e.Kind && (f.Rule is null || f.Rule == ruleId))
+        || (e.Kind == RuleEventKinds.StateConfirmed
+            && filters.Any(f => f.Event is "count_changed" or "alarm_raised" or "alarm_cleared" && (f.Rule is null || f.Rule == ruleId)));
 }

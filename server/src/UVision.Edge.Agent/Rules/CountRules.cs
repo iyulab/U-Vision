@@ -14,6 +14,19 @@ internal interface IRuleState
 
     /// <summary>프레임 하나를 먹이고 난 사건을 돌려준다(없으면 빈 열거).</summary>
     IEnumerable<RuleEvent> OnFrame(TrackFrame frame);
+
+    /// <summary>
+    /// 이 규칙의 카메라가 <c>ok</c> 가 아니었다가 돌아왔다. 끊긴 동안은 관찰이 아니므로 «같은 개수가 이어진 시간» · «조건이 지속된 시간» 은
+    /// 처음부터 다시 센다. 이미 알린 값이 있으면(<c>state_confirmed</c> 를 낼 의무) 새 프레임으로 그 값을 다시 확인한 첫 평가에서 한 번 알린다 —
+    /// 규칙은 변화에만 사건을 내므로 값이 그대로면 이 사건이 «끊기기 전의 값» 과 «다시 확인한 값» 을 가르는 유일한 근거다.
+    /// </summary>
+    void OnSourceRecovered();
+}
+
+/// <summary>값을 다시 확인했다는 사건 — 종류 이름은 한 곳에서만 쓴다.</summary>
+internal static class RuleEventKinds
+{
+    public const string StateConfirmed = "state_confirmed";
 }
 
 internal static class RuleData
@@ -40,6 +53,7 @@ internal sealed class CountZoneState : IRuleState
     private int? _candidate;
     private DateTimeOffset _candidateSince;
     private int _candidateFrames;
+    private bool _confirmPending;
 
     public CountZoneState(string scenarioId, StreamRule rule, string cameraRef, StreamZone? zone)
     {
@@ -74,21 +88,43 @@ internal sealed class CountZoneState : IRuleState
         var stable = _rule.StableSeconds is { } seconds
             ? (frame.Time - _candidateSince).TotalSeconds >= seconds
             : _candidateFrames >= (_rule.StableFrames ?? DefaultStableFrames);
-        if (!stable || _reported == count)
+        if (!stable)
             yield break;
+
+        if (_reported == count)
+        {
+            if (!_confirmPending) yield break;
+            _confirmPending = false;
+            yield return Event(RuleEventKinds.StateConfirmed, frame.Time, count, previous: null, includePrevious: false);
+            yield break;
+        }
 
         var previous = _reported;
         _reported = count;
-        yield return new RuleEvent(_scenarioId, "count_changed", frame.Time, RuleData.Of(new Dictionary<string, object?>
+        _confirmPending = false;     // 값이 바뀐 사건이 곧 새 확인이다
+        yield return Event("count_changed", frame.Time, count, previous, includePrevious: true);
+    }
+
+    public void OnSourceRecovered()
+    {
+        _candidate = null;
+        _candidateFrames = 0;
+        _confirmPending = _reported is not null;     // 알린 값이 없으면 확인할 것도 없다 — 처음 안정된 값이 기준선으로 나간다
+    }
+
+    private RuleEvent Event(string kind, DateTimeOffset time, int count, int? previous, bool includePrevious)
+    {
+        var fields = new Dictionary<string, object?>
         {
             ["rule"] = _rule.Id,
             ["source"] = _rule.Source,
             ["zone"] = _polygon is null ? null : _zoneId,
             ["class"] = _rule.Class,
             ["count"] = count,
-            ["previous"] = previous,
-            ["since"] = _candidateSince,
-        }));
+        };
+        if (includePrevious) fields["previous"] = previous;     // 속성 순서는 wire 의 일부다 — previous 는 since 앞
+        fields["since"] = _candidateSince;
+        return new RuleEvent(_scenarioId, kind, time, RuleData.Of(fields));
     }
 }
 
@@ -175,4 +211,7 @@ internal sealed class CountLineState : IRuleState
         }
         return events;
     }
+
+    // 선 통과는 «지금 값» 이 없다 — 누적 in/out 은 변화 사건마다 실리고, 끊긴 동안 넘은 것은 어떤 규칙도 알 수 없다.
+    public void OnSourceRecovered() { }
 }
