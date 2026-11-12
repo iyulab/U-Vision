@@ -81,8 +81,10 @@ public sealed partial class MloopModelTrainer(IMLoopClient client, TrainingOptio
         try
         {
             var job = await client.TrainAsync(
+                // 이미지 분류의 라벨은 «열» 이 아니라 폴더 이름이라 MLoop 의 기본 라벨 열 이름("Label")을 그대로 쓴다. 비워 두면(null) 클라이언트가
+                // 빈 문자열을 보내고 MLoop 이 «이름이 빈 열» 로 읽어 학습이 실패한다. TODO(upstream): 클라이언트가 null 을 보내지 않게 되면 걷는다.
                 new MLoopTrainRequest(
-                    DataPath: dataLocation, Label: null, Task: "image-classification", Model: modelSlot,
+                    DataPath: dataLocation, Label: "Label", Task: "image-classification", Model: modelSlot,
                     AdditionalDataPaths: null, Weight: null, Promote: false, Balance: null, TimeLimitSeconds: null,
                     Metric: null, TestSplit: null, MaxRows: null),
                 cancellationToken);

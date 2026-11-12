@@ -56,6 +56,8 @@ public class TrainingTests
         Assert.Equal("datasets/uv-pills-x", root.GetProperty("dataFile").GetString());
         Assert.Equal("image-classification", root.GetProperty("task").GetString());
         Assert.False(root.GetProperty("promote").GetBoolean());
+        // 빈 라벨 열 이름("")은 MLoop 이 «이름이 빈 열» 로 읽어 학습이 실패한다 — 기본 이름을 명시한다.
+        Assert.Equal("Label", root.GetProperty("labelColumn").GetString());
         // 모델 칸은 `name` 으로 정해진다 — `modelName` 은 MLoop 0.50.0 이 받아들이고 무시한다(칸이 default 로 간다).
         Assert.Equal("uv-pills", root.GetProperty("name").GetString());
     }
