@@ -83,10 +83,15 @@ public static class EdgeCurrentStateBuilder
         var counts = new Dictionary<(string, string), EdgeEventRecord>();
         var alarms = new Dictionary<(string, string), EdgeEventRecord>();
         var sources = new Dictionary<(string, string), EdgeEventRecord>();
+        // «다시 확인했는가» 의 재료: 소스가 ok 가 아니었다가 돌아온 사건의 seq, 규칙이 마지막으로 말한(값이 바뀌었든 다시 확인했든) 사건의 seq.
+        var recoveries = new Dictionary<(string, string), long>();
+        var ruleLast = new Dictionary<(string, string), long>();
 
         foreach (var e in events)
         {
             if (e.Data is not { ValueKind: JsonValueKind.Object } data) continue;
+            if (Str(data, "rule") is { } spoke && e.Kind is "count_changed" or "alarm_raised" or "alarm_cleared" or "state_confirmed")
+                Latest(ruleLast, (e.ScenarioId, spoke), e.Seq);
             switch (e.Kind)
             {
                 case "count_changed" when data.TryGetProperty("count", out var c) && c.ValueKind == JsonValueKind.Number
@@ -98,6 +103,9 @@ public static class EdgeCurrentStateBuilder
                     break;
                 case "source_state" when Str(data, "state") is not null:
                     Keep(sources, (e.ScenarioId, Str(data, "camera") ?? Str(data, "source") ?? ""), e);
+                    // 복구 = ok 로 돌아온 전이. 첫 프레임의 기준선(previous: null)과 ok 위의 ok 는 복구가 아니다.
+                    if (Str(data, "state") == "ok" && Str(data, "previous") is not null and not "ok" && Str(data, "source") is { } recovered)
+                        Latest(recoveries, (e.ScenarioId, recovered), e.Seq);
                     break;
             }
         }
@@ -105,12 +113,23 @@ public static class EdgeCurrentStateBuilder
         return new EdgeCurrentState
         {
             Counts = counts.Values.OrderBy(e => e.ScenarioId, StringComparer.Ordinal).ThenBy(e => Str(e.Data!.Value, "rule"), StringComparer.Ordinal)
-                .Select(ToCount).ToList(),
+                .Select(e => ToCount(e, Awaiting(e))).ToList(),
             Alarms = alarms.Values.OrderBy(e => e.ScenarioId, StringComparer.Ordinal).ThenBy(e => Str(e.Data!.Value, "rule"), StringComparer.Ordinal)
-                .Select(ToAlarm).ToList(),
+                .Select(e => ToAlarm(e, Awaiting(e))).ToList(),
             Sources = sources.Values.OrderBy(e => e.ScenarioId, StringComparer.Ordinal).ThenBy(e => Str(e.Data!.Value, "camera"), StringComparer.Ordinal)
                 .Select(ToSource).ToList(),
         };
+
+        // 같은 소스의 복구가 이 규칙의 마지막 사건보다 뒤면 이 값은 끊기기 전의 것이다. 비교는 노드의 seq 로(도착 순서가 아니다).
+        bool Awaiting(EdgeEventRecord e) =>
+            e.Data is { ValueKind: JsonValueKind.Object } d && Str(d, "source") is { } source
+            && recoveries.TryGetValue((e.ScenarioId, source), out var recoveredAt)
+            && ruleLast.GetValueOrDefault((e.ScenarioId, Str(d, "rule") ?? ""), long.MinValue) < recoveredAt;
+    }
+
+    private static void Latest(Dictionary<(string, string), long> map, (string, string) key, long seq)
+    {
+        if (!map.TryGetValue(key, out var held) || seq > held) map[key] = seq;
     }
 
     private static void Keep(Dictionary<(string, string), EdgeEventRecord> map, (string, string) key, EdgeEventRecord e)
@@ -125,18 +144,18 @@ public static class EdgeCurrentStateBuilder
     private static bool Flag(JsonElement data, string name) =>
         data.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.True;
 
-    private static EdgeCurrentCount ToCount(EdgeEventRecord e)
+    private static EdgeCurrentCount ToCount(EdgeEventRecord e, bool awaiting)
     {
         var d = e.Data!.Value;
         return new EdgeCurrentCount
         {
             ScenarioId = e.ScenarioId, Rule = Str(d, "rule")!, Source = Str(d, "source"), Zone = Str(d, "zone"), Class = Str(d, "class"),
             Count = d.GetProperty("count").GetInt32(), Since = Str(d, "since"),
-            DeviceTime = e.DeviceTime, ReceivedAt = e.ReceivedAt, ConfigStale = Flag(d, "config_stale"),
+            DeviceTime = e.DeviceTime, ReceivedAt = e.ReceivedAt, ConfigStale = Flag(d, "config_stale"), AwaitingConfirmation = awaiting,
         };
     }
 
-    private static EdgeCurrentAlarm ToAlarm(EdgeEventRecord e)
+    private static EdgeCurrentAlarm ToAlarm(EdgeEventRecord e, bool awaiting)
     {
         var d = e.Data!.Value;
         return new EdgeCurrentAlarm
@@ -144,7 +163,7 @@ public static class EdgeCurrentStateBuilder
             ScenarioId = e.ScenarioId, Rule = Str(d, "rule")!, Source = Str(d, "source"), Zone = Str(d, "zone"), Class = Str(d, "class"),
             State = e.Kind == "alarm_raised" ? "raised" : "cleared",
             Count = d.TryGetProperty("count", out var c) && c.ValueKind == JsonValueKind.Number ? c.GetInt32() : null,
-            Since = Str(d, "since"), DeviceTime = e.DeviceTime, ReceivedAt = e.ReceivedAt, ConfigStale = Flag(d, "config_stale"),
+            Since = Str(d, "since"), DeviceTime = e.DeviceTime, ReceivedAt = e.ReceivedAt, ConfigStale = Flag(d, "config_stale"), AwaitingConfirmation = awaiting,
         };
     }
 

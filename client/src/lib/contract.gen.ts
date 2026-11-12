@@ -644,6 +644,7 @@ export interface EdgeCurrentAlarm {
   device_time: string
   received_at: string
   config_stale?: boolean
+  awaiting_confirmation?: boolean
 }
 /**
  * This interface was referenced by `Contract`'s JSON-Schema
@@ -660,6 +661,7 @@ export interface EdgeCurrentCount {
   device_time: string
   received_at: string
   config_stale?: boolean
+  awaiting_confirmation?: boolean
 }
 /**
  * This interface was referenced by `Contract`'s JSON-Schema

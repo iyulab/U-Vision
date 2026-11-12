@@ -7,6 +7,7 @@ using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using UVision.Api;
 using UVision.Api.Auth;
+using UVision.Api.Models;
 using UVision.Api.Services.Edge;
 using UVision.Api.Services.Events;
 using Xunit;
@@ -201,6 +202,95 @@ public class EdgeEventReaderTests
         Assert.Empty(state.Counts);
         Assert.Empty(state.Alarms);
         Assert.Empty(state.Sources);
+    }
+
+    // --- 복구 뒤 재확인 대기(awaiting_confirmation) ---
+
+    private const string StockEvent = """{"rule": "stock", "source": "dock", "class": "box", "count": 2}""";
+    private const string AlarmEvent = """{"rule": "intruder", "source": "dock", "class": "person", "count": 1}""";
+    private static string Source(string state, string? previous) =>
+        $$"""{"source": "dock", "camera": "dock-1", "state": "{{state}}", "previous": {{(previous is null ? "null" : $"\"{previous}\"")}}}""";
+
+    private static EdgeCurrentState Build(params EdgeEventRecord[] records) => EdgeCurrentStateBuilder.Build(records);
+
+    [Fact]
+    public void Builder_AValueFromBeforeTheOutageAwaitsConfirmationUntilTheRuleSpeaksAgain()
+    {
+        var recovered = Build(
+            Record(1, "count_changed", StockEvent), Record(2, "alarm_raised", AlarmEvent),
+            Record(3, "source_state", Source("no_signal", "ok")), Record(4, "source_state", Source("ok", "no_signal")));
+
+        Assert.True(Assert.Single(recovered.Counts).AwaitingConfirmation);                 // 소스는 ok 지만 이 값은 끊기기 전의 것이다
+        Assert.True(Assert.Single(recovered.Alarms).AwaitingConfirmation);
+        Assert.Equal(2, recovered.Counts[0].Count);                                         // 값은 지우지 않는다
+
+        var confirmed = Build(
+            Record(1, "count_changed", StockEvent), Record(2, "alarm_raised", AlarmEvent),
+            Record(3, "source_state", Source("no_signal", "ok")), Record(4, "source_state", Source("ok", "no_signal")),
+            Record(5, "state_confirmed", """{"rule": "stock", "source": "dock", "class": "box", "count": 2}"""));
+
+        Assert.False(confirmed.Counts[0].AwaitingConfirmation);                             // 다시 확인됨
+        Assert.True(confirmed.Alarms[0].AwaitingConfirmation);                              // 경보는 아직 — 규칙마다 따로
+        Assert.Equal(2, confirmed.Counts[0].Count);
+    }
+
+    [Fact]
+    public void Builder_ANewEventOfTheRuleAfterTheRecoveryIsItselfTheConfirmation()
+    {
+        var state = Build(
+            Record(1, "count_changed", StockEvent), Record(2, "source_state", Source("no_signal", "ok")),
+            Record(3, "source_state", Source("ok", "no_signal")),
+            Record(4, "count_changed", """{"rule": "stock", "source": "dock", "class": "box", "count": 3, "previous": 2}"""));
+
+        Assert.False(state.Counts[0].AwaitingConfirmation);
+        Assert.Equal(3, state.Counts[0].Count);
+    }
+
+    [Fact]
+    public void Builder_OnlyARecoveryStartsTheWait_NotTheFirstContactNorAnOkThatFollowedOk()
+    {
+        // 첫 프레임의 ok 기준선(previous: null)은 복구가 아니다.
+        Assert.False(Build(Record(1, "count_changed", StockEvent), Record(2, "source_state", Source("ok", null))).Counts[0].AwaitingConfirmation);
+        // 끊긴 채(no_signal)이면 기다리는 것이 아니라 소스 상태가 낡음을 말한다 — 복구 사건이 없다.
+        Assert.False(Build(Record(1, "count_changed", StockEvent), Record(2, "source_state", Source("no_signal", "ok"))).Counts[0].AwaitingConfirmation);
+        // 검출 이상(degraded)에서 돌아온 것도 복구다.
+        Assert.True(Build(Record(1, "count_changed", StockEvent), Record(2, "source_state", Source("degraded", "ok")),
+            Record(3, "source_state", Source("ok", "degraded"))).Counts[0].AwaitingConfirmation);
+    }
+
+    [Fact]
+    public void Builder_ARecoveryOfAnotherSourceOrScenarioDoesNotMakeThisValueWait()
+    {
+        var other = """{"source": "dock-9", "camera": "dock-9", "state": "ok", "previous": "no_signal"}""";
+        var records = new[]
+        {
+            Record(1, "count_changed", StockEvent), Record(2, "source_state", other),
+            new EdgeEventRecord
+            {
+                NodeId = "n", EventId = Id(3), Seq = 3, ScenarioId = "elsewhere", Kind = "source_state", DeviceTime = "t", ReceivedAt = "t",
+                Data = JsonDocument.Parse(Source("ok", "no_signal")).RootElement.Clone(),
+            },
+        };
+
+        Assert.False(Build(records).Counts[0].AwaitingConfirmation);
+    }
+
+    [Fact]
+    public async Task TheViewCarriesTheFlag_AndOmitsItWhenFalse()
+    {
+        using var f = new ReaderFactory();
+        var (node, nodeId) = await NodeAsync(f);
+        await SendAsync(node,
+            Evt(1, "count_changed", new { rule = "stock", source = "dock", @class = "box", count = 2 }),
+            Evt(2, "source_state", new { source = "dock", camera = "dock-1", state = "no_signal", previous = "ok" }),
+            Evt(3, "source_state", new { source = "dock", camera = "dock-1", state = "ok", previous = "no_signal" }));
+
+        var waiting = (await ReadAsync(Admin(f), nodeId)).GetProperty("current").GetProperty("counts")[0];
+        Assert.True(waiting.GetProperty("awaiting_confirmation").GetBoolean());
+
+        await SendAsync(node, Evt(4, "state_confirmed", new { rule = "stock", source = "dock", @class = "box", count = 2 }));
+        var settled = (await ReadAsync(Admin(f), nodeId)).GetProperty("current").GetProperty("counts")[0];
+        Assert.False(settled.TryGetProperty("awaiting_confirmation", out _));                // 생략 = 아님(config_stale 과 같은 형태)
     }
 
     private static EdgeEventRecord Record(int n, string kind, string json) => new()

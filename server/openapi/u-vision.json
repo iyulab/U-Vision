@@ -4834,6 +4834,9 @@
           },
           "config_stale": {
             "type": "boolean"
+          },
+          "awaiting_confirmation": {
+            "type": "boolean"
           }
         }
       },
@@ -4884,6 +4887,9 @@
             "type": "string"
           },
           "config_stale": {
+            "type": "boolean"
+          },
+          "awaiting_confirmation": {
             "type": "boolean"
           }
         }

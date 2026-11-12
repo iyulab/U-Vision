@@ -91,6 +91,19 @@ describe('EdgeNodeEventsSection', () => {
     expect(within(screen.getByTestId('edge-current-sources')).getByText(/cam-1: 신호 없음/)).toBeTruthy()
   })
 
+  it('keeps the count marked stale after the source is back, until the rule has seen it again', async () => {
+    const counts = [{ scenario_id: 's', rule: 'stock', source: 'dock', zone: 'z1', class: 'box', count: 6, since: T, device_time: T, received_at: T, awaiting_confirmation: true }]
+    const sources = [{ scenario_id: 's', source: 'dock', camera: 'cam-1', state: 'ok', device_time: T, received_at: T }]
+    listEdgeNodeEvents.mockResolvedValue(view({ counts, sources }))
+    render(<EdgeNodeEventsSection nodeId="n1" runWithPin={runWithPin} />)
+    await openPanel()
+
+    const count = within(await screen.findByTestId('edge-current-counts')).getByRole('listitem')
+    expect(count.getAttribute('data-stale')).toBe('true')
+    expect(count.textContent).toContain('다시 확인')
+    expect(within(screen.getByTestId('edge-current-sources')).getByText(/cam-1: 정상/)).toBeTruthy()
+  })
+
   it('says so when the node has sent nothing yet', async () => {
     listEdgeNodeEvents.mockResolvedValue(view())
     render(<EdgeNodeEventsSection nodeId="n1" runWithPin={runWithPin} />)

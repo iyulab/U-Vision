@@ -3,8 +3,9 @@ import type { EdgeCurrentAlarm, EdgeCurrentCount, EdgeCurrentSource, EdgeEvent, 
 /**
  * 노드가 보낸 사건의 화면 문구 — 서버가 사건에서 파생한 «지금 상태» 를 운영자가 «지금 믿어도 되는가» 로 읽는다. 순수 함수만 둔다.
  *
- * 핵심 규칙 하나: 센 값이나 경보 상태는 **같은 소스가 `ok` 가 아니면 낡은 값**이다. 영상이 끊긴 뒤에도 마지막으로 센 개수가 «정상» 으로
+ * 핵심 규칙: 센 값이나 경보 상태는 **같은 소스가 `ok` 가 아니면 낡은 값**이다. 영상이 끊긴 뒤에도 마지막으로 센 개수가 «정상» 으로
  * 남아 보이면 소리 없는 실패다 — 값을 지우지 않고 «마지막으로 센 값, 낡음» 을 붙여 보인다(사건 장부의 기록이므로 지우지 않는다).
+ * 소스가 `ok` 로 돌아와도 **규칙이 새 프레임으로 그 값을 다시 확인하기 전까지는** 끊기기 전의 값이다(`awaiting_confirmation` — 서버가 파생한다).
  */
 export type Tone = 'ok' | 'warn' | 'bad' | 'muted'
 
@@ -12,7 +13,7 @@ export interface CurrentLine {
   key: string
   text: string
   tone: Tone
-  /** 소스가 `ok` 가 아니라 값이 낡았다. */
+  /** 값이 낡았다 — 소스가 `ok` 가 아니거나, 돌아왔으나 규칙이 아직 다시 확인하지 않았다. */
   stale: boolean
 }
 
@@ -60,24 +61,34 @@ function where(zone: string | null | undefined, cls: string | null | undefined):
   return `${zone ? `구역 ${zone}` : '프레임 전체'}${cls ? ` · ${cls}` : ''}`
 }
 
+const AWAITING_TEXT = '소스가 돌아왔으나 아직 새 프레임으로 다시 확인하지 못함'
+
 function describeCount(c: EdgeCurrentCount, sources: readonly EdgeCurrentSource[]): CurrentLine {
   const state = stateOfSource(sources, c.scenario_id, c.source)
-  const stale = state !== 'ok'
+  const lost = state !== 'ok'
+  const awaiting = !lost && c.awaiting_confirmation === true
+  const stale = lost || awaiting
   const parts = [`${c.rule} · ${where(c.zone, c.class)}: ${c.count}개`, `${clock(c.since ?? c.device_time)} 부터`]
-  if (stale) parts.push(`낡은 값 — 소스 ${sourceStateText(state)}, 마지막으로 센 값`)
+  if (lost) parts.push(`낡은 값 — 소스 ${sourceStateText(state)}, 마지막으로 센 값`)
+  if (awaiting) parts.push(`낡은 값 — ${AWAITING_TEXT}, 끊기기 전에 센 값`)
   if (c.config_stale) parts.push('구성이 낡은 채 낸 값')
-  return { key: `${c.scenario_id}/${c.rule}`, text: parts.join(' · '), tone: stale ? sourceTone(state) : c.config_stale ? 'warn' : 'ok', stale }
+  const tone: Tone = lost ? sourceTone(state) : awaiting || c.config_stale ? 'warn' : 'ok'
+  return { key: `${c.scenario_id}/${c.rule}`, text: parts.join(' · '), tone, stale }
 }
 
 function describeAlarm(a: EdgeCurrentAlarm, sources: readonly EdgeCurrentSource[]): CurrentLine {
   const state = stateOfSource(sources, a.scenario_id, a.source)
-  const stale = state !== 'ok'
+  const lost = state !== 'ok'
+  const awaiting = !lost && a.awaiting_confirmation === true
+  const stale = lost || awaiting
   const raised = a.state === 'raised'
   const parts = [`${a.rule} · ${where(a.zone, a.class)}: ${raised ? '경보 올라가 있음' : '경보 해제됨'}`, `${clock(a.device_time)}`]
   if (a.count != null) parts.push(`그때 개수 ${a.count}`)
-  if (stale) parts.push(`낡은 상태 — 소스 ${sourceStateText(state)}`)
+  if (lost) parts.push(`낡은 상태 — 소스 ${sourceStateText(state)}`)
+  if (awaiting) parts.push(`낡은 상태 — ${AWAITING_TEXT}`)
   if (a.config_stale) parts.push('구성이 낡은 채 낸 사건')
-  return { key: `${a.scenario_id}/${a.rule}`, text: parts.join(' · '), tone: raised ? 'bad' : stale ? sourceTone(state) : 'ok', stale }
+  const tone: Tone = raised ? 'bad' : lost ? sourceTone(state) : awaiting ? 'warn' : 'ok'
+  return { key: `${a.scenario_id}/${a.rule}`, text: parts.join(' · '), tone, stale }
 }
 
 function describeSource(s: EdgeCurrentSource): CurrentLine {
@@ -127,6 +138,14 @@ export function describeEvent(e: EdgeEvent): EventLine {
       text = `${rule ?? '규칙'} · 경보 해제 (개수 ${field(e, 'count') ?? '?'})`
       tone = 'ok'
       break
+    case 'state_confirmed': {
+      // 소스가 돌아온 뒤 규칙이 새 프레임으로 자기 값을 다시 확인했다 — 값이 그대로여도 이 줄이 «끊기기 전의 값» 을 «다시 본 값» 으로 바꾼다.
+      const alarmState = field(e, 'state')
+      const detail = [alarmState === 'raised' ? '경보 올라가 있음' : alarmState === 'cleared' ? '경보 해제됨' : null, field(e, 'count') != null ? `개수 ${field(e, 'count')}` : null]
+      text = `${rule ?? '규칙'} · 다시 확인함 (${detail.filter(Boolean).join(' · ')})`
+      tone = 'ok'
+      break
+    }
     case 'source_state': {
       const state = String(field(e, 'state') ?? '?')
       text = `${field(e, 'camera') ?? field(e, 'source') ?? '소스'} · ${field(e, 'previous') == null ? '처음' : sourceStateText(String(field(e, 'previous')))} → ${sourceStateText(state)}`

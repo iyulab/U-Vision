@@ -56,6 +56,38 @@ describe('describeCurrent', () => {
     expect(cleared.text).toContain('낡은 상태')
   })
 
+  it('keeps a value stale after the source is back, until the rule has confirmed it with new frames', () => {
+    const waiting = describeCurrent(view({ counts: [{ ...count, awaiting_confirmation: true }], sources: [source('ok')] })).counts[0]
+    expect(waiting.stale).toBe(true)
+    expect(waiting.tone).toBe('warn')
+    expect(waiting.text).toContain('4개')                       // 값은 지우지 않는다
+    expect(waiting.text).toContain('낡은 값')
+    expect(waiting.text).toContain('다시 확인')
+
+    const confirmed = describeCurrent(view({ counts: [count], sources: [source('ok')] })).counts[0]
+    expect(confirmed.stale).toBe(false)
+    expect(confirmed.tone).toBe('ok')
+
+    // 소스가 다시 끊기면 소스 상태가 이유다 — 확인 대기 문구가 아니라 «신호 없음» 을 말한다.
+    const lostAgain = describeCurrent(view({ counts: [{ ...count, awaiting_confirmation: true }], sources: [source('no_signal')] })).counts[0]
+    expect(lostAgain.text).toContain('신호 없음')
+    expect(lostAgain.tone).toBe('bad')
+  })
+
+  it('keeps a raised alarm bad and stale while it awaits confirmation — never a quiet «raised» after recovery', () => {
+    const alarm = { scenario_id: 's', rule: 'low', source: 'dock', zone: 'z1', class: 'box', state: 'raised', count: 1, device_time: T, received_at: T }
+    const waiting = describeCurrent(view({ alarms: [{ ...alarm, awaiting_confirmation: true }], sources: [source('ok')] })).alarms[0]
+    expect(waiting.stale).toBe(true)
+    expect(waiting.tone).toBe('bad')
+    expect(waiting.text).toContain('경보 올라가 있음')
+    expect(waiting.text).toContain('낡은 상태')
+    expect(waiting.text).toContain('다시 확인')
+
+    const cleared = describeCurrent(view({ alarms: [{ ...alarm, state: 'cleared', awaiting_confirmation: true }], sources: [source('ok')] })).alarms[0]
+    expect(cleared.stale).toBe(true)
+    expect(cleared.tone).toBe('warn')
+  })
+
   it('marks a count that was produced with a stale configuration', () => {
     const line = describeCurrent(view({ counts: [{ ...count, config_stale: true }] })).counts[0]
     expect(line.tone).toBe('warn')
@@ -80,6 +112,14 @@ describe('describeEvent', () => {
     expect(describeEvent(ev('alarm_raised', { rule: 'low', count: 1 })).tone).toBe('bad')
     expect(describeEvent(ev('alarm_cleared', { rule: 'low', count: 5 })).text).toContain('경보 해제')
     expect(describeEvent(ev('count_changed', { rule: 'gate', direction: 'in', in: 3, out: 1 })).text).toContain('선 통과 들어옴')
+  })
+
+  it('describes a re-confirmation after a recovery as the rule seeing its value again', () => {
+    const count = describeEvent(ev('state_confirmed', { rule: 'stock', count: 4 }))
+    expect(count.text).toBe('stock · 다시 확인함 (개수 4)')
+    expect(count.tone).toBe('ok')
+    expect(describeEvent(ev('state_confirmed', { rule: 'low', count: 1, state: 'raised' })).text).toBe('low · 다시 확인함 (경보 올라가 있음 · 개수 1)')
+    expect(describeEvent(ev('state_confirmed', { rule: 'low', count: 0, state: 'cleared' })).text).toBe('low · 다시 확인함 (경보 해제됨 · 개수 0)')
   })
 
   it('shows a lost signal as bad and an unknown kind as its own name', () => {

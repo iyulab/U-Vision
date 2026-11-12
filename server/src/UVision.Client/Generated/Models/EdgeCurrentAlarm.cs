@@ -14,6 +14,8 @@ namespace UVision.Client.Models
     {
         /// <summary>Stores additional data not described in the OpenAPI description found when deserializing. Can be used for serialization as well.</summary>
         public IDictionary<string, object> AdditionalData { get; set; }
+        /// <summary>The awaiting_confirmation property</summary>
+        public bool? AwaitingConfirmation { get; set; }
         /// <summary>The class property</summary>
 #if NETSTANDARD2_1_OR_GREATER || NETCOREAPP3_1_OR_GREATER
 #nullable enable
@@ -115,6 +117,7 @@ namespace UVision.Client.Models
         {
             return new Dictionary<string, Action<IParseNode>>
             {
+                { "awaiting_confirmation", n => { AwaitingConfirmation = n.GetBoolValue(); } },
                 { "class", n => { Class = n.GetStringValue(); } },
                 { "config_stale", n => { ConfigStale = n.GetBoolValue(); } },
                 { "count", n => { Count = n.GetIntValue(); } },
@@ -135,6 +138,7 @@ namespace UVision.Client.Models
         public virtual void Serialize(ISerializationWriter writer)
         {
             if(ReferenceEquals(writer, null)) throw new ArgumentNullException(nameof(writer));
+            writer.WriteBoolValue("awaiting_confirmation", AwaitingConfirmation);
             writer.WriteStringValue("class", Class);
             writer.WriteBoolValue("config_stale", ConfigStale);
             writer.WriteIntValue("count", Count);

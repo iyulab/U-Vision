@@ -65,6 +65,14 @@ public sealed record EdgeCurrentCount
     [JsonPropertyName("config_stale")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public bool ConfigStale { get; init; }
+
+    /// <summary>
+    /// 같은 소스가 <c>ok</c> 가 아니었다가 돌아온 뒤 이 규칙이 아직 새 프레임으로 이 값을 다시 확인하지 않았다 — 값은 끊기기 전의 것이다(생략 = 아님).
+    /// 규칙은 변화에만 사건을 내므로, 값이 그대로면 규칙의 <c>state_confirmed</c> 사건이 «다시 확인했다» 는 유일한 근거다.
+    /// </summary>
+    [JsonPropertyName("awaiting_confirmation")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool AwaitingConfirmation { get; init; }
 }
 
 /// <summary>경보 규칙의 마지막 상태 — <c>raised</c>(올라가 있음) | <c>cleared</c>(내려감).</summary>
@@ -99,6 +107,14 @@ public sealed record EdgeCurrentAlarm
     [JsonPropertyName("config_stale")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public bool ConfigStale { get; init; }
+
+    /// <summary>
+    /// 같은 소스가 <c>ok</c> 가 아니었다가 돌아온 뒤 이 규칙이 아직 새 프레임으로 이 값을 다시 확인하지 않았다 — 값은 끊기기 전의 것이다(생략 = 아님).
+    /// 규칙은 변화에만 사건을 내므로, 값이 그대로면 규칙의 <c>state_confirmed</c> 사건이 «다시 확인했다» 는 유일한 근거다.
+    /// </summary>
+    [JsonPropertyName("awaiting_confirmation")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool AwaitingConfirmation { get; init; }
 }
 
 /// <summary>소스(카메라)의 마지막으로 알려진 상태 — <c>ok</c> | <c>no_signal</c> | <c>degraded</c>. 사건이 한 번도 없었던 소스는 목록에 없다(= 처음부터 <c>ok</c> 로 본다).</summary>
