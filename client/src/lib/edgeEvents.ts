@@ -129,7 +129,7 @@ export function describeEvent(e: EdgeEvent): EventLine {
       break
     case 'source_state': {
       const state = String(field(e, 'state') ?? '?')
-      text = `${field(e, 'camera') ?? field(e, 'source') ?? '소스'} · ${sourceStateText(String(field(e, 'previous') ?? 'ok'))} → ${sourceStateText(state)}`
+      text = `${field(e, 'camera') ?? field(e, 'source') ?? '소스'} · ${field(e, 'previous') == null ? '처음' : sourceStateText(String(field(e, 'previous')))} → ${sourceStateText(state)}`
       tone = sourceTone(state)
       break
     }

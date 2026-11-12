@@ -45,7 +45,7 @@ public class RuleEngineAlarmTests
 
     private static T Get<T>(RuleEvent e, string key) => e.Data.GetProperty(key).Deserialize<T>()!;
 
-    private static List<RuleEvent> Run(RuleEngine engine, IEnumerable<TrackFrame> frames) => [.. frames.SelectMany(engine.Process)];
+    private static List<RuleEvent> Run(RuleEngine engine, IEnumerable<TrackFrame> frames) => [.. frames.SelectMany(engine.ProcessRules)];
 
     // 부재 경보 + 안정화: 선반에 상자가 10 초 없으면 올라간다. 상자가 보이는 한두 프레임(손이 옮기는 순간)은 세지 않는다.
     private static StreamRule AbsenceStable(int? frames = null, double? seconds = null) => new()
@@ -104,7 +104,7 @@ public class RuleEngineAlarmTests
         var events = Run(engine, Enumerable.Range(0, 10).Select(s => Frame(s, Person())));   // t=0..9 — 9 초 지속
         Assert.Empty(events);
 
-        var raised = Assert.Single(engine.Process(Frame(10, Person())));                     // t=10 — 10 초 채움
+        var raised = Assert.Single(engine.ProcessRules(Frame(10, Person())));                     // t=10 — 10 초 채움
         Assert.Equal("alarm_raised", raised.Kind);
         Assert.Equal(T0.AddSeconds(10), raised.Time);
         Assert.Equal(T0, Get<DateTimeOffset>(raised, "since"));                               // 조건이 참이 되기 시작한 시각
@@ -119,12 +119,12 @@ public class RuleEngineAlarmTests
         var engine = new RuleEngine([Scenario([Presence(forSeconds: 10)])]);
         var events = new List<RuleEvent>();
         events.AddRange(Run(engine, Enumerable.Range(0, 8).Select(s => Frame(s, Person()))));   // 0..7 있음
-        events.AddRange(engine.Process(Frame(8)));                                               // 한 번 비면 카운트다운이 처음부터
+        events.AddRange(engine.ProcessRules(Frame(8)));                                               // 한 번 비면 카운트다운이 처음부터
         events.AddRange(Run(engine, Enumerable.Range(9, 9).Select(s => Frame(s, Person()))));    // 9..17 — 9 초
         Assert.Empty(events);
 
-        events.AddRange(engine.Process(Frame(18, Person())));                                    // 9 초에서 시작해 10 초 → 18 이 아니라 19
-        events.AddRange(engine.Process(Frame(19, Person())));
+        events.AddRange(engine.ProcessRules(Frame(18, Person())));                                    // 9 초에서 시작해 10 초 → 18 이 아니라 19
+        events.AddRange(engine.ProcessRules(Frame(19, Person())));
         Assert.Equal(T0.AddSeconds(19), Assert.Single(events).Time);
 
         // 계속 있어도 다시 올리지 않는다.
@@ -140,9 +140,9 @@ public class RuleEngineAlarmTests
         // 떠난 뒤 7 초 — 8 초 전이라 아직 올라간 채.
         Assert.Empty(Run(engine, Enumerable.Range(6, 8).Select(s => Frame(s))));                // t=6..13: 비어 있음 7 초
         // 잠깐 돌아오면 내림 카운트다운이 처음부터.
-        Assert.Empty(engine.Process(Frame(14, Person())));
+        Assert.Empty(engine.ProcessRules(Frame(14, Person())));
         Assert.Empty(Run(engine, Enumerable.Range(15, 8).Select(s => Frame(s))));               // t=15..22: 7 초
-        var cleared = Assert.Single(engine.Process(Frame(23)));                                 // t=23: 8 초
+        var cleared = Assert.Single(engine.ProcessRules(Frame(23)));                                 // t=23: 8 초
         Assert.Equal("alarm_cleared", cleared.Kind);
         Assert.Equal(T0.AddSeconds(5), Get<DateTimeOffset>(cleared, "raised_at"));
         Assert.Equal(T0.AddSeconds(15), Get<DateTimeOffset>(cleared, "since"));                 // 조건이 깨지기 시작한 시각
@@ -151,9 +151,9 @@ public class RuleEngineAlarmTests
         var defaults = new RuleEngine([Scenario([Presence(forSeconds: 3)])]);
         Run(defaults, Enumerable.Range(0, 4).Select(s => Frame(s, Person())));
         Assert.Empty(Run(defaults, Enumerable.Range(4, 3).Select(s => Frame(s))));              // 비어 있음 2 초
-        Assert.Equal("alarm_cleared", Assert.Single(defaults.Process(Frame(7))).Kind);           // 3 초
+        Assert.Equal("alarm_cleared", Assert.Single(defaults.ProcessRules(Frame(7))).Kind);           // 3 초
         Run(defaults, Enumerable.Range(8, 3).Select(s => Frame(s, Person())));
-        Assert.Equal("alarm_raised", Assert.Single(defaults.Process(Frame(11, Person()))).Kind);
+        Assert.Equal("alarm_raised", Assert.Single(defaults.ProcessRules(Frame(11, Person()))).Kind);
     }
 
     [Fact]
@@ -164,14 +164,14 @@ public class RuleEngineAlarmTests
         // 상자가 있다가(0..9) 사라진 채 30 초.
         Assert.Empty(Run(engine, Enumerable.Range(0, 10).Select(s => Frame(s, Box()))));
         Assert.Empty(Run(engine, Enumerable.Range(10, 30).Select(s => Frame(s))));              // t=10..39 — 29 초
-        var raised = Assert.Single(engine.Process(Frame(40)));                                  // 30 초
+        var raised = Assert.Single(engine.ProcessRules(Frame(40)));                                  // 30 초
         Assert.Equal("alarm_raised", raised.Kind);
         Assert.Equal(T0.AddSeconds(10), Get<DateTimeOffset>(raised, "since"));
         Assert.Equal((0, 0), (Get<int>(raised, "count"), Get<int>(raised, "max_count")));
 
         // 상자가 돌아와도 30 초 지속해야 내려간다.
         Assert.Empty(Run(engine, Enumerable.Range(41, 30).Select(s => Frame(s, Box()))));       // t=41..70 — 29 초
-        Assert.Equal("alarm_cleared", Assert.Single(engine.Process(Frame(71, Box()))).Kind);    // 30 초
+        Assert.Equal("alarm_cleared", Assert.Single(engine.ProcessRules(Frame(71, Box()))).Kind);    // 30 초
     }
 
     [Fact]
@@ -181,7 +181,7 @@ public class RuleEngineAlarmTests
         Run(engine, Enumerable.Range(0, 5).Select(s => Frame(s, Box())));
 
         // 한 시간이 지나도 프레임이 없으면 평가가 없다 — 소스 소실은 source_state 가 알린다. 다음 프레임이 와야 시간이 흐른다.
-        var next = engine.Process(Frame(3600));
+        var next = engine.ProcessRules(Frame(3600));
         Assert.Empty(next);                                                                     // 이제 막 «없음» 이 시작된 프레임(상자가 사라진 첫 프레임)
     }
 
@@ -262,6 +262,50 @@ public class RuleEngineAlarmTests
         Assert.Equal(("source_state", "ok", "no_signal"), (restored.Kind, Get<string>(restored, "state"), Get<string>(restored, "previous")));
         Assert.Equal(T0.AddSeconds(30), restored.Time);
         Assert.Empty(engine.Process(Frame(31, Person())));                                   // 한 번만
+    }
+
+    [Fact]
+    public void SourceState_TheFirstFrameAnnouncesAnOkBaseline_OncePerScenario()
+    {
+        var engine = new RuleEngine([Scenario([Presence(forSeconds: 100)], id: "wh"), Scenario([Absence()], id: "audit")]);
+
+        var first = engine.Process(Frame(1, Person()));
+
+        var baselines = first.Where(e => e.Kind == "source_state").OrderBy(e => e.ScenarioId, StringComparer.Ordinal).ToList();
+        Assert.Equal(["audit", "wh"], baselines.Select(e => e.ScenarioId));
+        Assert.All(baselines, e =>
+        {
+            Assert.Equal(("ok", "dock-1", "cam1"), (Get<string>(e, "state"), Get<string>(e, "camera"), Get<string>(e, "source")));
+            Assert.Equal(JsonValueKind.Null, e.Data.GetProperty("previous").ValueKind);     // 이전 값 없음 — 개수의 처음 안정 값과 같은 모양
+            Assert.Equal(T0.AddSeconds(1), e.Time);
+        });
+        Assert.DoesNotContain(engine.Process(Frame(2, Person())), e => e.Kind == "source_state");   // 한 번만
+    }
+
+    [Fact]
+    public void SourceState_TheBaselineIsNotRepeatedAfterALossAndRecovery_NorWhenAStateWasAlreadyAnnounced()
+    {
+        var engine = new RuleEngine([Scenario([Presence(forSeconds: 100)])]);
+        engine.Process(Frame(1, Person()));
+        engine.OnSourceState(new("dock-1", "no_signal", T0.AddSeconds(5)));
+        var restored = Assert.Single(engine.Process(Frame(30, Person())));                  // 되살림만 — 기준선 아님
+        Assert.Equal("no_signal", Get<string>(restored, "previous"));
+
+        var lostFirst = new RuleEngine([Scenario([Presence(forSeconds: 100)])]);
+        lostFirst.OnSourceState(new("dock-1", "degraded", T0));
+        Assert.Empty(lostFirst.Process(Frame(1, Person())));                                 // 이미 알려진 상태 위에 ok 를 덧붙이지 않는다
+    }
+
+    [Fact]
+    public void SourceState_TheBaselineRespectsOutputFilters_AndSurvivesAConfigRebuild()
+    {
+        var withoutSource = new RuleEngine([Scenario([Presence(forSeconds: 100)], [new() { Event = "alarm_raised" }])]);
+        Assert.DoesNotContain(withoutSource.Process(Frame(1, Person())), e => e.Kind == "source_state");
+
+        var engine = new RuleEngine([Scenario([Presence(forSeconds: 100)])]);
+        engine.Process(Frame(1, Person()));
+        var rebuilt = new RuleEngine([Scenario([Presence(forSeconds: 100)])], carryOver: engine);   // 같은 소스 · 규칙 — 이어받는다
+        Assert.DoesNotContain(rebuilt.Process(Frame(2, Person())), e => e.Kind == "source_state");
     }
 
     [Fact]

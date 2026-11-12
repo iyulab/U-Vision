@@ -56,11 +56,14 @@ public sealed class RuleRunnerTests : IDisposable
         runner.OnFrame(Frame(0, Box()));
         runner.OnFrame(Frame(1, Box()));   // 두 프레임 안정 → 기준선 사건
 
-        var item = Assert.Single(_outbox.Peek(10));
+        var items = _outbox.Peek(10);
+        Assert.Equal(["source_state", "count_changed"], items.Select(i => i.EventKind));   // 첫 프레임의 소스 ok 기준선 → 안정된 개수의 기준선
+        Assert.Equal(("ok", JsonValueKind.Null), (items[0].Data!.Value.GetProperty("state").GetString(), items[0].Data!.Value.GetProperty("previous").ValueKind));
+        var item = items[1];
         Assert.Equal(("wh", "count_changed"), (item.ScenarioId, item.EventKind));
         Assert.Equal(T0.AddSeconds(1), DateTimeOffset.Parse(item.DeviceTime));
         Assert.Equal(1, item.Data!.Value.GetProperty("count").GetInt32());
-        Assert.Equal(1, runner.EventsEnqueued);
+        Assert.Equal(2, runner.EventsEnqueued);
 
     }
 
@@ -79,7 +82,7 @@ public sealed class RuleRunnerTests : IDisposable
             }   // 프로세스가 죽은 것과 같다 — 닫고 다시 연다
 
             using var reopened = AgentOutbox.Open(durable);
-            Assert.Equal("count_changed", Assert.Single(reopened.Peek(10)).EventKind);
+            Assert.Equal(["source_state", "count_changed"], reopened.Peek(10).Select(i => i.EventKind));
         }
         finally
         {
@@ -110,7 +113,7 @@ public sealed class RuleRunnerTests : IDisposable
         runner.Configure(Config("v1", Watch()));      // 폴링이 같은 판을 다시 줘도
         runner.OnFrame(Frame(1, Box()));              // 안정 구간이 이어진다 → 기준선
 
-        Assert.Equal(["count_changed"], Kinds());
+        Assert.Equal(["source_state", "count_changed"], Kinds());
     }
 
     [Fact]
@@ -200,10 +203,10 @@ public sealed class RuleRunnerTests : IDisposable
         runner.OnWorkerLost(T0.AddSeconds(8));
 
         var items = _outbox.Peek(100);
-        Assert.Equal(["count_changed", "count_changed", "alarm_raised", "source_state"], items.Select(i => i.EventKind));
-        Assert.False(items[0].Data!.Value.TryGetProperty("config_stale", out _));
-        Assert.All(items.Skip(1), i => Assert.True(i.Data!.Value.GetProperty("config_stale").GetBoolean()));
-        Assert.Equal("intruder", items[2].Data!.Value.GetProperty("rule").GetString());   // 원래 필드는 그대로
+        Assert.Equal(["source_state", "count_changed", "count_changed", "alarm_raised", "source_state"], items.Select(i => i.EventKind));
+        Assert.All(items.Take(2), i => Assert.False(i.Data!.Value.TryGetProperty("config_stale", out _)));
+        Assert.All(items.Skip(2), i => Assert.True(i.Data!.Value.GetProperty("config_stale").GetBoolean()));
+        Assert.Equal("intruder", items[3].Data!.Value.GetProperty("rule").GetString());   // 원래 필드는 그대로
     }
 
     [Fact]

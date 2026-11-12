@@ -21,7 +21,7 @@ public static class SourceStates
 /// <para>
 /// <b>카메라 별칭이 열쇠다</b>: 프레임과 소스 상태는 노드 로컬 카메라 별칭(<c>camera_ref</c>)으로 오고, 같은 별칭을 쓰는 모든 시나리오의 소스에
 /// 간다. <b>소스 소실은 침묵이 아니라 사건이다</b>(W-2 · W-6): 워커가 <c>no_signal</c> 을 알리거나 연결이 끊기면(<see cref="OnWorkerLost"/>)
-/// 그 카메라를 쓰는 시나리오마다 <c>source_state</c> 사건이 나가고, 프레임이 다시 오면 <c>ok</c> 로 돌아온다. 처음 상태는 <c>ok</c> 로 본다.
+/// 그 카메라를 쓰는 시나리오마다 <c>source_state</c> 사건이 나가고, 프레임이 다시 오면 <c>ok</c> 로 돌아온다. 처음 상태는 <c>ok</c> 로 보되, 첫 프레임이 오면 <c>ok</c> 기준선 사건을 한 번 낸다(<see cref="AnnounceFirstContact"/>).
 /// </para>
 /// <para>
 /// 구성을 믿되 깨지 않는다: 엔진 경계가 검증한 값이지만 에이전트는 구성 사본을 디스크에서 다시 읽으므로, 가리키는 소스 · 구역 · 선이
@@ -37,6 +37,7 @@ public sealed class RuleEngine
     private readonly Dictionary<string, string> _cameraState = new(StringComparer.Ordinal);
     private readonly Dictionary<string, string> _scenarioKeys = new(StringComparer.Ordinal);
     private readonly HashSet<string> _fresh = new(StringComparer.Ordinal);   // 이 구성에서 새로 서거나 바뀌어 처음부터 시작한 시나리오
+    private readonly HashSet<(string ScenarioId, string Camera)> _sourceAnnounced = [];   // 소스 상태 사건을 한 번이라도 받은 (시나리오, 카메라) — 첫 프레임의 ok 기준선은 여기 없을 때만
 
     private sealed record OutputFilter(string Event, string? Rule);
 
@@ -64,6 +65,7 @@ public sealed class RuleEngine
             {
                 _states.AddRange(carryOver._states.Where(s => s.ScenarioId == scenario.ScenarioId));
                 _skipped.AddRange(carryOver._skipped.Where(s => s.StartsWith(scenario.ScenarioId + "/", StringComparison.Ordinal)));
+                _sourceAnnounced.UnionWith(carryOver._sourceAnnounced.Where(a => a.ScenarioId == scenario.ScenarioId));
                 continue;
             }
             _fresh.Add(scenario.ScenarioId);
@@ -132,6 +134,8 @@ public sealed class RuleEngine
             ? [.. OnSourceState(new SourceStateMessage(frame.CameraRef, SourceStates.Ok, frame.Time))]
             : new List<RuleEvent>();
 
+        events.AddRange(AnnounceFirstContact(frame));
+
         foreach (var rule in _states)
         {
             if (rule.CameraRef != frame.CameraRef) continue;
@@ -143,7 +147,33 @@ public sealed class RuleEngine
     }
 
     /// <summary>
-    /// 워커가 카메라 상태를 알렸다 — 바뀐 경우에만(처음 상태는 <c>ok</c> 로 본다) 그 카메라를 쓰는 시나리오마다 <c>source_state</c> 사건 하나.
+    /// 카메라의 첫 프레임이 왔다 — 아직 소스 상태 사건을 낸 적 없는 시나리오마다 <c>source_state ok</c>(<c>previous: null</c>)를 한 번 낸다.
+    /// «처음 상태는 ok 로 본다» 만으로는 정상 재생 중 소스가 장부에도 화면에도 나타나지 않아 «소스가 ok 로 보인다» 를 말없이 가정하게 된다 —
+    /// 실제 프레임 도착이 근거인 기준선이다(개수의 처음 안정 값이 <c>previous: null</c> 로 오는 것과 같은 모양). 이미 소스 상태가 알려진
+    /// (소실 · 검출 이상 · 되살림) 시나리오와 구성 교체로 이어받은 시나리오에는 다시 내지 않는다.
+    /// </summary>
+    private List<RuleEvent> AnnounceFirstContact(TrackFrame frame)
+    {
+        var events = new List<RuleEvent>();
+        if (!_cameras.TryGetValue(frame.CameraRef, out var users)) return events;
+        var state = _cameraState.GetValueOrDefault(frame.CameraRef, SourceStates.Ok);
+        foreach (var (scenarioId, sourceId) in users)
+        {
+            if (!_sourceAnnounced.Add((scenarioId, frame.CameraRef)) || state != SourceStates.Ok) continue;
+            var e = new RuleEvent(scenarioId, "source_state", frame.Time, RuleData.Of(new Dictionary<string, object?>
+            {
+                ["source"] = sourceId,
+                ["camera"] = frame.CameraRef,
+                ["state"] = SourceStates.Ok,
+                ["previous"] = null,
+            }));
+            if (Allowed(e, ruleId: "")) events.Add(e);
+        }
+        return events;
+    }
+
+    /// <summary>
+    /// 워커가 카메라 상태를 알렸다 — 바뀐 경우에만(처음 상태는 <c>ok</c> 로 보고, 첫 프레임의 기준선은 <see cref="AnnounceFirstContact"/>) 그 카메라를 쓰는 시나리오마다 <c>source_state</c> 사건 하나.
     /// 모르는 카메라 · 모르는 상태 · 같은 상태의 반복은 사건이 없다.
     /// </summary>
     public IReadOnlyList<RuleEvent> OnSourceState(SourceStateMessage message)
@@ -158,6 +188,7 @@ public sealed class RuleEngine
         var events = new List<RuleEvent>();
         foreach (var (scenarioId, sourceId) in users)
         {
+            _sourceAnnounced.Add((scenarioId, message.CameraRef));
             var e = new RuleEvent(scenarioId, "source_state", message.Time, RuleData.Of(new Dictionary<string, object?>
             {
                 ["source"] = sourceId,
@@ -185,6 +216,7 @@ public sealed class RuleEngine
             foreach (var (scenarioId, sourceId) in users)
             {
                 if (!_fresh.Contains(scenarioId)) continue;
+                _sourceAnnounced.Add((scenarioId, camera));
                 var e = new RuleEvent(scenarioId, "source_state", at, RuleData.Of(new Dictionary<string, object?>
                 {
                     ["source"] = sourceId,

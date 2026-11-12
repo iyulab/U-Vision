@@ -466,8 +466,12 @@ public sealed class EdgeAgentHostTests : IDisposable
             var eventsDir = Path.Combine(engine.Factory.DataPath, "edge", "nodes", nodeId, "events");
             var lines = await UntilOrFailAsync(
                 () => Task.FromResult(Directory.Exists(eventsDir) ? Directory.GetFiles(eventsDir, "*.jsonl").SelectMany(SharedFileReader.ReadLines).Where(l => l.Length > 0).ToArray() : []),
-                l => l.Length >= 1, "워커 사건이 엔진 저장소에 닿기");
-            var stored = JsonDocument.Parse(Assert.Single(lines)).RootElement;
+                l => l.Length >= 2, "워커 사건이 엔진 저장소에 닿기");
+            Assert.Equal(2, lines.Length);   // 첫 프레임의 소스 ok 기준선 + 안정된 개수의 기준선
+            var all = lines.Select(l => JsonDocument.Parse(l).RootElement).ToList();
+            var baseline = Assert.Single(all, e => e.GetProperty("kind").GetString() == "source_state");
+            Assert.Equal(("ok", "wh"), (baseline.GetProperty("data").GetProperty("state").GetString(), baseline.GetProperty("scenario_id").GetString()));
+            var stored = Assert.Single(all, e => e.GetProperty("kind").GetString() == "count_changed");
             Assert.Equal("count_changed", stored.GetProperty("kind").GetString());
             Assert.Equal("wh", stored.GetProperty("scenario_id").GetString());
             Assert.Equal(1, stored.GetProperty("data").GetProperty("count").GetInt32());

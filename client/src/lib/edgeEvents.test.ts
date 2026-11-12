@@ -89,6 +89,12 @@ describe('describeEvent', () => {
     expect(describeEvent(ev('mystery', {})).text).toBe('mystery')
   })
 
+  it('shows the first-contact ok baseline as a start, not as a transition from ok', () => {
+    const first = describeEvent(ev('source_state', { camera: 'cam-1', previous: null, state: 'ok' }))
+    expect(first.text).toBe('cam-1 · 처음 → 정상')
+    expect(first.tone).not.toBe('bad')
+  })
+
   it('survives an event without data', () => {
     expect(describeEvent({ ...base, kind: 'count_changed' }).text).toContain('개수')
   })

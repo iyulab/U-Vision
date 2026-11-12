@@ -93,7 +93,7 @@ public class RuleEngineCountTests
         var engine = new RuleEngine([Scenario([ZoneCount(frames: 3)])]);
         var events = new List<RuleEvent>();
         for (var n = 0; n < 6; n++)
-            events.AddRange(engine.Process(Frame(n, n, Box("a", 0.3, 0.5), Box("b", 0.2, 0.6))));
+            events.AddRange(engine.ProcessRules(Frame(n, n, Box("a", 0.3, 0.5), Box("b", 0.2, 0.6))));
 
         var e = Assert.Single(events);
         Assert.Equal("count_changed", e.Kind);
@@ -110,9 +110,9 @@ public class RuleEngineCountTests
         var engine = new RuleEngine([Scenario([ZoneCount(frames: 4)])]);
         var events = new List<RuleEvent>();
         // 상자 하나가 안정(4프레임) → 한 프레임만 둘로 깜빡 → 다시 하나: 사건은 기준선 하나뿐.
-        for (var n = 0; n < 4; n++) events.AddRange(engine.Process(Frame(n, n, Box("a", 0.3, 0.5))));
-        events.AddRange(engine.Process(Frame(4, 4, Box("a", 0.3, 0.5), Box("ghost", 0.2, 0.5))));
-        for (var n = 5; n < 12; n++) events.AddRange(engine.Process(Frame(n, n, Box("a", 0.3, 0.5))));
+        for (var n = 0; n < 4; n++) events.AddRange(engine.ProcessRules(Frame(n, n, Box("a", 0.3, 0.5))));
+        events.AddRange(engine.ProcessRules(Frame(4, 4, Box("a", 0.3, 0.5), Box("ghost", 0.2, 0.5))));
+        for (var n = 5; n < 12; n++) events.AddRange(engine.ProcessRules(Frame(n, n, Box("a", 0.3, 0.5))));
 
         Assert.Equal(1, Get<int>(Assert.Single(events), "count"));
     }
@@ -122,10 +122,10 @@ public class RuleEngineCountTests
     {
         var engine = new RuleEngine([Scenario([ZoneCount(frames: 3)])]);
         var events = new List<RuleEvent>();
-        for (var n = 0; n < 3; n++) events.AddRange(engine.Process(Frame(n, n, Box("a", 0.3, 0.5))));
-        for (var n = 3; n < 5; n++) events.AddRange(engine.Process(Frame(n, n, Box("a", 0.3, 0.5), Box("b", 0.2, 0.5))));
+        for (var n = 0; n < 3; n++) events.AddRange(engine.ProcessRules(Frame(n, n, Box("a", 0.3, 0.5))));
+        for (var n = 3; n < 5; n++) events.AddRange(engine.ProcessRules(Frame(n, n, Box("a", 0.3, 0.5), Box("b", 0.2, 0.5))));
         Assert.Single(events);                                                    // 둘이 된 지 2프레임 — 아직
-        events.AddRange(engine.Process(Frame(5, 5, Box("a", 0.3, 0.5), Box("b", 0.2, 0.5))));
+        events.AddRange(engine.ProcessRules(Frame(5, 5, Box("a", 0.3, 0.5), Box("b", 0.2, 0.5))));
 
         Assert.Equal(2, events.Count);
         Assert.Equal((2, 1), (Get<int>(events[1], "count"), Get<int>(events[1], "previous")));
@@ -138,15 +138,15 @@ public class RuleEngineCountTests
         var engine = new RuleEngine([Scenario([ZoneCount(seconds: 5)])]);
         // 프레임 간격이 1 초, 5 초 안정 → 여섯 번째 프레임(t=5)에서야 안정. 프레임 수와 무관.
         var events = new List<RuleEvent>();
-        for (var n = 0; n < 5; n++) events.AddRange(engine.Process(Frame(n, n, Box("a", 0.3, 0.5))));
+        for (var n = 0; n < 5; n++) events.AddRange(engine.ProcessRules(Frame(n, n, Box("a", 0.3, 0.5))));
         Assert.Empty(events);
-        events.AddRange(engine.Process(Frame(5, 5, Box("a", 0.3, 0.5))));
+        events.AddRange(engine.ProcessRules(Frame(5, 5, Box("a", 0.3, 0.5))));
         Assert.Equal(T0.AddSeconds(5), Assert.Single(events).Time);
 
         // 프레임이 드문 스트림: 단 두 프레임이라도 시간이 충분하면 안정(느린 카메라).
         var slow = new RuleEngine([Scenario([ZoneCount(seconds: 5)])]);
-        Assert.Empty(slow.Process(Frame(0, 0, Box("a", 0.3, 0.5))));
-        Assert.Single(slow.Process(Frame(1, 6, Box("a", 0.3, 0.5))));
+        Assert.Empty(slow.ProcessRules(Frame(0, 0, Box("a", 0.3, 0.5))));
+        Assert.Single(slow.ProcessRules(Frame(1, 6, Box("a", 0.3, 0.5))));
     }
 
     [Fact]
@@ -159,8 +159,8 @@ public class RuleEngineCountTests
             Box("out", 0.8, 0.5),                        // 구역 밖 box
             Box("other", 0.3, 0.6, cls: "forklift"));    // 구역 안이지만 다른 종류
 
-        Assert.Equal(1, Get<int>(Assert.Single(inZone.Process(frame)), "count"));
-        var all = Assert.Single(wholeFrame.Process(frame));
+        Assert.Equal(1, Get<int>(Assert.Single(inZone.ProcessRules(frame)), "count"));
+        var all = Assert.Single(wholeFrame.ProcessRules(frame));
         Assert.Equal(2, Get<int>(all, "count"));
         Assert.Equal(JsonValueKind.Null, all.Data.GetProperty("zone").ValueKind);
     }
@@ -173,10 +173,10 @@ public class RuleEngineCountTests
         var engine = new RuleEngine([Scenario([LineCount()])]);
         var events = new List<RuleEvent>();
         // 화면 오른쪽(x 큼) → 왼쪽(x 작음): a→b 오른쪽 = x 작은 쪽이므로 in.
-        events.AddRange(engine.Process(Frame(0, 0, Box("f1", 0.7, 0.5, "forklift"))));
-        events.AddRange(engine.Process(Frame(1, 1, Box("f1", 0.3, 0.5, "forklift"))));
+        events.AddRange(engine.ProcessRules(Frame(0, 0, Box("f1", 0.7, 0.5, "forklift"))));
+        events.AddRange(engine.ProcessRules(Frame(1, 1, Box("f1", 0.3, 0.5, "forklift"))));
         // 다시 되돌아가면 out.
-        events.AddRange(engine.Process(Frame(2, 2, Box("f1", 0.7, 0.5, "forklift"))));
+        events.AddRange(engine.ProcessRules(Frame(2, 2, Box("f1", 0.7, 0.5, "forklift"))));
 
         Assert.Equal(["in", "out"], events.Select(e => Get<string>(e, "direction")));
         Assert.Equal((1L, 0L), (Get<long>(events[0], "in"), Get<long>(events[0], "out")));
@@ -190,16 +190,16 @@ public class RuleEngineCountTests
     {
         var engine = new RuleEngine([Scenario([LineCount()])]);
         var events = new List<RuleEvent>();
-        events.AddRange(engine.Process(Frame(0, 0, Box("f1", 0.6, 0.5, "forklift"))));
+        events.AddRange(engine.ProcessRules(Frame(0, 0, Box("f1", 0.6, 0.5, "forklift"))));
         // 선(x=0.5) 근처 ±0.01 안을 서성이다가
         foreach (var (n, x) in new[] { (1, 0.505), (2, 0.498), (3, 0.503), (4, 0.497), (5, 0.501) })
-            events.AddRange(engine.Process(Frame(n, n, Box("f1", x, 0.5, "forklift"))));
+            events.AddRange(engine.ProcessRules(Frame(n, n, Box("f1", x, 0.5, "forklift"))));
         Assert.Empty(events);
         // 시작했던 쪽으로 돌아가면 아무 통과도 아니다
-        events.AddRange(engine.Process(Frame(6, 6, Box("f1", 0.6, 0.5, "forklift"))));
+        events.AddRange(engine.ProcessRules(Frame(6, 6, Box("f1", 0.6, 0.5, "forklift"))));
         Assert.Empty(events);
         // 그러나 반대쪽으로 확실히 넘어가면 한 번 센다
-        events.AddRange(engine.Process(Frame(7, 7, Box("f1", 0.4, 0.5, "forklift"))));
+        events.AddRange(engine.ProcessRules(Frame(7, 7, Box("f1", 0.4, 0.5, "forklift"))));
         Assert.Equal("in", Get<string>(Assert.Single(events), "direction"));
     }
 
@@ -215,8 +215,8 @@ public class RuleEngineCountTests
         };
         var engine = new RuleEngine([scenario]);
         var events = new List<RuleEvent>();
-        events.AddRange(engine.Process(Frame(0, 0, Box("f1", 0.7, 0.95, "forklift"))));
-        events.AddRange(engine.Process(Frame(1, 1, Box("f1", 0.3, 0.95, "forklift"))));   // 선분 아래 연장선을 넘음
+        events.AddRange(engine.ProcessRules(Frame(0, 0, Box("f1", 0.7, 0.95, "forklift"))));
+        events.AddRange(engine.ProcessRules(Frame(1, 1, Box("f1", 0.3, 0.95, "forklift"))));   // 선분 아래 연장선을 넘음
 
         Assert.Empty(events);
     }
@@ -226,14 +226,14 @@ public class RuleEngineCountTests
     {
         var engine = new RuleEngine([Scenario([LineCount()])]);
         var events = new List<RuleEvent>();
-        events.AddRange(engine.Process(Frame(0, 0, Box("a", 0.7, 0.3, "forklift"), Box("b", 0.3, 0.7, "forklift"))));
-        events.AddRange(engine.Process(Frame(1, 1, Box("a", 0.3, 0.3, "forklift"), Box("b", 0.7, 0.7, "forklift"))));
+        events.AddRange(engine.ProcessRules(Frame(0, 0, Box("a", 0.7, 0.3, "forklift"), Box("b", 0.3, 0.7, "forklift"))));
+        events.AddRange(engine.ProcessRules(Frame(1, 1, Box("a", 0.3, 0.3, "forklift"), Box("b", 0.7, 0.7, "forklift"))));
 
         Assert.Equal(["in", "out"], events.OrderBy(e => Get<string>(e, "track_id")).Select(e => Get<string>(e, "direction")));
 
         // a 가 40 초 보이지 않다가(기억 30 초) 같은 id 로 반대쪽에 나타나도 이전 위치가 없으니 통과가 아니다.
         events.Clear();
-        events.AddRange(engine.Process(Frame(2, 41, Box("a", 0.7, 0.3, "forklift"))));
+        events.AddRange(engine.ProcessRules(Frame(2, 41, Box("a", 0.7, 0.3, "forklift"))));
         Assert.Empty(events);
     }
 
@@ -245,9 +245,9 @@ public class RuleEngineCountTests
         StreamRule[] rules = [ZoneCount(frames: 1), ZoneCount("stock2", frames: 1)];
         var frame = Frame(0, 0, Box("a", 0.3, 0.5));
 
-        Assert.Equal(2, new RuleEngine([Scenario(rules)]).Process(frame).Count);
-        Assert.Empty(new RuleEngine([Scenario(rules, [new StreamOutput { Event = "alarm_raised" }])]).Process(frame));
-        var onlyOne = new RuleEngine([Scenario(rules, [new StreamOutput { Event = "count_changed", Rule = "stock2" }])]).Process(frame);
+        Assert.Equal(2, new RuleEngine([Scenario(rules)]).ProcessRules(frame).Count);
+        Assert.Empty(new RuleEngine([Scenario(rules, [new StreamOutput { Event = "alarm_raised" }])]).ProcessRules(frame));
+        var onlyOne = new RuleEngine([Scenario(rules, [new StreamOutput { Event = "count_changed", Rule = "stock2" }])]).ProcessRules(frame);
         Assert.Equal("stock2", Get<string>(Assert.Single(onlyOne), "rule"));
     }
 
@@ -258,7 +258,7 @@ public class RuleEngineCountTests
         var engine = new RuleEngine([Scenario([ZoneCount(frames: 1)]), counting]);
 
         Assert.Equal(1, engine.RuleCount);
-        Assert.Empty(engine.Process(new TrackFrame("cam2", 0, T0, [Box("a", 0.3, 0.5)])));
+        Assert.Empty(engine.ProcessRules(new TrackFrame("cam2", 0, T0, [Box("a", 0.3, 0.5)])));
     }
 
     [Fact]
@@ -274,6 +274,6 @@ public class RuleEngineCountTests
         Assert.Equal(1, engine.RuleCount);
         Assert.Equal(3, engine.Skipped.Count);
         Assert.Contains(engine.Skipped, s => s.Contains("ghost-zone") && s.Contains("nope"));
-        Assert.Single(engine.Process(Frame(0, 0, Box("a", 0.3, 0.5))));
+        Assert.Single(engine.ProcessRules(Frame(0, 0, Box("a", 0.3, 0.5))));
     }
 }
