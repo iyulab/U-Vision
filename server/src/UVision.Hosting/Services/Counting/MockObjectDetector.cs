@@ -21,7 +21,8 @@ public sealed class MockObjectDetector : IObjectDetector
 
     public bool IsEnabled => true;
 
-    public Task<DetectionSet> DetectAsync(ReadOnlyMemory<byte> image, CancellationToken cancellationToken = default)
+    public Task<DetectionSet> DetectAsync(
+        ReadOnlyMemory<byte> image, double? scoreFloor = null, CancellationToken cancellationToken = default)
     {
         var digest = SHA256.HashData(image.Span);
         var boxes = new List<Detection>();

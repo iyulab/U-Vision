@@ -68,6 +68,27 @@ public class ObjectDetectorTests
     }
 
     [Fact]
+    public async Task Mloop_SendsTheScoreFloor_AsTheScoreThresholdQuery()
+    {
+        var handler = new FakeHandler(HttpStatusCode.OK, Response("[]"));
+
+        await Build(handler).DetectAsync(Png200x100(), scoreFloor: 0.4);
+
+        // 점수 문턱은 본문이 아니라 쿼리 문자열(`/predict?name=…&scoreThreshold=0.4`)로 간다.
+        Assert.Contains("scoreThreshold=0.4", handler.LastRequest!.RequestUri!.Query);
+    }
+
+    [Fact]
+    public async Task Mloop_WithoutAScoreFloor_LeavesTheServerOperatingPoint()
+    {
+        var handler = new FakeHandler(HttpStatusCode.OK, Response("[]"));
+
+        await Build(handler).DetectAsync(Png200x100());
+
+        Assert.DoesNotContain("scoreThreshold", handler.LastRequest!.RequestUri!.Query);
+    }
+
+    [Fact]
     public async Task Mloop_ConvertsPixelCoordinates_ToImageRatios()
     {
         var handler = new FakeHandler(HttpStatusCode.OK, Response(

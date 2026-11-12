@@ -270,6 +270,9 @@ public sealed partial class InspectionPipeline(
             v2);
     }
 
+    /// <summary>검출기에 요청하는 점수 하한의 바닥 — 문턱이 낮아도 이 아래의 잡음 상자는 요청하지 않는다.</summary>
+    private const double MinScoreFloor = 0.05;
+
     /// <summary>
     /// 계수 시나리오의 판정 — VLM 이 아니라 검출기가 상자를 내고, 순수 함수(<see cref="CountEvaluator"/>)가 신뢰도 문턱으로 걸러
     /// 센 수를 기대 개수 ± 허용 오차와 견줘 OK/NG 를 낸다. 단은 검출기 하나라 그것이 확정한다.
@@ -287,6 +290,7 @@ public sealed partial class InspectionPipeline(
     {
         string? unavailable = null;
         DetectionSet? detected = null;
+        var minConfidence = effective.MinConfidence ?? detectionOptions.MinConfidence;
         if (effective.ExpectedCount is null && effective.ExpectedByClass is null)
             unavailable = "계수 시나리오에 기대가 없다 — expected_count 또는 expected_by_class(scenario.json 을 고쳐야 한다)";
         else if (!detector.IsEnabled)
@@ -295,7 +299,9 @@ public sealed partial class InspectionPipeline(
         {
             try
             {
-                detected = await detector.DetectAsync(capture.Image, cancellationToken);
+                // 문턱 아래 «띠»(문턱 근처라 개수를 바꿀 상자)까지 보려면 검출기가 그 아래 점수를 내야 한다 — 문턱 − 띠 폭(하한 0.05).
+                var scoreFloor = Math.Max(MinScoreFloor, minConfidence - CountEvaluator.DefaultUncertainBand);
+                detected = await detector.DetectAsync(capture.Image, scoreFloor, cancellationToken);
             }
             catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
             {
@@ -342,7 +348,6 @@ public sealed partial class InspectionPipeline(
                 });
         }
 
-        var minConfidence = effective.MinConfidence ?? detectionOptions.MinConfidence;
         // 종류별 기대(구성 확인)와 총 개수 기대는 같은 검출기 단 · 같은 OK/NG 를 쓰고, 기대를 견주는 순수 함수만 다르다.
         var counted = effective.IsComposition
             ? CompositionEvaluator.Evaluate(

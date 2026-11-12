@@ -23,5 +23,10 @@ public interface IObjectDetector
     /// 이미지 한 장의 상자를 낸다. 실패는 예외로 알린다 — 호출 측이 «개수를 모른다» 로 다룬다(개수를 모르는 채 OK 를 내지 않는다).
     /// 못 찾으면 빈 목록(실패가 아니다).
     /// </summary>
-    Task<DetectionSet> DetectAsync(ReadOnlyMemory<byte> image, CancellationToken cancellationToken = default);
+    /// <param name="scoreFloor">
+    /// 검출기가 내야 하는 가장 낮은 신뢰도(0 초과 1 이하) — 호출 측이 쓸 문턱 아래 «띠» 의 상자까지 보려는 값이다.
+    /// <c>null</c> 이면 검출기 쪽의 작동점을 따른다. 낮은 문턱을 지키지 못하는 구현(mock 등)은 무시해도 된다.
+    /// </param>
+    Task<DetectionSet> DetectAsync(
+        ReadOnlyMemory<byte> image, double? scoreFloor = null, CancellationToken cancellationToken = default);
 }

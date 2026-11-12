@@ -26,12 +26,16 @@ public class CountingInspectTests
     private sealed class ScriptedDetector(Func<DetectionSet> script) : IObjectDetector
     {
         public int Calls { get; private set; }
+        /// <summary>마지막 호출에서 파이프라인이 요청한 점수 하한.</summary>
+        public double? LastScoreFloor { get; private set; }
         public string Name => "scripted";
         public bool IsEnabled => true;
 
-        public Task<DetectionSet> DetectAsync(ReadOnlyMemory<byte> image, CancellationToken cancellationToken = default)
+        public Task<DetectionSet> DetectAsync(
+            ReadOnlyMemory<byte> image, double? scoreFloor = null, CancellationToken cancellationToken = default)
         {
             Calls++;
+            LastScoreFloor = scoreFloor;
             return Task.FromResult(script());
         }
     }
@@ -41,7 +45,8 @@ public class CountingInspectTests
         public string Name => "throwing";
         public bool IsEnabled => true;
 
-        public Task<DetectionSet> DetectAsync(ReadOnlyMemory<byte> image, CancellationToken cancellationToken = default) =>
+        public Task<DetectionSet> DetectAsync(
+            ReadOnlyMemory<byte> image, double? scoreFloor = null, CancellationToken cancellationToken = default) =>
             throw new InvalidOperationException("simulated detector down");
     }
 
@@ -171,6 +176,24 @@ public class CountingInspectTests
         Assert.Equal("OK", body.GetProperty("class").GetString());
         Assert.Equal(3, body.GetProperty("count").GetProperty("total").GetInt32());
         Assert.False(body.GetProperty("count").GetProperty("by_class").TryGetProperty("capsule", out _));
+    }
+
+    // 문턱 아래 «띠»(문턱 − 0.1)의 상자까지 보려면 검출기에 그 점수 하한을 요청해야 한다 — 서버 작동점(0.5)에 가려 띠가 비지 않게.
+    [Theory]
+    [InlineData(null, 0.4)]   // 설치 기본 문턱 0.5 → 0.4
+    [InlineData(0.7, 0.6)]
+    [InlineData(0.1, 0.05)]   // 문턱이 낮아도 요청 하한은 바닥(0.05) 아래로 내려가지 않는다
+    public async Task Detector_IsAskedForBoxesDownToTheBandBelowTheThreshold(double? scenarioMinConfidence, double expectedFloor)
+    {
+        using var factory = new UVisionApiFactory();
+        Seed(factory, expected: 1, minConfidence: scenarioMinConfidence);
+        var detector = new ScriptedDetector(() => Boxes(0.95));
+        var client = Client(factory, detector);
+
+        var response = await client.PostAsync("/api/u-vision/v2/inspect", Form());
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal(expectedFloor, detector.LastScoreFloor!.Value, precision: 9);
     }
 
     [Fact]

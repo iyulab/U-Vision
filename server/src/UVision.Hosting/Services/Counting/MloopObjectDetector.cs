@@ -13,8 +13,8 @@ namespace UVision.Api.Services.Counting;
 /// 관측(실 <c>mloop serve</c> 0.49.0, 안전모 대리 데이터로 학습한 검출 모델): 상자 한 개는
 /// <c>{label, score, x0, y0, x1, y1}</c>(좌표는 이미지 픽셀), 사진마다 <c>{imageSha256, detections[], predictionId}</c>, 바깥에
 /// <c>modelName</c> · <c>modelSha256</c> · <c>task</c> · <c>predictions[]</c> · <c>warnings[]</c> — 이 클래스로 엔진을 실 서버에 붙여 12장을 셌을 때 직접 호출한 상자 수와 모두 같았다.
-/// ⚠️ 한계: 검출 서버는 점수 0.5 미만 상자를 보내지 않고(0.49.0 은 호출자가 낮출 수 있다) 지금 사용하는 클라이언트 요청에는 그 문턱을
-/// 실을 자리가 없어, 신뢰도 문턱이 0.5 미만이면 효력이 없다. TODO(upstream): 요청에 점수 문턱이 생기면 문턱 − 흔들림 폭(하한 0.05)을 보낸다.
+/// 검출 서버는 요청에 점수 문턱이 없으면 자기 작동점(0.5)보다 낮은 상자를 보내지 않는다. 호출자가 <c>scoreFloor</c> 를 주면
+/// 그 값을 요청의 <c>ScoreThreshold</c>(MLoop 0.49+ · HoneAI 0.17.0+)로 실어, 시나리오의 신뢰도 문턱 아래 «띠» 의 상자까지 받는다.
 /// </para>
 /// 응답이 약속한 모양이 아니면(상자 필드 누락 · 비유한 숫자 · 넓이 없는 상자) 조용히 걸러 개수를 바꾸지 않고 예외로 알린다 —
 /// 호출 측은 개수를 모르는 것으로 다룬다.
@@ -25,14 +25,16 @@ public sealed class MloopObjectDetector(IMLoopClient client, DetectionOptions op
 
     public bool IsEnabled => true;
 
-    public async Task<DetectionSet> DetectAsync(ReadOnlyMemory<byte> image, CancellationToken cancellationToken = default)
+    public async Task<DetectionSet> DetectAsync(
+        ReadOnlyMemory<byte> image, double? scoreFloor = null, CancellationToken cancellationToken = default)
     {
         var (width, height) = SizeOf(image);
 
         IReadOnlyList<ITracedPrediction<MLoopPredictionResult>> predictions;
         try
         {
-            predictions = await client.PredictImagesAsync(new MLoopImagePredictionRequest([image], options.Model), cancellationToken);
+            predictions = await client.PredictImagesAsync(
+                new MLoopImagePredictionRequest([image], options.Model) { ScoreThreshold = scoreFloor }, cancellationToken);
         }
         catch (MLoopClientException ex)
         {

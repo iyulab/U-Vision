@@ -7,6 +7,7 @@ public sealed class DisabledObjectDetector : IObjectDetector
 
     public bool IsEnabled => false;
 
-    public Task<DetectionSet> DetectAsync(ReadOnlyMemory<byte> image, CancellationToken cancellationToken = default) =>
+    public Task<DetectionSet> DetectAsync(
+        ReadOnlyMemory<byte> image, double? scoreFloor = null, CancellationToken cancellationToken = default) =>
         throw new InvalidOperationException("검출기가 꺼져 있다(UVision:Detection:Provider=none)");
 }
