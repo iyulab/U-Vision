@@ -196,7 +196,11 @@ public sealed class TrainingService(
             else
             {
                 // 후보 버전 — 승격하지 않는다(active 불변). 승격은 사람이 레지스트리 · 권한 관문으로 한다.
-                var version = await registry.RegisterAsync(run.ScenarioId, new ModelRegistration
+                // 등록과 기록 저장 사이에 엔진이 죽었다면 후보는 이미 올라가 있다 — 같은 학습(모델 칸 · 데이터셋 · 실험)의 판이 있으면 이어받는다
+                // (기록의 «등록은 멱등» 이 크래시 창에서도 참이게; 실험 id 는 한 학습의 결과라 같은 셋이 두 번 나오지 않는다).
+                var existing = (await registry.ListVersionsAsync(run.ScenarioId, ct)).FirstOrDefault(v =>
+                    v.ModelName == run.ModelName && v.ExportId == run.ExportId && v.Experiment == updated.Experiment);
+                var version = existing?.Version ?? await registry.RegisterAsync(run.ScenarioId, new ModelRegistration
                 {
                     ModelName = run.ModelName,
                     ExportId = run.ExportId,

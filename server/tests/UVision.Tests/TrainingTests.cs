@@ -251,6 +251,79 @@ public class TrainingTests
         }
     }
 
+    // ── 재시작 · 크래시 사이의 멱등 ───────────────────────────────────────
+
+    private sealed class CompletedTrainer : IModelTrainer
+    {
+        public string Name => "scripted";
+        public bool IsEnabled => true;
+        public Task<string> StageAsync(string classFoldersRoot, string folderName, CancellationToken cancellationToken = default) => Task.FromResult("datasets/" + folderName);
+        public Task<string> StartAsync(string modelSlot, string dataLocation, CancellationToken cancellationToken = default) => Task.FromResult("job-1");
+        public Task<TrainingProgress> GetAsync(string jobId, CancellationToken cancellationToken = default) =>
+            Task.FromResult(new TrainingProgress(TrainingStates.Completed, null, "exp-007", new Dictionary<string, double> { ["micro_accuracy"] = 1 }));
+    }
+
+    [Fact]
+    public async Task ACrashAfterRegisteringTheCandidate_AndBeforeSavingTheRun_DoesNotRegisterASecondCandidate()
+    {
+        var dir = Directory.CreateTempSubdirectory("uv-train-crash-");
+        try
+        {
+            var paths = new StoragePaths(new StorageOptions { DataPath = dir.FullName }, dir.FullName);
+            var registry = new FileModelRegistry(paths);
+            var runs = new FileTrainingRunStore(paths);
+            var service = new TrainingService(new CompletedTrainer(), runs, null!, null!, null!, registry, paths,
+                Microsoft.Extensions.Logging.Abstractions.NullLogger<TrainingService>.Instance);
+            const string now = "2026-11-13T00:00:00.0000000Z";
+            // 사건: 후보 v1 이 레지스트리에 올라갔는데 학습 기록에는 아직 «진행 중» 으로 남은 채 엔진이 죽었다.
+            await registry.RegisterAsync("pills", new ModelRegistration { ModelName = "uv-pills", ExportId = "exp-a", Experiment = "exp-007", Note = "학습 r1" });
+            await runs.WriteAsync(new TrainingRun
+            {
+                RunId = "r1", ScenarioId = "pills", State = TrainingStates.Running, ExportId = "exp-a", ModelName = "uv-pills", JobId = "job-1", StartedAt = now, UpdatedAt = now,
+            });
+
+            var run = await service.GetAsync("pills", "r1", CancellationToken.None);
+
+            Assert.Equal("v1", run!.RegisteredVersion);                                       // 이미 있는 후보를 이어받는다
+            Assert.Single(await registry.ListVersionsAsync("pills"));                          // 둘째 후보가 생기지 않았다
+            Assert.Equal("v1", (await runs.ReadAsync("pills", "r1"))!.RegisteredVersion);       // 기록에도 남았다
+        }
+        finally
+        {
+            dir.Delete(recursive: true);
+        }
+    }
+
+    [Fact]
+    public async Task ARunsCandidateIsRegisteredOnce_NoMatterHowOftenItIsRead_AndAnotherRunGetsItsOwn()
+    {
+        var dir = Directory.CreateTempSubdirectory("uv-train-once-");
+        try
+        {
+            var paths = new StoragePaths(new StorageOptions { DataPath = dir.FullName }, dir.FullName);
+            var registry = new FileModelRegistry(paths);
+            var runs = new FileTrainingRunStore(paths);
+            var service = new TrainingService(new CompletedTrainer(), runs, null!, null!, null!, registry, paths,
+                Microsoft.Extensions.Logging.Abstractions.NullLogger<TrainingService>.Instance);
+            const string now = "2026-11-13T00:00:00.0000000Z";
+            foreach (var id in new[] { "r1", "r2" })
+                await runs.WriteAsync(new TrainingRun
+                {
+                    RunId = id, ScenarioId = "pills", State = TrainingStates.Running, ExportId = "exp-" + id, ModelName = "uv-pills", JobId = "job-" + id, StartedAt = now, UpdatedAt = now,
+                });
+
+            await service.GetAsync("pills", "r1", CancellationToken.None);
+            await service.GetAsync("pills", "r1", CancellationToken.None);
+            await service.GetAsync("pills", "r2", CancellationToken.None);
+
+            Assert.Equal(["v1", "v2"], (await registry.ListVersionsAsync("pills")).Select(v => v.Version));
+        }
+        finally
+        {
+            dir.Delete(recursive: true);
+        }
+    }
+
     // ── 엔드포인트: 시작 → 상태 → 후보 등록 ───────────────────────────────
 
     private static readonly byte[] Jpeg = [0xFF, 0xD8, 0xFF, 0xE0, 0x00, 0x10, 0x4A, 0x46, 0x49, 0x46, 0x00, 0x01];
