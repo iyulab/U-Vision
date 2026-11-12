@@ -137,6 +137,8 @@ public static class UVisionServiceExtensions
         services.AddSingleton<AdminPinService>();
         // 부팅 시 setup-token 준비(config PIN 설정 시 no-op → 기존 동작 보존).
         services.AddHostedService<AdminSetupBootstrapService>();
+        // 데이터 루트의 예약 이름(edge)과 겹치는 옛 시나리오 폴더를 기동에서 알린다(로그만).
+        services.AddHostedService<Services.Edge.ReservedNameCheckService>();
 
         // ⚠️ 전역 ConfigureHttpJsonOptions 를 등록하지 않는다(프로세스 전역 오염 방지).
         // wire snake_case 는 Task 4B 의 [JsonPropertyName] 으로 DTO 자체가 보유 → ambient 정책 무관.

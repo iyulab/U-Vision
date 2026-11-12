@@ -45,6 +45,10 @@ public sealed partial class StoragePaths
         return Path.Combine(_root, Id(scenarioId));
     }
 
+    /// <summary>예약 폴더(<c>edge</c>)에 시나리오 정의가 있는가 — 예약 이전에 그 이름으로 만든 옛 시나리오의 흔적이다.</summary>
+    public bool HasScenarioFileInReservedFolder() =>
+        File.Exists(Path.Combine(_root, EdgeSegment, "scenario.json"));
+
     // --- 엣지 노드 신원 (원장 D-102 E-1) -------------------------------------------------
     // 일회용 등록 토큰(해시)과 노드 레코드(비밀의 해시) — 데이터 루트 직속 <c>edge/</c>. 시나리오 디렉터리가 아니다.
 
