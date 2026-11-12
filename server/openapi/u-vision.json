@@ -3455,6 +3455,208 @@
         }
       }
     },
+    "/api/u-vision/scenarios/{id}/training": {
+      "get": {
+        "tags": [
+          "U-Vision"
+        ],
+        "operationId": "ListTrainingRuns",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TrainingListResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "U-Vision"
+        ],
+        "operationId": "StartTraining",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "$ref": "#/components/schemas/StartTrainingInput"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminSetupRequiredResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "Accepted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TrainingRun"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Bad Gateway",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/u-vision/scenarios/{id}/training/{runId}": {
+      "get": {
+        "tags": [
+          "U-Vision"
+        ],
+        "operationId": "GetTrainingRun",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "runId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TrainingRun"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/u-vision/scenarios/{id}/authority": {
       "get": {
         "tags": [
@@ -6263,6 +6465,9 @@
               "null",
               "string"
             ]
+          },
+          "experiment": {
+            "type": "string"
           }
         }
       },
@@ -6549,6 +6754,12 @@
             }
           },
           "note": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "experiment": {
             "type": [
               "null",
               "string"
@@ -7523,6 +7734,23 @@
           }
         }
       },
+      "StartTrainingInput": {
+        "type": "object",
+        "properties": {
+          "export_id": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "by": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
       "StoredLabel": {
         "required": [
           "image_id",
@@ -7647,6 +7875,28 @@
           }
         }
       },
+      "TrainingListResponse": {
+        "required": [
+          "enabled",
+          "provider",
+          "runs"
+        ],
+        "type": "object",
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "provider": {
+            "type": "string"
+          },
+          "runs": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TrainingRun"
+            }
+          }
+        }
+      },
       "TrainingReadinessResponse": {
         "required": [
           "scenario_id",
@@ -7685,6 +7935,71 @@
           },
           "rebuild_suggested": {
             "type": "boolean"
+          }
+        }
+      },
+      "TrainingRun": {
+        "required": [
+          "run_id",
+          "scenario_id",
+          "state",
+          "export_id",
+          "model_name",
+          "started_at",
+          "updated_at",
+          "job_id",
+          "started_by"
+        ],
+        "type": "object",
+        "properties": {
+          "run_id": {
+            "type": "string"
+          },
+          "scenario_id": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string"
+          },
+          "export_id": {
+            "type": "string"
+          },
+          "model_name": {
+            "type": "string"
+          },
+          "job_id": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "experiment": {
+            "type": "string"
+          },
+          "metrics": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "number",
+              "format": "double"
+            }
+          },
+          "message": {
+            "type": "string"
+          },
+          "registered_version": {
+            "type": "string"
+          },
+          "started_by": {
+            "type": "string"
+          },
+          "started_at": {
+            "type": "string"
+          },
+          "updated_at": {
+            "type": "string"
+          },
+          "completed_at": {
+            "type": "string"
           }
         }
       },

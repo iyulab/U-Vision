@@ -13,6 +13,7 @@ using UVision.Client.Scenarios.Item.Authority;
 using UVision.Client.Scenarios.Item.ModelsRequests;
 using UVision.Client.Scenarios.Item.References;
 using UVision.Client.Scenarios.Item.Retention;
+using UVision.Client.Scenarios.Item.Training;
 namespace UVision.Client.Scenarios.Item
 {
     /// <summary>
@@ -40,6 +41,11 @@ namespace UVision.Client.Scenarios.Item
         public global::UVision.Client.Scenarios.Item.Retention.RetentionRequestBuilder Retention
         {
             get => new global::UVision.Client.Scenarios.Item.Retention.RetentionRequestBuilder(PathParameters, RequestAdapter);
+        }
+        /// <summary>The training property</summary>
+        public global::UVision.Client.Scenarios.Item.Training.TrainingRequestBuilder Training
+        {
+            get => new global::UVision.Client.Scenarios.Item.Training.TrainingRequestBuilder(PathParameters, RequestAdapter);
         }
         /// <summary>
         /// Instantiates a new <see cref="global::UVision.Client.Scenarios.Item.ScenariosItemRequestBuilder"/> and sets the default values.

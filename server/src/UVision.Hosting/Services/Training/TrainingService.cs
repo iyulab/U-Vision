@@ -1,0 +1,221 @@
+using System.Globalization;
+using UVision.Api.Models;
+using UVision.Api.Services.Dataset;
+using UVision.Api.Services.Scenarios;
+using UVision.Api.Storage;
+
+namespace UVision.Api.Services.Training;
+
+/// <summary>학습을 시작할 수 없는 사정 — 엔드포인트가 상태 코드와 문장으로 옮긴다.</summary>
+public sealed class TrainingRefusedException(int statusCode, string detail) : Exception(detail)
+{
+    public int StatusCode { get; } = statusCode;
+}
+
+/// <summary>
+/// 관리자가 시작한 전용 ML 학습을 돌리는 오케스트레이션 — 데이터셋 export → 학습기에 전달 → 시작 → 상태 따라가기 → 완료하면 후보 버전을
+/// 레지스트리에 올린다. 판정 경로가 아니다: 엔진은 혼자 학습을 시작하지 않고(시작은 관리자 요청뿐), 후보를
+/// 승격하는 것도 사람이다.
+/// <para>
+/// 상태는 <b>읽을 때</b> 학습기에서 당겨 온다(주기 작업 없음) — 콘솔이 열려 있는 동안 읽으면 완료가 바로 등록된다. 등록은
+/// 멱등하다(<see cref="TrainingRun.RegisteredVersion"/> 이 있으면 다시 하지 않는다).
+/// </para>
+/// </summary>
+public sealed class TrainingService(
+    IModelTrainer trainer, ITrainingRunStore runs, IScenarioStore scenarios, IDatasetExporter exporter,
+    DatasetExportTrimmer trimmer, IModelRegistry registry, StoragePaths paths, ILogger<TrainingService> logger)
+{
+    // 시작 · 상태 갱신 · 등록의 원자성 — 단일 호스트 단일 프로세스 전제(레지스트리와 같다).
+    private readonly SemaphoreSlim _lock = new(1, 1);
+
+    public bool Enabled => trainer.IsEnabled;
+    public string Provider => trainer.Name;
+
+    /// <summary>학습기의 모델 칸 이름 — 시나리오마다 하나.</summary>
+    public static string SlotOf(string scenarioId) => "uv-" + scenarioId;
+
+    public async Task<TrainingRun> StartAsync(
+        string scenarioId, string? exportId, string? by, CancellationToken ct)
+    {
+        if (!trainer.IsEnabled)
+            throw new TrainingRefusedException(409, "학습 호출이 꺼져 있다(UVision:Training:Provider=none) — 학습은 사람이 mloop 로 한다");
+
+        var scenario = await scenarios.GetAsync(scenarioId, ct)
+            ?? throw new TrainingRefusedException(404, $"시나리오 없음: {scenarioId}");
+        if (scenario.Type == ScenarioVocabulary.Monitoring)
+            throw new TrainingRefusedException(409, PhotoSurface.MonitoringDetail("학습"));
+        if (scenario.Type == ScenarioVocabulary.Counting)
+            throw new TrainingRefusedException(409,
+                "계수 시나리오는 분류 학습을 하지 않는다(검출 학습은 사람이 확정한 상자 주석을 모으는 길이 없다)");
+
+        await _lock.WaitAsync(ct);
+        try
+        {
+            // 활성 학습이 있으면 둘째를 받지 않는다 — 상태를 한 번 당겨 와 끝났는지 본다.
+            foreach (var existing in await runs.ListAsync(scenarioId, ct))
+            {
+                var current = TrainingStates.IsTerminal(existing.State) ? existing : await RefreshLockedAsync(existing, ct);
+                if (!TrainingStates.IsTerminal(current.State))
+                    throw new TrainingRefusedException(409, $"이 시나리오의 학습이 이미 진행 중이다({current.RunId}) — 끝난 뒤에 시작한다");
+            }
+
+            DatasetExportManifest manifest;
+            if (exportId is not null)
+            {
+                manifest = await exporter.ReadManifestAsync(scenarioId, exportId, ct)
+                    ?? throw new TrainingRefusedException(404, $"데이터셋 export 없음: {exportId}");
+            }
+            else
+            {
+                exportId = NewId();
+                var rules = EffectiveScenario.Resolve(scenario, mlEnabled: false).Training;
+                manifest = await exporter.ExportAsync(scenarioId, exportId, rules, ct);
+                await trimmer.TrimAsync(scenarioId, exportId, ct);
+            }
+            if (manifest.Total == 0 || manifest.Classes.Count < 2)
+                throw new TrainingRefusedException(409,
+                    "학습할 데이터가 모자란다 — 사람이 확정한 라벨이 둘 이상의 클래스에 있어야 한다"
+                    + (manifest.Warnings.Count > 0 ? " (" + string.Join("; ", manifest.Warnings) + ")" : ""));
+
+            var slot = SlotOf(scenarioId);
+            var runId = NewId();
+            string jobId;
+            try
+            {
+                var dataLocation = await trainer.StageAsync(
+                    paths.DatasetImagesRoot(scenarioId, manifest.ExportId), $"{slot}-{manifest.ExportId}", ct);
+                jobId = await trainer.StartAsync(slot, dataLocation, ct);
+            }
+            catch (Exception ex) when (ex is InvalidOperationException or IOException or UnauthorizedAccessException or HttpRequestException
+                                       || ex is TaskCanceledException && !ct.IsCancellationRequested)
+            {
+                // 학습기에 닿지 못했거나 요청을 거절했다 — 기록을 남기지 않는다(시작하지 못한 것은 학습이 아니다).
+                logger.LogWarning(ex, "학습 시작 실패 (scenario={ScenarioId}, export={ExportId})", scenarioId, manifest.ExportId);
+                throw new TrainingRefusedException(502, "학습기가 학습을 시작하지 못했다: " + (MloopModelTrainer.Scrub(ex.Message) ?? ex.GetType().Name));
+            }
+
+            var now = Now();
+            var run = new TrainingRun
+            {
+                RunId = runId,
+                ScenarioId = scenarioId,
+                State = TrainingStates.Queued,
+                ExportId = manifest.ExportId,
+                ModelName = slot,
+                JobId = jobId,
+                StartedBy = by ?? "",
+                StartedAt = now,
+                UpdatedAt = now,
+            };
+            await runs.WriteAsync(run, ct);
+            return run;
+        }
+        finally
+        {
+            _lock.Release();
+        }
+    }
+
+    /// <summary>학습 기록(최근 먼저) — 진행 중인 것은 학습기에서 상태를 당겨 오고, 완료하면 후보를 등록한다.</summary>
+    public async Task<IReadOnlyList<TrainingRun>> ListAsync(string scenarioId, CancellationToken ct)
+    {
+        var all = await runs.ListAsync(scenarioId, ct);
+        if (all.All(r => TrainingStates.IsTerminal(r.State) && (r.State != TrainingStates.Completed || r.RegisteredVersion is not null)))
+            return all;
+
+        await _lock.WaitAsync(ct);
+        try
+        {
+            var result = new List<TrainingRun>();
+            foreach (var run in all)
+                result.Add(NeedsRefresh(run) ? await RefreshLockedAsync(run, ct) : run);
+            return result;
+        }
+        finally
+        {
+            _lock.Release();
+        }
+    }
+
+    public async Task<TrainingRun?> GetAsync(string scenarioId, string runId, CancellationToken ct)
+    {
+        var run = await runs.ReadAsync(scenarioId, runId, ct);
+        if (run is null || !NeedsRefresh(run)) return run;
+        await _lock.WaitAsync(ct);
+        try
+        {
+            return await RefreshLockedAsync(run, ct);
+        }
+        finally
+        {
+            _lock.Release();
+        }
+    }
+
+    private static bool NeedsRefresh(TrainingRun run) =>
+        !TrainingStates.IsTerminal(run.State) || (run.State == TrainingStates.Completed && run.RegisteredVersion is null);
+
+    /// <summary>잠금을 쥔 채 한 번의 기록을 학습기의 지금 모습으로 갱신한다(학습기에 닿지 못하면 그대로 둔다).</summary>
+    private async Task<TrainingRun> RefreshLockedAsync(TrainingRun run, CancellationToken ct)
+    {
+        TrainingProgress progress;
+        if (run.State == TrainingStates.Completed)
+        {
+            progress = new TrainingProgress(TrainingStates.Completed, run.Message, run.Experiment, run.Metrics); // 등록만 남았다
+        }
+        else
+        {
+            try
+            {
+                progress = await trainer.GetAsync(run.JobId ?? "", ct);
+            }
+            catch (Exception ex) when (ex is InvalidOperationException or HttpRequestException or TaskCanceledException && !ct.IsCancellationRequested)
+            {
+                logger.LogWarning(ex, "학습 상태를 읽지 못했다 — 기록을 그대로 둔다 (scenario={ScenarioId}, run={RunId})", run.ScenarioId, run.RunId);
+                return run;
+            }
+        }
+
+        var now = Now();
+        var updated = run with
+        {
+            State = progress.State,
+            Message = progress.Message,
+            Experiment = progress.Experiment ?? run.Experiment,
+            Metrics = progress.Metrics ?? run.Metrics,
+            UpdatedAt = now,
+            CompletedAt = TrainingStates.IsTerminal(progress.State) ? run.CompletedAt ?? now : null,
+        };
+
+        if (updated.State == TrainingStates.Completed && updated.RegisteredVersion is null)
+        {
+            if (updated.Experiment is null)
+            {
+                updated = updated with { State = TrainingStates.Failed, Message = "학습이 끝났는데 학습기가 실험 id 를 주지 않았다 — 후보를 등록하지 못했다" };
+            }
+            else
+            {
+                // 후보 버전 — 승격하지 않는다(active 불변). 승격은 사람이 레지스트리 · 권한 관문으로 한다.
+                var version = await registry.RegisterAsync(run.ScenarioId, new ModelRegistration
+                {
+                    ModelName = run.ModelName,
+                    ExportId = run.ExportId,
+                    Experiment = updated.Experiment,
+                    Metrics = updated.Metrics,
+                    Note = $"학습 {run.RunId}",
+                    By = run.StartedBy,
+                }, ct);
+                updated = updated with { RegisteredVersion = version };
+            }
+        }
+
+        if (updated != run) await runs.WriteAsync(updated, ct);
+        return updated;
+    }
+
+    private static string Now() => DateTime.UtcNow.ToString("o", CultureInfo.InvariantCulture);
+
+    /// <summary>타임스탬프로 시작하는 id(정렬 가능 + 충돌 방지 짧은 suffix) — <see cref="StoragePaths.Id"/> 허용 문자만.</summary>
+    private static string NewId() =>
+        DateTime.UtcNow.ToString("yyyyMMdd-HHmmss", CultureInfo.InvariantCulture) + "-" + Guid.NewGuid().ToString("N")[..6];
+}

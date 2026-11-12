@@ -1,0 +1,402 @@
+using System.Globalization;
+using System.Net;
+using System.Net.Http.Json;
+using System.Text.Json;
+using Microsoft.AspNetCore.TestHost;
+using Microsoft.Extensions.DependencyInjection;
+using UVision.Api.Configuration;
+using UVision.Api.Models;
+using UVision.Api.Services.Mloop;
+using UVision.Api.Services.Models;
+using UVision.Api.Services.Training;
+using UVision.Api.Storage;
+using Xunit;
+
+namespace UVision.Tests;
+
+/// <summary>
+/// 전용 ML 학습의 호출 경계(관리자 «학습 시작») — 학습기(MLoop)는 대본대로 답하는 대역이다(fake HTTP handler · 대본 학습기).
+/// 실 <c>mloop serve</c> 왕복이 아니다 — 그것은 실 서버로 따로 확인한다.
+/// </summary>
+public class TrainingTests
+{
+    // ── MloopModelTrainer: 요청 · 상태 접기 ───────────────────────────────
+
+    private sealed class ScriptedHandler(Func<HttpRequestMessage, (HttpStatusCode, string)> script) : HttpMessageHandler
+    {
+        public List<(HttpMethod Method, string Uri, string? Body)> Requests { get; } = [];
+
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            Requests.Add((request.Method, request.RequestUri!.PathAndQuery,
+                request.Content is null ? null : await request.Content.ReadAsStringAsync(cancellationToken)));
+            var (status, body) = script(request);
+            return new HttpResponseMessage(status) { Content = new StringContent(body, System.Text.Encoding.UTF8, "application/json") };
+        }
+    }
+
+    private static MloopModelTrainer Trainer(ScriptedHandler handler, string? datasetsDir = null) =>
+        new(MloopClient.Create("http://mloop.test", 30, "jwt-admin", handler),
+            new TrainingOptions { Provider = "mloop", Endpoint = "http://mloop.test", MloopDatasetsDir = datasetsDir ?? "" });
+
+    [Fact]
+    public async Task Mloop_Start_SendsAFolderTrainRequest_WithoutPromotion_AndTheScenarioSlot()
+    {
+        var handler = new ScriptedHandler(_ => (HttpStatusCode.Accepted,
+            """{"jobId":"job-1","modelName":"uv-pills","status":"Queued","message":"Training job created."}"""));
+
+        var jobId = await Trainer(handler).StartAsync("uv-pills", "datasets/uv-pills-x");
+
+        Assert.Equal("job-1", jobId);
+        var (method, uri, body) = Assert.Single(handler.Requests);
+        Assert.Equal(HttpMethod.Post, method);
+        Assert.Equal("/train", uri);
+        using var json = JsonDocument.Parse(body!);
+        var root = json.RootElement;
+        Assert.Equal("datasets/uv-pills-x", root.GetProperty("dataFile").GetString());
+        Assert.Equal("image-classification", root.GetProperty("task").GetString());
+        Assert.False(root.GetProperty("promote").GetBoolean());
+        // 모델 칸은 `name` 으로 정해진다 — `modelName` 은 MLoop 0.50.0 이 받아들이고 무시한다(칸이 default 로 간다).
+        Assert.Equal("uv-pills", root.GetProperty("name").GetString());
+    }
+
+    [Theory]
+    [InlineData("Queued", TrainingStates.Queued)]
+    [InlineData("Running", TrainingStates.Running)]
+    [InlineData("Completed", TrainingStates.Completed)]
+    [InlineData("Failed", TrainingStates.Failed)]
+    public async Task Mloop_Get_FoldsTheStatusIntoTheFourEngineStates(string status, string expected)
+    {
+        var handler = new ScriptedHandler(_ => (HttpStatusCode.OK,
+            $$"""{"jobId":"job-1","modelName":"uv-pills","status":"{{status}}","statusMessage":"m","experimentId":"exp-003","metrics":{"macro_accuracy":1,"log_loss":0.02},"promoted":false}"""));
+
+        var progress = await Trainer(handler).GetAsync("job-1");
+
+        Assert.Equal(expected, progress.State);
+        if (expected == TrainingStates.Completed)
+        {
+            Assert.Equal("exp-003", progress.Experiment);
+            Assert.Equal(0.02, progress.Metrics!["log_loss"], precision: 9);
+        }
+        else
+        {
+            Assert.Null(progress.Experiment); // 끝나지 않은 학습은 후보가 아니다
+        }
+    }
+
+    [Fact]
+    public async Task Mloop_Get_UnknownJob_IsFolded_IntoFailed_SoAPersonRestarts()
+    {
+        var handler = new ScriptedHandler(_ => (HttpStatusCode.NotFound, """{"error":"Job not found"}"""));
+
+        var progress = await Trainer(handler).GetAsync("job-gone");
+
+        Assert.Equal(TrainingStates.Failed, progress.State);
+        Assert.Contains("알지 못한다", progress.Message);
+    }
+
+    [Fact]
+    public async Task Mloop_Get_WhenTheServerPromotedDespiteTheRequest_SaysSo()
+    {
+        var handler = new ScriptedHandler(_ => (HttpStatusCode.OK,
+            """{"jobId":"job-1","status":"Completed","experimentId":"exp-001","metrics":{"macro_accuracy":1},"promoted":true}"""));
+
+        var progress = await Trainer(handler).GetAsync("job-1");
+
+        Assert.Contains("production 으로 승격", progress.Message);
+    }
+
+    [Theory]
+    [InlineData("No class subfolders found in 'C:\\Users\\someone\\proj\\datasets\\coco'. Image classification requires", "<경로>")]
+    [InlineData("Data directory must be within the project directory: ..\\..\\", null)]
+    [InlineData("not found: /data/mloop/proj/datasets/x", "<경로>")]
+    public void Scrub_RemovesHostPaths_FromTheLearnersSentences(string message, string? mustContain)
+    {
+        var clean = MloopModelTrainer.Scrub(message)!;
+
+        Assert.DoesNotContain("someone", clean);
+        Assert.DoesNotContain("/data/mloop", clean);
+        if (mustContain is not null) Assert.Contains(mustContain, clean);
+    }
+
+    [Fact]
+    public void Scrub_LeavesUrlsAndPlainSentencesAlone_AndCapsTheLength()
+    {
+        Assert.Equal("Training started", MloopModelTrainer.Scrub("Training started"));
+        Assert.Contains("http://host:5000/jobs/1", MloopModelTrainer.Scrub("see http://host:5000/jobs/1")!);
+        Assert.Null(MloopModelTrainer.Scrub("  "));
+        Assert.True(MloopModelTrainer.Scrub(new string('x', 1000))!.Length <= 301);
+    }
+
+    // ── 데이터 전달(임시): 공유 폴더로 복사 ───────────────────────────────
+
+    [Fact]
+    public async Task Mloop_Stage_CopiesTheClassFolders_IntoTheProjectDatasetsDir_AndReturnsARelativePath()
+    {
+        var root = Directory.CreateTempSubdirectory("uv-train-");
+        try
+        {
+            var source = Path.Combine(root.FullName, "src");
+            Directory.CreateDirectory(Path.Combine(source, "ok"));
+            Directory.CreateDirectory(Path.Combine(source, "ng"));
+            await File.WriteAllBytesAsync(Path.Combine(source, "ok", "a.jpg"), [1, 2, 3]);
+            await File.WriteAllBytesAsync(Path.Combine(source, "ng", "b.jpg"), [4, 5, 6]);
+            var datasets = Directory.CreateDirectory(Path.Combine(root.FullName, "proj", "datasets")).FullName;
+            var trainer = Trainer(new ScriptedHandler(_ => (HttpStatusCode.OK, "{}")), datasets);
+
+            var location = await trainer.StageAsync(source, "uv-pills-e1");
+
+            Assert.Equal("datasets/uv-pills-e1", location);
+            Assert.Equal([1, 2, 3], await File.ReadAllBytesAsync(Path.Combine(datasets, "uv-pills-e1", "ok", "a.jpg")));
+            Assert.True(File.Exists(Path.Combine(datasets, "uv-pills-e1", "ng", "b.jpg")));
+
+            // 같은 export 를 다시 학습하면 이전 복사본의 남은 파일이 섞이지 않는다.
+            File.Delete(Path.Combine(source, "ng", "b.jpg"));
+            await File.WriteAllBytesAsync(Path.Combine(source, "ng", "c.jpg"), [7]);
+            await trainer.StageAsync(source, "uv-pills-e1");
+            Assert.False(File.Exists(Path.Combine(datasets, "uv-pills-e1", "ng", "b.jpg")));
+            Assert.True(File.Exists(Path.Combine(datasets, "uv-pills-e1", "ng", "c.jpg")));
+        }
+        finally
+        {
+            root.Delete(recursive: true);
+        }
+    }
+
+    [Fact]
+    public async Task Mloop_Stage_WithAMissingDatasetsDir_SaysWhatToFix_AndRejectsPathTricksInTheFolderName()
+    {
+        var trainer = Trainer(new ScriptedHandler(_ => (HttpStatusCode.OK, "{}")), Path.Combine(Path.GetTempPath(), "uv-nope-" + Guid.NewGuid().ToString("N")));
+
+        var ex = await Assert.ThrowsAsync<InvalidOperationException>(() => trainer.StageAsync(Path.GetTempPath(), "uv-x"));
+        Assert.Contains("MloopDatasetsDir", ex.Message);
+        await Assert.ThrowsAsync<ArgumentException>(() => trainer.StageAsync(Path.GetTempPath(), "..\\escape"));
+    }
+
+    [Theory]
+    [InlineData("none", typeof(DisabledModelTrainer))]
+    [InlineData("mock", typeof(MockModelTrainer))]
+    public void Factory_PicksTheProvider(string provider, Type expected) =>
+        Assert.IsType(expected, ModelTrainerFactory.Create(new TrainingOptions { Provider = provider }, new MlOptions()));
+
+    [Fact]
+    public void Factory_MloopNeedsAnEndpointAndADatasetsDir_AndAnUnknownProviderStopsAtStartup()
+    {
+        Assert.Throws<ArgumentException>(() => ModelTrainerFactory.Create(new TrainingOptions { Provider = "mloop", MloopDatasetsDir = "x" }, new MlOptions()));
+        Assert.Throws<ArgumentException>(() => ModelTrainerFactory.Create(new TrainingOptions { Provider = "mloop", Endpoint = "http://m" }, new MlOptions()));
+        Assert.IsType<MloopModelTrainer>(ModelTrainerFactory.Create(
+            new TrainingOptions { Provider = "mloop", MloopDatasetsDir = "x" }, new MlOptions { Endpoint = "http://m" })); // 엔드포인트는 Ml 의 것을 따른다
+        Assert.Throws<ArgumentException>(() => ModelTrainerFactory.Create(new TrainingOptions { Provider = "nope" }, new MlOptions()));
+    }
+
+    // ── 후보는 experiment 로 예측한다 ─────────────────────────────────────
+
+    [Fact]
+    public async Task ActiveVersionWithAnExperiment_MakesTheMlTierPredictThatExperiment()
+    {
+        var dir = Directory.CreateTempSubdirectory("uv-bind-");
+        try
+        {
+            var paths = new StoragePaths(new StorageOptions { DataPath = dir.FullName }, dir.FullName);
+            var registry = new FileModelRegistry(paths);
+            var version = await registry.RegisterAsync("pills", new ModelRegistration { ModelName = "uv-pills", Experiment = "exp-003" });
+            await registry.PromoteAsync("pills", version, "t");
+            var handler = new ScriptedHandler(_ => (HttpStatusCode.OK,
+                """{"modelName":"uv-pills","experimentId":"exp-003","task":"image-classification","count":1,"predictions":[{"predictionId":"p","predictedLabel":"few","probabilities":{"few":0.9,"many":0.1},"confidence":0.9}],"warnings":[]}"""));
+            var classifier = new UVision.Api.Services.Ml.MloopClassifier(
+                MloopClient.Create("http://mloop.test", 15, "t", handler),
+                new MlOptions { Provider = "mloop", Endpoint = "http://mloop.test" },
+                new ModelBindingResolver(registry, Microsoft.Extensions.Logging.Abstractions.NullLogger<ModelBindingResolver>.Instance));
+
+            await classifier.ClassifyAsync(new byte[] { 0xFF, 0xD8, 1, 2 }, "pills");
+
+            var (_, uri, _) = Assert.Single(handler.Requests);
+            Assert.Contains("name=uv-pills", uri);
+            Assert.Contains("experiment=exp-003", uri);
+        }
+        finally
+        {
+            dir.Delete(recursive: true);
+        }
+    }
+
+    [Fact]
+    public async Task ActiveVersionWithoutAnExperiment_KeepsTheOldRequestShape()
+    {
+        var dir = Directory.CreateTempSubdirectory("uv-bind-");
+        try
+        {
+            var paths = new StoragePaths(new StorageOptions { DataPath = dir.FullName }, dir.FullName);
+            var registry = new FileModelRegistry(paths);
+            var version = await registry.RegisterAsync("pills", new ModelRegistration { ModelName = "pills-v1" });
+            await registry.PromoteAsync("pills", version, "t");
+            var handler = new ScriptedHandler(_ => (HttpStatusCode.OK,
+                """{"modelName":"pills-v1","task":"image-classification","count":1,"predictions":[{"predictionId":"p","predictedLabel":"few","probabilities":{"few":0.9},"confidence":0.9}],"warnings":[]}"""));
+            var classifier = new UVision.Api.Services.Ml.MloopClassifier(
+                MloopClient.Create("http://mloop.test", 15, "t", handler),
+                new MlOptions { Provider = "mloop", Endpoint = "http://mloop.test" },
+                new ModelBindingResolver(registry, Microsoft.Extensions.Logging.Abstractions.NullLogger<ModelBindingResolver>.Instance));
+
+            await classifier.ClassifyAsync(new byte[] { 0xFF, 0xD8, 1, 2 }, "pills");
+
+            Assert.DoesNotContain("experiment", Assert.Single(handler.Requests).Uri);
+            var manifest = await File.ReadAllTextAsync(paths.ModelManifest("pills", version));
+            Assert.DoesNotContain("experiment", manifest); // additive · nullable — 이전 manifest 와 byte 같다
+        }
+        finally
+        {
+            dir.Delete(recursive: true);
+        }
+    }
+
+    // ── 엔드포인트: 시작 → 상태 → 후보 등록 ───────────────────────────────
+
+    private static readonly byte[] Jpeg = [0xFF, 0xD8, 0xFF, 0xE0, 0x00, 0x10, 0x4A, 0x46, 0x49, 0x46, 0x00, 0x01];
+
+    private static string Today => DateTime.UtcNow.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+
+    private static HttpClient Pin(HttpClient client)
+    {
+        client.DefaultRequestHeaders.Add("X-Admin-Pin", PinFactory.Pin);
+        return client;
+    }
+
+    private static async Task LabelOneAsync(HttpClient client, string label)
+    {
+        var form = new MultipartFormDataContent();
+        var file = new ByteArrayContent(Jpeg);
+        file.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue("image/jpeg");
+        form.Add(file, "image", "capture.jpg");
+        form.Add(new StringContent("demo"), "scenario_id");
+        var json = await (await client.PostAsync("/api/u-vision/inspect", form)).Content.ReadFromJsonAsync<JsonElement>();
+        await client.PutAsJsonAsync("/api/u-vision/results/label", new LabelInput
+        { ScenarioId = "demo", Date = Today, ImageId = json.GetProperty("image_id").GetString()!, Label = label });
+    }
+
+    private sealed class RunningTrainer : IModelTrainer
+    {
+        public string Name => "scripted";
+        public bool IsEnabled => true;
+        public Task<string> StageAsync(string classFoldersRoot, string folderName, CancellationToken cancellationToken = default) => Task.FromResult("datasets/" + folderName);
+        public Task<string> StartAsync(string modelSlot, string dataLocation, CancellationToken cancellationToken = default) => Task.FromResult("job-1");
+        public Task<TrainingProgress> GetAsync(string jobId, CancellationToken cancellationToken = default) => Task.FromResult(new TrainingProgress(TrainingStates.Running));
+    }
+
+    private static HttpClient MockProviderClient(PinFactory factory) =>
+        Pin(factory.WithWebHostBuilder(b => b.UseSetting("UVision:Training:Provider", "mock")).CreateClient());
+
+    [Fact]
+    public async Task Disabled_ByDefault_StartIs409_AndTheListSaysDisabled()
+    {
+        using var factory = new PinFactory();
+        var client = Pin(factory.CreateClient());
+
+        var start = await client.PostAsync("/api/u-vision/scenarios/demo/training", null);
+        var list = await (await client.GetAsync("/api/u-vision/scenarios/demo/training")).Content.ReadFromJsonAsync<JsonElement>();
+
+        Assert.Equal(HttpStatusCode.Conflict, start.StatusCode);
+        Assert.False(list.GetProperty("enabled").GetBoolean());
+        Assert.Equal("none", list.GetProperty("provider").GetString());
+        Assert.Empty(list.GetProperty("runs").EnumerateArray());
+    }
+
+    [Fact]
+    public async Task Start_RequiresTheAdminPin()
+    {
+        using var factory = new PinFactory();
+        var client = factory.WithWebHostBuilder(b => b.UseSetting("UVision:Training:Provider", "mock")).CreateClient(); // 헤더 없음
+
+        var start = await client.PostAsync("/api/u-vision/scenarios/demo/training", null);
+
+        Assert.Equal(HttpStatusCode.Unauthorized, start.StatusCode);
+    }
+
+    [Fact]
+    public async Task Start_WithoutLabeledData_IsRefused409_AndLeavesNoRecord()
+    {
+        using var factory = new PinFactory();
+        var client = MockProviderClient(factory);
+
+        var start = await client.PostAsync("/api/u-vision/scenarios/demo/training", null);
+        var list = await (await client.GetAsync("/api/u-vision/scenarios/demo/training")).Content.ReadFromJsonAsync<JsonElement>();
+
+        Assert.Equal(HttpStatusCode.Conflict, start.StatusCode);
+        Assert.Contains("모자란다", await start.Content.ReadAsStringAsync());
+        Assert.True(list.GetProperty("enabled").GetBoolean());
+        Assert.Empty(list.GetProperty("runs").EnumerateArray());
+    }
+
+    [Fact]
+    public async Task Start_UnknownScenario_Is404()
+    {
+        using var factory = new PinFactory();
+        var client = MockProviderClient(factory);
+
+        Assert.Equal(HttpStatusCode.NotFound, (await client.PostAsync("/api/u-vision/scenarios/nope/training", null)).StatusCode);
+    }
+
+    [Fact]
+    public async Task Start_ThenRead_RunsToCompletion_AndRegistersACandidateVersion_WithoutPromotingIt()
+    {
+        using var factory = new PinFactory();
+        var client = MockProviderClient(factory);
+        await LabelOneAsync(client, "OK");
+        await LabelOneAsync(client, "NG");
+
+        var start = await client.PostAsync("/api/u-vision/scenarios/demo/training", null);
+
+        Assert.Equal(HttpStatusCode.Accepted, start.StatusCode);
+        var run = await start.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal("queued", run.GetProperty("state").GetString());
+        Assert.Equal("uv-demo", run.GetProperty("model_name").GetString());
+        var runId = run.GetProperty("run_id").GetString()!;
+        Assert.Contains($"scenarios/demo/training/{runId}", start.Headers.Location!.ToString());
+
+        // 읽으면 학습기의 상태를 당겨 오고, 완료하면 후보 버전을 등록한다.
+        var done = await (await client.GetAsync($"/api/u-vision/scenarios/demo/training/{runId}")).Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal("completed", done.GetProperty("state").GetString());
+        Assert.Equal("exp-mock", done.GetProperty("experiment").GetString());
+        var version = done.GetProperty("registered_version").GetString()!;
+
+        var models = await (await client.GetAsync("/api/u-vision/scenarios/demo/models")).Content.ReadFromJsonAsync<JsonElement>();
+        var manifest = models.GetProperty("versions").EnumerateArray().Single(v => v.GetProperty("version").GetString() == version);
+        Assert.Equal("exp-mock", manifest.GetProperty("experiment").GetString());
+        Assert.Equal("uv-demo", manifest.GetProperty("model_name").GetString());
+        Assert.Equal(run.GetProperty("export_id").GetString(), manifest.GetProperty("export_id").GetString());
+        Assert.Equal(JsonValueKind.Null, models.GetProperty("active_version").ValueKind); // 승격은 사람이 한다
+
+        // 다시 읽어도 등록은 한 번이다(멱등).
+        await client.GetAsync($"/api/u-vision/scenarios/demo/training/{runId}");
+        var again = await (await client.GetAsync("/api/u-vision/scenarios/demo/models")).Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Single(again.GetProperty("versions").EnumerateArray());
+    }
+
+    [Fact]
+    public async Task Start_WhileARunIsActive_Is409()
+    {
+        using var factory = new PinFactory();
+        var client = Pin(factory.WithWebHostBuilder(b => b
+            .UseSetting("UVision:Training:Provider", "mock")
+            .ConfigureTestServices(s => s.AddSingleton<IModelTrainer>(new RunningTrainer()))).CreateClient());
+        await LabelOneAsync(client, "OK");
+        await LabelOneAsync(client, "NG");
+        Assert.Equal(HttpStatusCode.Accepted, (await client.PostAsync("/api/u-vision/scenarios/demo/training", null)).StatusCode);
+
+        var second = await client.PostAsync("/api/u-vision/scenarios/demo/training", null);
+
+        Assert.Equal(HttpStatusCode.Conflict, second.StatusCode);
+        Assert.Contains("진행 중", await second.Content.ReadAsStringAsync());
+    }
+
+    [Fact]
+    public async Task Start_ForACountingScenario_Is409()
+    {
+        using var factory = new PinFactory();
+        factory.SeedScenario(new Scenario { ScenarioId = "pills", Name = "알약", Type = "counting", ExpectedCount = 3 });
+        var client = MockProviderClient(factory);
+
+        var start = await client.PostAsync("/api/u-vision/scenarios/pills/training", null);
+
+        Assert.Equal(HttpStatusCode.Conflict, start.StatusCode);
+    }
+}

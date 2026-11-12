@@ -1,0 +1,88 @@
+using System.Text.Json.Serialization;
+
+namespace UVision.Api.Models;
+
+/// <summary>학습 한 번의 상태 어휘 — 학습기(MLoop)의 상태를 엔진의 네 값으로 접는다.</summary>
+public static class TrainingStates
+{
+    public const string Queued = "queued";
+    public const string Running = "running";
+    public const string Completed = "completed";
+    public const string Failed = "failed";
+
+    public static bool IsTerminal(string state) => state is Completed or Failed;
+}
+
+/// <summary>
+/// 관리자가 시작한 전용 ML 학습 한 번의 기록(wire, snake_case) — 디스크 <c>{scenario}/training/{run_id}.json</c>.
+/// 학습기가 호스트의 경로를 돌려줘도 여기에는 싣지 않는다(상태 · 짧은 메시지 · 지표 · 시각 · 실험 id 만).
+/// </summary>
+public sealed record TrainingRun
+{
+    [JsonPropertyName("run_id")] public required string RunId { get; init; }
+    [JsonPropertyName("scenario_id")] public required string ScenarioId { get; init; }
+
+    /// <summary><c>queued</c> | <c>running</c> | <c>completed</c> | <c>failed</c>.</summary>
+    [JsonPropertyName("state")] public required string State { get; init; }
+
+    /// <summary>학습에 쓴 데이터셋 export(→ <c>datasets/{export_id}</c>, 재현성).</summary>
+    [JsonPropertyName("export_id")] public required string ExportId { get; init; }
+
+    /// <summary>학습기의 모델 칸(<c>uv-{scenario_id}</c>) — 시나리오마다 하나.</summary>
+    [JsonPropertyName("model_name")] public required string ModelName { get; init; }
+
+    /// <summary>학습기가 준 잡 id(상태 조회용).</summary>
+    [JsonPropertyName("job_id")] public string? JobId { get; init; }
+
+    /// <summary>완료한 학습이 낸 실험 id — 레지스트리 후보 버전이 이것을 가리킨다.</summary>
+    [JsonPropertyName("experiment")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Experiment { get; init; }
+
+    /// <summary>완료한 학습의 평가 지표(예: <c>macro_accuracy</c> · <c>log_loss</c>).</summary>
+    [JsonPropertyName("metrics")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyDictionary<string, double>? Metrics { get; init; }
+
+    /// <summary>학습기가 알려 준 사정(실패 이유 등) — 경로는 지운 짧은 문장.</summary>
+    [JsonPropertyName("message")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Message { get; init; }
+
+    /// <summary>완료한 학습을 레지스트리에 올린 후보 버전(<c>v{n}</c>). 승격은 사람이 한다.</summary>
+    [JsonPropertyName("registered_version")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? RegisteredVersion { get; init; }
+
+    /// <summary>시작한 사람(요청의 <c>by</c> — 누락 시 빈 문자열).</summary>
+    [JsonPropertyName("started_by")] public string StartedBy { get; init; } = "";
+
+    [JsonPropertyName("started_at")] public required string StartedAt { get; init; }
+    [JsonPropertyName("updated_at")] public required string UpdatedAt { get; init; }
+
+    [JsonPropertyName("completed_at")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? CompletedAt { get; init; }
+}
+
+/// <summary><c>POST /scenarios/{id}/training</c> 요청 본문(wire) — 모두 선택.</summary>
+public sealed record StartTrainingInput
+{
+    /// <summary>학습에 쓸 기존 데이터셋 export. 없으면 지금의 사람 라벨로 새 export 를 만든다.</summary>
+    [JsonPropertyName("export_id")] public string? ExportId { get; init; }
+
+    [JsonPropertyName("by")] public string? By { get; init; }
+}
+
+/// <summary><c>GET /scenarios/{id}/training</c> 응답 — 학습 호출이 켜져 있는지와 최근 학습 기록.</summary>
+public sealed record TrainingListResponse
+{
+    /// <summary>학습 호출 경계가 켜져 있는가(<c>UVision:Training:Provider</c> 가 none 이 아님). 꺼져 있으면 콘솔이 «학습 시작» 을 보이지 않는다.</summary>
+    [JsonPropertyName("enabled")] public required bool Enabled { get; init; }
+
+    /// <summary>학습기 이름(<c>none</c> | <c>mock</c> | <c>mloop</c>).</summary>
+    [JsonPropertyName("provider")] public required string Provider { get; init; }
+
+    /// <summary>최근 학습 먼저.</summary>
+    [JsonPropertyName("runs")] public required IReadOnlyList<TrainingRun> Runs { get; init; }
+}

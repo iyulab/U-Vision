@@ -77,13 +77,14 @@ public static class ModelEndpoints
                 Endpoint = input.Endpoint,
                 Metrics = input.Metrics,
                 Note = input.Note,
+                Experiment = input.Experiment,
                 By = input.By ?? "",
             }, ct);
             return Results.Created(ApiLocation.For(request, options, $"scenarios/{id}/models/{Uri.EscapeDataString(version)}"), new ModelRegisteredResponse { Version = version });
         }
         catch (ArgumentException)
         {
-            return Results.Problem(statusCode: 400, detail: "유효하지 않은 id/model_name/export_id");
+            return Results.Problem(statusCode: 400, detail: "유효하지 않은 id/model_name/export_id/experiment");
         }
     }
 

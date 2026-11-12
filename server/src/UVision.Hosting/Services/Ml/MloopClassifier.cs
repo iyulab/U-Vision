@@ -47,7 +47,7 @@ public sealed class MloopClassifier : IMlClassifier
         try
         {
             predictions = await _client.PredictImagesAsync(
-                new MLoopImagePredictionRequest([image], modelName), cancellationToken);
+                new MLoopImagePredictionRequest([image], modelName) { Experiment = binding?.Experiment }, cancellationToken);
         }
         catch (MLoopClientException ex)
         {

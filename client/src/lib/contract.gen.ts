@@ -142,11 +142,14 @@ export interface Contract {
   SettledBy?: SettledBy
   SolverTrustDevice?: SolverTrustDevice
   SolverTrustResponse?: SolverTrustResponse
+  StartTrainingInput?: StartTrainingInput
   StoredLabel?: StoredLabel
   StoredResult?: StoredResult
   Stream?: Stream
   TrainingClassCountDto?: TrainingClassCountDto
+  TrainingListResponse?: TrainingListResponse
   TrainingReadinessResponse?: TrainingReadinessResponse
+  TrainingRun?: TrainingRun
   Verdict?: Verdict
   WebhookStatus?: WebhookStatus
 }
@@ -1172,6 +1175,7 @@ export interface ModelVersionManifest {
   created_at: string
   created_by: string
   note: null | string
+  experiment?: string
 }
 /**
  * This interface was referenced by `Contract`'s JSON-Schema
@@ -1264,6 +1268,7 @@ export interface RegisterModelInput {
     [k: string]: number
   }
   note?: null | string
+  experiment?: null | string
   by?: null | string
 }
 /**
@@ -1473,6 +1478,14 @@ export interface SolverTrustResponse {
 }
 /**
  * This interface was referenced by `Contract`'s JSON-Schema
+ * via the `definition` "StartTrainingInput".
+ */
+export interface StartTrainingInput {
+  export_id?: null | string
+  by?: null | string
+}
+/**
+ * This interface was referenced by `Contract`'s JSON-Schema
  * via the `definition` "StoredLabel".
  */
 export interface StoredLabel {
@@ -1515,6 +1528,37 @@ export interface StoredResult {
 export interface TrainingClassCountDto {
   id: string
   count: number
+}
+/**
+ * This interface was referenced by `Contract`'s JSON-Schema
+ * via the `definition` "TrainingListResponse".
+ */
+export interface TrainingListResponse {
+  enabled: boolean
+  provider: string
+  runs: TrainingRun[]
+}
+/**
+ * This interface was referenced by `Contract`'s JSON-Schema
+ * via the `definition` "TrainingRun".
+ */
+export interface TrainingRun {
+  run_id: string
+  scenario_id: string
+  state: string
+  export_id: string
+  model_name: string
+  job_id: null | string
+  experiment?: string
+  metrics?: {
+    [k: string]: number
+  }
+  message?: string
+  registered_version?: string
+  started_by: string
+  started_at: string
+  updated_at: string
+  completed_at?: string
 }
 /**
  * This interface was referenced by `Contract`'s JSON-Schema

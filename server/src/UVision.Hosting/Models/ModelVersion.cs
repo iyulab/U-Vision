@@ -31,6 +31,14 @@ public sealed record ModelVersionManifest
     [JsonPropertyName("created_by")] public string CreatedBy { get; init; } = "";
 
     [JsonPropertyName("note")] public string? Note { get; init; }
+
+    /// <summary>
+    /// 이 버전이 가리키는 MLoop 실험 id(예: <c>exp-003</c>) — 있으면 예측이 <c>/predict?name=&amp;experiment=</c> 로 그 실험을 부른다
+    /// (MLoop 쪽에서 승격하지 않은 staging 후보도 서빙된다). 없으면 칸의 production 모델을 쓴다(지금까지의 동작). 학습 호출 경계가 채운다.
+    /// </summary>
+    [JsonPropertyName("experiment")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Experiment { get; init; }
 }
 
 /// <summary>
@@ -57,6 +65,7 @@ public sealed record ModelRegistration
     public string? Endpoint { get; init; }
     public IReadOnlyDictionary<string, double>? Metrics { get; init; }
     public string? Note { get; init; }
+    public string? Experiment { get; init; }
     public string By { get; init; } = "";
 }
 
@@ -68,6 +77,7 @@ public sealed record RegisterModelInput
     [JsonPropertyName("endpoint")] public string? Endpoint { get; init; }
     [JsonPropertyName("metrics")] public IReadOnlyDictionary<string, double>? Metrics { get; init; }
     [JsonPropertyName("note")] public string? Note { get; init; }
+    [JsonPropertyName("experiment")] public string? Experiment { get; init; }
     [JsonPropertyName("by")] public string? By { get; init; }
 }
 
@@ -76,4 +86,7 @@ public sealed record ModelBinding
 {
     public required string Version { get; init; }
     public required string ModelName { get; init; }
+
+    /// <summary>MLoop 실험 id — 있으면 예측이 그 실험을 부른다.</summary>
+    public string? Experiment { get; init; }
 }

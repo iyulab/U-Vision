@@ -23,6 +23,7 @@ public sealed class FileModelRegistry : IModelRegistry
     {
         StoragePaths.Id(registration.ModelName); // 화이트리스트 거부 → ArgumentException(→400)
         if (registration.ExportId is not null) StoragePaths.Id(registration.ExportId);
+        if (registration.Experiment is not null) StoragePaths.Id(registration.Experiment);
 
         await _writeLock.WaitAsync(ct);
         try
@@ -42,6 +43,7 @@ public sealed class FileModelRegistry : IModelRegistry
                 CreatedAt = now,
                 CreatedBy = registration.By,
                 Note = registration.Note,
+                Experiment = registration.Experiment,
             };
             await StoragePaths.AtomicWriteJsonAsync(_paths.ModelManifest(scenarioId, version), manifest, ct);
             return version;

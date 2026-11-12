@@ -30,6 +30,14 @@ namespace UVision.Client.Models
 #else
         public string Endpoint { get; set; }
 #endif
+        /// <summary>The experiment property</summary>
+#if NETSTANDARD2_1_OR_GREATER || NETCOREAPP3_1_OR_GREATER
+#nullable enable
+        public string? Experiment { get; set; }
+#nullable restore
+#else
+        public string Experiment { get; set; }
+#endif
         /// <summary>The export_id property</summary>
 #if NETSTANDARD2_1_OR_GREATER || NETCOREAPP3_1_OR_GREATER
 #nullable enable
@@ -89,6 +97,7 @@ namespace UVision.Client.Models
             {
                 { "by", n => { By = n.GetStringValue(); } },
                 { "endpoint", n => { Endpoint = n.GetStringValue(); } },
+                { "experiment", n => { Experiment = n.GetStringValue(); } },
                 { "export_id", n => { ExportId = n.GetStringValue(); } },
                 { "metrics", n => { Metrics = n.GetObjectValue<global::UVision.Client.Models.RegisterModelInput_metrics>(global::UVision.Client.Models.RegisterModelInput_metrics.CreateFromDiscriminatorValue); } },
                 { "model_name", n => { ModelName = n.GetStringValue(); } },
@@ -104,6 +113,7 @@ namespace UVision.Client.Models
             if(ReferenceEquals(writer, null)) throw new ArgumentNullException(nameof(writer));
             writer.WriteStringValue("by", By);
             writer.WriteStringValue("endpoint", Endpoint);
+            writer.WriteStringValue("experiment", Experiment);
             writer.WriteStringValue("export_id", ExportId);
             writer.WriteObjectValue<global::UVision.Client.Models.RegisterModelInput_metrics>("metrics", Metrics);
             writer.WriteStringValue("model_name", ModelName);

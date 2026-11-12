@@ -17,6 +17,7 @@ public static class UVisionEndpoints
         group.MapMemoryEndpoints();
         group.MapFlywheelEndpoints();
         group.MapModelEndpoints();
+        group.MapTrainingEndpoints();
         group.MapAuthorityEndpoints();
         group.MapRetentionEndpoints();
         group.MapEventEndpoints();

@@ -306,6 +306,19 @@ public sealed partial class StoragePaths
     public string ModelPointerFile(string scenarioId) =>
         Path.Combine(ModelsDir(scenarioId), "active.json");
 
+    // --- 학습 호출 경계 (관리자 «학습 시작») --------------------------
+    // 학습 한 번의 상태 기록 <c>{scenario}/training/{runId}.json</c>(가변·atomic 교체). 호스트 경로를 담지 않는다.
+
+    private const string TrainingSegment = "training";
+
+    /// <summary>시나리오의 학습 기록 디렉터리 <c>{scenario}/training</c>.</summary>
+    public string TrainingDir(string scenarioId) =>
+        Path.Combine(ScenarioDir(scenarioId), TrainingSegment);
+
+    /// <summary>학습 한 번의 기록 <c>{scenario}/training/{runId}.json</c>.</summary>
+    public string TrainingRunFile(string scenarioId, string runId) =>
+        Path.Combine(TrainingDir(scenarioId), Id(runId) + ".json");
+
     // --- 권한 이양 단계 (신뢰성 플라이휠 A1) --------------------------------
 
     /// <summary>권한 이양 단계 상태 <c>{scenario}/authority.json</c>(가변·atomic 교체, A1).</summary>

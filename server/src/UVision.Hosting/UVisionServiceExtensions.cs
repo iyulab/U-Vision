@@ -29,6 +29,13 @@ public static class UVisionServiceExtensions
             Services.Ml.MlClassifierFactory.Create(
                 options.Ml, sp.GetService<Services.Models.ModelBindingResolver>()));
 
+        // 전용 ML 학습의 호출 경계(관리자 «학습 시작», D-125) — 기본 none(꺼짐, 현재 동작 무변경). 잘못된 설정은 기동에서 멈춘다.
+        services.AddSingleton(options.Training);
+        services.AddSingleton<Services.Training.IModelTrainer>(
+            Services.Training.ModelTrainerFactory.Create(options.Training, options.Ml));
+        services.AddSingleton<ITrainingRunStore, FileTrainingRunStore>();
+        services.AddSingleton<Services.Training.TrainingService>();
+
         // 확정 사례 임베딩 기억 단(system 1) — 기본 none(단 없음, 현재 동작 무변경). 잘못된 설정은 기동에서 멈춘다.
         services.AddSingleton(options.Memory);
         services.AddSingleton<Services.Memory.IImageEmbedder>(Services.Memory.ImageEmbedderFactory.Create(options.Memory));
