@@ -222,6 +222,14 @@ public sealed record StoredResult
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? Class { get; init; }
 
+    /// <summary>
+    /// 판정된 클래스의 반응(<c>notice</c> · <c>stop</c>) — 시나리오가 그 클래스에 반응을 정했을 때만, <b>판정 시점의 값</b>이다(나중에
+    /// 시나리오 설정을 바꿔도 지난 기록의 반응은 그대로). <c>verdict</c> 의 뜻과 무관하다 — 받는 쪽은 클래스와 이 값으로 거른다.
+    /// </summary>
+    [JsonPropertyName("alert")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Alert { get; init; }
+
     /// <summary>계수 시나리오의 판정 근거(센 개수 · 상자) — 계수가 아니면 생략한다.</summary>
     [JsonPropertyName("count")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]

@@ -5,7 +5,8 @@ import type { InspectResult } from './types'
  * 판정 · 차단 게이트를 덮지 않으므로(지난 부품이다), 대신 확인할 때까지 남는 알림으로 따로 모은다.
  */
 export function addLateAlert(alerts: InspectResult[], result: InspectResult): InspectResult[] {
-  if (result.verdict !== 'NG') return alerts
+  // NG 와, 반응(주의 · 경보)이 정해진 클래스는 늦게 판정돼도 알린다 — 현재 화면 · 차단 게이트는 덮지 않는다.
+  if (result.verdict !== 'NG' && result.alert === undefined) return alerts
   if (alerts.some((a) => a.image_id === result.image_id)) return alerts
   return [...alerts, result]
 }

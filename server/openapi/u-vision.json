@@ -5677,6 +5677,9 @@
           "class": {
             "type": "string"
           },
+          "alert": {
+            "type": "string"
+          },
           "verdict": {
             "$ref": "#/components/schemas/Verdict"
           },
@@ -7236,6 +7239,12 @@
           },
           "must_catch": {
             "type": "boolean"
+          },
+          "color": {
+            "type": "string"
+          },
+          "alert": {
+            "type": "string"
           }
         }
       },
@@ -7854,6 +7863,9 @@
             "type": "string"
           },
           "class": {
+            "type": "string"
+          },
+          "alert": {
             "type": "string"
           },
           "count": {

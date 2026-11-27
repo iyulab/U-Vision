@@ -574,6 +574,8 @@ export interface ScenarioClass {
   description?: string
   settleable?: boolean
   must_catch?: boolean
+  color?: string
+  alert?: string
 }
 /**
  * This interface was referenced by `Contract`'s JSON-Schema
@@ -958,6 +960,7 @@ export interface InspectResultV2 {
   scenario_id: string
   timestamp: string
   class?: string
+  alert?: string
   verdict?: Verdict
   settled_by?: SettledBy
   confidence?: number
@@ -1521,6 +1524,7 @@ export interface StoredResult {
   origin?: string
   origin_ref?: string
   class?: string
+  alert?: string
   count?: CountInfo
 }
 /**

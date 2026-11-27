@@ -42,13 +42,28 @@ export function VerdictBadge({
   if (!result) return null
 
   const ng = result.verdict === 'NG'
+  // 다중 분류는 클래스가 본체라 바탕이 클래스 식별 색이다(OK/NG 는 이름 앞 표지로). 반응(주의 · 경보)은 바탕이 아니라
+  // 따로 붙는 표지가 알린다 — 상태 색과 식별 색을 섞지 않는다.
+  const identity = result.class_color
   return (
     <div className="flex w-full justify-center">
       <div
         className={`flex max-w-2xl flex-col items-center rounded-2xl px-10 py-6 text-center backdrop-blur ${
-          ng ? 'bg-red-600/85' : 'bg-emerald-600/85'
+          identity ? '' : ng ? 'bg-red-600/85' : 'bg-emerald-600/85'
         }`}
+        style={identity ? { background: `${identity}e6` } : undefined}
+        data-testid="verdict-badge"
       >
+        {result.alert && (
+          <p
+            className={`mb-2 rounded-full px-4 py-1 text-base font-bold text-white ${
+              result.alert === 'stop' ? 'bg-red-600' : 'bg-amber-600'
+            }`}
+            data-testid="alert-mark"
+          >
+            {result.alert === 'stop' ? '⛔ 경보' : '⚠ 주의 — 품목을 확인하세요'}
+          </p>
+        )}
         {/* 다중 분류의 클래스 이름은 길 수 있다(32자까지) — 길면 글자를 줄이고 줄바꿈을 허용한다. */}
         <div
           className={`break-words font-black tracking-tight text-white ${

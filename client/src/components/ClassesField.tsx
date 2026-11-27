@@ -4,6 +4,13 @@ import {
   MAX_CLASS_DESCRIPTION,
   type ClassDraft,
 } from '../lib/classification'
+import { autoColorAt, CLASS_COLOR_TOKENS, CLASS_COLORS, type ClassAlert } from '../lib/labelColors'
+
+const ALERTS: [ClassAlert, string, string][] = [
+  ['none', '없음', 'bg-slate-600 text-white'],
+  ['notice', '주의', 'bg-amber-600 text-white'],
+  ['stop', '경보', 'bg-red-600 text-white'],
+]
 
 /**
  * 다중 분류(`classification`)의 클래스 편집기 — 클래스마다 id · 표시 이름 · 설명 · 확정 허용 · 꼭 잡을 값.
@@ -28,11 +35,18 @@ export function ClassesField({
       <p className="text-xs text-slate-500">
         모델이 사진마다 이 중 하나를 고릅니다(둘 이상). 설명은 모델에게 «이 클래스가 무엇인가» 를 알려 주는 말입니다.
         «꼭 잡을 값» 으로 정한 클래스가 나오면 결과가 NG 로 보이고 NG 재현율이 그 값을 따릅니다 — 정하지 않으면 늘 OK 로 보입니다.
+        색은 화면에서 클래스를 구분하는 표지이고, 반응은 이 클래스로 판정되면 운영 화면이 하는 일입니다(주의 = 알리고 계속,
+        경보 = 확인할 때까지 다음 촬영을 멈춤).
       </p>
       <ul className="space-y-2">
         {classes.map((c, i) => (
           <li key={i} className="space-y-1.5 rounded-lg bg-slate-900/60 p-2.5" data-testid="class-row">
-            <div className="flex gap-2">
+            <div className="flex items-center gap-2">
+              <span
+                aria-hidden
+                className="h-4 w-4 shrink-0 rounded-full"
+                style={{ background: CLASS_COLORS[c.color ?? autoColorAt(i)] }}
+              />
               <input
                 value={c.id}
                 onChange={(e) => set(i, { id: e.target.value })}
@@ -66,6 +80,44 @@ export function ClassesField({
               rows={2}
               className={input}
             />
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-slate-300">
+              <span className="flex items-center gap-1" role="radiogroup" aria-label={`클래스 ${i + 1} 색`}>
+                <span className="mr-1 text-slate-400">색</span>
+                {CLASS_COLOR_TOKENS.map((token) => (
+                  <button
+                    key={token}
+                    type="button"
+                    role="radio"
+                    aria-checked={c.color === token}
+                    aria-label={token}
+                    onClick={() => set(i, { color: c.color === token ? null : token })}
+                    className={`h-5 w-5 rounded-full border-2 ${c.color === token ? 'border-white' : 'border-transparent'}`}
+                    style={{ background: CLASS_COLORS[token] }}
+                  />
+                ))}
+                {c.color === null && <span className="ml-1 text-slate-500">자동</span>}
+              </span>
+              <span className="flex items-center gap-1" role="radiogroup" aria-label={`클래스 ${i + 1} 반응`}>
+                <span className="mr-1 text-slate-400">반응</span>
+                {ALERTS.map(([value, text, on]) => (
+                  <button
+                    key={value}
+                    type="button"
+                    role="radio"
+                    aria-checked={c.alert === value}
+                    onClick={() => set(i, { alert: value })}
+                    className={`rounded-full px-2.5 py-0.5 ${c.alert === value ? on : 'bg-slate-800 text-slate-400 hover:bg-slate-700'}`}
+                  >
+                    {text}
+                  </button>
+                ))}
+              </span>
+            </div>
+            {c.alert === 'stop' && !c.mustCatch && (
+              <p className="text-xs text-amber-300" data-testid="alert-must-catch-hint">
+                경보 클래스입니다 — «꼭 잡을 값» 도 켜면 결과가 NG 로 보이고 놓침 통계가 이 클래스를 셉니다(권장, 강제 아님).
+              </p>
+            )}
             <div className="flex flex-wrap gap-x-5 gap-y-1 text-xs text-slate-300">
               <label className="flex items-center gap-1.5">
                 <input
@@ -98,6 +150,12 @@ export function ClassesField({
       >
         + 클래스 추가
       </button>
+      {classes.length > CLASS_COLOR_TOKENS.length && (
+        <p className="text-xs text-slate-500" data-testid="palette-repeat-hint">
+          색은 {CLASS_COLOR_TOKENS.length}가지라 {CLASS_COLOR_TOKENS.length + 1}번째 클래스부터 색이 되풀이됩니다 — 화면은 이름과 함께 보이므로
+          구분은 됩니다.
+        </p>
+      )}
       {classes.some((c) => c.saved) && (
         <p className="text-xs text-slate-500">
           이미 있던 클래스를 지우면 그 기준 이미지 · 기억은 남고 새 판정에서 그 클래스가 나오지 않습니다. 이미 쌓인 기록은 바뀌지 않습니다.

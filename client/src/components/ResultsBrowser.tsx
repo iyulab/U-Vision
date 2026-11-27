@@ -12,6 +12,7 @@ import { CountImage } from './CountImage'
 import { EvidencePanel } from './EvidencePanel'
 import type { RunWithPin } from '../hooks/usePin'
 import { ResultsTable } from './ResultsTable'
+import { classColorOf } from '../lib/labelColors'
 import type { Scenario, StoredLabel, StoredResult } from '../lib/types'
 import { termOf, verdictPillText } from '../lib/verification'
 import { csvFileName, downloadCsv, resultsToCsv } from '../lib/csvExport'
@@ -220,6 +221,7 @@ export function ResultsBrowser({
           labelSet={labelsOf(scenario)}
           nameOf={nameOf}
           toneOf={labelToneOf(scenario)}
+          colorOf={scenarioType === 'classification' && scenario?.classes ? (id) => classColorOf(scenario.classes!, id) : undefined}
           results={shown}
           labels={labelMap}
           date={date}

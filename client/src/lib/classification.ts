@@ -1,4 +1,5 @@
 import { CLASS_ID, CLASS_LABEL } from './defectClasses'
+import { isClassColor, type ClassAlert, type ClassColor } from './labelColors'
 import type { Scenario, ScenarioClass } from './types'
 
 /** 서버 클래스 설명 길이 상한(`EffectiveScenario.MaxClassDescription`)과 같다 — VLM 프롬프트에 실리므로 짧게 닫는다. */
@@ -24,6 +25,10 @@ export interface ClassDraft {
   settleable: boolean
   /** 놓치면 안 되는 클래스인가 — 결과의 OK/NG 보기와 NG 재현율이 이 값을 따른다. */
   mustCatch: boolean
+  /** 식별 색 토큰 — 비면(null) 화면이 클래스 순서대로 고른다. */
+  color: ClassColor | null
+  /** 이 클래스로 판정되면 운영 화면의 반응. */
+  alert: ClassAlert
   /** 수정을 시작할 때 이미 저장돼 있던 클래스 — id 는 기준 이미지 폴더 · 기억의 이름이라 그 뒤로 고치지 않는다. */
   saved: boolean
 }
@@ -34,7 +39,7 @@ export function emptyClassDrafts(): ClassDraft[] {
 }
 
 export function blankClass(): ClassDraft {
-  return { id: '', label: '', description: '', settleable: false, mustCatch: false, saved: false }
+  return { id: '', label: '', description: '', settleable: false, mustCatch: false, color: null, alert: 'none', saved: false }
 }
 
 /** 저장된 시나리오 → 편집기 줄. 선별이 아니면 빈 줄 둘(유형을 선별로 바꿀 때의 시작점). */
@@ -46,6 +51,8 @@ export function classDraftsOf(scenario: Pick<Scenario, 'type' | 'classes'>): Cla
     description: c.description ?? '',
     settleable: c.settleable === true,
     mustCatch: c.must_catch === true,
+    color: c.color !== undefined && isClassColor(c.color) ? c.color : null,
+    alert: c.alert === 'notice' || c.alert === 'stop' ? c.alert : 'none',
     saved: true,
   }))
 }
@@ -84,6 +91,8 @@ export function classesOfDrafts(drafts: ClassDraft[]): ScenarioClass[] {
       ...(description !== '' ? { description } : {}),
       ...(d.settleable ? { settleable: true } : {}),
       ...(d.mustCatch ? { must_catch: true } : {}),
+      ...(d.color !== null ? { color: d.color } : {}),
+      ...(d.alert !== 'none' ? { alert: d.alert } : {}),
     }
   })
 }

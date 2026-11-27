@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { useState } from 'react'
 import { afterEach, describe, expect, it } from 'vitest'
 
@@ -34,6 +34,27 @@ describe('ClassesField', () => {
     fireEvent.click(screen.getByLabelText('클래스 3 지우기'))
     expect(screen.getAllByTestId('class-row')).toHaveLength(2)
     expect(screen.queryByTestId('classes-error')).toBeNull()
+  })
+
+  it('색 견본 · 반응 단추로 줄의 색 · 반응을 고르고, 경보를 고르면 «꼭 잡을 값» 권고가 보인다', () => {
+    let state: ClassDraft[] = []
+    render(
+      <Host
+        initial={classDraftsOf({ type: 'classification', classes: [{ id: 'L400' }, { id: 'L500' }] })}
+        onState={(c) => (state = c)}
+      />,
+    )
+    const [row1] = screen.getAllByTestId('class-row')
+    fireEvent.click(within(row1).getByRole('radio', { name: 'teal' }))
+    fireEvent.click(within(row1).getByRole('radio', { name: '경보' }))
+    expect(state[0]).toMatchObject({ color: 'teal', alert: 'stop' })
+    expect(screen.getByTestId('alert-must-catch-hint')).toBeTruthy()
+
+    // 같은 견본을 다시 누르면 자동으로 돌아간다 · 꼭 잡을 값을 켜면 권고가 사라진다.
+    fireEvent.click(within(row1).getByRole('radio', { name: 'teal' }))
+    expect(state[0].color).toBeNull()
+    fireEvent.click(within(row1).getByLabelText('꼭 잡을 값(놓치면 안 됨)'))
+    expect(screen.queryByTestId('alert-must-catch-hint')).toBeNull()
   })
 
   it('둘 밖으로 지우면 «둘 이상» 사유가 보인다', () => {

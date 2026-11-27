@@ -19,6 +19,7 @@ export function ResultsTable({
   labelSet,
   nameOf,
   toneOf = (value) => (value === 'OK' ? 'ok' : 'ng'),
+  colorOf,
 }: {
   results: StoredResult[]
   /** 사람 라벨 버튼 — 시나리오가 받는 라벨(`labelsOf`). */
@@ -27,6 +28,8 @@ export function ResultsTable({
   nameOf: (value: string) => string
   /** 라벨 버튼의 색(`labelToneOf`) — 기본은 OK 초록 · 나머지 빨강. 다중 분류는 꼭 잡을 값만 빨강. */
   toneOf?: (value: string) => 'ok' | 'ng'
+  /** 클래스 → 식별 색(`classColorOf`) — 다중 분류에서만 준다. 주면 판정 알약 바탕이 클래스 색이고 OK/NG 는 작은 표지로 붙는다. */
+  colorOf?: (classId: string) => string | undefined
   /** 시나리오 유형 — 오투입 확인이면 OK/NG 를 일치/불일치로 읽는다(저장값은 그대로). */
   scenarioType?: Scenario['type']
   labels: Map<string, StoredLabel>
@@ -80,7 +83,8 @@ export function ResultsTable({
                 </td>
                 <td className="px-2 py-2 text-slate-300">{formatTime(r.timestamp)}</td>
                 <td className="px-2 py-2">
-                  <VerdictPill result={r} scenarioType={scenarioType} nameOf={nameOf} />
+                  <VerdictPill result={r} scenarioType={scenarioType} nameOf={nameOf} colorOf={colorOf} />
+                  {r.alert === 'stop' || r.alert === 'notice' ? <AlertChip alert={r.alert} /> : null}
                 </td>
                 <td className="px-2 py-2 font-mono text-slate-400">
                   {(r.confidence * 100).toFixed(0)}%
@@ -225,23 +229,42 @@ function AgreementMark({ decided, label }: { decided: string; label: string | un
   )
 }
 
+/** 판정 당시 클래스의 반응 — 레코드에 남은 값이라 나중에 시나리오 설정을 바꿔도 그대로다. */
+function AlertChip({ alert }: { alert: 'notice' | 'stop' }) {
+  return (
+    <span
+      className={`ml-1 inline-flex rounded px-1.5 py-0.5 text-xs font-semibold text-white ${
+        alert === 'stop' ? 'bg-red-600' : 'bg-amber-600'
+      }`}
+      data-testid="alert-chip"
+    >
+      {alert === 'stop' ? '⛔ 경보' : '⚠ 주의'}
+    </span>
+  )
+}
+
 function VerdictPill({
   result,
   scenarioType,
   nameOf,
+  colorOf,
 }: {
   result: Pick<StoredResult, 'verdict' | 'class'>
   scenarioType?: Scenario['type']
   nameOf: (value: string) => string
+  colorOf?: (classId: string) => string | undefined
 }) {
   const ng = result.verdict === 'NG'
   const pill = verdictPillText(result.verdict, result.class, scenarioType, nameOf)
+  const identity = result.class !== undefined ? colorOf?.(result.class) : undefined
   return (
     <span
       className={`inline-flex items-center rounded px-2 py-0.5 text-xs font-bold text-white ${
-        ng ? 'bg-red-600' : 'bg-emerald-600'
+        identity ? '' : ng ? 'bg-red-600' : 'bg-emerald-600'
       }`}
+      style={identity ? { background: identity } : undefined}
     >
+      {identity && ng && <span className="mr-1 rounded bg-red-600 px-1 font-semibold">NG</span>}
       {pill.text}
       {/* 불량 유형 — 시나리오가 NG 를 유형으로 나눌 때만 레코드에 있다. */}
       {pill.detail !== undefined && <span className="ml-1 font-normal">· {pill.detail}</span>}

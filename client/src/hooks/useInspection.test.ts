@@ -145,6 +145,22 @@ describe('useInspection', () => {
     expect(hook.current.phase).toBe('done')
   })
 
+  it('«경보» 반응 클래스는 OK 보기여도 확인 전까지 blocked, «주의» 는 흐름을 막지 않는다', async () => {
+    await useRealQueue()
+    h.send.mockResolvedValue(result('OK', { alert: 'stop' }))
+    const { result: hook } = await mounted()
+
+    act(() => hook.current.trigger())
+    await waitFor(() => expect(hook.current.phase).toBe('blocked'))
+    act(() => hook.current.acknowledge())
+    expect(hook.current.phase).toBe('done')
+
+    h.send.mockResolvedValue(result('OK', { alert: 'notice' }))
+    act(() => hook.current.trigger())
+    await waitFor(() => expect(hook.current.latest?.alert).toBe('notice'))
+    expect(hook.current.phase).toBe('done')
+  })
+
   it('흐린 캡처는 보내지 않고 거부한다', async () => {
     await useRealQueue()
     h.sharpness = 10

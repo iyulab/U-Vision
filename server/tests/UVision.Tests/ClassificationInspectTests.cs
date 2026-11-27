@@ -89,6 +89,37 @@ public class ClassificationInspectTests
     }
 
     [Fact]
+    public async Task ClassWithAnAlert_ResultAndRecordCarryTheAlertAtJudgmentTime_VerdictUnchanged()
+    {
+        using var factory = new UVisionApiFactory();
+        ScenarioClass[] withAlert =
+        [
+            new() { Id = "P-100", Alert = ScenarioVocabulary.AlertStop },
+            new() { Id = "P-200", Alert = ScenarioVocabulary.AlertNone },
+        ];
+        await SeedAsync(factory, withAlert);
+
+        var stop = await V2Async(Client(factory, new FixedVlm("P-100")));
+        Assert.Equal("stop", stop.GetProperty("alert").GetString());
+        // 경보는 운영 반응이지 위험 등급이 아니다 — 꼭 잡을 값이 아니면 OK 보기 그대로.
+        Assert.Equal("OK", stop.GetProperty("verdict").GetString());
+        var record = StoredRecord(factory);
+        Assert.Equal("stop", record.GetProperty("alert").GetString());
+        Assert.Equal("OK", record.GetProperty("verdict").GetString());
+    }
+
+    [Fact]
+    public async Task ClassWithoutAnAlert_OrNone_LeavesNoAlertField()
+    {
+        using var factory = new UVisionApiFactory();
+        await SeedAsync(factory, [new() { Id = "P-100", Alert = ScenarioVocabulary.AlertNone }, new() { Id = "P-200" }]);
+
+        var body = await V2Async(Client(factory, new FixedVlm("P-100")));
+        Assert.False(body.TryGetProperty("alert", out _));
+        Assert.False(StoredRecord(factory).TryGetProperty("alert", out _));
+    }
+
+    [Fact]
     public async Task VlmPicksAMustCatchClass_VerdictIsNg()
     {
         using var factory = new UVisionApiFactory();

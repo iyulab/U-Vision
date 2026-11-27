@@ -34,9 +34,24 @@ describe('classDraftsOf', () => {
       ],
     })
     expect(drafts).toEqual([
-      { id: 'A100', label: '품번 A', description: '금색 커넥터', settleable: true, mustCatch: false, saved: true },
-      { id: 'reject', label: '', description: '', settleable: false, mustCatch: true, saved: true },
+      { id: 'A100', label: '품번 A', description: '금색 커넥터', settleable: true, mustCatch: false, color: null, alert: 'none', saved: true },
+      { id: 'reject', label: '', description: '', settleable: false, mustCatch: true, color: null, alert: 'none', saved: true },
     ])
+  })
+
+  it('식별 색 · 반응을 읽고 되돌려 보낸다 — 모르는 색 토큰은 자동, 반응 none 은 보내지 않는다', () => {
+    const drafts = classDraftsOf({
+      type: 'classification',
+      classes: [
+        { id: 'L400', color: 'teal', alert: 'stop' },
+        { id: 'L500', color: 'red', alert: 'none' },
+      ],
+    })
+    expect(drafts.map((d) => [d.color, d.alert])).toEqual([
+      ['teal', 'stop'],
+      [null, 'none'],
+    ])
+    expect(classesOfDrafts(drafts)).toEqual([{ id: 'L400', color: 'teal', alert: 'stop' }, { id: 'L500' }])
   })
 
   it('선별이 아니거나 클래스가 없으면 빈 줄 둘(유형을 바꿀 때의 시작점) — 검사의 OK · NG 를 옮겨 오지 않는다', () => {

@@ -16,6 +16,14 @@ namespace UVision.Client.Models
         public IDictionary<string, object> AdditionalData { get; set; }
         /// <summary>The agreement property</summary>
         public bool? Agreement { get; set; }
+        /// <summary>The alert property</summary>
+#if NETSTANDARD2_1_OR_GREATER || NETCOREAPP3_1_OR_GREATER
+#nullable enable
+        public string? Alert { get; set; }
+#nullable restore
+#else
+        public string Alert { get; set; }
+#endif
         /// <summary>The captured_at property</summary>
 #if NETSTANDARD2_1_OR_GREATER || NETCOREAPP3_1_OR_GREATER
 #nullable enable
@@ -176,6 +184,7 @@ namespace UVision.Client.Models
             return new Dictionary<string, Action<IParseNode>>
             {
                 { "agreement", n => { Agreement = n.GetBoolValue(); } },
+                { "alert", n => { Alert = n.GetStringValue(); } },
                 { "captured_at", n => { CapturedAt = n.GetStringValue(); } },
                 { "class", n => { Class = n.GetStringValue(); } },
                 { "confidence", n => { Confidence = n.GetDoubleValue(); } },
@@ -205,6 +214,7 @@ namespace UVision.Client.Models
         {
             if(ReferenceEquals(writer, null)) throw new ArgumentNullException(nameof(writer));
             writer.WriteBoolValue("agreement", Agreement);
+            writer.WriteStringValue("alert", Alert);
             writer.WriteStringValue("captured_at", CapturedAt);
             writer.WriteStringValue("class", Class);
             writer.WriteDoubleValue("confidence", Confidence);

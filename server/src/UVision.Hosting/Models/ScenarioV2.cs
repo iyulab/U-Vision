@@ -36,6 +36,37 @@ public sealed record ScenarioClass
     public bool MustCatch { get; init; }
 
     /// <summary>
+    /// 화면이 이 클래스를 알아보게 하는 식별 색 — <see cref="ScenarioVocabulary.ClassColors"/> 의 토큰 하나(자유 색값은 받지 않는다).
+    /// 표시 전용이라 판정 · 기록 · 통계와 무관하고 판정 시점에 기록하지 않는다. 비면 화면이 클래스 순서대로 고른다.
+    /// 빨강 · 노랑 · 초록은 상태(경보 · 주의 · 정상 · 검토 대기)가 쓰는 색이라 팔레트에 없다.
+    /// </summary>
+    [JsonPropertyName("color")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Color { get; init; }
+
+    /// <summary>
+    /// 이 클래스로 판정되면 운영 화면이 어떻게 반응하는가 — <see cref="ScenarioVocabulary.Alerts"/> 중 하나. 비면 <c>none</c>.
+    /// <c>notice</c> 는 알리고 흐름을 잇고, <c>stop</c> 은 작업자가 확인할 때까지 다음 촬영을 막는다.
+    /// 신뢰 축(<see cref="MustCatch"/> · <see cref="Settleable"/>)과 따로 둔다 — 경보는 운영 반응이고, 꼭 잡을 값은 라우터 ·
+    /// 충돌 규칙 · 놓침 통계가 읽는 위험 등급이다. 판정 시점의 값이 결과 · 레코드 · 사건에 함께 남는다.
+    /// </summary>
+    [JsonPropertyName("alert")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Alert { get; init; }
+
+    /// <summary>
+    /// 판정된 클래스의 반응 — <c>none</c> 이거나 정하지 않았으면 null(결과 · 레코드에서 칸이 빠진다). id 비교는 대소문자를 무시한다.
+    /// </summary>
+    public static string? AlertOf(IEnumerable<ScenarioClass> classes, string? classId) =>
+        classId is null
+            ? null
+            : classes.FirstOrDefault(c => string.Equals(c.Id, classId, StringComparison.OrdinalIgnoreCase))?.Alert switch
+            {
+                null or ScenarioVocabulary.AlertNone => null,
+                var alert => alert,
+            };
+
+    /// <summary>
     /// 선별(<c>classification</c>)에서 클래스의 OK/NG 보기 — 클래스에 선악이 없으므로 <b>꼭 잡을 클래스면 NG</b>, 아니면 OK
     /// (잡아야 할 것이 없으면 늘 OK). id 비교는 대소문자를 무시한다. 판정원(VLM)과 파이프라인이 같은 규칙을 쓰는 한 곳이다.
     /// </summary>
@@ -162,6 +193,22 @@ public static class ScenarioVocabulary
     private static readonly IReadOnlySet<string> CountingTiers = new HashSet<string>(StringComparer.Ordinal) { DetectorTier };
     private static readonly IReadOnlySet<string> VerificationTiers = new HashSet<string>(StringComparer.Ordinal) { MatchTier, VlmTier };
     public static readonly IReadOnlySet<string> SliceKeys = new HashSet<string>(StringComparer.Ordinal) { ScenarioSlice };
+
+    public const string AlertNone = "none";
+    public const string AlertNotice = "notice";
+    public const string AlertStop = "stop";
+
+    /// <summary>클래스별 반응(<c>classes[].alert</c>).</summary>
+    public static readonly IReadOnlySet<string> Alerts = new HashSet<string>(StringComparer.Ordinal) { AlertNone, AlertNotice, AlertStop };
+
+    /// <summary>
+    /// 클래스 식별 색 토큰(<c>classes[].color</c>) — 범주색만. 빨강 · 노랑 · 초록 계열은 상태 색이라 넣지 않는다.
+    /// 실제 색값은 화면이 밝은 · 어두운 테마별로 정한다(엔진은 이름만 안다).
+    /// </summary>
+    public static readonly IReadOnlySet<string> ClassColors = new HashSet<string>(StringComparer.Ordinal)
+    {
+        "blue", "teal", "violet", "pink", "indigo", "cyan", "brown", "slate",
+    };
 
     // --- 스트림 감시 규칙 어휘(원장 D-105 W-4) — 받는 값이 늘 때 이 목록이 처리 코드와 같은 커밋에서 함께 는다.
 

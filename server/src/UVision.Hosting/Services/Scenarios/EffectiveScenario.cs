@@ -208,6 +208,10 @@ public sealed record EffectiveScenario(
                 return "classes[].label 이 겹친다(대소문자 무시)";
             if (classes.Any(c => c.Settleable && c.MustCatch))
                 return "한 클래스가 settleable 이면서 must_catch 일 수 없다";
+            if (classes.FirstOrDefault(c => c.Color is { } color && !ScenarioVocabulary.ClassColors.Contains(color)) is { } badColor)
+                return $"classes[].color 는 {string.Join(", ", ScenarioVocabulary.ClassColors)} 중 하나: {badColor.Id}";
+            if (classes.FirstOrDefault(c => c.Alert is { } alert && !ScenarioVocabulary.Alerts.Contains(alert)) is { } badAlert)
+                return $"classes[].alert 는 {string.Join(", ", ScenarioVocabulary.Alerts)} 중 하나: {badAlert.Id}";
             if (type != ScenarioVocabulary.Classification && classes.Any(c => c.Description is not null))
                 return $"classes[].description 은 type 이 classification 일 때만 줄 수 있다: {type}";
             if (type == ScenarioVocabulary.Classification)

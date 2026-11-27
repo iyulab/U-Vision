@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useEffectEvent, useRef, useState, type RefObject } from 'react'
 
+import { playAlertSound } from '../lib/alertSound'
 import { readCode } from '../lib/barcode'
 import { captureFrame } from '../lib/capture'
 import type { QueuedCapture } from '../lib/captureQueue'
@@ -35,7 +36,7 @@ export interface InspectionState {
   trigger: () => void
   /** 카메라 없이 사진 파일(JPEG · PNG) 한 장을 같은 경로(기기 큐 → 서버 판정)로 판정한다. 진행 중이면 무시. */
   uploadFile: (file: File) => void
-  /** 차단 게이트(co-primary 불일치) 해제 — 작업자 명시 확인. blocked → done. */
+  /** 차단 게이트(검토 대기 · 경보 클래스) 해제 — 작업자 명시 확인. blocked → done. */
   acknowledge: () => void
 }
 
@@ -87,8 +88,9 @@ export function useInspection(
   const showResult = useCallback((result: InspectResult) => {
     setLatest(result)
     setHistory((h) => [result, ...h].slice(0, HISTORY_LIMIT))
-    // co-primary 불일치 = 차단 게이트: 명시 확인 전까지 다음 캡처 차단(blocked).
-    setPhase(result.posture === 'review_block' ? 'blocked' : 'done')
+    // 차단 게이트 — 검토 대기(co-primary 불일치 · must-catch 충돌)나 «경보» 반응 클래스면 명시 확인 전까지 다음 캡처 차단(blocked).
+    setPhase(result.posture === 'review_block' || result.alert === 'stop' ? 'blocked' : 'done')
+    if (result.alert) playAlertSound(result.alert)
   }, [])
 
   const showFailure = useCallback((e: unknown) => {

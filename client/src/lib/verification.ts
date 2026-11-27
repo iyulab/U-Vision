@@ -1,3 +1,4 @@
+import { classColorOf } from './labelColors'
 import type { InspectResult, InspectResultV2, Scenario, ScenarioClass } from './types'
 
 /** 오투입 확인 시나리오인가 — 기대 품번을 받아 결과 v2 경로로 판정한다. */
@@ -22,6 +23,8 @@ export function toInspectResult(v2: InspectResultV2, classes?: ScenarioClass[]):
   return {
     verdict,
     ...(classes ? { class_name: decided?.label ?? decided?.id ?? v2.class ?? '?' } : {}),
+    ...(classes && decided ? { class_color: classColorOf(classes, decided.id) } : {}),
+    ...(v2.alert === 'notice' || v2.alert === 'stop' ? { alert: v2.alert } : {}),
     findings: v2.findings ?? '',
     confidence: v2.confidence ?? 0,
     timestamp: v2.timestamp,

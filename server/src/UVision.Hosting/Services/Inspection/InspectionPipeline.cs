@@ -139,6 +139,8 @@ public sealed partial class InspectionPipeline(
         var posture = decision.Posture == InspectionPosture.ReviewBlock ? "review_block" : null;
         // must-catch 충돌 — 아래 단이 잡은 값을 위 단이 뒤집었으면 확정하지 않고 사람에게 막아 세운다.
         var contests = MustCatchGuard.Contests(effective, capture.Context, decidedClass);
+        // 판정된 클래스의 반응 — 판정 시점의 값을 결과 · 레코드 · 사건에 함께 남긴다(정하지 않았으면 칸이 없다 — byte 보존).
+        var alert = ScenarioClass.AlertOf(effective.Classes, decidedClass);
         if (contests.Count > 0)
         {
             requiresReview = true;
@@ -167,6 +169,7 @@ public sealed partial class InspectionPipeline(
             OriginRef = capture.Origin?.Ref,
             // 불량 유형을 나누는 시나리오만 — 이분 판정 · 오투입 확인의 레코드는 verdict 가 곧 클래스(byte 보존).
             Class = effective.IsMultiClass ? decidedClass : null,
+            Alert = alert,
         };
 
         // must-succeed: system-of-record 이므로 영속화 실패 시 200 위장 금지(→500).
@@ -227,6 +230,7 @@ public sealed partial class InspectionPipeline(
             ScenarioId = scenario.ScenarioId,
             Timestamp = timestamp,
             Class = decidedClass,
+            Alert = alert,
             // 선별은 클래스 이름으로 선악을 가릴 수 없으니 OK/NG 보기를 서버가 싣는다(받는 쪽이 되풀이하지 않게). 다른 유형은 생략 — 응답 byte 불변.
             Verdict = effective.IsClassification ? verdict : null,
             SettledBy = new SettledBy { Tier = SourceName(decision), Kind = SourceName(decision) },
@@ -399,6 +403,7 @@ public sealed partial class InspectionPipeline(
             Origin = capture.Origin?.Kind,
             OriginRef = capture.Origin?.Ref,
             Count = info,
+            Alert = ScenarioClass.AlertOf(effective.Classes, decidedClass),
         };
         try
         {
@@ -424,6 +429,7 @@ public sealed partial class InspectionPipeline(
             ScenarioId = scenario.ScenarioId,
             Timestamp = timestamp,
             Class = decidedClass,
+            Alert = ScenarioClass.AlertOf(effective.Classes, decidedClass),
             SettledBy = new SettledBy { Tier = ScenarioVocabulary.DetectorTier, Kind = "ml" },
             Confidence = confidence,
             Findings = findings,

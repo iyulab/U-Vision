@@ -87,6 +87,8 @@ interface DraftScenario {
   classDrafts: ClassDraft[]
   /** 수정 시작 때의 클래스 줄 — 바뀌었거나 유형을 선별로 바꿨을 때만 classes 를 보낸다. */
   originalClassDrafts: ClassDraft[]
+  /** 저장된 시나리오의 유형을 바꾸는 저장을 작업자가 확인했는가 — 바꾸면 유형에 묶인 클래스 · 판정 단이 지워진다. */
+  typeChangeConfirmed?: boolean
   /** 스트림 감시(type=monitoring)의 읽기 전용 요약 — 이 화면은 이름만 고친다(정의는 API 로). */
   stream?: { sources: string[]; rules: string[] }
 }
@@ -976,6 +978,27 @@ function ScenarioForm({
           <p className="text-xs text-slate-500">기준 이미지는 저장 후 추가할 수 있습니다.</p>
         )}
 
+        {draft.id && draft.originalType !== undefined && draft.type !== draft.originalType && (
+          <label
+            className="flex items-start gap-2 rounded-lg border border-amber-500/60 bg-amber-950/40 p-3 text-xs text-amber-100"
+            data-testid="type-change-confirm"
+          >
+            <input
+              type="checkbox"
+              checked={draft.typeChangeConfirmed === true}
+              onChange={(e) => onChange({ ...draft, typeChangeConfirmed: e.target.checked })}
+              className="mt-0.5 accent-amber-400"
+            />
+            <span>
+              <b>유형을 바꿉니다</b> — 저장하면 이 시나리오의 클래스 · 판정 단 설정이 지워지고 새 유형의 설정으로 다시 시작합니다. 쌓인 기록은
+              남습니다.{' '}
+              {draft.type === 'classification'
+                ? '다중 분류는 OK/NG 판정 요청(v1)으로 부를 수 없습니다 — 이 시나리오를 그렇게 부르던 연동은 결과 v2 로 옮겨야 합니다.'
+                : ''}{' '}
+              확인하면 저장할 수 있습니다.
+            </span>
+          </label>
+        )}
         <div className="flex justify-end gap-2">
           <button
             onClick={onCancel}
@@ -988,6 +1011,7 @@ function ScenarioForm({
             disabled={
               busy ||
               !draft.name.trim() ||
+              (!!draft.id && draft.originalType !== undefined && draft.type !== draft.originalType && draft.typeChangeConfirmed !== true) ||
               'error' in parseDefects(draft.defects) ||
               (draft.type === 'counting' && 'error' in parseCountDraft(draft.count)) ||
               (draft.type === 'classification' && classDraftsError(draft.classDrafts) !== null) ||

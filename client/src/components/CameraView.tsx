@@ -174,16 +174,41 @@ export function CameraView({
         </div>
       </div>
 
+      {inspection.phase === 'done' && inspection.latest?.alert === 'notice' && (
+        // 주의 — 흐름은 막지 않고 화면 테두리를 깜빡여 알린다(배지의 «주의» 표지와 함께 — 색만으로 뜻을 전하지 않는다).
+        <div
+          aria-hidden
+          data-testid="notice-frame"
+          className="pointer-events-none absolute inset-0 z-10 animate-pulse border-8 border-amber-500"
+        />
+      )}
       {inspection.phase === 'blocked' && (
         <div className="absolute inset-0 z-10 flex flex-col items-center justify-center bg-black/70 backdrop-blur-sm">
-          <div className="flex flex-col items-center gap-4 rounded-2xl bg-amber-500/95 px-8 py-6 text-center text-white">
-            <span className="text-xl font-bold">🔍 검토 필요 — 확인 후 진행</span>
-            <span className="text-sm text-white/90">
-              VLM·ML 판정이 불일치합니다. 품목을 확인·분리한 뒤 계속하세요.
-            </span>
+          <div
+            className={`flex flex-col items-center gap-4 rounded-2xl px-8 py-6 text-center text-white ${
+              inspection.latest?.alert === 'stop' && inspection.latest.posture !== 'review_block' ? 'bg-red-600/95' : 'bg-amber-500/95'
+            }`}
+          >
+            {inspection.latest?.alert === 'stop' && inspection.latest.posture !== 'review_block' ? (
+              <>
+                <span className="text-xl font-bold">⛔ 경보 — {inspection.latest.class_name ?? inspection.latest.class_label}</span>
+                <span className="text-sm text-white/90">
+                  이 클래스는 확인 전까지 다음 촬영을 멈춥니다. 품목을 분리 · 조치한 뒤 확인하세요.
+                </span>
+              </>
+            ) : (
+              <>
+                <span className="text-xl font-bold">🔍 검토 필요 — 확인 후 진행</span>
+                <span className="text-sm text-white/90">
+                  VLM·ML 판정이 불일치합니다. 품목을 확인·분리한 뒤 계속하세요.
+                </span>
+              </>
+            )}
             <button
               onClick={inspection.acknowledge}
-              className="rounded-full bg-white px-8 py-3 text-base font-semibold text-amber-700 shadow"
+              className={`rounded-full bg-white px-8 py-3 text-base font-semibold shadow ${
+                inspection.latest?.alert === 'stop' && inspection.latest.posture !== 'review_block' ? 'text-red-700' : 'text-amber-700'
+              }`}
             >
               확인 — 다음 품목
             </button>

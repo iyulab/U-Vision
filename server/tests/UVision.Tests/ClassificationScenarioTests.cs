@@ -113,6 +113,11 @@ public class ClassificationScenarioTests : IClassFixture<PinFactory>
         { """{"name":"x","type":"classification","classes":[{"id":"A"},{"id":"B"}],"expected_count":3}""", "counting" },
         { """{"name":"x","classes":[{"id":"OK","settleable":true,"description":"설명"},{"id":"NG","must_catch":true}]}""", "classification 일 때만" },
         { """{"name":"x","type":"verification","classes":[{"id":"MATCH","settleable":true,"description":"설명"},{"id":"MISMATCH","must_catch":true}]}""", "classification 일 때만" },
+        // 식별 색은 닫힌 팔레트 토큰만(자유 색값 · 상태 색 이름은 아니다), 반응은 none · notice · stop 만.
+        { """{"name":"x","type":"classification","classes":[{"id":"A","color":"#ff0000"},{"id":"B"}]}""", "color" },
+        { """{"name":"x","type":"classification","classes":[{"id":"A","color":"red"},{"id":"B"}]}""", "color" },
+        { """{"name":"x","type":"classification","classes":[{"id":"A","alert":"alarm"},{"id":"B"}]}""", "alert" },
+        { """{"name":"x","classes":[{"id":"OK","settleable":true},{"id":"NG","must_catch":true,"alert":"STOP"}]}""", "alert" },
     };
 
     [Theory]
@@ -124,6 +129,22 @@ public class ClassificationScenarioTests : IClassFixture<PinFactory>
 
         Assert.Equal(HttpStatusCode.BadRequest, resp.StatusCode);
         Assert.Contains(reasonFragment, await resp.Content.ReadAsStringAsync());
+    }
+
+    [Fact]
+    public async Task Create_KeepsClassColorAndAlert_AndOmitsThemWhenUnset()
+    {
+        var body = """{"name":"색과 반응","type":"classification","classes":[{"id":"A400","color":"teal","alert":"stop"},{"id":"A500","alert":"none"},{"id":"A600"}]}""";
+        var resp = await Admin().PostAsync("/api/u-vision/scenarios",
+            new StringContent(body, System.Text.Encoding.UTF8, "application/json"));
+        Assert.Equal(HttpStatusCode.Created, resp.StatusCode);
+
+        var classes = JsonDocument.Parse(await resp.Content.ReadAsStringAsync()).RootElement.GetProperty("classes");
+        Assert.Equal("teal", classes[0].GetProperty("color").GetString());
+        Assert.Equal("stop", classes[0].GetProperty("alert").GetString());
+        Assert.Equal("none", classes[1].GetProperty("alert").GetString()); // 받은 값 그대로 — 경계는 변형하지 않는다
+        Assert.False(classes[2].TryGetProperty("color", out _));
+        Assert.False(classes[2].TryGetProperty("alert", out _));
     }
 
     [Fact]
