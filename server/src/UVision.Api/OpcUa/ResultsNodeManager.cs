@@ -300,6 +300,7 @@ public sealed class ResultsNodeManager : AsyncCustomNodeManager
             if (r.SettledByKind is not null) w.WriteString("settledByKind", r.SettledByKind);
             w.WriteBoolean("requiresReview", r.RequiresReview);
             if (r.Count is { } n) w.WriteNumber("count", n);
+            if (r.Alert is not null) w.WriteString("alert", r.Alert);
             w.WriteString("json", r.Json);
             w.WriteEndObject();
         }

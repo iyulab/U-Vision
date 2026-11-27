@@ -783,6 +783,19 @@ public sealed class MapperOpcUaResultTests
     }
 
     [Fact]
+    public void Class_Reaction_Becomes_Alert_And_Is_Absent_When_Unset()
+    {
+        var withAlert = OpcUaSamples.Decision("d-11", cls: "L400") with { Alert = "stop" };
+        Assert.True(ResultMapper.TryMap(Body(withAlert), ScenarioFacts.Unknown, out var r, out _));
+        Assert.Equal("stop", r!.Alert);
+        Assert.Contains("\"alert\":\"stop\"", ResultsNodeManager.ContentJson(r));
+
+        Assert.True(ResultMapper.TryMap(Body(OpcUaSamples.Decision("d-12")), ScenarioFacts.Unknown, out var plain, out _));
+        Assert.Null(plain!.Alert);
+        Assert.DoesNotContain("alert", ResultsNodeManager.ContentJson(plain));
+    }
+
+    [Fact]
     public void Counting_Total_Becomes_Count()
     {
         Assert.True(ResultMapper.TryMap(Body(OpcUaSamples.Decision("d-3", count: 4)), ScenarioFacts.Unknown, out var r, out _));

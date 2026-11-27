@@ -20,6 +20,7 @@ namespace UVision.Api.OpcUa;
 /// <param name="Class">확정한 클래스 id.</param>
 /// <param name="SettledByTier">판정을 낸 단.</param>
 /// <param name="SettledByKind">판정자 종류.</param>
+/// <param name="Alert">판정된 클래스의 반응(<c>notice</c> · <c>stop</c>) — 판정 시점 값, 정하지 않았으면 null.</param>
 /// <param name="RequiresReview">사람 검토가 필요한 건 — 결과 v2 에 없으면 <c>false</c>.</param>
 /// <param name="Count">계수 판정에서 센 개수 — 계수가 아니면 <c>null</c>.</param>
 /// <param name="Json">결과 v2 전체 — CloudEvents 봉투 <c>data</c> 와 byte 같다(다시 직렬화하지 않고 원문을 그대로 떼어 온다).</param>
@@ -37,7 +38,8 @@ public sealed record OpcUaResult(
     string? SettledByKind,
     bool RequiresReview,
     int? Count,
-    string Json)
+    string Json,
+    string? Alert = null)
 {
     /// <summary>결과 상태 «완료» — 처리 상태이지 판정이 아니다.</summary>
     public const int StateCompleted = 1;
@@ -168,7 +170,8 @@ public static class ResultMapper
                 RequiresReview: review,
                 Count: count,
                 // 다시 직렬화하지 않는다 — 봉투 data 의 원문 바이트 그대로.
-                Json: data.GetRawText());
+                Json: data.GetRawText(),
+                Alert: String(data, "alert"));
             error = null;
             return true;
         }

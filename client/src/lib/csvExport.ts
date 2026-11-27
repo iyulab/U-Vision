@@ -17,6 +17,8 @@ export function resultsToCsv(
   const verification = scenarioType === 'verification'
   const nameOf = classNameOf(scenario)
   const typed = results.some((r) => r.class !== undefined)
+  // 반응(판정 시점 값)이 있는 레코드가 하나라도 있을 때만 — 반응을 쓰지 않는 시나리오의 CSV 는 그대로.
+  const alerted = results.some((r) => r.alert !== undefined)
   const header = [
     'image_id',
     'timestamp',
@@ -32,6 +34,7 @@ export function resultsToCsv(
     'agreement',
     'requires_review',
     'human_label',
+    ...(alerted ? ['alert'] : []),
   ]
   const rows = results.map((r) => [
     r.image_id,
@@ -48,6 +51,7 @@ export function resultsToCsv(
     r.agreement,
     r.requires_review,
     operativeLabel(labels.get(r.image_id)),
+    ...(alerted ? [r.alert] : []),
   ])
   return '﻿' + [header, ...rows].map((row) => row.map(cell).join(',')).join('\r\n') + '\r\n'
 }

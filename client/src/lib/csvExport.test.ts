@@ -30,6 +30,13 @@ describe('resultsToCsv', () => {
     expect(row).toBe('img_1,2026-10-22T09:00:00Z,NG,0.91,,라인1,dev,ng,0.8,true,,OK')
   })
 
+  it('반응(판정 시점 값)이 있는 레코드가 있으면 alert 열을 끝에 더하고, 없으면 열이 없다', () => {
+    expect(resultsToCsv([base], new Map()).split('\r\n')[0]).not.toContain('alert')
+    const [header, row] = resultsToCsv([{ ...base, findings: '', alert: 'stop' }], new Map()).slice(1).split('\r\n')
+    expect(header.endsWith(',human_label,alert')).toBe(true)
+    expect(row.endsWith(',stop')).toBe(true)
+  })
+
   it('오투입 확인이면 일치/불일치 · 기대 품번 · 읽은 코드 열', () => {
     const csv = resultsToCsv([{ ...base, findings: '', expected_part: 'P-100', observed_code: 'P-200' }], new Map(), { type: 'verification' })
     const [header, row] = csv.slice(1).split('\r\n')

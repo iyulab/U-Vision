@@ -5,7 +5,7 @@ namespace UVision.Api.OpcUa;
 /// <summary>
 /// 우리 이름공간의 결과 준비 사건(<c>UVisionResultReadyEventType</c>, <c>BaseEventType</c> 의 하위 유형). OPC 40100-1 의
 /// <c>ResultReadyEventType</c> 필수 속성(IsPartial · ResultState · InternalRecipeId · InternalConfigurationId · JobId · ResultId · CreationTime)과
-/// 결과 내용을 펴 놓은 속성(Verdict · Class · SettledBy · SettledByKind · RequiresReview · Count · Json)을 같은 이름공간에서 갖는다.
+/// 결과 내용을 펴 놓은 속성(Verdict · Class · SettledBy · SettledByKind · RequiresReview · Count · Json · Alert)을 같은 이름공간에서 갖는다.
 /// 표준 이름공간의 <c>ResultReadyEventType</c> 이 아니므로, 그 유형의 NodeId 로 거는 필터에는 걸리지 않는다.
 /// </summary>
 public sealed class ResultReadyEventState : BaseEventState
@@ -29,6 +29,7 @@ public sealed class ResultReadyEventState : BaseEventState
         new("RequiresReview", DataTypeIds.Boolean),
         new("Count", DataTypeIds.Int32),
         new("Json", DataTypeIds.String),
+        new("Alert", DataTypeIds.String),
     ];
 
     private readonly Dictionary<string, BaseVariableState> _properties = new(StringComparer.Ordinal);
@@ -70,6 +71,7 @@ public sealed class ResultReadyEventState : BaseEventState
         if (r.Count is { } n)
             Set("Count", n);
         Set("Json", r.Json);
+        Set("Alert", r.Alert ?? "");
     }
 
     private void Set(string name, Variant value) => _properties[name].Value = value;
