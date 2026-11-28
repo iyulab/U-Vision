@@ -4,6 +4,8 @@ Changes to the `UVision.Hosting` and `UVision.Client` NuGet packages. Versions 0
 
 ## [Unreleased]
 
+## [0.9.0] - 2026-11-28
+
 ### Added
 - The v2 result (`POST /v2/inspect` and the decision event) carries `ml` (the dedicated model's label and confidence) and `agreement` (whether the VLM and the dedicated model agreed) when the dedicated model was asked, and a `503` v2 result carries `ml_hint` like the v1 body does. All three are omitted otherwise, so results without a dedicated model are byte-identical. A client on v2 can now show the same review strip as on v1.
 - The operating screen judges an inspection scenario through the v2 result when one of its classes has a reaction (`alert`), so `notice` and `stop` now take effect for inspection as they do for classification; scenarios without a reaction keep using v1. The verdict still follows the class name (`OK` is good), and only a class with an explicit `color` colours the badge, so `OK` keeps its status colour.
