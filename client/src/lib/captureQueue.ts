@@ -24,6 +24,11 @@ export interface QueuedCapture {
    * OK/NG 보기(결정된 클래스가 꼭 잡을 값인가)와 표시 이름을 큐에서 늦게 보낸 결과에서도 그때 기준으로 풀려고 같이 둔다.
    */
   classification?: { classes: ScenarioClass[] }
+  /**
+   * 검사(inspection)인데 클래스에 반응(`alert`)이 정해졌을 때만 — 반응은 결과 v2 에만 실리므로 결과 v2 로 보낸다. OK/NG 는 클래스 이름이
+   * 정한다(`OK` 만 OK — 검사의 이름 규칙). 클래스는 표시 색을 캡처 시점 기준으로 풀려고 같이 둔다.
+   */
+  reactions?: { classes: ScenarioClass[] }
   /** 캡처 시각(UTC ISO 8601) — 늦게 올라가도 서버 레코드에 실제 시각이 남는다. */
   capturedAt: string
 }

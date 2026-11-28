@@ -64,6 +64,8 @@ export function useInspection(
   expectedPart: string | null = null,
   /** 다중 분류의 선언된 클래스 — 있으면(null 이 아니면) 큐 항목이 결과 v2 로 가고 결과 OK/NG 는 꼭 잡을 값을 따른다. */
   classes: ScenarioClass[] | null = null,
+  /** 반응(`alert`)이 정해진 검사 시나리오의 클래스 — 있으면 큐 항목이 결과 v2 로 가 반응을 받는다(OK/NG 는 이름 규칙). */
+  reactionClasses: ScenarioClass[] | null = null,
 ): InspectionState {
   const [phase, setPhase] = useState<InspectionPhase>('idle')
   const [latest, setLatest] = useState<InspectResult | null>(null)
@@ -177,6 +179,7 @@ export function useInspection(
             capturedAt: new Date().toISOString(),
           }
           if (classes !== null) item.classification = { classes }
+          else if (reactionClasses !== null) item.reactions = { classes: reactionClasses }
           if (expectedPart !== null) {
             const expected = expectedPart.trim()
             if (!expected) {
@@ -219,7 +222,7 @@ export function useInspection(
         }
       })()
     },
-    [scenarioId, minSharpness, expectedPart, classes, showResult, showFailure, refreshPending],
+    [scenarioId, minSharpness, expectedPart, classes, reactionClasses, showResult, showFailure, refreshPending],
   )
 
   const trigger = useCallback(() => {

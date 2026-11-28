@@ -2,7 +2,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { DetectionUnavailableError, inspectImageV2 } from './api'
 import { readCode } from './barcode'
-import { isVerification, shortVerdictLabel, termOf, toInspectResult, verdictLabel, verdictPillText } from './verification'
+import { CLASS_COLORS } from './labelColors'
+import { isVerification, reactionClassesOf, shortVerdictLabel, termOf, toInspectResult, verdictLabel, verdictPillText } from './verification'
 
 const ponyfillDetect = vi.hoisted(() => vi.fn())
 vi.mock('./barcodePonyfill', () => ({
@@ -140,6 +141,48 @@ describe('inspectImageV2', () => {
     const err = await inspectImageV2(new Blob(), 's', 'd', 'l', { expectedPart: 'P-100' }).catch((e) => e)
     expect(err).toBeInstanceOf(DetectionUnavailableError)
     expect(err.reason).toBe('vlm_unavailable')
+  })
+
+  it('503 의 ML 참고 의견을 v1 처럼 싣는다', async () => {
+    stubFetch(503, { decision_id: 'dec_2', scenario_id: 's', timestamp: 't', detection_unavailable: true, reason: 'vlm_unavailable', ml_hint: { label: 'ng', confidence: 0.7 } })
+    const err = await inspectImageV2(new Blob(), 's', 'd', 'l', {}).catch((e) => e)
+    expect(err.mlHint).toEqual({ label: 'ng', confidence: 0.7 })
+  })
+})
+
+describe('reactionClassesOf', () => {
+  const classes = [{ id: 'OK' }, { id: 'SCRATCH', alert: 'stop' as const, color: 'pink' }]
+
+  it('반응이 정해진 검사 시나리오만 클래스를 돌려준다(그때만 v2)', () => {
+    expect(reactionClassesOf({ type: 'inspection', classes })).toBe(classes)
+    expect(reactionClassesOf({ type: undefined, classes })).toBe(classes) // 유형 생략 = 검사
+    expect(reactionClassesOf({ type: 'inspection', classes: [{ id: 'OK' }, { id: 'NG', alert: 'none' }] })).toBeNull()
+    expect(reactionClassesOf({ type: 'classification', classes })).toBeNull() // 이미 v2
+    expect(reactionClassesOf({ type: 'verification', classes })).toBeNull()
+  })
+})
+
+describe('toInspectResult — 반응 때문에 v2 로 부른 검사', () => {
+  it('OK/NG 는 이름 규칙, 색은 시나리오 것, 반응 · ML 의견 · 일치는 그대로', () => {
+    const r = toInspectResult(
+      {
+        decision_id: 'img_9', scenario_id: 's', timestamp: 't', class: 'SCRATCH', alert: 'stop', confidence: 0.8,
+        ml: { label: 'ok', confidence: 0.6 }, agreement: false, requires_review: true,
+      },
+      undefined,
+      [{ id: 'OK' }, { id: 'SCRATCH', alert: 'stop', color: 'pink' }],
+    )
+    expect(r).toMatchObject({ verdict: 'NG', alert: 'stop', class_color: CLASS_COLORS.pink, ml: { label: 'ok', confidence: 0.6 }, agreement: false, requires_review: true })
+    expect(r.class_name).toBeUndefined() // 검사 배지는 OK/NG 문구 그대로
+  })
+
+  it('색을 정하지 않은 검사 클래스(OK 포함)는 자동 팔레트로 칠하지 않는다 — 상태색 그대로', () => {
+    const r = toInspectResult({ decision_id: 'img_8', scenario_id: 's', timestamp: 't', class: 'OK', alert: 'notice' }, undefined, [
+      { id: 'OK', alert: 'notice' },
+      { id: 'NG' },
+    ])
+    expect(r).toMatchObject({ verdict: 'OK', alert: 'notice' })
+    expect(r.class_color).toBeUndefined()
   })
 })
 

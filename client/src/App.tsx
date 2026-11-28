@@ -21,7 +21,7 @@ import { fromScenarioRoi } from './lib/roi'
 import type { Scenario } from './lib/types'
 import { isCounting } from './lib/counting'
 import { isClassification } from './lib/classification'
-import { isVerification } from './lib/verification'
+import { isVerification, reactionClassesOf } from './lib/verification'
 
 /** 시나리오 캡처 설정 → 모션 감지 config. downscaleWidth 는 시나리오에 없으므로 클라 기본 보존. */
 function toMotionConfig(s: Scenario): MotionConfig {
@@ -74,6 +74,8 @@ export default function App() {
   const motionConfig = useMemo(() => (active ? toMotionConfig(active) : null), [active])
   // 다중 분류의 선언된 클래스 — 훅 의존성이라 active 가 같으면 같은 배열이어야 한다(새 배열이면 캡처 콜백이 매 렌더 바뀐다).
   const activeClasses = useMemo(() => (active && isClassification(active) ? (active.classes ?? []) : null), [active])
+  // 검사인데 반응이 정해진 클래스가 있으면 결과 v2 로 판정해야 반응을 받는다(v1 은 동결 — 반응이 없다).
+  const activeReactionClasses = useMemo(() => (active ? reactionClassesOf(active) : null), [active])
 
   function selectScenario(id: string) {
     setActiveId(id)
@@ -100,6 +102,7 @@ export default function App() {
           captureMode={captureMode}
           expectedPart={isVerification(active) ? expectedPart : null}
           classes={activeClasses}
+          reactionClasses={activeReactionClasses}
         />
       ) : (
         <NoScenario loaded={loaded} onAdmin={() => setShowAdmin(true)} />

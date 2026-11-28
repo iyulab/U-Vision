@@ -128,7 +128,7 @@ export async function inspectImageV2(
   const res = await post(`${API_BASE}/v2/inspect`, form, idempotency(captureId))
   if (res.status === 503) {
     const body = (await res.json().catch(() => null)) as InspectResultV2 | null
-    if (body?.detection_unavailable) throw new DetectionUnavailableError(body.reason ?? 'unavailable')
+    if (body?.detection_unavailable) throw new DetectionUnavailableError(body.reason ?? 'unavailable', body.ml_hint)
   }
   await ensureOk(res, '판정 요청')
   return (await res.json()) as InspectResultV2

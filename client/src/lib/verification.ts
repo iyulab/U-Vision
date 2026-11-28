@@ -1,6 +1,16 @@
 import { classColorOf } from './labelColors'
 import type { InspectResult, InspectResultV2, Scenario, ScenarioClass } from './types'
 
+/**
+ * 검사 시나리오의 클래스에 반응(`alert`)이 하나라도 정해졌으면 그 클래스 목록, 아니면 null — 반응은 결과 v2 에만 실리므로 운영 화면이
+ * 그때만 v2 로 부른다(반응 없는 검사는 v1 그대로). 다중 분류 · 오투입 확인은 이미 v2 라 대상이 아니다.
+ */
+export function reactionClassesOf(scenario: Pick<Scenario, 'type' | 'classes'>): ScenarioClass[] | null {
+  if (scenario.type !== undefined && scenario.type !== null && scenario.type !== 'inspection') return null
+  const classes = scenario.classes ?? []
+  return classes.some((c) => c.alert === 'notice' || c.alert === 'stop') ? classes : null
+}
+
 /** 오투입 확인 시나리오인가 — 기대 품번을 받아 결과 v2 경로로 판정한다. */
 export function isVerification(scenario: Pick<Scenario, 'type'>): boolean {
   return scenario.type === 'verification'
@@ -14,7 +24,7 @@ export function isVerification(scenario: Pick<Scenario, 'type'>): boolean {
  * (꼭 잡을 값이면 NG, 아니면 OK)를 싣는다(원장 D-115). 이 함수는 그 값을 읽기만 하고, 답에 없으면 NG(안전한 쪽 — 차단)다.
  * `classes` 는 표시 이름(`class_name`, 시나리오가 붙인 이름 없으면 id)을 풀 때만 쓴다.
  */
-export function toInspectResult(v2: InspectResultV2, classes?: ScenarioClass[]): InspectResult {
+export function toInspectResult(v2: InspectResultV2, classes?: ScenarioClass[], palette?: ScenarioClass[]): InspectResult {
   const decided =
     classes && v2.class !== undefined
       ? classes.find((c) => c.id.toLowerCase() === v2.class!.toLowerCase())
@@ -24,16 +34,27 @@ export function toInspectResult(v2: InspectResultV2, classes?: ScenarioClass[]):
     verdict,
     ...(classes ? { class_name: decided?.label ?? decided?.id ?? v2.class ?? '?' } : {}),
     ...(classes && decided ? { class_color: classColorOf(classes, decided.id) } : {}),
+    // 검사 클래스의 식별 색(반응 때문에 v2 로 부른 검사) — OK/NG 는 이름 규칙 그대로, 색만 시나리오 것을 쓴다.
+    ...(!classes && palette && v2.class !== undefined ? colorOf(palette, v2.class) : {}),
     ...(v2.alert === 'notice' || v2.alert === 'stop' ? { alert: v2.alert } : {}),
     findings: v2.findings ?? '',
     confidence: v2.confidence ?? 0,
     timestamp: v2.timestamp,
     image_id: v2.decision_id,
     requires_review: v2.requires_review,
+    ...(v2.ml ? { ml: v2.ml } : {}),
+    ...(v2.agreement !== undefined ? { agreement: v2.agreement } : {}),
     posture: v2.posture,
     contested_by: v2.contested_by,
     class_label: v2.class,
   }
+}
+
+// 검사는 OK/NG 가 상태색으로 읽힌다 — 자동 팔레트로 OK 를 다른 색으로 칠하지 않고, 사람이 색을 정한 클래스만 그 색을 쓴다.
+function colorOf(palette: ScenarioClass[], classId: string): { class_color?: string } {
+  const decided = palette.find((c) => c.id.toLowerCase() === classId.toLowerCase())
+  const color = decided?.color ? classColorOf(palette, decided.id) : undefined
+  return color ? { class_color: color } : {}
 }
 
 /** 판정 배지 문구 — 오투입 확인은 일치/불일치, 검사는 OK/NG. */

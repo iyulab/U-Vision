@@ -36,6 +36,16 @@ describe('sendCapture', () => {
     expect(result).toMatchObject({ verdict: 'NG', class_name: '불량', image_id: 'img_3' })
   })
 
+  it('반응이 정해진 검사는 v2 로 — OK/NG 는 이름 규칙, 반응을 받는다', async () => {
+    api.inspectImage.mockClear()
+    api.inspectImageV2.mockClear()
+    api.inspectImageV2.mockResolvedValueOnce({ decision_id: 'img_4', scenario_id: 's', timestamp: 't', class: 'OK', alert: 'notice' } as never)
+    const result = await sendCapture(item({ reactions: { classes: [{ id: 'OK', alert: 'notice' }, { id: 'NG' }] } }))
+    expect(api.inspectImage).not.toHaveBeenCalled()
+    expect(api.inspectImageV2).toHaveBeenCalledWith(expect.any(Blob), 's', 'd', 'l', {}, '2026-10-22T01:00:00.000Z', 'cap-1')
+    expect(result).toMatchObject({ verdict: 'OK', alert: 'notice', image_id: 'img_4' })
+  })
+
   it('오투입 확인은 v2 로, 같은 키로', async () => {
     await sendCapture(item({ expectedPart: 'P-100', observedCode: 'P-100' }))
     expect(api.inspectImageV2).toHaveBeenCalledWith(

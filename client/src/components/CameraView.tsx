@@ -25,6 +25,8 @@ interface CameraViewProps {
   expectedPart?: string | null
   /** 다중 분류가 선언한 클래스 — 그 시나리오만 값을 갖는다(결과 v2 로 판정하고 결과를 클래스 이름으로 보인다). */
   classes?: ScenarioClass[] | null
+  /** 반응(`alert`)이 정해진 검사 시나리오의 클래스 — 있으면 결과 v2 로 판정해 반응을 받는다. */
+  reactionClasses?: ScenarioClass[] | null
 }
 
 /**
@@ -39,9 +41,10 @@ export function CameraView({
   captureMode,
   expectedPart = null,
   classes = null,
+  reactionClasses = null,
 }: CameraViewProps) {
   const { videoRef, ready, error } = useCamera()
-  const inspection = useInspection(videoRef, scenarioId, roi, minSharpness, expectedPart, classes)
+  const inspection = useInspection(videoRef, scenarioId, roi, minSharpness, expectedPart, classes, reactionClasses)
   const auto = captureMode === 'auto'
   // 자동 모드만 모션 감지 worker 가동. 수동은 셔터로 trigger.
   const motion = useMotionDetection(videoRef, motionConfig, ready && auto)
