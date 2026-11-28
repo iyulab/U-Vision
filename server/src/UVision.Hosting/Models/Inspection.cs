@@ -47,6 +47,11 @@ public sealed record ScenarioContext
     /// 각 클래스의 <c>description</c> 이 프롬프트에 실린다. 검사 · 오투입 확인 · 계수는 비어 있다.
     /// </summary>
     public IReadOnlyList<ScenarioClass>? Classes { get; init; }
+
+    /// <summary>
+    /// 검사(<c>inspection</c>)에서 설명이 있는 클래스 — 있으면 프롬프트가 «클래스 설명» 절로 싣는다(OK · 불량 유형). 비어 있으면 null.
+    /// </summary>
+    public IReadOnlyList<ScenarioClass>? DescribedClasses { get; init; }
 }
 
 /// <summary>

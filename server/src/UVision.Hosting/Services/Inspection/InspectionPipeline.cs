@@ -586,6 +586,7 @@ public sealed partial class InspectionPipeline(
             ExpectedPart = inspectionContext?.ExpectedPart,
             DefectClasses = effective.IsMultiClass ? effective.DefectTypes : null,
             Classes = effective.PickableClasses,
+            DescribedClasses = effective.DescribedInspectionClasses,
         };
 
         return (vlmImage, context, loadedReferences);

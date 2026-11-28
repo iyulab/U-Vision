@@ -76,6 +76,15 @@ public sealed record EffectiveScenario(
         : Classes.Where(c => c.Id != ScenarioVocabulary.Ok).ToList();
 
     /// <summary>
+    /// 검사에서 설명(<c>description</c>)이 있는 클래스 — VLM 프롬프트의 «클래스 설명» 절이 싣는다(OK 와 불량 유형 모두). 설명이 하나도 없으면
+    /// null 이라 프롬프트가 설명 이전과 byte 같다. 선별은 설명을 <see cref="PickableClasses"/> 로 싣는다.
+    /// </summary>
+    public IReadOnlyList<ScenarioClass>? DescribedInspectionClasses =>
+        Type == ScenarioVocabulary.Inspection && Classes.Where(c => c.Description is not null).ToList() is { Count: > 0 } described
+            ? described
+            : null;
+
+    /// <summary>
     /// VLM 이 고를 클래스 전체(설명 포함) — 선별만. 검사는 OK/NG(+불량 유형)을 묻고 선별은 클래스를 직접 묻는다.
     /// </summary>
     public IReadOnlyList<ScenarioClass>? PickableClasses => IsClassification ? Classes : null;
@@ -223,15 +232,17 @@ public sealed record EffectiveScenario(
                 return $"classes[].color 는 {string.Join(", ", ScenarioVocabulary.ClassColors)} 중 하나: {badColor.Id}";
             if (classes.FirstOrDefault(c => c.Alert is { } alert && !ScenarioVocabulary.Alerts.Contains(alert)) is { } badAlert)
                 return $"classes[].alert 는 {string.Join(", ", ScenarioVocabulary.Alerts)} 중 하나: {badAlert.Id}";
-            if (type != ScenarioVocabulary.Classification && classes.Any(c => c.Description is not null))
-                return $"classes[].description 은 type 이 classification 일 때만 줄 수 있다: {type}";
+            // 설명은 VLM 에 «이 클래스가 무엇인가» 를 알리는 글 — 프롬프트가 클래스를 싣는 유형(선별 · 검사)만 받는다. 오투입 확인의
+            // 클래스는 같다/다르다로 고정이고, 계수 · 감시는 VLM 이 클래스를 고르지 않는다.
+            if (type is not (ScenarioVocabulary.Classification or ScenarioVocabulary.Inspection) && classes.Any(c => c.Description is not null))
+                return $"classes[].description 은 type 이 classification · inspection 일 때만 줄 수 있다: {type}";
+            if (classes.FirstOrDefault(c => c.Description is { } d && !ClassDescription.IsMatch(d)) is { } badDescription)
+                return $"classes[].description 은 앞뒤 공백 없이 1~{MaxClassDescription}자(제어문자 · 줄바꿈 제외): {badDescription.Id}";
             if (type == ScenarioVocabulary.Classification)
             {
                 // 선별은 값 중립인 클래스 둘 이상 — OK 도 불량 유형도 요구하지 않는다. 확정 권한(settleable)과 꼭 잡을 값(must_catch)은 클래스마다 선택이다.
                 if (classes.Count < 2)
                     return "classification 의 classes 는 둘 이상이어야 한다";
-                if (classes.FirstOrDefault(c => c.Description is { } d && !ClassDescription.IsMatch(d)) is { } badDescription)
-                    return $"classes[].description 은 앞뒤 공백 없이 1~{MaxClassDescription}자(제어문자 · 줄바꿈 제외): {badDescription.Id}";
             }
             else if (type == ScenarioVocabulary.Verification)
             {

@@ -111,8 +111,9 @@ public class ClassificationScenarioTests : IClassFixture<PinFactory>
         { """{"name":"x","type":"classification","classes":[{"id":"A"},{"id":"B"}],"judges":[{"tier":"vlm"},{"tier":"ml"}]}""", "꼭대기" },
         { """{"name":"x","type":"classification","classes":[{"id":"A"},{"id":"B"}],"judges":[{"tier":"match"},{"tier":"vlm"}]}""", "tier" },
         { """{"name":"x","type":"classification","classes":[{"id":"A"},{"id":"B"}],"expected_count":3}""", "counting" },
-        { """{"name":"x","classes":[{"id":"OK","settleable":true,"description":"설명"},{"id":"NG","must_catch":true}]}""", "classification 일 때만" },
-        { """{"name":"x","type":"verification","classes":[{"id":"MATCH","settleable":true,"description":"설명"},{"id":"MISMATCH","must_catch":true}]}""", "classification 일 때만" },
+        // 설명은 프롬프트가 클래스를 싣는 유형(선별 · 검사)만 — 오투입 확인의 클래스는 같다/다르다로 고정이다. 검사의 설명도 같은 형식 검사를 받는다.
+        { """{"name":"x","type":"verification","classes":[{"id":"MATCH","settleable":true,"description":"설명"},{"id":"MISMATCH","must_catch":true}]}""", "classification · inspection 일 때만" },
+        { """{"name":"x","classes":[{"id":"OK","settleable":true},{"id":"NG","must_catch":true,"description":"줄\n바꿈"}]}""", "description" },
         // 식별 색은 닫힌 팔레트 토큰만(자유 색값 · 상태 색 이름은 아니다), 반응은 none · notice · stop 만.
         { """{"name":"x","type":"classification","classes":[{"id":"A","color":"#ff0000"},{"id":"B"}]}""", "color" },
         { """{"name":"x","type":"classification","classes":[{"id":"A","color":"red"},{"id":"B"}]}""", "color" },
@@ -129,6 +130,20 @@ public class ClassificationScenarioTests : IClassFixture<PinFactory>
 
         Assert.Equal(HttpStatusCode.BadRequest, resp.StatusCode);
         Assert.Contains(reasonFragment, await resp.Content.ReadAsStringAsync());
+    }
+
+    [Fact]
+    public async Task Create_KeepsDescriptionsOfInspectionClasses()
+    {
+        var body = """{"name":"설명 있는 검사","classes":[{"id":"OK","settleable":true,"description":"0.5 mm 미만 자국은 허용"},{"id":"SCRATCH","label":"긁힘","must_catch":true,"description":"0.5 mm 이상 선 모양 자국"},{"id":"DENT","must_catch":true}]}""";
+        var resp = await Admin().PostAsync("/api/u-vision/scenarios",
+            new StringContent(body, System.Text.Encoding.UTF8, "application/json"));
+        Assert.Equal(HttpStatusCode.Created, resp.StatusCode);
+
+        var classes = JsonDocument.Parse(await resp.Content.ReadAsStringAsync()).RootElement.GetProperty("classes");
+        Assert.Equal("0.5 mm 미만 자국은 허용", classes[0].GetProperty("description").GetString());
+        Assert.Equal("0.5 mm 이상 선 모양 자국", classes[1].GetProperty("description").GetString());
+        Assert.False(classes[2].TryGetProperty("description", out _));
     }
 
     [Fact]

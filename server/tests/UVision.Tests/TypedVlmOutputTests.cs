@@ -54,6 +54,24 @@ public class TypedVlmOutputTests
     }
 
     [Fact]
+    public void Prompt_CarriesClassDescriptionsOfAnInspection_OnlyWhenThereAreAny()
+    {
+        var plain = new ScenarioContext { ScenarioId = "s", Criteria = "c", DefectClasses = [new() { Id = "scratch" }, new() { Id = "dent" }] };
+        var described = plain with
+        {
+            DescribedClasses = [new() { Id = "OK", Description = "0.5 mm 미만 자국은 허용" }, new() { Id = "scratch", Label = "긁힘", Description = "0.5 mm 이상 선 모양 자국" }],
+        };
+
+        var without = VlmPrompt.BuildSystemPrompt(plain);
+        var with = VlmPrompt.BuildSystemPrompt(described);
+
+        Assert.DoesNotContain("[클래스 설명]", without);
+        const string section = "\n\n[클래스 설명]\n- OK: 0.5 mm 미만 자국은 허용\n- scratch(긁힘): 0.5 mm 이상 선 모양 자국";
+        Assert.Contains(section, with);
+        Assert.Equal(without, with.Replace(section, ""));   // 설명 절 말고는 같은 프롬프트다
+    }
+
+    [Fact]
     public void Prompt_DescribesDefectTypesByDisplayName_AnswerStaysTheId()
     {
         var typed = VlmPrompt.BuildSystemPrompt(new ScenarioContext

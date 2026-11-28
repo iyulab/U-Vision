@@ -40,6 +40,10 @@ public static class VlmPrompt
             ? "(기준 미지정 — 일반적 외관 결함 기준 적용)"
             : scenario.Criteria;
         var prompt = $"{System}\n\n[판정 기준]\n{criteria}";
+        // 클래스 설명 — 검사 시나리오가 클래스(OK · 불량 유형)에 설명을 적었을 때만(없으면 프롬프트는 그대로). 설명은 경계 화이트리스트를
+        // 지난 한 줄(제어문자 · 줄바꿈 없음, 400자 이하)이다.
+        if (scenario.DescribedClasses is { Count: > 0 } described)
+            prompt += "\n\n[클래스 설명]\n" + string.Join("\n", described.Select(c => $"- {Describe(c)}: {c.Description}"));
         // 불량 유형 — 시나리오가 선언했을 때만(이분 판정의 프롬프트는 그대로). id · 표시 이름은 경계 화이트리스트를
         // 지난 값이다. 표시 이름은 유형이 무엇인지 알리는 설명이고, 답은 id 로 한다(출력 enum 이 id 다).
         if (scenario.DefectClasses is { Count: > 0 } defects)
