@@ -1,16 +1,19 @@
 import { resultImageUrl } from '../lib/api'
 import { agreementOf, decidedClassOf, latestOracleOpinion, sameClass } from '../lib/labels'
 import { reviewStateOf, type ReviewState } from '../lib/review'
-import type { MlResult, Scenario, StoredLabel, StoredResult } from '../lib/types'
+import { channelText, judgeCell, judgeColumns, judgeTitle, scoreText } from '../lib/judgeSources'
+import type { JudgeSources, Scenario, StoredLabel, StoredResult } from '../lib/types'
 import { verdictPillText } from '../lib/verification'
 import { conflictBadgeLabel } from './conflictBadge'
 
 /**
- * 결과 표 — 썸네일 + VLM 판정 + ML 교차검증(③) + 검토 상태(④-A) + 사람 라벨(인라인 — 시나리오의 라벨).
- * 표현 전용: 데이터·콜백은 컨테이너(ResultsBrowser)가 소유한다.
+ * 결과 표 — 썸네일 + 최종 판정 + 판정원별 열(원장 D-129 · D-135 — 단 순서, 수치는 뜻과 함께) + 검토 상태(④-A) + 사람 라벨
+ * (인라인 — 시나리오의 라벨, 들어온 통로 표지). 표현 전용: 데이터·콜백은 컨테이너(ResultsBrowser)가 소유한다.
  */
 export function ResultsTable({
   results,
+  sources,
+  sourcesFailed = false,
   labels,
   date,
   onLabel,
@@ -22,6 +25,10 @@ export function ResultsTable({
   colorOf,
 }: {
   results: StoredResult[]
+  /** 판정마다 판정원별 답(`GET /results/sources`, image_id → 답) — 읽는 중이면 undefined. */
+  sources?: Map<string, JudgeSources>
+  /** 판정원별 답을 읽지 못했다 — 표는 그대로, 판정원 칸만 그렇게 말한다. */
+  sourcesFailed?: boolean
   /** 사람 라벨 버튼 — 시나리오가 받는 라벨(`labelsOf`). */
   labelSet: string[]
   /** 클래스 값 → 표시 이름(`classNameOf`) — 라벨 버튼 · 유형 배지가 쓴다. 값 자체는 그대로 보낸다. */
@@ -39,8 +46,15 @@ export function ResultsTable({
   /** 썸네일 클릭 → 확대 상세(48px 썸네일로는 미세 결함 판단 불가 — 확대 후 라벨). */
   onSelect: (result: StoredResult) => void
 }) {
-  // ③ ML 교차검증이 하나라도 있을 때만 ML/검토 컬럼을 띄운다(ML 비활성 = 기존 표와 동일).
+  // ④-A 검토 컬럼은 ML 교차검증이 하나라도 있을 때만(ML 비활성 = 기존 표와 동일).
   const hasMl = results.some((r) => r.ml != null)
+  // 판정원 열 — 그 날 근거에 나온 단만(꺼진 판정원은 열이 없다). 근거가 하나도 없으면(옛 기록 · 읽는 중 · 실패) VLM 열 하나와,
+  // 레코드에 ML 답이 있으면 전용 모델 열을 둔다 — 칸은 «이 열이 생기기 전 기록» 으로 정직하게.
+  const fromSources = sources ? judgeColumns(sources.values()) : []
+  const columns =
+    fromSources.length > 0
+      ? fromSources
+      : [...(hasMl ? [{ tier: 'ml', kind: 'ml' }] : []), { tier: 'vlm', kind: 'vlm' }]
   // ④-B 오라클 소견이 하나라도 있을 때만 오라클 컬럼(none 기본 비활성 = 기존 표와 동일).
   const hasOracle = results.some((r) => latestOracleOpinion(labels.get(r.image_id)) != null)
   return (
@@ -50,9 +64,12 @@ export function ResultsTable({
           <tr className="border-b border-slate-700 text-left text-xs text-slate-400">
             <th className="px-2 py-2">캡처</th>
             <th className="px-2 py-2">시각</th>
-            <th className="px-2 py-2">AI 판정</th>
-            <th className="px-2 py-2">신뢰도</th>
-            {hasMl && <th className="px-2 py-2">ML 교차검증</th>}
+            <th className="px-2 py-2">최종</th>
+            {columns.map((c) => (
+              <th key={c.tier} className="px-2 py-2" data-testid="judge-column">
+                {judgeTitle(c.tier, c.kind)}
+              </th>
+            ))}
             {hasOracle && <th className="px-2 py-2">오라클</th>}
             {hasMl && <th className="px-2 py-2">검토</th>}
             <th className="px-2 py-2">태블릿</th>
@@ -86,14 +103,18 @@ export function ResultsTable({
                   <VerdictPill result={r} scenarioType={scenarioType} nameOf={nameOf} colorOf={colorOf} />
                   {r.alert === 'stop' || r.alert === 'notice' ? <AlertChip alert={r.alert} /> : null}
                 </td>
-                <td className="px-2 py-2 font-mono text-slate-400">
-                  {(r.confidence * 100).toFixed(0)}%
-                </td>
-                {hasMl && (
-                  <td className="px-2 py-2">
-                    <MlCheck ml={r.ml} decided={decidedClassOf(r)} agreement={r.agreement} />
+                {columns.map((c) => (
+                  <td key={c.tier} className="px-2 py-2" data-testid={`judge-${c.tier}`}>
+                    <JudgeCellView
+                      tier={c.tier}
+                      source={sources?.get(r.image_id)}
+                      loading={sources === undefined && !sourcesFailed}
+                      failed={sourcesFailed}
+                      record={r}
+                      nameOf={nameOf}
+                    />
                   </td>
-                )}
+                ))}
                 {hasOracle && (
                   <td className="px-2 py-2">
                     <OracleCell opinion={latestOracleOpinion(labels.get(r.image_id))} decided={decidedClassOf(r)} />
@@ -123,6 +144,11 @@ export function ResultsTable({
                       </button>
                     ))}
                   </div>
+                  {channelText(operativeEvent(labels.get(r.image_id))) && (
+                    <span className="mt-1 block text-xs text-slate-500" data-testid="label-channel">
+                      {channelText(operativeEvent(labels.get(r.image_id)))}
+                    </span>
+                  )}
                   {conflictBadgeLabel(labels.get(r.image_id)) && (
                     <span className="ml-2 rounded-full bg-amber-500/20 px-2 py-0.5 text-xs font-bold text-amber-300">
                       {conflictBadgeLabel(labels.get(r.image_id))}
@@ -141,36 +167,89 @@ export function ResultsTable({
   )
 }
 
+/** operative 라벨 이벤트(마지막 «label» 이벤트) — 통로 표지를 읽는다. */
+function operativeEvent(label: StoredLabel | undefined) {
+  return label?.history?.filter((e) => e.mode === 'label').at(-1)
+}
+
 /**
- * ③ ML 교차검증 셀 — 전용 ML 라벨·신뢰도 + VLM 과의 일치(✓/✗).
- * ML 비활성/실패 레코드(ml 부재)는 "—".
+ * 판정원 한 칸 — 실제로 답을 쓴 단은 «확정», 답만 한 단(권한 없음)은 흐리게 «관찰», 기권은 사유, 그 판정에 없던 단은 «묻지 않음».
+ * 장부 줄이 없는 판정(옛 기록)은 레코드에 남은 전용 모델 답만 보이고 나머지는 «이 열이 생기기 전 기록».
  */
-function MlCheck({
-  ml,
-  decided,
-  agreement,
+function JudgeCellView({
+  tier,
+  source,
+  loading,
+  failed,
+  record,
+  nameOf,
 }: {
-  ml: MlResult | undefined
-  /** 레코드가 판정한 클래스(`decidedClassOf`). */
-  decided: string
-  agreement: boolean | undefined
+  tier: string
+  source: JudgeSources | undefined
+  loading: boolean
+  failed: boolean
+  record: StoredResult
+  nameOf: (value: string) => string
 }) {
-  if (ml == null) return <span className="text-slate-600">—</span>
-  // agreement 는 서버가 산출(③). 누락된 구 레코드는 라벨 비교로 보강(class-agnostic).
-  const agree = agreement ?? sameClass(ml.label, decided)
-  return (
-    <span className="inline-flex items-center gap-1 font-mono text-xs">
-      <span className={agree ? 'text-slate-300' : 'text-amber-300'}>{ml.label.toUpperCase()}</span>
-      <span className="text-slate-500">{(ml.confidence * 100).toFixed(0)}%</span>
-      {agree ? (
-        <span className="text-emerald-400" title="VLM 판정과 일치">
-          ✓
-        </span>
+  if (failed) return <span className="text-xs text-slate-500">근거를 읽지 못했습니다</span>
+  if (loading) return <span className="text-xs text-slate-600">…</span>
+  const cell = judgeCell(source, tier)
+  switch (cell.state) {
+    case 'no_record':
+      return tier === 'ml' && record.ml ? (
+        <Answer cls={record.ml.label} score={scoreText(record.ml.confidence, 'probability')} nameOf={nameOf} />
       ) : (
-        <span className="text-amber-400" title="VLM 판정과 불일치(검토 가치)">
-          ✗
+        <span className="text-xs text-slate-500">이 열이 생기기 전 기록</span>
+      )
+    case 'not_asked':
+      return <span className="text-xs text-slate-600">묻지 않음</span>
+    case 'abstained':
+      return (
+        <span className="flex flex-col text-xs text-slate-300">
+          기권
+          {cell.detail && <span className="hidden text-slate-500 sm:inline">{cell.detail}</span>}
         </span>
-      )}
+      )
+    default:
+      return (
+        <Answer
+          cls={cell.cls}
+          score={cell.score}
+          nameOf={nameOf}
+          mark={cell.state === 'decided' ? '확정' : '관찰'}
+          dim={cell.state === 'observed'}
+        />
+      )
+  }
+}
+
+function Answer({
+  cls,
+  score,
+  nameOf,
+  mark,
+  dim = false,
+}: {
+  cls: string | undefined
+  score: string | null
+  nameOf: (value: string) => string
+  mark?: '확정' | '관찰'
+  dim?: boolean
+}) {
+  return (
+    <span className={`flex flex-col gap-0.5 text-xs ${dim ? 'opacity-60' : ''}`}>
+      <span className="inline-flex items-center gap-1">
+        <span
+          className={`rounded px-1.5 py-0.5 font-semibold text-white ${
+            cls === undefined ? 'bg-slate-700' : 'bg-slate-600'
+          } ${mark === '확정' ? 'ring-2 ring-white' : ''}`}
+        >
+          {cls === undefined ? '?' : nameOf(cls)}
+        </span>
+        {mark && <span className="rounded border border-slate-600 px-1 text-[10px] text-slate-400">{mark}</span>}
+      </span>
+      {/* 좁은 폭에서는 칩만 — 숫자 줄은 접는다. */}
+      {score && <span className="hidden text-slate-400 sm:inline">{score}</span>}
     </span>
   )
 }

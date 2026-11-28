@@ -2,7 +2,7 @@ import { useState } from 'react'
 
 import { useResource } from '../hooks/useResource'
 
-import { deleteLabel, listLabels, listResultDates, listResults, putLabel } from '../lib/api'
+import { deleteLabel, listLabels, listResultDates, listResults, listSources, putLabel } from '../lib/api'
 import { getDeviceId } from '../lib/deviceIdentity'
 import { classNameOf, labelMapOf, labelsOf, labelToneOf } from '../lib/labels'
 import { pendingReviewCount, reviewStateOf } from '../lib/review'
@@ -59,6 +59,9 @@ export function ResultsBrowser({
     '결과 목록 로드 실패',
   )
   const results: StoredResult[] = view.data?.[0] ?? []
+  // 판정원별 답은 따로 읽는다 — 실패해도 표는 그대로 두고 판정원 칸만 «근거를 읽지 못했습니다».
+  const sourcesRes = useResource(viewKey, () => listSources(scenarioId, date), '판정원 근거 로드 실패')
+  const sources = sourcesRes.data ? new Map(sourcesRes.data.map((s) => [s.image_id, s])) : undefined
   // 사람 라벨은 낙관적으로 고친다. 고친 목록은 «어느 뷰의 것인가»와 함께 두어, 저장이 늦게 실패해 다시 읽은 옛 뷰의
   // 라벨이 지금 뷰를 덮지 않게 한다.
   const [labelEdits, setLabelEdits] = useState<{ key: string; labels: StoredLabel[] } | null>(null)
@@ -223,6 +226,8 @@ export function ResultsBrowser({
           toneOf={labelToneOf(scenario)}
           colorOf={scenarioType === 'classification' && scenario?.classes ? (id) => classColorOf(scenario.classes!, id) : undefined}
           results={shown}
+          sources={sources}
+          sourcesFailed={sourcesRes.error !== null}
           labels={labelMap}
           date={date}
           onLabel={handleLabel}

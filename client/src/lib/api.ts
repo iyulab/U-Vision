@@ -1,4 +1,4 @@
-import type { AdminStatus, Ambiguity, AnomalyMap, AuthorityState, DecisionEvidence, DetectionUnavailable, EdgeNode, EdgeNodeEvents, EdgeTokenInput, EdgeTokenIssued, RejudgeResponse, EventsStatus, FlywheelReport, HealthStatus, InspectResult, InspectResultV2, MemoryReport, MetricsSummary, MlResult, Question, QuestionAnswer, Reference, RetentionPurgeInput, RetentionPurgeResponse, Scenario, SolverTrust, ScenarioInput, StoredLabel, StoredResult, TrainingList, TrainingReadiness, TrainingRun } from './types'
+import type { AdminStatus, Ambiguity, AnomalyMap, AuthorityState, DecisionEvidence, DetectionUnavailable, EdgeNode, EdgeNodeEvents, EdgeTokenInput, EdgeTokenIssued, RejudgeResponse, EventsStatus, FlywheelReport, HealthStatus, InspectResult, InspectResultV2, JudgeSources, MemoryReport, MetricsSummary, MlResult, Question, QuestionAnswer, Reference, RetentionPurgeInput, RetentionPurgeResponse, Scenario, SolverTrust, ScenarioInput, StoredLabel, StoredResult, TrainingList, TrainingReadiness, TrainingRun } from './types'
 import type { QuestionAnswerInput } from './contract.gen'
 import type { AuthorityStage } from './authority'
 import { resolveApiBase } from './runtimeConfig'
@@ -164,6 +164,18 @@ export async function listResults(scenarioId: string, date: string): Promise<Sto
   )
   await ensureOk(res, '검사 결과 목록')
   return (await res.json()) as StoredResult[]
+}
+
+/**
+ * 그 날 판정마다 판정원별 답(`GET /results/sources`) — 결과 표의 판정원별 열. 결정 장부에서 읽는다; 장부 줄이 없는 판정은
+ * 목록에 없다(받는 쪽이 «기록 없음» 으로 보인다).
+ */
+export async function listSources(scenarioId: string, date: string): Promise<JudgeSources[]> {
+  const res = await fetch(
+    `${API_BASE}/results/sources?scenario_id=${encodeURIComponent(scenarioId)}&date=${encodeURIComponent(date)}`,
+  )
+  await ensureOk(res, '판정원 근거')
+  return (await res.json()) as JudgeSources[]
 }
 
 /** 저장된 캡처 이미지 서빙 URL(무인증, `<img src>` 직접 사용). */
