@@ -92,6 +92,11 @@ export type InspectResult = Wire.InspectResponse & {
   late?: boolean
   /** 늦게 판정된 캡처의 실제 캡처 시각(`timestamp` 는 서버가 받은 시각). */
   captured_at?: string
+  /**
+   * 판정원이 기권했다(«모름» · 선언 밖 답, 원장 D-128) — 판정이 아니다. `verdict` 는 fail-closed 보기(NG)이고 레코드가 남아 사람 확인을
+   * 기다린다(`review_block`). 배지는 OK · NG 가 아니라 «판단 보류» 로 보인다.
+   */
+  abstained?: boolean
 }
 
 /** 기준 이미지 종류 — wire 는 숫자(0 = ok, 1 = ng), 화면 · 업로드 · 서빙 경로는 'ok' · 'ng'. */

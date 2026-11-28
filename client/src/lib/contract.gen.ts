@@ -432,6 +432,7 @@ export interface DecisionEvidence {
   scenario_id: string
   date: string
   class: string
+  abstained?: boolean
   confidence: number
   findings?: string
   requires_review?: boolean
@@ -534,6 +535,7 @@ export interface DetectionUnavailableResponse {
   detection_unavailable: boolean
   reason: string
   ml_hint?: MlResult
+  image_id?: string
 }
 /**
  * This interface was referenced by `Contract`'s JSON-Schema
@@ -978,6 +980,7 @@ export interface InspectResultV2 {
   count?: CountInfo
   detection_unavailable?: boolean
   reason?: string
+  abstained?: boolean
   device_id?: string
   device_label?: string
   captured_at?: string
@@ -1132,6 +1135,7 @@ export interface MetricsSummary {
   dataset_inspections: number
   ml_degraded: number
   fail_closed: number
+  abstained: number
   agreements: number
   reviews_required: number
   audited: number
@@ -1166,6 +1170,7 @@ export interface MetricsSummary {
   ml_auroc?: number
   ml_recall_at_far?: number
   fail_closed_rate: null | number
+  abstain_rate?: number
   label_consistency_rate: null | number
   audit_positive_agreement: null | number
   audit_negative_agreement: null | number
@@ -1557,6 +1562,7 @@ export interface StoredResult {
   class?: string
   alert?: string
   count?: CountInfo
+  abstained?: boolean
 }
 /**
  * This interface was referenced by `Contract`'s JSON-Schema

@@ -34,7 +34,10 @@ public sealed class JudgeSourcesReader(StoragePaths paths)
     internal static JudgeSources From(string imageId, PredictionProvenance provenance)
     {
         var a = provenance.Annotations ?? new Dictionary<string, string>();
-        var operative = a.GetValueOrDefault("operative:source") is "vlm" or "ml" ? a["operative:source"] : null;
+        // 기권한 판정은 실제로 쓴 판정원이 없다(operative:abstained) — 꼭대기가 기권했다.
+        var operative = a.GetValueOrDefault("operative:source") is "vlm" or "ml" && !a.ContainsKey("operative:abstained")
+            ? a["operative:source"]
+            : null;
         // Shadow 단계의 전용 모델은 침묵 수집이다 — 응답 · 레코드가 그 답을 숨기므로(작업자가 보지 않는다) 이 보기도 숨긴다.
         var shadow = a.GetValueOrDefault("operative:stage") == "shadow";
         var judges = (provenance.Path ?? [])

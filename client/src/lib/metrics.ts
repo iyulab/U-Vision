@@ -42,7 +42,7 @@ export function hasNoMetricData(summary: MetricsSummary): boolean {
  * 날은 false 이고 이때 이 카드들을 그리면 전부 0 인 칸이 «데이터 있음» 처럼 보인다.
  */
 export function hasVlmMlMetrics(summary: MetricsSummary): boolean {
-  return summary.inspections + summary.fail_closed > 0
+  return summary.inspections + summary.fail_closed + summary.abstained > 0
 }
 
 /**

@@ -4728,6 +4728,9 @@
           "class": {
             "type": "string"
           },
+          "abstained": {
+            "type": "boolean"
+          },
           "confidence": {
             "type": "number",
             "format": "double"
@@ -4817,6 +4820,9 @@
           },
           "ml_hint": {
             "$ref": "#/components/schemas/MlResult"
+          },
+          "image_id": {
+            "type": "string"
           }
         }
       },
@@ -5794,6 +5800,9 @@
           "reason": {
             "type": "string"
           },
+          "abstained": {
+            "type": "boolean"
+          },
           "device_id": {
             "type": "string"
           },
@@ -6204,6 +6213,7 @@
           "ml_ng_scored",
           "ml_ng_hits",
           "dataset_inspections",
+          "abstained",
           "audit_ng_ng",
           "audit_ng_ok",
           "audit_ok_ng",
@@ -6263,6 +6273,10 @@
             "format": "int32"
           },
           "fail_closed": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "abstained": {
             "type": "integer",
             "format": "int32"
           },
@@ -6424,6 +6438,10 @@
               "null",
               "number"
             ],
+            "format": "double"
+          },
+          "abstain_rate": {
+            "type": "number",
             "format": "double"
           },
           "label_consistency_rate": {
@@ -8010,6 +8028,9 @@
           },
           "count": {
             "$ref": "#/components/schemas/CountInfo"
+          },
+          "abstained": {
+            "type": "boolean"
           }
         }
       },

@@ -52,6 +52,7 @@ function makeSummary(overrides: Partial<MetricsSummary>): MetricsSummary {
     vlm_false_alarm_rate: null,
     ml_false_alarm_rate: null,
     fail_closed: 0,
+    abstained: 0,
     fail_closed_rate: null,
     audited: 0,
     label_consistent: 0,

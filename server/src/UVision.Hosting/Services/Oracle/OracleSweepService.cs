@@ -127,6 +127,9 @@ public sealed class OracleSweepService
             DescribedClasses = effective.DescribedInspectionClasses,
         };
         var opinion = await _oracle.SecondOpinionAsync(img.Data, context, ct);
+        // «모름» 은 소견이 아니다 — 남기지 않고 실패로 올린다(선언 밖 답과 같다). 판정 칸은 자리표시라 읽지 않는다.
+        if (opinion.Abstained)
+            throw new InvalidOperationException("오라클이 판단할 수 없다고 답함(기권)");
         // 소견은 사람 라벨과 같은 말로 남긴다 — 유형을 나누는 시나리오는 클래스 id, 그 밖은 OK/NG.
         // 선언하지 않은 유형은 소견이 아니다: 남기지 않고 실패로 올려 다음 스윕이 다시 묻게 한다.
         var label = effective.IsMultiClass

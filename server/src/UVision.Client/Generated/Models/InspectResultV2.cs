@@ -13,6 +13,8 @@ namespace UVision.Client.Models
     public partial class InspectResultV2 : ApiException, IAdditionalDataHolder, IParsable
     #pragma warning restore CS1591
     {
+        /// <summary>The abstained property</summary>
+        public bool? Abstained { get; set; }
         /// <summary>Stores additional data not described in the OpenAPI description found when deserializing. Can be used for serialization as well.</summary>
         public IDictionary<string, object> AdditionalData { get; set; }
         /// <summary>The agreement property</summary>
@@ -204,6 +206,7 @@ namespace UVision.Client.Models
         {
             return new Dictionary<string, Action<IParseNode>>
             {
+                { "abstained", n => { Abstained = n.GetBoolValue(); } },
                 { "agreement", n => { Agreement = n.GetBoolValue(); } },
                 { "alert", n => { Alert = n.GetStringValue(); } },
                 { "captured_at", n => { CapturedAt = n.GetStringValue(); } },
@@ -237,6 +240,7 @@ namespace UVision.Client.Models
         public virtual void Serialize(ISerializationWriter writer)
         {
             if(ReferenceEquals(writer, null)) throw new ArgumentNullException(nameof(writer));
+            writer.WriteBoolValue("abstained", Abstained);
             writer.WriteBoolValue("agreement", Agreement);
             writer.WriteStringValue("alert", Alert);
             writer.WriteStringValue("captured_at", CapturedAt);

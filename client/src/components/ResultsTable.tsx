@@ -157,7 +157,8 @@ export function ResultsTable({
                   )}
                 </td>
                 <td className="px-2 py-2">
-                  <AgreementMark decided={decidedClassOf(r)} label={current} />
+                  {/* 기권 기록은 견줄 판정이 없다 — 사람 라벨이 곧 답이다. */}
+                  {!r.abstained && <AgreementMark decided={decidedClassOf(r)} label={current} />}
                 </td>
               </tr>
             )
@@ -336,18 +337,18 @@ function VerdictPill({
   nameOf,
   colorOf,
 }: {
-  result: Pick<StoredResult, 'verdict' | 'class'>
+  result: Pick<StoredResult, 'verdict' | 'class' | 'abstained'>
   scenarioType?: Scenario['type']
   nameOf: (value: string) => string
   colorOf?: (classId: string) => string | undefined
 }) {
   const ng = result.verdict === 'NG'
-  const pill = verdictPillText(result.verdict, result.class, scenarioType, nameOf)
+  const pill = verdictPillText(result.verdict, result.class, scenarioType, nameOf, result.abstained)
   const identity = result.class !== undefined ? colorOf?.(result.class) : undefined
   return (
     <span
       className={`inline-flex items-center rounded px-2 py-0.5 text-xs font-bold text-white ${
-        identity ? '' : ng ? 'bg-red-600' : 'bg-emerald-600'
+        result.abstained ? 'bg-amber-600' : identity ? '' : ng ? 'bg-red-600' : 'bg-emerald-600'
       }`}
       style={identity ? { background: identity } : undefined}
     >

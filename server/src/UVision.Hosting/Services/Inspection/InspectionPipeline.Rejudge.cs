@@ -31,9 +31,9 @@ public sealed partial class InspectionPipeline
                     scenario, effective, image, inspectionContext, cancellationToken);
                 var version = TeacherEdition.Of(
                     $"{provider.Name}:{vlmOptions.Model}", vlmOptions, context, scenario.MaxImageDimension, references);
-                var answer = AcceptVlm(await InspectSafelyAsync(vlmImage, context, cancellationToken), effective);
-                return answer is null
-                    ? Abstained(tier, "vlm", "vlm unavailable", version)
+                var accepted = AcceptVlm(await InspectSafelyAsync(vlmImage, context, cancellationToken), effective);
+                return accepted.Answer is not { } answer
+                    ? Abstained(tier, "vlm", accepted.Abstain ?? "vlm unavailable", version)
                     : new RejudgeOpinion
                     {
                         Tier = tier, Kind = "vlm", Status = "answered",

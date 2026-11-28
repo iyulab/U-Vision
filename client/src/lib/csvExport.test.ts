@@ -15,7 +15,17 @@ const base: StoredResult = {
   device_label: '라인1',
 }
 
+const CRLF = String.fromCharCode(13, 10)
+
 describe('resultsToCsv', () => {
+  it('기권 레코드가 있을 때만 abstained 열이 붙는다', () => {
+    expect(resultsToCsv([base], new Map()).split(CRLF)[0].endsWith('human_label')).toBe(true)
+    const lines = resultsToCsv([{ ...base, findings: '' }, { ...base, image_id: 'img_2', findings: '', abstained: true }], new Map()).split(CRLF)
+    expect(lines[0].endsWith(',abstained')).toBe(true)
+    expect(lines[1].endsWith(',false')).toBe(true)
+    expect(lines[2].endsWith(',true')).toBe(true)
+  })
+
   it('BOM · CRLF · 헤더, 쉼표 · 따옴표 · 줄바꿈은 감싼다', () => {
     const csv = resultsToCsv([base], new Map())
     expect(csv.startsWith('﻿image_id,timestamp,verdict,confidence,')).toBe(true)

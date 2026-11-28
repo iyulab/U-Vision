@@ -2,8 +2,8 @@ import { classColorOf } from './labelColors'
 import type { InspectResult, InspectResultV2, Scenario, ScenarioClass } from './types'
 
 /**
- * 검사 시나리오의 클래스에 반응(`alert`)이 하나라도 정해졌으면 그 클래스 목록, 아니면 null — 반응은 결과 v2 에만 실리므로 운영 화면이
- * 그때만 v2 로 부른다(반응 없는 검사는 v1 그대로). 다중 분류 · 오투입 확인은 이미 v2 라 대상이 아니다.
+ * 검사 시나리오의 클래스에 반응(`alert`)이 하나라도 정해졌으면 그 클래스 목록, 아니면 null — 배지가 판정된 클래스의 반응 · 식별 색을
+ * 풀 때 쓴다. 다중 분류 · 오투입 확인은 대상이 아니다.
  */
 export function reactionClassesOf(scenario: Pick<Scenario, 'type' | 'classes'>): ScenarioClass[] | null {
   if (scenario.type !== undefined && scenario.type !== null && scenario.type !== 'inspection') return null
@@ -25,6 +25,19 @@ export function isVerification(scenario: Pick<Scenario, 'type'>): boolean {
  * `classes` 는 표시 이름(`class_name`, 시나리오가 붙인 이름 없으면 id)을 풀 때만 쓴다.
  */
 export function toInspectResult(v2: InspectResultV2, classes?: ScenarioClass[], palette?: ScenarioClass[]): InspectResult {
+  // 기권(D-128) — 판정이 없다. 클래스 · 색 · 반응 없이 fail-closed 보기(NG)와 검토 대기만 옮긴다.
+  if (v2.abstained)
+    return {
+      verdict: 'NG',
+      abstained: true,
+      findings: v2.findings ?? '',
+      confidence: 0,
+      timestamp: v2.timestamp,
+      image_id: v2.decision_id,
+      requires_review: true,
+      ...(v2.ml ? { ml: v2.ml } : {}),
+      posture: v2.posture ?? 'review_block',
+    }
   const decided =
     classes && v2.class !== undefined
       ? classes.find((c) => c.id.toLowerCase() === v2.class!.toLowerCase())
@@ -58,16 +71,22 @@ function colorOf(palette: ScenarioClass[], classId: string): { class_color?: str
   return color ? { class_color: color } : {}
 }
 
-/** 판정 배지 문구 — 오투입 확인은 일치/불일치, 검사는 OK/NG. */
-export function verdictLabel(result: Pick<InspectResult, 'verdict' | 'class_label' | 'class_name'>): string {
+/** 판정 배지 문구 — 오투입 확인은 일치/불일치, 검사는 OK/NG, 기권은 «판단 보류». */
+export function verdictLabel(
+  result: Pick<InspectResult, 'verdict' | 'class_label' | 'class_name' | 'abstained'>,
+): string {
+  if (result.abstained) return '⚠ 판단 보류'
   if (result.class_name !== undefined) return `${result.verdict === 'NG' ? '❌' : '✅'} ${result.class_name}`
   if (result.class_label === 'MATCH') return '✅ 일치'
   if (result.class_label === 'MISMATCH') return '❌ 불일치'
   return result.verdict === 'NG' ? '❌ NG' : '✅ OK'
 }
 
-/** 짧은 판정 문구(목록용) — 오투입은 일치/불일치, 검사는 OK/NG. */
-export function shortVerdictLabel(result: Pick<InspectResult, 'verdict' | 'class_label' | 'class_name'>): string {
+/** 짧은 판정 문구(목록용) — 오투입은 일치/불일치, 검사는 OK/NG, 기권은 «판단 보류». */
+export function shortVerdictLabel(
+  result: Pick<InspectResult, 'verdict' | 'class_label' | 'class_name' | 'abstained'>,
+): string {
+  if (result.abstained) return '판단 보류'
   if (result.class_name !== undefined) return result.class_name
   if (result.class_label === 'MATCH') return '일치'
   if (result.class_label === 'MISMATCH') return '불일치'
@@ -84,7 +103,10 @@ export function verdictPillText(
   decidedClass: string | undefined,
   scenarioType: Scenario['type'] | undefined,
   nameOf: (value: string) => string,
+  abstained?: boolean,
 ): { text: string; detail?: string } {
+  // 기권 레코드의 verdict(NG)는 판정이 아니다 — 판정처럼 읽히지 않게 본문을 바꾼다.
+  if (abstained) return { text: '판단 보류' }
   if (scenarioType === 'classification' && decidedClass !== undefined) return { text: nameOf(decidedClass) }
   return {
     text: termOf(verdict, scenarioType),

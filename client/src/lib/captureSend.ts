@@ -1,12 +1,13 @@
-import { inspectImage, inspectImageV2 } from './api'
+import { inspectImageV2 } from './api'
 import { openCaptureQueue, type QueuedCapture } from './captureQueue'
 import { createQueueSender } from './queueSender'
 import type { InspectResult } from './types'
 import { toInspectResult } from './verification'
 
 /**
- * 큐 항목 하나를 서버로 보낸다 — 오투입 확인(기대 품번 있음) · 다중 분류(클래스 목록 있음) · 반응이 정해진 검사는 결과 v2, 그 밖은 v1.
- * 서버는 다중 분류를 v1 로 받지 않는다(400). 항목 id 가 멱등 키다(다시 보내도 한 번만 판정).
+ * 큐 항목 하나를 서버로 보낸다 — 모든 판정을 결과 v2 로 부른다. v1 은 기권(판정원이 «모름» 으로 답함, 원장 D-128)을 503 으로만
+ * 알려 운영 화면이 그 기록을 사람 확인으로 이을 수 없고, 다중 분류는 v1 으로 받지 않는다(400). 항목 id 가 멱등 키다(다시 보내도
+ * 한 번만 판정).
  */
 export async function sendCapture(item: QueuedCapture): Promise<InspectResult> {
   const blob = new Blob([item.bytes], { type: item.type })
@@ -33,7 +34,9 @@ export async function sendCapture(item: QueuedCapture): Promise<InspectResult> {
         item.id,
       ),
     )
-  return inspectImage(blob, item.scenarioId, item.deviceId, item.deviceLabel, item.capturedAt, item.id)
+  return toInspectResult(
+    await inspectImageV2(blob, item.scenarioId, item.deviceId, item.deviceLabel, {}, item.capturedAt, item.id),
+  )
 }
 
 export type CaptureSender = ReturnType<typeof createQueueSender<InspectResult>> & {

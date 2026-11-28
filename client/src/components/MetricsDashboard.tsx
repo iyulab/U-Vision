@@ -402,6 +402,15 @@ function Cards({ summary }: { summary: MetricsSummary }) {
           sub={`${fraction(summary.fail_closed, summary.inspections + summary.fail_closed)} fail-closed`}
           warn={summary.fail_closed > 0}
         />
+        {summary.abstained > 0 && (
+          // 기권(D-128) — 판정원이 «모름» 으로 답해 사람 확인으로 넘긴 건. 검사 수 · 재현율 · 오경보에 들지 않는다.
+          <Stat
+            label="판단 보류"
+            value={formatPercent(summary.abstain_rate ?? null)}
+            sub={`${fraction(summary.abstained, summary.inspections + summary.fail_closed + summary.abstained)} 판정원이 모름`}
+            warn
+          />
+        )}
         {matchSeen && (
           <Stat
             label="코드 대조"

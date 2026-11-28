@@ -25,6 +25,13 @@ describe('correctionChoices', () => {
   })
 })
 
+describe('correctionChoices — 기권', () => {
+  it('판정이 없으니 어느 라벨도 빼지 않는다(NG 를 고르면 사람이 NG 로 정한 것)', () => {
+    expect(correctionChoices({ verdict: 'NG', abstained: true }, ['OK', 'NG'])).toEqual(['OK', 'NG'])
+    expect(correctionChoices({ verdict: 'NG' }, ['OK', 'NG'])).toEqual(['OK'])
+  })
+})
+
 describe('recordDateOf', () => {
   it('서버가 받은 시각의 UTC 날짜 — 날짜 폴더와 같은 규칙', () => {
     expect(recordDateOf('2026-11-28T23:30:00.0000000Z')).toBe('2026-11-28')

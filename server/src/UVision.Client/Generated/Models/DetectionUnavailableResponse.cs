@@ -17,6 +17,14 @@ namespace UVision.Client.Models
         public IDictionary<string, object> AdditionalData { get; set; }
         /// <summary>The detection_unavailable property</summary>
         public bool? DetectionUnavailable { get; set; }
+        /// <summary>The image_id property</summary>
+#if NETSTANDARD2_1_OR_GREATER || NETCOREAPP3_1_OR_GREATER
+#nullable enable
+        public string? ImageId { get; set; }
+#nullable restore
+#else
+        public string ImageId { get; set; }
+#endif
         /// <summary>The primary error message.</summary>
         public override string Message { get => base.Message; }
         /// <summary>The ml_hint property</summary>
@@ -61,6 +69,7 @@ namespace UVision.Client.Models
             return new Dictionary<string, Action<IParseNode>>
             {
                 { "detection_unavailable", n => { DetectionUnavailable = n.GetBoolValue(); } },
+                { "image_id", n => { ImageId = n.GetStringValue(); } },
                 { "ml_hint", n => { MlHint = n.GetObjectValue<global::UVision.Client.Models.MlResult>(global::UVision.Client.Models.MlResult.CreateFromDiscriminatorValue); } },
                 { "reason", n => { Reason = n.GetStringValue(); } },
             };
@@ -73,6 +82,7 @@ namespace UVision.Client.Models
         {
             if(ReferenceEquals(writer, null)) throw new ArgumentNullException(nameof(writer));
             writer.WriteBoolValue("detection_unavailable", DetectionUnavailable);
+            writer.WriteStringValue("image_id", ImageId);
             writer.WriteObjectValue<global::UVision.Client.Models.MlResult>("ml_hint", MlHint);
             writer.WriteStringValue("reason", Reason);
             writer.WriteAdditionalData(AdditionalData);

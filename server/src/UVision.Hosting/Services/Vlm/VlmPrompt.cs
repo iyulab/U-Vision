@@ -12,7 +12,14 @@ public static class VlmPrompt
         "당신은 제조 현장의 비전 검사 판정기다. " +
         "주어진 제품 이미지를 시나리오의 판정 기준에 따라 OK 또는 NG 로 판정한다. " +
         "NG 이면 불량 소견(findings)을 한국어로 구체적으로 기술한다. " +
-        "confidence 는 0.0~1.0 사이 소수다(백분율·100 척도 금지 — 예: 95% 는 0.95). 경계 사례일수록 낮춘다.";
+        "confidence 는 0.0~1.0 사이 소수다(백분율·100 척도 금지 — 예: 95% 는 0.95). 경계 사례일수록 낮춘다. " +
+        Unsure;
+
+    // «모름» — 판단할 수 없는 사진을 OK · NG 로 짐작하지 않게 한다(D-128). 경계 사례(판단은 되지만 확신이 낮음)와 다르다:
+    // 그때는 답하고 confidence 를 낮춘다. 판정 칸의 null 은 출력 스키마가 받는다.
+    private const string Unsure =
+        "이미지에서 판정 기준으로 판단할 수 없으면(검사 대상이 보이지 않음 · 가려지거나 흐림 · 기준이 다루지 않는 대상) OK 나 NG 로 짐작하지 말고 " +
+        "verdict 를 null 로 답하고 findings 에 판단할 수 없는 이유를 쓴다.";
 
     // 출력 *형식*(verdict/findings/confidence JSON 의 필드명·타입·enum)은 ironhive 구조화 출력
     // (Output=typeof)의 json_schema 가 grammar 로 강제한다 — 프롬프트로 JSON shape 를 지시하지 않는다
@@ -22,7 +29,9 @@ public static class VlmPrompt
         "당신은 제조 현장의 비전 선별 판정기다. " +
         "주어진 이미지가 시나리오가 정한 클래스 중 어느 것인지 하나를 고른다. 좋고 나쁨(OK/NG)을 판정하지 않는다. " +
         "findings 에는 그 클래스를 고른 근거를 한국어로 간단히 쓴다. " +
-        "confidence 는 0.0~1.0 사이 소수다(백분율·100 척도 금지 — 예: 95% 는 0.95). 경계 사례일수록 낮춘다.";
+        "confidence 는 0.0~1.0 사이 소수다(백분율·100 척도 금지 — 예: 95% 는 0.95). 경계 사례일수록 낮춘다. " +
+        "이미지가 어느 클래스에도 해당하지 않거나 판단할 수 없으면(대상이 보이지 않음 · 가려지거나 흐림) 짐작하지 말고 class 를 null 로 답하고 " +
+        "findings 에 이유를 쓴다.";
 
     public static string BuildSystemPrompt(ScenarioContext scenario)
     {
@@ -34,7 +43,7 @@ public static class VlmPrompt
                 : scenario.Criteria;
             return $"{ClassificationSystem}\n\n[판정 기준]\n{goal}\n\n[클래스]\n" +
                    string.Join("\n", classes.Select(c => c.Description is { } d ? $"- {Describe(c)}: {d}" : $"- {Describe(c)}")) +
-                   "\n\nclass 는 위 id 중 하나로 답한다. 어느 클래스인지 확신할 수 없으면 가장 가까운 클래스를 고르고 confidence 를 낮춘다.";
+                   "\n\nclass 는 위 id 중 하나로 답한다. 두 클래스 사이에서 망설여지면 가장 가까운 클래스를 고르고 confidence 를 낮춘다.";
         }
         var criteria = string.IsNullOrEmpty(scenario.Criteria)
             ? "(기준 미지정 — 일반적 외관 결함 기준 적용)"
@@ -49,12 +58,12 @@ public static class VlmPrompt
         if (scenario.DefectClasses is { Count: > 0 } defects)
             prompt += "\n\n[불량 유형]\n" +
                       $"NG 이면 defect_class 를 다음 id 중 하나로 답한다: {string.Join(", ", defects.Select(Describe))}. " +
-                      "OK 이면 defect_class 는 null 이다. 어느 유형인지 확신할 수 없으면 가장 가까운 유형을 고르고 confidence 를 낮춘다.";
+                      "OK 이면 defect_class 는 null 이다. 유형 사이에서 망설여지면 가장 가까운 유형을 고르고 confidence 를 낮춘다.";
         // 오투입 확인 — 기대 품번이 있을 때만 덧붙인다(검사 시나리오의 프롬프트는 그대로).
-        // 확인할 수 없으면 NG: 불일치는 놓치면 안 되는 값이라 모호하면 사람에게 올린다.
+        // 확인할 수 없으면 «모름»: 불일치는 놓치면 안 되는 값이라 모호하면 짐작하지 않고 사람에게 올린다(기권은 NG 보기로 막아 세운다).
         return scenario.ExpectedPart is { } expected
             ? $"{prompt}\n\n[오투입 확인]\n기대 품번: {expected}\n" +
-              "이미지의 부품이 기대 품번과 같으면 OK, 다르거나 확인할 수 없으면 NG 로 판정한다."
+              "이미지의 부품이 기대 품번과 같으면 OK, 다르면 NG 로 판정한다. 품번을 확인할 수 없으면 verdict 를 null 로 답한다."
             : prompt;
     }
 

@@ -10,6 +10,13 @@ import { reviewBandText } from './verdictBadgeText'
  * (VLM 의 자기평가는 보정되지 않은 값이라 확률처럼 읽히면 안 된다).
  */
 function ConfidenceLine({ result }: { result: InspectResult }) {
+  // 기권은 판정이 아니라 수치가 없다 — 무엇을 해야 하는지만 말한다.
+  if (result.abstained)
+    return (
+      <p className="mt-2 rounded-lg bg-black/30 px-3 py-1 text-sm text-white" data-testid="confidence-line">
+        판정원이 판단하지 못했습니다 — 사람이 확인해 정해 주세요
+      </p>
+    )
   const source = badgeSourceLine(result)
   if (!source)
     return (
@@ -71,7 +78,7 @@ export function VerdictBadge({
     <div className="flex w-full justify-center">
       <div
         className={`flex max-w-2xl flex-col items-center rounded-2xl px-10 py-6 text-center backdrop-blur ${
-          identity ? '' : ng ? 'bg-red-600/85' : 'bg-emerald-600/85'
+          result.abstained ? 'bg-amber-600/90' : identity ? '' : ng ? 'bg-red-600/85' : 'bg-emerald-600/85'
         }`}
         style={identity ? { background: `${identity}e6` } : undefined}
         data-testid="verdict-badge"

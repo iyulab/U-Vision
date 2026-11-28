@@ -12,7 +12,7 @@ public sealed record JudgeSources
     [JsonPropertyName("image_id")] public required string ImageId { get; init; }
 
     /// <summary>
-    /// 실제로 답을 쓴 판정원(<c>vlm</c> · <c>ml</c>) — 결과 v2 의 <c>settled_by</c> 와 같은 값. 판정 불가(fail-closed)거나
+    /// 실제로 답을 쓴 판정원(<c>vlm</c> · <c>ml</c>) — 결과 v2 의 <c>settled_by</c> 와 같은 값. 판정 불가(fail-closed) · 기권이거나
     /// 장부 줄에 실제 결정이 적히지 않았으면 생략.
     /// </summary>
     [JsonPropertyName("operative")]

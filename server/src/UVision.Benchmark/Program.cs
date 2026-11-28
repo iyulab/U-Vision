@@ -230,7 +230,10 @@ var rows = (await Task.WhenAll(images.Select(async item =>
         try
         {
             var result = await provider.InspectAsync(data, scenario);
-            return new Row(item.Name, item.Truth, result.Verdict, result.Confidence, sw.Elapsed.TotalMilliseconds, result.Findings, null);
+            // «모름» 은 답이 아니다 — 판정 없음으로 남기고 사유를 오류 칸에 적는다(판정 칸은 자리표시).
+            return result.Abstained
+                ? new Row(item.Name, item.Truth, null, 0, sw.Elapsed.TotalMilliseconds, result.Findings, "abstained")
+                : new Row(item.Name, item.Truth, result.Verdict, result.Confidence, sw.Elapsed.TotalMilliseconds, result.Findings, null);
         }
         catch (Exception ex)
         {

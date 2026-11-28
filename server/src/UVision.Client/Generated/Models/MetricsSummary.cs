@@ -12,6 +12,10 @@ namespace UVision.Client.Models
     public partial class MetricsSummary : IAdditionalDataHolder, IParsable
     #pragma warning restore CS1591
     {
+        /// <summary>The abstained property</summary>
+        public int? Abstained { get; set; }
+        /// <summary>The abstain_rate property</summary>
+        public double? AbstainRate { get; set; }
         /// <summary>Stores additional data not described in the OpenAPI description found when deserializing. Can be used for serialization as well.</summary>
         public IDictionary<string, object> AdditionalData { get; set; }
         /// <summary>The agreement_rate property</summary>
@@ -177,6 +181,8 @@ namespace UVision.Client.Models
         {
             return new Dictionary<string, Action<IParseNode>>
             {
+                { "abstain_rate", n => { AbstainRate = n.GetDoubleValue(); } },
+                { "abstained", n => { Abstained = n.GetIntValue(); } },
                 { "agreement_rate", n => { AgreementRate = n.GetDoubleValue(); } },
                 { "agreements", n => { Agreements = n.GetIntValue(); } },
                 { "audit_negative_agreement", n => { AuditNegativeAgreement = n.GetDoubleValue(); } },
@@ -240,6 +246,8 @@ namespace UVision.Client.Models
         public virtual void Serialize(ISerializationWriter writer)
         {
             if(ReferenceEquals(writer, null)) throw new ArgumentNullException(nameof(writer));
+            writer.WriteIntValue("abstained", Abstained);
+            writer.WriteDoubleValue("abstain_rate", AbstainRate);
             writer.WriteDoubleValue("agreement_rate", AgreementRate);
             writer.WriteIntValue("agreements", Agreements);
             writer.WriteIntValue("audited", Audited);

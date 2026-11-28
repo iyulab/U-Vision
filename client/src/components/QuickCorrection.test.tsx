@@ -63,6 +63,24 @@ describe('QuickCorrection 운영 화면 즉시 보정(원장 D-129)', () => {
     expect(deleteLabel).toHaveBeenCalledWith('flange', '2026-11-28', 'img_1')
   })
 
+  it('기권(원장 D-128)이면 고칠 판정이 없다 — «무엇인가요? 정하기» 로 모든 클래스를 고른다', async () => {
+    putLabel.mockResolvedValue(undefined)
+    render(
+      <QuickCorrection
+        scenarioId="flange"
+        result={{ ...result, verdict: 'NG', abstained: true }}
+        labels={['OK', 'scratch']}
+        nameOf={(v) => names[v] ?? v}
+      />,
+    )
+    expect(screen.getByText(/판정원이 모릅니다/)).toBeTruthy()
+    fireEvent.click(screen.getByText('정하기'))
+    expect(screen.getByRole('button', { name: 'OK' })).toBeTruthy()
+    fireEvent.click(screen.getByText('긁힘'))
+    expect(await screen.findByText(/정했습니다/)).toBeTruthy()
+    expect(putLabel).toHaveBeenCalledWith('flange', '2026-11-28', 'img_1', 'scratch', 'device-1', 'operator')
+  })
+
   it('저장 실패는 사유와 «다시» — 흐름은 막지 않는다', async () => {
     putLabel.mockRejectedValueOnce(new Error('라벨 저장 실패 (500)'))
     renderIt()

@@ -16,7 +16,13 @@ describe('summarizeResults', () => {
       ['c', label('c', 'NG')], // 사람이 OK 판정을 NG 로 고침
     ])
 
-    expect(summarizeResults(results, labels)).toEqual({ total: 4, ok: 3, ng: 1, ngRate: 0.25, labeled: 2, corrected: 1, defects: [] })
+    expect(summarizeResults(results, labels)).toEqual({ total: 4, ok: 3, ng: 1, abstained: 0, ngRate: 0.25, labeled: 2, corrected: 1, defects: [] })
+  })
+
+  it('기권 기록은 OK · NG · 비율 · «판정과 다름» 에 들지 않는다 — 사람 라벨이 붙으면 «사람 확인» 에만 든다', () => {
+    const abstained = { ...result('x', 'NG'), abstained: true } as StoredResult
+    const s = summarizeResults([result('a', 'NG'), result('b', 'OK'), abstained], new Map([['x', label('x', 'OK')]]))
+    expect(s).toMatchObject({ total: 3, ok: 1, ng: 1, abstained: 1, ngRate: 0.5, labeled: 1, corrected: 0 })
   })
 
   it('라벨 이력은 최신 사람 라벨을 쓴다(오라클 소견은 세지 않는다)', () => {

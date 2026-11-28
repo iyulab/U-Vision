@@ -10,6 +10,7 @@ import { useInspection } from '../hooks/useInspection'
 import { useMotionDetection } from '../hooks/useMotionDetection'
 import { useWakeLock } from '../hooks/useWakeLock'
 import { unavailableHintText, unavailableReasonText } from './unavailablePanel'
+import { blockReasonText } from './verdictBadgeText'
 import { InspectionHistory } from './InspectionHistory'
 import { QuickCorrection } from './QuickCorrection'
 import { RoiOverlay } from './RoiOverlay'
@@ -231,11 +232,19 @@ export function CameraView({
               </>
             ) : (
               <>
-                <span className="text-xl font-bold">🔍 검토 필요 — 확인 후 진행</span>
-                <span className="text-sm text-white/90">
-                  VLM·ML 판정이 불일치합니다. 품목을 확인·분리한 뒤 계속하세요.
-                </span>
+                <span className="text-xl font-bold">{blockReasonText(inspection.latest).title}</span>
+                <span className="text-sm text-white/90">{blockReasonText(inspection.latest).detail}</span>
               </>
+            )}
+            {/* 기권(D-128)은 판정이 없어 사람이 정해야 끝난다 — 멈춘 자리에서 바로 정한다(정하지 않고 넘겨도 결과 조회에서 정할 수 있다). */}
+            {inspection.latest?.abstained && !inspection.latest.late && labels.length > 0 && (
+              <QuickCorrection
+                key={inspection.latest.image_id}
+                scenarioId={scenarioId}
+                result={inspection.latest}
+                labels={labels}
+                nameOf={nameOf}
+              />
             )}
             <button
               onClick={inspection.acknowledge}

@@ -240,3 +240,27 @@ describe('verdictPillText', () => {
     expect(verdictPillText('OK', undefined, 'classification', nameOf)).toEqual({ text: 'OK' })
   })
 })
+
+describe('기권(판정원이 «모름», 원장 D-128)', () => {
+  const abstained = toInspectResult({
+    decision_id: 'img_9', scenario_id: 's', timestamp: 't', abstained: true, verdict: 'NG',
+    findings: '가려짐', requires_review: true, posture: 'review_block', reason: 'vlm_abstained',
+  })
+
+  it('운영 화면의 결과는 NG 보기 · 판단 보류 · 확인 전까지 멈춤이다', () => {
+    expect(abstained).toMatchObject({ verdict: 'NG', abstained: true, posture: 'review_block', findings: '가려짐' })
+    expect(verdictLabel(abstained)).toBe('⚠ 판단 보류')
+    expect(shortVerdictLabel(abstained)).toBe('판단 보류')
+  })
+
+  it('다중 분류 클래스 목록을 줘도 클래스를 지어내지 않는다', () => {
+    const r = toInspectResult({ decision_id: 'i', scenario_id: 's', timestamp: 't', abstained: true, verdict: 'NG' }, [{ id: 'A' }])
+    expect(r.class_name).toBeUndefined()
+    expect(verdictLabel(r)).toBe('⚠ 판단 보류')
+  })
+
+  it('결과 표의 알약은 저장된 NG 를 판정처럼 보이지 않는다', () => {
+    expect(verdictPillText('NG', undefined, 'inspection', (v) => v, true)).toEqual({ text: '판단 보류' })
+    expect(verdictPillText('NG', 'A', 'classification', (v) => v, true)).toEqual({ text: '판단 보류' })
+  })
+})

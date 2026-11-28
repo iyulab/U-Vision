@@ -111,6 +111,14 @@ public sealed record MetricsRow
     [JsonPropertyName("count")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public MetricsCount? Count { get; init; }
+
+    /// <summary>
+    /// 판정원이 기권한 행(«모름» · 선언 밖 답) — <see cref="Verdict"/> 는 판정이 아니라 레코드의 fail-closed 보기(NG)다. 집계는 이 행을
+    /// 판정으로 세지 않고(검사 수 · 재현율 · 오경보 · 격상 신호에 들지 않는다) <c>abstained</c> 로 따로 센다. 기권이 아니면 생략.
+    /// </summary>
+    [JsonPropertyName("abstained")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool Abstained { get; init; }
 }
 
 /// <summary>
@@ -182,6 +190,11 @@ public sealed record MetricsSummary
 
     /// <summary>주 검출원(VLM) 사용 불가로 자동 판정 못 한 건(fail-closed).</summary>
     [JsonPropertyName("fail_closed")] public required int FailClosed { get; init; }
+
+    /// <summary>
+    /// 판정원이 기권해(«모름» · 선언 밖 답) 판정 없이 사람 확인으로 넘긴 건 — 레코드는 있지만 판정이 아니라 검사 수 · 재현율 · 오경보에 들지 않는다.
+    /// </summary>
+    [JsonPropertyName("abstained")] public int Abstained { get; init; }
 
     /// <summary>VLM·ML 일치 건(비-degrade 중).</summary>
     [JsonPropertyName("agreements")] public required int Agreements { get; init; }
@@ -312,6 +325,11 @@ public sealed record MetricsSummary
 
     /// <summary>fail-closed율 = fail_closed / (inspections + fail_closed). 총 시도 0 이면 null.</summary>
     [JsonPropertyName("fail_closed_rate")] public double? FailClosedRate { get; init; }
+
+    /// <summary>기권율 = abstained / (inspections + fail_closed + abstained). 총 시도 0 이면 null.</summary>
+    [JsonPropertyName("abstain_rate")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public double? AbstainRate { get; init; }
 
     /// <summary>
     /// 라벨 일관성률 = label_consistent / audited. 감사 0 건이면 null(소표본 정직). (C1) 같은 사람 라벨을 블라인드로 다시 매겼을 때

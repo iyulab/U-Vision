@@ -73,6 +73,14 @@ public sealed partial class InspectionPipeline(
         var result = evidence.Vlm;
         var ml = evidence.Ml?.Result;
 
+        // 기권: VLM 이 답했지만 «모름»(또는 선언 밖 답)이고 그 VLM 이 주 판정원이었다 — 판정은 없으나 사진 · 레코드를 남겨
+        // 사람 확인으로 넘긴다(D-128). 판정원이 아무것도 내지 못한 실패(아래 fail-closed)와 달리 기록이 남는다. ml-primary 에서
+        // VLM 만 기권하면 교차검증이 빠진 것이라 ML 단독으로 진행한다(ladder 가 이미 그렇게 정했다 — 여기 오지 않는다).
+        if (decision.Posture == InspectionPosture.FailClosed
+            && decision.VerdictSource == VerdictSource.Vlm && evidence.VlmAbstain is { } abstainReason)
+            return await RecordAbstainedAsync(
+                scenario, effective, capture, evidence, stage, decision, abstainReason, mlActive, cancellationToken);
+
         // fail-closed: 자동 판정 없음 → StoredResult 미저장, 503(+ML 활성 시 메트릭).
         // posture == FailClosed 로 분기: ml-primary 에서 ML-down 도 포함하는 일반 게이트.
         if (decision.Posture == InspectionPosture.FailClosed)
@@ -273,6 +281,128 @@ public sealed partial class InspectionPipeline(
             },
             v2);
     }
+
+    /// <summary>
+    /// 기권의 기록 — 판정원(VLM)이 «모름» 으로 답했거나 선언하지 않은 답을 냈다. 판정은 없다: 레코드의 <c>verdict</c> 는 fail-closed
+    /// 보기(<c>NG</c>)이고 <c>abstained</c> · <c>requires_review</c> · <c>review_block</c> 으로 사람 확인을 기다린다(운영 화면은 OK 로
+    /// 보이지 않게 막는다). 실패 등급은 판정과 같다 — 레코드는 must-succeed(실패면 500), 장부 · 메트릭 · 사건은 degrade.
+    /// 장부의 실제 결정은 «없음»(<c>operative:verdict = none</c> + <c>operative:abstained</c>)이라 재생 · 곡선이 이 행을 교사 답으로 읽지
+    /// 않고, 메트릭 행은 <c>abstained</c> 로 남아 재현율 · 오경보에 들지 않는다. v1 은 판정이 없어 503 그대로(레코드 id 만 더한다).
+    /// </summary>
+    private async Task<InspectionOutcome> RecordAbstainedAsync(
+        Scenario scenario, EffectiveScenario effective, InspectionCapture capture, JudgeEvidence evidence,
+        AuthorityStage stage, AuthorityDecision decision, string reason, bool mlActive, CancellationToken cancellationToken)
+    {
+        logger.LogWarning(
+            "판정원 기권 — 기록만 남기고 사람 확인으로 (scenario={ScenarioId}, reason={Reason})", scenario.ScenarioId, reason);
+
+        var ml = evidence.Ml?.Result;
+        var mlResult = decision.SurfaceMl && ml is not null
+            ? new MlResult { Label = ml.Label, Confidence = ml.Confidence, ModelVersion = ml.ModelVersion }
+            : null;
+        var imageId = $"img_{Guid.NewGuid():N}";
+        var timestamp = DateTime.UtcNow.ToString("o", CultureInfo.InvariantCulture);
+        var ext = ImageFiles.ExtensionFor(capture.ContentType);
+        var findings = evidence.VlmAbstainFindings ?? "";
+        const string Posture = "review_block";
+
+        var stored = new StoredResult
+        {
+            ScenarioId = scenario.ScenarioId,
+            ImageId = imageId,
+            Verdict = Verdict.NG,
+            Findings = findings,
+            Confidence = 0,
+            Timestamp = timestamp,
+            ImageFile = imageId + ext,
+            DeviceId = capture.DeviceId ?? "",
+            DeviceLabel = capture.DeviceLabel ?? "",
+            Ml = mlResult,
+            RequiresReview = true,
+            Posture = Posture,
+            ExpectedPart = capture.Context?.ExpectedPart,
+            ObservedCode = capture.Context?.ObservedCode,
+            CapturedAt = capture.CapturedAt,
+            Origin = capture.Origin?.Kind,
+            OriginRef = capture.Origin?.Ref,
+            Abstained = true,
+        };
+        try
+        {
+            await inspectionStore.SaveAsync(capture.Image, ext, stored, cancellationToken);
+        }
+        catch (Exception ex)
+        {
+            logger.LogError(ex, "기권 레코드 영속화 실패 (scenario={ScenarioId}, image={ImageId})", scenario.ScenarioId, imageId);
+            return new InspectionOutcome.RecordFailed();
+        }
+
+        var subject = new LedgerSubject(
+            imageId, effective, timestamp, null, evidence.Ml, capture.Context, evidence.Memory, capture.Origin,
+            evidence.TeacherEdition, VlmAbstain: reason);
+        var route = await ledger.DecideAsync(subject, cancellationToken);
+        await ledger.RecordAsync(
+            subject, route,
+            new OperativeDecision(null, SourceName(decision), AuthorityStageJsonConverter.ToWire(stage), Posture, Abstained: true),
+            cancellationToken);
+
+        var row = new MetricsRow
+        {
+            ImageId = imageId,
+            Timestamp = timestamp,
+            Verdict = Verdict.NG,
+            MlLabel = ml?.Label,
+            MlConfidence = ml?.Confidence,
+            MlNgScore = ml?.NgScore(effective.NgLabelRule),
+            MlModel = MlModelOf(ml),
+            MlDegraded = evidence.Ml?.Failed ?? false,
+            Posture = Posture,
+            VlmOnly = !mlActive,
+            Match = MatchOf(effective, capture.Context),
+            Origin = capture.Origin?.Kind,
+            Abstained = true,
+        };
+        try { await metricsStore.AppendAsync(scenario.ScenarioId, row, cancellationToken); }
+        catch (Exception ex)
+        {
+            logger.LogWarning(ex, "기권 메트릭 기록 실패 — 관측만 누락 (scenario={ScenarioId}, image={ImageId})", scenario.ScenarioId, imageId);
+        }
+
+        var v2 = new InspectResultV2
+        {
+            DecisionId = imageId,
+            ScenarioId = scenario.ScenarioId,
+            Timestamp = timestamp,
+            Verdict = Verdict.NG,
+            Findings = string.IsNullOrEmpty(findings) ? null : findings,
+            RequiresReview = true,
+            Ml = mlResult,
+            Posture = Posture,
+            Path = PathStepV2.From(route),
+            Abstained = true,
+            Reason = AbstainedReason,
+            DeviceId = NullIfEmpty(capture.DeviceId),
+            DeviceLabel = NullIfEmpty(capture.DeviceLabel),
+            CapturedAt = capture.CapturedAt,
+            Origin = capture.Origin?.Kind,
+            OriginRef = capture.Origin?.Ref,
+        };
+        try
+        {
+            await events.PublishAsync(v2, cancellationToken);
+        }
+        catch (Exception ex)
+        {
+            logger.LogWarning(ex, "판정 사건 기록 실패 — 기권 기록은 그대로 (scenario={ScenarioId}, image={ImageId})",
+                scenario.ScenarioId, imageId);
+        }
+
+        return new InspectionOutcome.Abstained(
+            new DetectionUnavailableResponse { Reason = AbstainedReason, MlHint = mlResult, ImageId = imageId }, v2);
+    }
+
+    /// <summary>기권의 사유 코드(v1 503 본문 · v2 <c>reason</c>) — 판정원 호출 실패의 <c>vlm_unavailable</c> 와 나란한 값.</summary>
+    internal const string AbstainedReason = "vlm_abstained";
 
     /// <summary>검출기에 요청하는 점수 하한의 바닥 — 문턱이 낮아도 이 아래의 잡음 상자는 요청하지 않는다.</summary>
     private const double MinScoreFloor = 0.05;
@@ -523,12 +653,14 @@ public sealed partial class InspectionPipeline(
             [vlmTask, .. (classifyTask is not null ? [classifyTask] : Array.Empty<Task>()),
                 .. (recallTask is not null ? [recallTask] : Array.Empty<Task>())]);
 
+        var vlm = AcceptVlm(await vlmTask, effective);
         return new JudgeEvidence(
-            AcceptVlm(await vlmTask, effective),
+            vlm.Answer,
             classifyTask is not null ? AcceptMl(await classifyTask, effective) : null,
             recallTask is not null ? await recallTask : null,
             TeacherEdition.Of(
-                $"{provider.Name}:{vlmOptions.Model}", vlmOptions, context, scenario.MaxImageDimension, loadedReferences));
+                $"{provider.Name}:{vlmOptions.Model}", vlmOptions, context, scenario.MaxImageDimension, loadedReferences),
+            vlm.Abstain, vlm.AbstainFindings);
     }
 
     /// <summary>
@@ -593,32 +725,46 @@ public sealed partial class InspectionPipeline(
     }
 
     /// <summary>
-    /// VLM 답을 시나리오의 클래스로 거른다 — 유형을 나누는 시나리오에서 NG 에 선언한 유형을 대지 못한 답은 답이 아니다
-    /// (꼭대기의 무응답 = fail-closed, 사람 확인). 받은 답은 유형 id 를 선언한 철자로 맞춘다.
+    /// VLM 답을 셋으로 가른다 — 답 · 기권 · 실패(<see cref="VlmAccepted"/>). «모름» 으로 답했거나 선언하지 않은 클래스 · 불량 유형으로
+    /// 답했으면 기권이다(답이 아니지만 판정원은 응답했다 — 기록되는 검토 대기, D-128). 호출 실패(null)는 실패다(레코드 없는 fail-closed).
+    /// 받은 답은 클래스 · 유형 id 를 선언한 철자로 맞춘다.
     /// </summary>
-    private InspectionResult? AcceptVlm(InspectionResult? result, EffectiveScenario effective)
+    private VlmAccepted AcceptVlm(InspectionResult? result, EffectiveScenario effective)
     {
-        if (result is null || !effective.IsMultiClass) return result;
+        if (result is null) return VlmAccepted.Failed;
+        if (result.Abstained)
+            return VlmAccepted.Abstained("vlm abstained", NullIfEmpty(result.Findings));
+        if (!effective.IsMultiClass) return VlmAccepted.Of(result);
         if (effective.IsClassification)
         {
             // 선별 — 클래스를 선언한 철자로 맞추고 OK/NG 보기를 같은 규칙으로 다시 정한다. 선언 밖 클래스는 답이 아니다.
             if (effective.ClassOf(result) is not { } picked)
             {
                 logger.LogWarning(
-                    "VLM 이 선언하지 않은 클래스로 답함 — fail-closed (scenario={ScenarioId}, class={Class})",
+                    "VLM 이 선언하지 않은 클래스로 답함 — 기권으로 (scenario={ScenarioId}, class={Class})",
                     effective.ScenarioId, result.Class);
-                return null;
+                return VlmAccepted.Abstained(
+                    "vlm answered an undeclared class", $"선언하지 않은 클래스로 답함: {result.Class}");
             }
-            return result with { Class = picked, Verdict = effective.VerdictOf(picked), DefectClass = null };
+            return VlmAccepted.Of(result with { Class = picked, Verdict = effective.VerdictOf(picked), DefectClass = null });
         }
         if (effective.ClassOf(result) is not { } cls)
         {
             logger.LogWarning(
-                "VLM 이 선언하지 않은 불량 유형으로 답함 — fail-closed (scenario={ScenarioId}, defect_class={DefectClass})",
+                "VLM 이 선언하지 않은 불량 유형으로 답함 — 기권으로 (scenario={ScenarioId}, defect_class={DefectClass})",
                 effective.ScenarioId, result.DefectClass);
-            return null;
+            return VlmAccepted.Abstained(
+                "vlm answered an undeclared defect class", $"선언하지 않은 불량 유형으로 답함: {result.DefectClass}");
         }
-        return result with { DefectClass = result.Verdict == Verdict.NG ? cls : null };
+        return VlmAccepted.Of(result with { DefectClass = result.Verdict == Verdict.NG ? cls : null });
+    }
+
+    /// <summary>VLM 답을 거른 결과 — 답(<see cref="Answer"/>) · 기권(<see cref="Abstain"/> 사유와 소견) · 실패(둘 다 null).</summary>
+    private sealed record VlmAccepted(InspectionResult? Answer, string? Abstain, string? AbstainFindings)
+    {
+        public static readonly VlmAccepted Failed = new(null, null, null);
+        public static VlmAccepted Of(InspectionResult answer) => new(answer, null, null);
+        public static VlmAccepted Abstained(string reason, string? findings) => new(null, reason, findings);
     }
 
     /// <summary>
@@ -888,8 +1034,13 @@ public sealed partial class InspectionPipeline(
 
     private static string? NullIfEmpty(string? value) => string.IsNullOrEmpty(value) ? null : value;
 
-    /// <summary>판정원 실행 결과 — VLM(null=실패) · ML(null=비활성) · 기억(null=비활성) · 이 판정을 낸 교사 판.</summary>
-    private sealed record JudgeEvidence(InspectionResult? Vlm, MlOutcome? Ml, MemoryOutcome? Memory, string TeacherEdition);
+    /// <summary>
+    /// 판정원 실행 결과 — VLM(null=답 없음) · ML(null=비활성) · 기억(null=비활성) · 이 판정을 낸 교사 판. VLM 이 답하지 않았을 때
+    /// <see cref="VlmAbstain"/> 가 있으면 기권(판정원은 응답했다), 없으면 실패다.
+    /// </summary>
+    private sealed record JudgeEvidence(
+        InspectionResult? Vlm, MlOutcome? Ml, MemoryOutcome? Memory, string TeacherEdition,
+        string? VlmAbstain = null, string? VlmAbstainFindings = null);
 }
 
 /// <summary>판정할 캡처 한 장 — 업로드 검증을 통과한 바이트와 그 출처.</summary>
@@ -916,6 +1067,12 @@ public abstract record InspectionOutcome
 
     /// <summary>자동 판정 불가(fail-closed) — 레코드를 남기지 않았다.</summary>
     public sealed record Unavailable(DetectionUnavailableResponse Response, InspectResultV2 V2) : InspectionOutcome;
+
+    /// <summary>
+    /// 판정원이 기권했다 — 판정은 없고 레코드가 남아 사람 확인을 기다린다(D-128). v1 은 판정이 없어 503(<paramref name="Response"/>,
+    /// 레코드 id 포함), v2 는 200(<paramref name="V2"/>, <c>abstained</c>).
+    /// </summary>
+    public sealed record Abstained(DetectionUnavailableResponse Response, InspectResultV2 V2) : InspectionOutcome;
 
     /// <summary>판정은 났으나 레코드 저장 실패 — 판정을 돌려주지 않는다(must-succeed).</summary>
     public sealed record RecordFailed : InspectionOutcome;

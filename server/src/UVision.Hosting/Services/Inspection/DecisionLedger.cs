@@ -205,7 +205,7 @@ public sealed class DecisionLedger(
                         new Tier { Id = tier, Kind = JudgeKind.Vlm, Version = subject.TeacherEdition ?? $"{provider.Name}:{vlmOptions.Model}", CostRank = 2 },
                         subject.Vlm is { } v
                             ? JudgeVerdict<string>.Answer(subject.Scenario.ClassOf(v) ?? subject.Scenario.ClassOf(v.Verdict), v.Confidence, v.Findings)
-                            : JudgeVerdict<string>.Abstain("vlm unavailable"));
+                            : JudgeVerdict<string>.Abstain(subject.VlmAbstain ?? "vlm unavailable"));
                     break;
             }
         }
@@ -234,7 +234,7 @@ public sealed class DecisionLedger(
 public sealed record LedgerSubject(
     string DecisionId, EffectiveScenario Scenario, string Timestamp, InspectionResult? Vlm, MlOutcome? Ml,
     InspectionContext? Context = null, MemoryOutcome? Memory = null, CaptureOrigin? Origin = null,
-    string? TeacherEdition = null, CountDecision? Count = null);
+    string? TeacherEdition = null, CountDecision? Count = null, string? VlmAbstain = null);
 
 /// <summary>
 /// 계수 시나리오의 판정 — 센 결과와, 그것이 낸 클래스 · 신뢰도 · 소견. 파이프라인이 한 번 정하고 레코드 · 응답 · 장부가 같은 값을 본다.
@@ -280,7 +280,9 @@ public sealed record CountDecision(
 /// <param name="Stage">시나리오 권한 단계.</param>
 /// <param name="Posture">자세(<c>review_block</c>·<c>fail_closed</c>, 평상시 null).</param>
 /// <param name="Class">응답한 불량 유형 — 시나리오가 NG 를 유형으로 나눌 때만.</param>
-public sealed record OperativeDecision(Verdict? Verdict, string Source, string Stage, string? Posture, string? Class = null)
+/// <param name="Abstained">판정원이 기권해 실제 결정이 없다(D-128) — <c>operative:abstained</c> 로 남아 재생 · 곡선이 교사 답으로 읽지 않는다.</param>
+public sealed record OperativeDecision(
+    Verdict? Verdict, string Source, string Stage, string? Posture, string? Class = null, bool Abstained = false)
 {
     internal IReadOnlyDictionary<string, string> ToAnnotations()
     {
@@ -294,6 +296,8 @@ public sealed record OperativeDecision(Verdict? Verdict, string Source, string S
             a["operative:posture"] = Posture;
         if (Class is not null)
             a["operative:class"] = Class;
+        if (Abstained)
+            a["operative:abstained"] = "true";
         return a;
     }
 }

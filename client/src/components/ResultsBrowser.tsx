@@ -289,6 +289,12 @@ function SummaryStrip({
           </dd>
         </div>
       )}
+      {s.abstained > 0 && (
+        <div className="flex gap-2" data-testid="abstained-count">
+          <dt className="text-slate-400">판단 보류</dt>
+          <dd className="font-semibold text-amber-300">{s.abstained}</dd>
+        </div>
+      )}
       {distribution.length > 0 && (
         <div className="flex gap-2" data-testid="class-distribution">
           <dt className="text-slate-400">클래스 분포</dt>
@@ -346,6 +352,7 @@ function ResultDetail({
             verdict={result.verdict}
             defect={result.class === undefined ? undefined : nameOf(result.class)}
             scenarioType={scenarioType}
+            abstained={result.abstained}
             large
           />
           <button
@@ -401,20 +408,23 @@ function VerdictPill({
   defect,
   large,
   scenarioType,
+  abstained,
 }: {
   verdict: 'OK' | 'NG'
   /** 레코드 클래스의 표시 이름 — 시나리오가 NG 를 유형으로 나눌 때만 있다. */
   defect?: string
   large?: boolean
   scenarioType?: Scenario['type']
+  /** 판정원이 기권한 레코드 — verdict(NG)는 판정이 아니라 «판단 보류» 로 보인다. */
+  abstained?: boolean
 }) {
   const ng = verdict === 'NG'
   // defect 는 이미 표시 이름이다 — 문구 규칙(다중 분류는 클래스 이름이 본문)만 같은 함수를 쓴다.
-  const pill = verdictPillText(verdict, defect, scenarioType, (v) => v)
+  const pill = verdictPillText(verdict, defect, scenarioType, (v) => v, abstained)
   return (
     <span
       className={`inline-flex items-center rounded-lg font-bold text-white ${
-        ng ? 'bg-red-600' : 'bg-emerald-600'
+        abstained ? 'bg-amber-600' : ng ? 'bg-red-600' : 'bg-emerald-600'
       } ${large ? 'px-4 py-1.5 text-lg' : 'px-2.5 py-1 text-sm'}`}
     >
       {pill.text}

@@ -82,6 +82,14 @@ public sealed record InspectionResult
     /// </summary>
     [JsonIgnore]
     public string? Class { get; init; }
+
+    /// <summary>
+    /// 판정원이 «모름» 으로 답했다(기준으로 판단할 수 없음 — 대상이 아님 · 가려짐 · 기준이 다루지 않음). 답이 아니라 기권이다:
+    /// 이때 <see cref="Verdict"/> 는 채울 값이 없어 넣은 자리표시(NG)일 뿐이라 읽지 않는다 — 판정원의 답을 받는 곳은
+    /// 이 표지를 먼저 본다. 구조화 출력 스키마에서 빼는 내부 필드다(모델은 판정 칸을 null 로 답한다).
+    /// </summary>
+    [JsonIgnore]
+    public bool Abstained { get; init; }
 }
 
 /// <summary>
@@ -239,6 +247,15 @@ public sealed record StoredResult
     [JsonPropertyName("count")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public CountInfo? Count { get; init; }
+
+    /// <summary>
+    /// 판정원이 기권했다(«모름» · 선언 밖 답) — 이 레코드의 <c>verdict</c> 는 판정이 아니라 fail-closed 보기(<c>NG</c>)이고
+    /// 사람 확인을 기다린다(<c>requires_review</c> · <c>review_block</c>). NG recall · 오경보 · 재생 · 곡선은 이 행을 판정으로 세지 않는다.
+    /// 기권이 아니면 생략.
+    /// </summary>
+    [JsonPropertyName("abstained")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public bool? Abstained { get; init; }
 }
 
 /// <summary>
@@ -260,4 +277,12 @@ public sealed record DetectionUnavailableResponse
     [JsonPropertyName("ml_hint")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public MlResult? MlHint { get; init; }
+
+    /// <summary>
+    /// 판정원이 기권해 판정 없이 <b>기록만</b> 남았을 때(<c>reason = vlm_abstained</c>) 그 레코드 id — 사람 확인 · 보정에 쓴다.
+    /// 판정원 호출 실패(기록 없음)면 생략.
+    /// </summary>
+    [JsonPropertyName("image_id")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? ImageId { get; init; }
 }

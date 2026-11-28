@@ -764,6 +764,23 @@ public sealed class MapperOpcUaResultTests
     }
 
     [Fact]
+    public void An_Abstention_Maps_To_Ng_Awaiting_Review_Without_A_Class()
+    {
+        // 기권(D-128)은 클래스 · 확정자가 없다 — 깨진 사건으로 재시도하지 않고 fail-closed 보기 NG + 검토 대기로 내보낸다.
+        var d = OpcUaSamples.Decision("d-11", review: true) with
+        {
+            Class = null, SettledBy = null, Abstained = true, Verdict = UVision.Api.Models.Verdict.NG,
+        };
+        Assert.True(ResultMapper.TryMap(Body(d), ScenarioFacts.Unknown, out var r, out var error), error);
+        Assert.Equal("NG", r!.Verdict);
+        Assert.Null(r.Class);
+        Assert.Null(r.SettledByKind);
+        Assert.True(r.RequiresReview);
+
+        Assert.False(ResultMapper.TryMap(Body(d with { Abstained = null }), ScenarioFacts.Unknown, out _, out _)); // 클래스 없는 판정은 여전히 깨진 사건
+    }
+
+    [Fact]
     public void An_Event_Without_A_Verdict_Keeps_The_Name_Rule()
     {
         Assert.True(ResultMapper.TryMap(Body(OpcUaSamples.Decision("d-10", cls: "scratch")), ScenarioFacts.Unknown, out var r, out _));

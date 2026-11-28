@@ -6,7 +6,12 @@ import type { InspectResult } from './types'
  * 라벨이면 그것(다중 분류 · 불량 유형), 아니면 OK/NG 보기(`verdict`)다. 불량 유형을 나누는 검사를 v1 으로 판정해 유형을 모르면
  * NG 만으로는 어느 유형인지 알 수 없어 OK 만 빼지 않는다 — 같은 유형을 고르면 판정을 확인한 라벨이 될 뿐이다.
  */
-export function correctionChoices(result: Pick<InspectResult, 'verdict' | 'class_label'>, labels: string[]): string[] {
+export function correctionChoices(
+  result: Pick<InspectResult, 'verdict' | 'class_label' | 'abstained'>,
+  labels: string[],
+): string[] {
+  // 기권은 판정이 없다 — 어느 라벨도 «판정과 같은 것» 이 아니라 모두 고를 수 있다(NG 보기를 고르면 사람이 NG 로 정한 것이다).
+  if (result.abstained) return labels
   const byClass = result.class_label !== undefined ? labels.find((l) => sameClass(l, result.class_label!)) : undefined
   const decided = byClass ?? labels.find((l) => sameClass(l, result.verdict))
   return decided === undefined ? labels : labels.filter((l) => !sameClass(l, decided))

@@ -101,6 +101,8 @@ public static class InspectEndpoints
             {
                 InspectionOutcome.Completed c => (Results.Ok(c.Response), c.Response),
                 InspectionOutcome.Unavailable u => (Results.Json(u.Response, statusCode: StatusCodes.Status503ServiceUnavailable), null),
+                // 기권 — v1 에는 판정이 없어 503 그대로(레코드 id 를 더해 사람 확인으로 이을 수 있다). 재전송 본문으로 남기지 않는다(v1 동결).
+                InspectionOutcome.Abstained a => (Results.Json(a.Response, statusCode: StatusCodes.Status503ServiceUnavailable), null),
                 InspectionOutcome.RecordFailed => (Results.Problem(statusCode: 500, detail: "검사 결과 저장 실패"), null),
                 _ => throw new InvalidOperationException($"처리하지 않은 판정 결과: {outcome.GetType().Name}"),
             },
@@ -138,6 +140,8 @@ public static class InspectEndpoints
             outcome => outcome switch
             {
                 InspectionOutcome.Completed c => (Results.Ok(c.V2), c.V2),
+                // 기권 — 기록이 남은 결과다(200, abstained). 다시 보내도 같은 레코드를 돌려준다(두 번 기록하지 않는다).
+                InspectionOutcome.Abstained a => (Results.Ok(a.V2), a.V2),
                 InspectionOutcome.Unavailable u => (Results.Json(u.V2, statusCode: StatusCodes.Status503ServiceUnavailable), null),
                 InspectionOutcome.RecordFailed => (Results.Problem(statusCode: 500, detail: "검사 결과 저장 실패"), null),
                 _ => throw new InvalidOperationException($"처리하지 않은 판정 결과: {outcome.GetType().Name}"),

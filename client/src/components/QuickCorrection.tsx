@@ -59,19 +59,20 @@ export function QuickCorrection({
     case 'idle':
       return (
         <div className={`${box} flex items-center gap-2 rounded-full`} data-testid="quick-correction">
-          판정이 틀렸나요?
+          {/* 기권(D-128)은 고칠 판정이 없다 — 사람이 처음으로 정한다. */}
+          {result.abstained ? '판정원이 모릅니다 — 무엇인가요?' : '판정이 틀렸나요?'}
           <button
             onClick={() => setState({ kind: 'picking' })}
             className="rounded-full bg-slate-700 px-3 py-1 font-semibold hover:bg-slate-600"
           >
-            아니요, 실은…
+            {result.abstained ? '정하기' : '아니요, 실은…'}
           </button>
         </div>
       )
     case 'picking':
       return (
         <div className={box} data-testid="quick-correction">
-          <div>실은 무엇인가요? (다음 촬영 전까지)</div>
+          <div>{result.abstained ? '무엇인가요?' : '실은 무엇인가요?'} (다음 촬영 전까지)</div>
           <div className="mt-1.5 flex flex-wrap gap-1.5">
             {choices.map((value) => (
               <button
@@ -97,7 +98,7 @@ export function QuickCorrection({
     case 'saved':
       return (
         <div className={`${box} border-emerald-700 bg-emerald-900/90`} data-testid="quick-correction">
-          고쳤습니다: <b>{nameOf(state.label)}</b> — 학습에 쓰이고, 성능 평가에는 쓰이지 않습니다 ·{' '}
+          {result.abstained ? '정했습니다' : '고쳤습니다'}: <b>{nameOf(state.label)}</b> — 학습에 쓰이고, 성능 평가에는 쓰이지 않습니다 ·{' '}
           <button onClick={() => void undo()} className="underline">
             되돌리기
           </button>

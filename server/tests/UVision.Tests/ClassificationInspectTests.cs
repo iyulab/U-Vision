@@ -137,15 +137,23 @@ public class ClassificationInspectTests
     [InlineData(null)]
     [InlineData("P-999")]
     [InlineData("OK")]   // 선별에는 OK 라는 클래스가 없다 — 모델이 습관대로 OK/NG 로 답해도 답이 아니다
-    public async Task VlmWithoutADeclaredClass_IsUnavailable_AndNothingIsStored(string? picked)
+    public async Task VlmWithoutADeclaredClass_IsAnAbstention_RecordedForReview(string? picked)
     {
+        // 선언 밖 답은 판정이 아니다(D-128 — 기권): 클래스 · 확정자 없이 기록이 남아 사람 확인을 기다린다.
         using var factory = new UVisionApiFactory();
         await SeedAsync(factory);
-        var resp = await Client(factory, new FixedVlm(picked)).PostAsync("/api/u-vision/v2/inspect", Form());
+        var body = await V2Async(Client(factory, new FixedVlm(picked)));
 
-        Assert.Equal(HttpStatusCode.ServiceUnavailable, resp.StatusCode);
+        Assert.True(body.GetProperty("abstained").GetBoolean());
+        Assert.False(body.TryGetProperty("class", out _));
+        Assert.False(body.TryGetProperty("settled_by", out _));
+        Assert.Equal("NG", body.GetProperty("verdict").GetString());
+        Assert.Equal("review_block", body.GetProperty("posture").GetString());
         var dayDir = Path.Combine(factory.DataPath, Id, DateTime.UtcNow.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture));
-        Assert.False(Directory.Exists(dayDir) && Directory.GetFiles(dayDir, "img_*.json").Length > 0);
+        var record = JsonDocument.Parse(await File.ReadAllTextAsync(
+            Path.Combine(dayDir, body.GetProperty("decision_id").GetString() + ".json"))).RootElement;
+        Assert.True(record.GetProperty("abstained").GetBoolean());
+        Assert.False(record.TryGetProperty("class", out _));
     }
 
     [Fact]
@@ -284,7 +292,7 @@ public class ClassificationInspectTests
     {
         var schema = IronHiveVlmProvider.ClassSchema(["P-100", "P-200"]).ToJsonString();
 
-        Assert.Contains("\"class\":{\"type\":\"string\",\"enum\":[\"P-100\",\"P-200\"]}", schema);
+        Assert.Contains("\"class\":{\"type\":[\"string\",\"null\"],\"enum\":[\"P-100\",\"P-200\",null]}", schema); // null = «모름»
         Assert.DoesNotContain("verdict", schema);
         Assert.Contains("\"required\":[\"class\",\"findings\",\"confidence\"]", schema);
     }

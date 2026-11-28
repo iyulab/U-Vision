@@ -19,6 +19,8 @@ export function resultsToCsv(
   const typed = results.some((r) => r.class !== undefined)
   // 반응(판정 시점 값)이 있는 레코드가 하나라도 있을 때만 — 반응을 쓰지 않는 시나리오의 CSV 는 그대로.
   const alerted = results.some((r) => r.alert !== undefined)
+  // 기권(판정원이 «모름», D-128) 레코드가 하나라도 있을 때만 — 그 행의 verdict(NG)는 판정이 아니라 fail-closed 보기다.
+  const abstentions = results.some((r) => r.abstained === true)
   const header = [
     'image_id',
     'timestamp',
@@ -35,6 +37,7 @@ export function resultsToCsv(
     'requires_review',
     'human_label',
     ...(alerted ? ['alert'] : []),
+    ...(abstentions ? ['abstained'] : []),
   ]
   const rows = results.map((r) => [
     r.image_id,
@@ -52,6 +55,7 @@ export function resultsToCsv(
     r.requires_review,
     operativeLabel(labels.get(r.image_id)),
     ...(alerted ? [r.alert] : []),
+    ...(abstentions ? [r.abstained === true] : []),
   ])
   return '﻿' + [header, ...rows].map((row) => row.map(cell).join(',')).join('\r\n') + '\r\n'
 }

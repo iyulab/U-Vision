@@ -12,8 +12,9 @@ namespace UVision.Api.Services.Vlm;
 /// ironhive(IMessageService) 기반 VLM 어댑터 — openai-compatible(셀프호스트) · openai · google 을 모두 처리한다.
 /// ironhive 가 provider 추상화·비전 입력을 흡수하므로 provider 별 구현을 분리하지 않는다.
 ///
-/// 출력 계약은 ironhive 구조화 출력(<c>Output = typeof(InspectionResult)</c>)으로 강제한다 —
-/// JsonSchemaFactory 가 발행하는 json_schema 가 grammar 로 강제되어 모델이 스키마에 맞는 JSON 을 낸다.
+/// 출력 계약은 ironhive 구조화 출력(json_schema)으로 강제한다 — grammar 로 강제되어 모델이 스키마에 맞는 JSON 을 낸다.
+/// 판정 칸(<c>verdict</c> · 선별의 <c>class</c>)은 null 을 받는다: 기준으로 판단할 수 없으면 짐작하지 않고 «모름» 으로 답한다(D-128 —
+/// 기권은 답이 아니라 사람 확인으로 넘어간다). 스키마는 시나리오마다 직접 짓는다(이분 · 불량 유형 · 선별).
 /// ironhive 0.7.4 가 셀프호스트 비호환(수치 union+pattern·type 없는 enum)을 정규화하기 전까지는
 /// 프롬프트로 JSON 을 강제하는 app-level 우회를 썼으나, 0.7.4 에서 GPUStack(llama.cpp) 라이브 검증 완료
 /// → 구조화 출력으로 복귀(우회 제거). 응답 파싱은 <see cref="ExtractJson"/> 으로 reasoning 모델의
@@ -72,7 +73,7 @@ public sealed class IronHiveVlmProvider : IVlmProvider
                 ? OutputFormat.For(ClassSchema([.. classes.Select(c => c.Id)]))
                 : scenario.DefectClasses is { Count: > 0 } defects
                     ? OutputFormat.For(TypedSchema([.. defects.Select(c => c.Id)]))
-                    : OutputFormat.For<InspectionResult>(),
+                    : OutputFormat.For(BinarySchema()),
             MaxTokens = _maxOutputTokens,      // reasoning 모델 truncation 방지(위 주석)
             ThinkingEffort = _thinkingEffort,  // null 이면 보내지 않음 — 서버 · 모델 기본값
         };
@@ -113,6 +114,24 @@ public sealed class IronHiveVlmProvider : IVlmProvider
         $"VLM provider '{Name}' 의 응답이 출력 토큰 한도({_maxOutputTokens})에서 끊김 — 추론이 답 전에 한도를 다 썼다. "
         + "UVision:Vlm:MaxOutputTokens(VLM_MAX_OUTPUT_TOKENS)를 서버 문맥 길이 안에서 늘릴 것.";
 
+    /// <summary>판정 칸 — OK · NG, 또는 판단할 수 없으면 null(«모름»).</summary>
+    private static JsonObject VerdictProperty() =>
+        new() { ["type"] = new JsonArray("string", "null"), ["enum"] = new JsonArray("OK", "NG", null) };
+
+    /// <summary>이분 판정의 출력 스키마 — <c>verdict</c>(OK · NG · null) · <c>findings</c> · <c>confidence</c>.</summary>
+    internal static JsonObject BinarySchema() => new()
+    {
+        ["type"] = "object",
+        ["properties"] = new JsonObject
+        {
+            ["verdict"] = VerdictProperty(),
+            ["findings"] = new JsonObject { ["type"] = "string" },
+            ["confidence"] = new JsonObject { ["type"] = "number" },
+        },
+        ["required"] = new JsonArray("verdict", "findings", "confidence"),
+        ["additionalProperties"] = false,
+    };
+
     /// <summary>
     /// 유형을 나누는 판정의 출력 스키마 — <c>defect_class</c> 를 선언한 유형 id(OK 면 null)로 구속한다. 유형이
     /// 시나리오마다 달라 C# 타입에서 만들 수 없으므로 직접 짓는다.
@@ -127,7 +146,7 @@ public sealed class IronHiveVlmProvider : IVlmProvider
             ["type"] = "object",
             ["properties"] = new JsonObject
             {
-                ["verdict"] = new JsonObject { ["type"] = "string", ["enum"] = new JsonArray("OK", "NG") },
+                ["verdict"] = VerdictProperty(),
                 ["defect_class"] = new JsonObject { ["type"] = new JsonArray("string", "null"), ["enum"] = defectEnum },
                 ["findings"] = new JsonObject { ["type"] = "string" },
                 ["confidence"] = new JsonObject { ["type"] = "number" },
@@ -138,18 +157,20 @@ public sealed class IronHiveVlmProvider : IVlmProvider
     }
 
     /// <summary>
-    /// 선별의 출력 스키마 — <c>class</c> 를 선언한 클래스 id 로 구속한다. 선별은 OK/NG 를 묻지 않으므로 <c>verdict</c> 필드가 없다.
+    /// 선별의 출력 스키마 — <c>class</c> 를 선언한 클래스 id(어느 것도 아니거나 판단할 수 없으면 null)로 구속한다. 선별은 OK/NG 를
+    /// 묻지 않으므로 <c>verdict</c> 필드가 없다.
     /// </summary>
     internal static JsonObject ClassSchema(IReadOnlyList<string> classIds)
     {
         var classEnum = new JsonArray();
         foreach (var id in classIds) classEnum.Add(id);
+        classEnum.Add(null);
         return new JsonObject
         {
             ["type"] = "object",
             ["properties"] = new JsonObject
             {
-                ["class"] = new JsonObject { ["type"] = "string", ["enum"] = classEnum },
+                ["class"] = new JsonObject { ["type"] = new JsonArray("string", "null"), ["enum"] = classEnum },
                 ["findings"] = new JsonObject { ["type"] = "string" },
                 ["confidence"] = new JsonObject { ["type"] = "number" },
             },
@@ -165,43 +186,52 @@ public sealed class IronHiveVlmProvider : IVlmProvider
     internal static InspectionResult? ParseClassAnswer(string json, IReadOnlyList<ScenarioClass> classes)
     {
         var answer = JsonSerializer.Deserialize<ClassAnswer>(json, DeserializeOptions);
-        return answer is null
-            ? null
-            : new InspectionResult
-            {
-                Verdict = ScenarioClass.ViewOf(classes, answer.Class),
-                Findings = answer.Findings ?? "",
-                Confidence = answer.Confidence,
-                Class = answer.Class,
-            };
+        if (answer is null) return null;
+        if (answer.Class is null) return Abstention(answer.Findings, answer.Confidence);
+        return new InspectionResult
+        {
+            Verdict = ScenarioClass.ViewOf(classes, answer.Class),
+            Findings = answer.Findings ?? "",
+            Confidence = answer.Confidence,
+            Class = answer.Class,
+        };
     }
+
+    /// <summary>«모름» 답 — 판정 칸이 null 이었다. <see cref="InspectionResult.Verdict"/> 는 자리표시(NG)라 읽는 쪽은 <see cref="InspectionResult.Abstained"/> 를 먼저 본다.</summary>
+    private static InspectionResult Abstention(string? findings, double confidence) => new()
+    {
+        Verdict = Verdict.NG,
+        Findings = findings ?? "",
+        Confidence = confidence,
+        Abstained = true,
+    };
 
     private sealed record ClassAnswer
     {
-        [JsonPropertyName("class")] public required string Class { get; init; }
+        [JsonPropertyName("class")] public string? Class { get; init; }
         [JsonPropertyName("findings")] public string? Findings { get; init; }
         [JsonPropertyName("confidence")] public required double Confidence { get; init; }
     }
 
-    /// <summary>모델 JSON → 판정. 유형을 나누는 판정이면 <see cref="TypedAnswer"/> 로 읽어 유형을 싣는다.</summary>
+    /// <summary>모델 JSON → 판정. 유형을 나누는 판정이면 유형을 싣는다. <c>verdict</c> 가 null 이면 «모름»(기권)이다.</summary>
     internal static InspectionResult? ParseAnswer(string json, bool typed)
     {
-        if (!typed) return JsonSerializer.Deserialize<InspectionResult>(json, DeserializeOptions);
         var answer = JsonSerializer.Deserialize<TypedAnswer>(json, DeserializeOptions);
-        return answer is null
-            ? null
-            : new InspectionResult
-            {
-                Verdict = answer.Verdict,
-                Findings = answer.Findings ?? "",
-                Confidence = answer.Confidence,
-                DefectClass = answer.DefectClass,
-            };
+        if (answer is null) return null;
+        if (answer.Verdict is not { } verdict) return Abstention(answer.Findings, answer.Confidence);
+        return new InspectionResult
+        {
+            Verdict = verdict,
+            Findings = answer.Findings ?? "",
+            Confidence = answer.Confidence,
+            DefectClass = typed ? answer.DefectClass : null,
+        };
     }
 
+    /// <summary>모델 답의 형태 — 이분 판정은 <c>defect_class</c> 를 묻지 않아 비어 있다.</summary>
     private sealed record TypedAnswer
     {
-        [JsonPropertyName("verdict")] public required Verdict Verdict { get; init; }
+        [JsonPropertyName("verdict")] public Verdict? Verdict { get; init; }
         [JsonPropertyName("defect_class")] public string? DefectClass { get; init; }
         [JsonPropertyName("findings")] public string? Findings { get; init; }
         [JsonPropertyName("confidence")] public required double Confidence { get; init; }

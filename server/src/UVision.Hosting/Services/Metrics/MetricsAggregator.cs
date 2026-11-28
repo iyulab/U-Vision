@@ -95,6 +95,7 @@ public static class MetricsAggregator
         }
 
         int failClosed = 0;
+        int abstained = 0;    // 판정원 기권 — 레코드는 있으나 판정이 아니다(D-128)
         int inspections = 0;  // 비-fail-closed (rows.Count 대신)
         int mlChecked = 0;    // 그 가운데 ML 을 물은 건 — ML 비율의 분모
         int matchMismatches = 0, matchAbstained = 0, contested = 0, datasetInspections = 0;
@@ -131,6 +132,11 @@ public static class MetricsAggregator
             {
                 failClosed++;
                 continue;  // verdict 없는 행 — 기존 집계 제외
+            }
+            if (r.Abstained)
+            {
+                abstained++;
+                continue;  // verdict 는 fail-closed 보기일 뿐 — 판정 집계 · 라벨 조인 제외(사람 라벨이 붙어도 재현율에 들지 않는다)
             }
             inspections++;
             classification.AddDecision(r.Class);
@@ -284,6 +290,8 @@ public static class MetricsAggregator
             MlNgHits = mlNgHits,
             FailClosed = failClosed,
             FailClosedRate = Rate(failClosed, inspections + failClosed),
+            Abstained = abstained,
+            AbstainRate = abstained > 0 ? Rate(abstained, inspections + failClosed + abstained) : null,
             AgreementRate = agreementRate,
             ReviewRate = Rate(reviews, nonDegraded),
             DegradeRate = Rate(degraded, mlChecked),

@@ -17,7 +17,7 @@ namespace UVision.Api.OpcUa;
 /// <param name="InternalConfigurationId">시나리오 지문 — <see cref="ScenarioFacts"/>. 시나리오를 읽을 수 없으면 빈 문자열.</param>
 /// <param name="CreationTime">판정 시각(UTC).</param>
 /// <param name="Verdict">wire 와 같은 <c>"OK"</c>/<c>"NG"</c> 문자열.</param>
-/// <param name="Class">확정한 클래스 id.</param>
+/// <param name="Class">확정한 클래스 id — 판정원이 기권했으면(결과 v2 의 <c>abstained</c>) null.</param>
 /// <param name="SettledByTier">판정을 낸 단.</param>
 /// <param name="SettledByKind">판정자 종류.</param>
 /// <param name="Alert">판정된 클래스의 반응(<c>notice</c> · <c>stop</c>) — 판정 시점 값, 정하지 않았으면 null.</param>
@@ -133,7 +133,9 @@ public static class ResultMapper
             var scenarioId = String(data, "scenario_id");
             var timestamp = String(data, "timestamp") ?? String(root, "time");
             var cls = String(data, "class");
-            if (id is null || scenarioId is null || timestamp is null || cls is null)
+            // 기권(D-128)은 클래스 · 확정자 없이 온다 — 판정이 아니라 fail-closed 보기(verdict NG)와 검토 대기로 내보낸다.
+            var abstained = data.TryGetProperty("abstained", out var ab) && ab.ValueKind == JsonValueKind.True;
+            if (id is null || scenarioId is null || timestamp is null || (cls is null && !abstained))
             {
                 error = "malformed event: decision_id, scenario_id, timestamp and class are required";
                 return false;
@@ -163,7 +165,7 @@ public static class ResultMapper
                 ResultState: OpcUaResult.StateCompleted,
                 CreationTime: at.UtcDateTime,
                 // 선별 결과는 서버가 OK/NG 보기를 싣는다(클래스 이름으로 가릴 수 없다) — 있으면 그것이 정본이고, 없는 유형은 이름 규칙이다.
-                Verdict: ExplicitVerdict(data) ?? VerdictOf(cls, facts.Type),
+                Verdict: ExplicitVerdict(data) ?? (cls is null ? ScenarioVocabulary.Ng : VerdictOf(cls, facts.Type)),
                 Class: cls,
                 SettledByTier: tier,
                 SettledByKind: kind,
