@@ -202,6 +202,32 @@ public class ClassificationScenarioTests : IClassFixture<PinFactory>
         Assert.Equal(["A", "B"], got.GetProperty("classes").EnumerateArray().Select(c => c.GetProperty("id").GetString()));
     }
 
+    [Fact]
+    public async Task Update_OfTheType_IsRefused_OnceTheScenarioHasJudgments_ButOtherEditsStillWork()
+    {
+        var create = await Admin().PostAsync("/api/u-vision/scenarios", JsonContent.Create(new { name = "judged" }));
+        var id = (await create.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("scenario_id").GetString()!;
+        var form = new MultipartFormDataContent();
+        var file = new ByteArrayContent(Jpeg);
+        file.Headers.ContentType = new MediaTypeHeaderValue("image/jpeg");
+        form.Add(file, "image", "capture.jpg");
+        form.Add(new StringContent(id), "scenario_id");
+        Assert.Equal(HttpStatusCode.OK, (await _factory.CreateClient().PostAsync("/api/u-vision/inspect", form)).StatusCode);
+
+        // 기록 · 라벨 · 메트릭 줄은 쓸 때의 유형을 적지 않는다 — 유형이 바뀌면 지난 기록이 새 뜻으로 읽힌다.
+        var switched = await Admin().PutAsync($"/api/u-vision/scenarios/{id}", JsonContent.Create(new
+        {
+            name = "judged",
+            type = "classification",
+            classes = new object[] { new { id = "A", settleable = true }, new { id = "B" } },
+        }));
+        Assert.Equal(HttpStatusCode.Conflict, switched.StatusCode);
+        Assert.Contains("새 시나리오", await switched.Content.ReadAsStringAsync());
+
+        var renamed = await Admin().PutAsync($"/api/u-vision/scenarios/{id}", JsonContent.Create(new { name = "judged again", type = "inspection" }));
+        Assert.Equal(HttpStatusCode.OK, renamed.StatusCode);
+    }
+
     // ── v1 은 부를 수 없다 ────────────────────────────────────────────────
 
     [Fact]

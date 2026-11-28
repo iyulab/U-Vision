@@ -7,6 +7,7 @@ Changes to the `UVision.Hosting` and `UVision.Client` NuGet packages. Versions 0
 ### Changed
 - **Breaking:** administrator-started training now uploads the dataset to `mloop serve` over HTTP (`POST /datasets`, MLoop 0.52 or later) as one zip of the class folders and trains on the path the server returns. The engine and the MLoop project no longer need to share a file system, and the `UVision:Training:MloopDatasetsDir` option is removed — delete it from your configuration. The upload names the task, so a folder in the wrong layout is refused before training starts. Uploads are cleaned up by the MLoop server's dataset retention.
 - The training request no longer names a label column for image classification (the class is the folder name).
+- `PUT /scenarios/{id}` refuses to change the `type` of a scenario that already has judgments (`409`). Stored judgments, labels and metrics lines do not record the type they were written under, so after a type change the metrics, the case memory, the training export and re-judging read the old rows with the new type's meaning. Create a new scenario for the new type instead; other edits are unchanged.
 
 ## [0.8.0] - 2026-11-28
 

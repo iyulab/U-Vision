@@ -60,16 +60,23 @@ public static class ScenarioEndpoints
             .ProducesProblem(409);
 
         group.MapPut("/{id}",
-            async (string id, ScenarioInput input, IScenarioStore store, CancellationToken ct) =>
+            async (string id, ScenarioInput input, IScenarioStore store, IInspectionStore inspections, CancellationToken ct) =>
             await WithValidId(id, async () =>
             {
                 if (string.IsNullOrWhiteSpace(input.Name))
                     return Results.Problem(statusCode: 400, detail: "name 은 필수");
                 if (input.ScenarioId is { } other && other != id)
                     return Results.Problem(statusCode: 400, detail: "시나리오 id 는 바꿀 수 없다");
+                var existing = await store.GetAsync(id, ct);
                 // 생략한 유형 · 계수 필드는 저장된 값이 보존되므로 합쳐진 모양으로 검증한다.
-                if (EffectiveScenario.Validate(input, await store.GetAsync(id, ct)) is { } invalid)
+                if (EffectiveScenario.Validate(input, existing) is { } invalid)
                     return Results.Problem(statusCode: 400, detail: invalid);
+                // 판정 기록이 있는 시나리오는 유형을 바꾸지 않는다 — 기록 · 라벨 · 메트릭 줄은 쓸 때의 유형을 적지 않아서, 유형이 바뀌면
+                // 메트릭 · 기억 · 학습 export · 재판정이 지난 기록을 새 유형의 뜻으로 다시 읽어 조용히 틀린다(원장 D-127).
+                if (existing is not null && input.Type is { } type && type != (existing.Type ?? ScenarioVocabulary.Inspection)
+                    && (await inspections.ListDatesAsync(id, ct)).Count > 0)
+                    return Results.Problem(statusCode: 409,
+                        detail: "판정 기록이 있는 시나리오는 유형을 바꿀 수 없다 — 지난 기록이 새 유형의 뜻으로 읽힌다. 새 유형은 새 시나리오로 만든다");
 
                 var updated = await store.UpdateAsync(id, input, ct);
                 return updated is null
@@ -79,7 +86,8 @@ public static class ScenarioEndpoints
             .WithName("UpdateScenario")
             .Produces<Scenario>()
             .ProducesProblem(400)
-            .ProducesProblem(404);
+            .ProducesProblem(404)
+            .ProducesProblem(409);
 
         group.MapDelete("/{id}", async (string id, IScenarioStore store, CancellationToken ct) =>
             await WithValidId(id, async () =>
