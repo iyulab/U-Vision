@@ -91,6 +91,8 @@ export interface Contract {
   InspectResponse?: InspectResponse
   InspectResultV2?: InspectResultV2
   JsonElement?: JsonElement
+  JudgeAnswer?: JudgeAnswer
+  JudgeSources?: JudgeSources
   LabelAudit?: LabelAudit
   LabelEvent?: LabelEvent
   LabelInput?: LabelInput
@@ -989,6 +991,28 @@ export interface InspectResultV2 {
 export interface PathStepV2 {
   tier: string
   outcome: string
+}
+/**
+ * This interface was referenced by `Contract`'s JSON-Schema
+ * via the `definition` "JudgeAnswer".
+ */
+export interface JudgeAnswer {
+  tier: string
+  kind: string
+  outcome: string
+  class?: string
+  score?: number
+  score_kind?: string
+  detail?: string
+}
+/**
+ * This interface was referenced by `Contract`'s JSON-Schema
+ * via the `definition` "JudgeSources".
+ */
+export interface JudgeSources {
+  image_id: string
+  operative?: string
+  judges: JudgeAnswer[]
 }
 /**
  * This interface was referenced by `Contract`'s JSON-Schema

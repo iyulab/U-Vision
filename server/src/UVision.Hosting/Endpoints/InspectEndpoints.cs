@@ -64,6 +64,11 @@ public static class InspectEndpoints
             .Produces<DecisionEvidence>()
             .ProducesProblem(400)
             .ProducesProblem(404);
+        // 판정원별 답 — 그 날 판정마다 각 판정원이 낸 클래스 · 수치(결과 표의 판정원별 열). 결정 장부 한 파일만 읽는다.
+        group.MapGet("/results/sources", GetJudgeSourcesAsync)
+            .WithName("GetResultSources")
+            .Produces<IReadOnlyList<JudgeSources>>()
+            .ProducesProblem(400);
         // 상위 단 재판정 — 저장된 판정에 고른 판정원(다시 · 더 센 2차 의견)을 지금 물어 원 판정과 나란히. 판정을 바꾸지 않는다.
         // 비용이 나가고 클라우드 송출이 걸릴 수 있어 관리자 PIN 이 필요하다.
         group.MapPost("/results/rejudge", RejudgeAsync)
@@ -299,6 +304,22 @@ public static class InspectEndpoints
         catch (ArgumentException) // 형식 위반 scenario_id/date/image_id → 400
         {
             return Results.Problem(statusCode: 400, detail: "scenario_id · date · image_id 형식 위반");
+        }
+    }
+
+    private static async Task<IResult> GetJudgeSourcesAsync(
+        [FromQuery(Name = "scenario_id")] string scenarioId,
+        [FromQuery(Name = "date")] string date,
+        JudgeSourcesReader reader,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            return Results.Ok(await reader.ReadAsync(scenarioId, date, cancellationToken));
+        }
+        catch (ArgumentException) // 형식 위반 scenario_id/date → 400
+        {
+            return Results.Problem(statusCode: 400, detail: "scenario_id · date 형식 위반");
         }
     }
 

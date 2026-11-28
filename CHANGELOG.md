@@ -6,6 +6,8 @@ Changes to the `UVision.Hosting` and `UVision.Client` NuGet packages. Versions 0
 
 ### Added
 - `PUT /results/label` takes an optional `via`, the channel the label came through: `operator` (a correction made on the operating screen right after the judgment) or `results` (the results screen). The label event records it (`history[].via`); answers from the question queue carry `via: "question"`. A correction from the operating screen is stored in the learning stream (`stream: "learn"`), so recall, the promotion signal and the label audit do not read it: an operator only corrects what they happened to notice, which is a biased sample. `question` and unknown values are refused with 400. Without `via` the stored event is unchanged.
+- The decision ledger records each judge's answer next to the operative decision: `vlm:class` and `vlm:confidence` (the VLM's own, uncalibrated confidence), `ml:label` and `ml:confidence` (the dedicated model's probability). A judge that did not decide, such as the VLM while the dedicated model is primary or the dedicated model while it has no authority, left no trace in the stored record. Responses and records are unchanged.
+- `GET /results/sources?scenario_id=&date=` returns, for each judgment of the day, the judge whose answer was used (`operative`) and each judge's class and score with its meaning (`score_kind`: `self_report`, `probability` or `distance`). It reads only that day's decision ledger. Lines written before the ledger kept every judge's answer have only the class of the judge that decided.
 
 ### Changed
 - Upgraded the ASP.NET Core OpenAPI package and test hosts to 10.0.15 (from 10.0.14). No code change; the full server test suite passes.

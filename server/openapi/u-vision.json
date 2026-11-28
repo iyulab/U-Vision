@@ -706,6 +706,57 @@
         }
       }
     },
+    "/api/u-vision/results/sources": {
+      "get": {
+        "tags": [
+          "U-Vision"
+        ],
+        "operationId": "GetResultSources",
+        "parameters": [
+          {
+            "name": "scenario_id",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "date",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/JudgeSources"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/u-vision/results/rejudge": {
       "post": {
         "tags": [
@@ -5761,6 +5812,59 @@
         }
       },
       "JsonElement": {},
+      "JudgeAnswer": {
+        "required": [
+          "tier",
+          "kind",
+          "outcome"
+        ],
+        "type": "object",
+        "properties": {
+          "tier": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "outcome": {
+            "type": "string"
+          },
+          "class": {
+            "type": "string"
+          },
+          "score": {
+            "type": "number",
+            "format": "double"
+          },
+          "score_kind": {
+            "type": "string"
+          },
+          "detail": {
+            "type": "string"
+          }
+        }
+      },
+      "JudgeSources": {
+        "required": [
+          "image_id",
+          "judges"
+        ],
+        "type": "object",
+        "properties": {
+          "image_id": {
+            "type": "string"
+          },
+          "operative": {
+            "type": "string"
+          },
+          "judges": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/JudgeAnswer"
+            }
+          }
+        }
+      },
       "LabelAudit": {
         "required": [
           "status"

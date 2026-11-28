@@ -100,6 +100,7 @@ public static class UVisionServiceExtensions
         // 판정 파이프라인 — 판정원 실행 · 판정 결정 · 기록. HTTP 엔드포인트는 이것을 부르기만 한다.
         services.AddSingleton<Services.Inspection.DecisionLedger>();
         services.AddSingleton<Services.Inspection.DecisionEvidenceReader>();
+        services.AddSingleton<Services.Inspection.JudgeSourcesReader>();
         services.AddSingleton<Storage.RejudgeLog>();
         // 엣지 노드 신원(D-102 E-1) — 호스트가 TimeProvider 를 이미 등록했으면 그것을 쓴다.
         services.TryAddSingleton(TimeProvider.System);
