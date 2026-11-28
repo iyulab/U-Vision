@@ -89,6 +89,18 @@ export function CameraView({
           {statusLabel}
         </div>
 
+        {inspection.phase === 'done' && inspection.latest?.alert === 'notice' && (
+          // 주의의 띠 — 무엇에 대한 주의인지 글로(시안 ②). 다음 촬영은 막지 않으므로 누를 것이 없다. 이 덩이에 두어 상태 · 대기 · 알림과
+          // 겹치지 않는다(우상단 컨트롤 아래).
+          <div
+            role="status"
+            data-testid="notice-banner"
+            className="w-full rounded-xl bg-amber-500/95 px-4 py-2 text-sm font-semibold text-white shadow"
+          >
+            ⚠ 주의 — {inspection.latest.class_name ?? inspection.latest.class_label ?? inspection.latest.verdict} · 품목을 확인하세요
+            (흐름은 계속)
+          </div>
+        )}
         {inspection.pending > 0 && (
           <div className="rounded-full bg-slate-700/90 px-4 py-2 text-sm font-medium text-white backdrop-blur">
             판정 대기 {inspection.pending}건
