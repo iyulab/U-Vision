@@ -24,11 +24,4 @@ public sealed class TrainingOptions
     /// <summary>mloop serve 한 번 호출의 시간 제한(초, 1~600). 학습 자체가 아니라 «시작 · 상태 조회» 한 번의 상한이다.</summary>
     public int TimeoutSeconds { get; set; } = 30;
 
-    /// <summary>
-    /// <b>MLoop 프로젝트의 <c>datasets</c> 디렉터리</b>(엔진이 쓸 수 있는 경로) — 엔진이 export 한 폴더 데이터셋을 이 아래에 복사하고
-    /// 그 상대 경로(<c>datasets/…</c>)를 <c>dataFile</c> 로 보낸다. MLoop 0.50.0 은 학습 데이터를 HTTP 로 받지 못하고
-    /// <c>dataFile</c> 이 프로젝트 폴더 안이어야 하므로, <b>엔진과 MLoop 프로젝트가 같은 파일시스템을 본다는 전제</b>(같은 호스트 ·
-    /// 공유 볼륨)다. TODO(upstream): MLoop 가 데이터셋을 HTTP 로 받으면 이 설정을 걷는다.
-    /// </summary>
-    public string MloopDatasetsDir { get; set; } = "";
 }

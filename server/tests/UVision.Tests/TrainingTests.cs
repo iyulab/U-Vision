@@ -35,9 +35,9 @@ public class TrainingTests
         }
     }
 
-    private static MloopModelTrainer Trainer(ScriptedHandler handler, string? datasetsDir = null) =>
+    private static MloopModelTrainer Trainer(ScriptedHandler handler) =>
         new(MloopClient.Create("http://mloop.test", 30, "jwt-admin", handler),
-            new TrainingOptions { Provider = "mloop", Endpoint = "http://mloop.test", MloopDatasetsDir = datasetsDir ?? "" });
+            new TrainingOptions { Provider = "mloop", Endpoint = "http://mloop.test" });
 
     [Fact]
     public async Task Mloop_Start_SendsAFolderTrainRequest_WithoutPromotion_AndTheScenarioSlot()
@@ -130,34 +130,35 @@ public class TrainingTests
         Assert.True(MloopModelTrainer.Scrub(new string('x', 1000))!.Length <= 301);
     }
 
-    // ── 데이터 전달(임시): 공유 폴더로 복사 ───────────────────────────────
+    // ── 데이터 전달: POST /datasets 로 zip 업로드 ─────────────────────────
+
+    // mloop serve 0.53.1 의 실제 201 응답 모양(2026-11-28 실측) — 경로 칸 이름은 `dataFile` 이다.
+    private const string UploadedDataset =
+        """{"id":"ds-1","kind":"directory","dataFile":"datasets/uploads/ds-1/content","files":2,"bytes":6,"createdAt":"2026-11-28T00:10:43Z"}""";
 
     [Fact]
-    public async Task Mloop_Stage_CopiesTheClassFolders_IntoTheProjectDatasetsDir_AndReturnsARelativePath()
+    public async Task Mloop_Stage_UploadsTheClassFoldersAsOneZip_ForImageClassification_AndReturnsTheServerPath()
     {
         var root = Directory.CreateTempSubdirectory("uv-train-");
         try
         {
-            var source = Path.Combine(root.FullName, "src");
-            Directory.CreateDirectory(Path.Combine(source, "ok"));
-            Directory.CreateDirectory(Path.Combine(source, "ng"));
-            await File.WriteAllBytesAsync(Path.Combine(source, "ok", "a.jpg"), [1, 2, 3]);
-            await File.WriteAllBytesAsync(Path.Combine(source, "ng", "b.jpg"), [4, 5, 6]);
-            var datasets = Directory.CreateDirectory(Path.Combine(root.FullName, "proj", "datasets")).FullName;
-            var trainer = Trainer(new ScriptedHandler(_ => (HttpStatusCode.OK, "{}")), datasets);
+            Directory.CreateDirectory(Path.Combine(root.FullName, "ok"));
+            Directory.CreateDirectory(Path.Combine(root.FullName, "ng"));
+            await File.WriteAllBytesAsync(Path.Combine(root.FullName, "ok", "a.jpg"), [1, 2, 3]);
+            await File.WriteAllBytesAsync(Path.Combine(root.FullName, "ng", "b.jpg"), [4, 5, 6]);
+            var handler = new ScriptedHandler(_ => (HttpStatusCode.Created, UploadedDataset));
 
-            var location = await trainer.StageAsync(source, "uv-pills-e1");
+            var location = await Trainer(handler).StageAsync(root.FullName, "uv-pills-e1");
 
-            Assert.Equal("datasets/uv-pills-e1", location);
-            Assert.Equal([1, 2, 3], await File.ReadAllBytesAsync(Path.Combine(datasets, "uv-pills-e1", "ok", "a.jpg")));
-            Assert.True(File.Exists(Path.Combine(datasets, "uv-pills-e1", "ng", "b.jpg")));
-
-            // 같은 export 를 다시 학습하면 이전 복사본의 남은 파일이 섞이지 않는다.
-            File.Delete(Path.Combine(source, "ng", "b.jpg"));
-            await File.WriteAllBytesAsync(Path.Combine(source, "ng", "c.jpg"), [7]);
-            await trainer.StageAsync(source, "uv-pills-e1");
-            Assert.False(File.Exists(Path.Combine(datasets, "uv-pills-e1", "ng", "b.jpg")));
-            Assert.True(File.Exists(Path.Combine(datasets, "uv-pills-e1", "ng", "c.jpg")));
+            Assert.Equal("datasets/uploads/ds-1/content", location);
+            var (method, uri, body) = Assert.Single(handler.Requests);
+            Assert.Equal(HttpMethod.Post, method);
+            Assert.StartsWith("/datasets", uri);
+            Assert.Contains("image-classification", uri); // 과제를 보내 서버가 폴더 모양을 업로드 때 확인한다
+            // zip 의 맨 위가 클래스 폴더다(기준 폴더 이름이 끼지 않는다) — 항목 이름은 zip 안에 평문으로 있다.
+            Assert.Contains("ok/a.jpg", body!);
+            Assert.Contains("ng/b.jpg", body!);
+            Assert.DoesNotContain(Path.GetFileName(root.FullName) + "/", body!);
         }
         finally
         {
@@ -166,13 +167,26 @@ public class TrainingTests
     }
 
     [Fact]
-    public async Task Mloop_Stage_WithAMissingDatasetsDir_SaysWhatToFix_AndRejectsPathTricksInTheFolderName()
+    public async Task Mloop_Stage_WithAMissingFolder_OrAPathTrickInTheName_Refuses_AndARejectedUploadSaysWhy()
     {
-        var trainer = Trainer(new ScriptedHandler(_ => (HttpStatusCode.OK, "{}")), Path.Combine(Path.GetTempPath(), "uv-nope-" + Guid.NewGuid().ToString("N")));
+        var trainer = Trainer(new ScriptedHandler(_ => (HttpStatusCode.BadRequest,
+            """{"error":"An image-classification folder needs one subfolder per class."}""")));
 
-        var ex = await Assert.ThrowsAsync<InvalidOperationException>(() => trainer.StageAsync(Path.GetTempPath(), "uv-x"));
-        Assert.Contains("MloopDatasetsDir", ex.Message);
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            trainer.StageAsync(Path.Combine(Path.GetTempPath(), "uv-nope-" + Guid.NewGuid().ToString("N")), "uv-x"));
         await Assert.ThrowsAsync<ArgumentException>(() => trainer.StageAsync(Path.GetTempPath(), "..\\escape"));
+
+        var root = Directory.CreateTempSubdirectory("uv-train-");
+        try
+        {
+            await File.WriteAllBytesAsync(Path.Combine(root.FullName, "loose.jpg"), [1]);
+            var ex = await Assert.ThrowsAsync<InvalidOperationException>(() => trainer.StageAsync(root.FullName, "uv-x"));
+            Assert.Contains("subfolder per class", ex.Message);
+        }
+        finally
+        {
+            root.Delete(recursive: true);
+        }
     }
 
     [Theory]
@@ -182,12 +196,12 @@ public class TrainingTests
         Assert.IsType(expected, ModelTrainerFactory.Create(new TrainingOptions { Provider = provider }, new MlOptions()));
 
     [Fact]
-    public void Factory_MloopNeedsAnEndpointAndADatasetsDir_AndAnUnknownProviderStopsAtStartup()
+    public void Factory_MloopNeedsAnEndpoint_AndAnUnknownProviderStopsAtStartup()
     {
-        Assert.Throws<ArgumentException>(() => ModelTrainerFactory.Create(new TrainingOptions { Provider = "mloop", MloopDatasetsDir = "x" }, new MlOptions()));
-        Assert.Throws<ArgumentException>(() => ModelTrainerFactory.Create(new TrainingOptions { Provider = "mloop", Endpoint = "http://m" }, new MlOptions()));
+        Assert.Throws<ArgumentException>(() => ModelTrainerFactory.Create(new TrainingOptions { Provider = "mloop" }, new MlOptions()));
+        Assert.IsType<MloopModelTrainer>(ModelTrainerFactory.Create(new TrainingOptions { Provider = "mloop", Endpoint = "http://m" }, new MlOptions()));
         Assert.IsType<MloopModelTrainer>(ModelTrainerFactory.Create(
-            new TrainingOptions { Provider = "mloop", MloopDatasetsDir = "x" }, new MlOptions { Endpoint = "http://m" })); // 엔드포인트는 Ml 의 것을 따른다
+            new TrainingOptions { Provider = "mloop" }, new MlOptions { Endpoint = "http://m" })); // 엔드포인트는 Ml 의 것을 따른다
         Assert.Throws<ArgumentException>(() => ModelTrainerFactory.Create(new TrainingOptions { Provider = "nope" }, new MlOptions()));
     }
 

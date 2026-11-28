@@ -4,6 +4,10 @@ Changes to the `UVision.Hosting` and `UVision.Client` NuGet packages. Versions 0
 
 ## [Unreleased]
 
+### Changed
+- **Breaking:** administrator-started training now uploads the dataset to `mloop serve` over HTTP (`POST /datasets`, MLoop 0.52 or later) as one zip of the class folders and trains on the path the server returns. The engine and the MLoop project no longer need to share a file system, and the `UVision:Training:MloopDatasetsDir` option is removed — delete it from your configuration. The upload names the task, so a folder in the wrong layout is refused before training starts. Uploads are cleaned up by the MLoop server's dataset retention.
+- The training request no longer names a label column for image classification (the class is the folder name).
+
 ## [0.8.0] - 2026-11-28
 
 ### Added

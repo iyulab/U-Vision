@@ -22,9 +22,8 @@ public interface IModelTrainer
     bool IsEnabled { get; }
 
     /// <summary>
-    /// 엔진이 export 한 폴더 데이터셋(<c>{class}/…</c> 클래스 하위 폴더를 가진 폴더)을 학습기가 읽을 수 있는 자리에 둔다 — 학습기에
-    /// 보낼 데이터 위치를 돌려준다. 이것이 학습 데이터의 <b>전달 방식</b>이다(MLoop 0.50.0 은 HTTP 로 받지 못해 프로젝트 폴더에
-    /// 복사한다 — 공유 파일시스템 전제, TODO(upstream)).
+    /// 엔진이 export 한 폴더 데이터셋(<c>{class}/…</c> 클래스 하위 폴더를 가진 폴더)을 학습기에 건넨다 — 학습기에 보낼 데이터 위치를
+    /// 돌려준다. 이것이 학습 데이터의 <b>전달 방식</b>이다(mloop 은 HTTP 업로드 — 파일시스템을 나누지 않는다).
     /// </summary>
     Task<string> StageAsync(string classFoldersRoot, string folderName, CancellationToken cancellationToken = default);
 

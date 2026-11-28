@@ -1,3 +1,4 @@
+using System.IO.Compression;
 using System.Text.RegularExpressions;
 using HoneAI;
 using UVision.Api.Configuration;
@@ -46,34 +47,43 @@ public sealed class MockModelTrainer : IModelTrainer
 /// <see cref="IMLoopClient"/> 의 <c>TrainAsync</c> · <c>GetJobAsync</c> 가 소유). 학습은 항상 <c>promote:false</c> 이고 MLoop 쪽 승격을
 /// 부르지 않는다(후보는 <c>experiment</c> 로 예측한다).
 /// <para>
-/// ⚠️ <b>데이터 전달은 임시 경로</b>다: MLoop 0.50.0 은 학습 데이터를 HTTP 로 받지 못하고 <c>dataFile</c> 이 프로젝트 폴더 안이어야 해서
-/// <see cref="StageAsync"/> 가 <see cref="TrainingOptions.MloopDatasetsDir"/> 로 복사한다 — 엔진과 MLoop 프로젝트가 같은 파일시스템을
-/// 본다는 전제다. TODO(upstream): MLoop 가 데이터셋을 HTTP 로 받으면 복사를 걷는다.
+/// 학습 데이터는 HTTP 로 건넨다: <see cref="StageAsync"/> 가 export 한 클래스 폴더를 zip 하나로 묶어 <c>POST /datasets</c>(MLoop 0.52+,
+/// HoneAI <c>UploadDatasetAsync</c>)로 올리고, 서버가 돌려준 경로를 <c>dataFile</c> 로 쓴다 — 엔진과 MLoop 가 파일시스템을 나눌 필요가 없다.
+/// 올린 데이터는 MLoop 서버의 보존 규칙(<c>Serve:Datasets:*</c>)이 정리한다.
 /// </para>
 /// </summary>
 public sealed partial class MloopModelTrainer(IMLoopClient client, TrainingOptions options) : IModelTrainer
 {
+    private const string ImageClassification = "image-classification";
+
     public string Name => "mloop";
     public bool IsEnabled => true;
 
     public async Task<string> StageAsync(string classFoldersRoot, string folderName, CancellationToken cancellationToken = default)
     {
-        StoragePaths.Id(folderName); // 화이트리스트 거부 — 폴더 이름이 그대로 경로가 된다
-        if (!Directory.Exists(options.MloopDatasetsDir))
-            throw new InvalidOperationException(
-                "UVision:Training:MloopDatasetsDir 가 없다 — MLoop 프로젝트의 datasets 폴더를 엔진이 쓸 수 있어야 한다(같은 호스트 · 공유 볼륨)");
+        StoragePaths.Id(folderName); // 화이트리스트 거부 — 업로드 파일 이름이 된다
         if (!Directory.Exists(classFoldersRoot))
             throw new InvalidOperationException("학습 데이터셋 폴더가 없다");
 
-        var destination = Path.Combine(options.MloopDatasetsDir, folderName);
-        await Task.Run(() =>
+        // zip 의 맨 위가 곧 클래스 폴더다(MLoop 의 이미지 분류 폴더 모양). 사진은 이미 압축돼 있어 다시 줄이지 않는다.
+        var zipPath = Path.Combine(Path.GetTempPath(), $"uv-train-{Guid.NewGuid():N}.zip");
+        try
         {
-            // 같은 export 를 다시 학습하면 이전 복사본을 갈아 끼운다(남은 파일이 섞이지 않게).
-            if (Directory.Exists(destination)) Directory.Delete(destination, recursive: true);
-            CopyTree(classFoldersRoot, destination, cancellationToken);
-        }, cancellationToken);
-        // 상대 경로는 MLoop 프로젝트 루트 기준이다 — datasets 폴더는 프로젝트 루트 바로 아래에 있다.
-        return "datasets/" + folderName;
+            await Task.Run(() => ZipFile.CreateFromDirectory(classFoldersRoot, zipPath, CompressionLevel.NoCompression, includeBaseDirectory: false),
+                cancellationToken);
+            await using var content = await StoragePaths.OpenReadResilientAsync(zipPath, cancellationToken);
+            // 과제를 같이 보내 서버가 폴더 모양을 지금 확인하게 한다(틀리면 학습 시작 전에 이유와 함께 거절).
+            var dataset = await client.UploadDatasetAsync(new MLoopDatasetUpload(folderName + ".zip", content, ImageClassification), cancellationToken);
+            return dataset.DataPath;
+        }
+        catch (MLoopClientException ex)
+        {
+            throw new InvalidOperationException(Scrub(ex.Message), ex);
+        }
+        finally
+        {
+            try { File.Delete(zipPath); } catch (IOException) { } // 임시 파일 — 지우지 못해도 학습은 계속된다
+        }
     }
 
     public async Task<string> StartAsync(string modelSlot, string dataLocation, CancellationToken cancellationToken = default)
@@ -83,7 +93,7 @@ public sealed partial class MloopModelTrainer(IMLoopClient client, TrainingOptio
             var job = await client.TrainAsync(
                 // 이미지 분류의 라벨은 «열» 이 아니라 폴더 이름이다 — 라벨 열은 지정하지 않는다(클라이언트가 요청에서 뺀다).
                 new MLoopTrainRequest(
-                    DataPath: dataLocation, Label: null, Task: "image-classification", Model: modelSlot,
+                    DataPath: dataLocation, Label: null, Task: ImageClassification, Model: modelSlot,
                     AdditionalDataPaths: null, Weight: null, Promote: false, Balance: null, TimeLimitSeconds: null,
                     Metric: null, TestSplit: null, MaxRows: null),
                 cancellationToken);
@@ -117,18 +127,6 @@ public sealed partial class MloopModelTrainer(IMLoopClient client, TrainingOptio
             message = "학습기가 후보를 production 으로 승격했다(promote:false 를 무시) — " + message;
         return new TrainingProgress(state, message, state == TrainingStates.Completed ? job.ExperimentId : null,
             state == TrainingStates.Completed ? job.Metrics : null);
-    }
-
-    private static void CopyTree(string source, string destination, CancellationToken ct)
-    {
-        Directory.CreateDirectory(destination);
-        foreach (var file in Directory.EnumerateFiles(source))
-        {
-            ct.ThrowIfCancellationRequested();
-            File.Copy(file, Path.Combine(destination, Path.GetFileName(file)), overwrite: true);
-        }
-        foreach (var dir in Directory.EnumerateDirectories(source))
-            CopyTree(dir, Path.Combine(destination, Path.GetFileName(dir)), ct);
     }
 
     /// <summary>학습기의 문장에서 호스트 경로를 지우고 길이를 줄인다 — 엔진은 학습기의 호스트 정보를 중계하지 않는다(불변식 6).</summary>
@@ -166,9 +164,6 @@ public static class ModelTrainerFactory
                 var token = string.IsNullOrEmpty(options.Token) ? ml.Token : options.Token;
                 if (string.IsNullOrWhiteSpace(endpoint))
                     throw new ArgumentException("training provider mloop 는 Endpoint(mloop serve base URL, 비면 UVision:Ml:Endpoint) 설정이 필요합니다");
-                if (string.IsNullOrWhiteSpace(options.MloopDatasetsDir))
-                    throw new ArgumentException(
-                        "training provider mloop 는 MloopDatasetsDir(MLoop 프로젝트의 datasets 폴더 — 엔진이 쓸 수 있는 경로) 설정이 필요합니다");
                 if (options.TimeoutSeconds is < 1 or > 600)
                     throw new ArgumentException("UVision:Training:TimeoutSeconds 는 1~600 이어야 합니다");
                 return new MloopModelTrainer(MloopClient.Create(endpoint, options.TimeoutSeconds, token), options);
