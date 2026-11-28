@@ -86,6 +86,50 @@ public class JudgeSourcesTests
     }
 
     [Fact]
+    public async Task ShadowStage_HidesTheModelAnswer_LikeTheResponseAndTheRecordDo()
+    {
+        using var factory = new MlEnabledFactory();
+        await factory.Services.GetRequiredService<IAuthorityStore>()
+            .SetStageAsync("demo", AuthorityStage.Shadow, "test", "promote", null);
+        var client = factory.CreateClient();
+        await InspectV2Async(client);
+
+        var row = Assert.Single((await SourcesAsync(client, Today())).EnumerateArray());
+        Assert.Equal(["vlm"], row.GetProperty("judges").EnumerateArray().Select(j => j.GetProperty("tier").GetString()));
+    }
+
+    [Fact]
+    public void Verification_TheMatchTierCarriesItsAnswer_AndMemoryItsDistance()
+    {
+        var provenance = new PredictionProvenance
+        {
+            Kind = JudgeKind.Vlm,
+            TierId = "vlm",
+            Confidence = 0.9,
+            Path =
+            [
+                new TierStep("match", JudgeKind.System1, StepOutcome.Escalated),
+                new TierStep("memory", JudgeKind.System1, StepOutcome.Shadowed),
+                new TierStep("vlm", JudgeKind.Vlm, StepOutcome.Settled),
+            ],
+            Annotations = new Dictionary<string, string>
+            {
+                ["operative:source"] = "vlm",
+                ["match:class"] = "MISMATCH",
+                ["memory:agreed_class"] = "OK",
+                ["memory:nearest_distance"] = "0.12",
+            },
+        };
+
+        var judges = JudgeSourcesReader.From("img", provenance).Judges;
+
+        Assert.Equal("MISMATCH", judges[0].Class);
+        Assert.Equal("OK", judges[1].Class);
+        Assert.Equal(0.12, judges[1].Score);
+        Assert.Equal("distance", judges[1].ScoreKind);
+    }
+
+    [Fact]
     public async Task ADayWithoutJudgments_IsEmpty_AndABadDateIsRefused()
     {
         using var factory = new UVisionApiFactory();
@@ -135,5 +179,27 @@ public class JudgeSourcesTests
 
         Assert.Null(entries[corrected]);
         Assert.Equal("NG", entries[reviewed]);
+    }
+
+    [Fact]
+    public async Task Verification_TheLedgerKeepsTheMatchAnswer_AndTheTableReadsIt()
+    {
+        using var factory = new UVisionApiFactory();
+        factory.SeedScenario(new Scenario { ScenarioId = "part", Name = "오투입", Type = "verification" });
+        var form = new MultipartFormDataContent();
+        var file = new ByteArrayContent(Jpeg);
+        file.Headers.ContentType = new MediaTypeHeaderValue("image/jpeg");
+        form.Add(file, "image", "capture.jpg");
+        form.Add(new StringContent("part"), "scenario_id");
+        form.Add(new StringContent("FL-A100"), "expected_part");
+        form.Add(new StringContent("FL-B200"), "observed_code");
+        var client = factory.CreateClient();
+        Assert.Equal(HttpStatusCode.OK, (await client.PostAsync("/api/u-vision/v2/inspect", form)).StatusCode);
+
+        var rows = await (await client.GetAsync($"/api/u-vision/results/sources?scenario_id=part&date={Today()}"))
+            .Content.ReadFromJsonAsync<JsonElement>();
+        var match = Assert.Single(rows.EnumerateArray()).GetProperty("judges").EnumerateArray()
+            .Single(j => j.GetProperty("tier").GetString() == "match");
+        Assert.Equal("MISMATCH", match.GetProperty("class").GetString());
     }
 }

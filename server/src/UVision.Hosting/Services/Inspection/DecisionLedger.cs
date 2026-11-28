@@ -100,6 +100,9 @@ public sealed class DecisionLedger(
             yield return new(Annotations.MlLabel, ml.Label);
             yield return new(Annotations.MlConfidence, ml.Confidence.ToString("0.####", CultureInfo.InvariantCulture));
         }
+        // 오투입 확인의 대조 단 — 장치가 읽은 코드와 기대 품번을 맞춘 답(MATCH · MISMATCH). 코드가 없으면 기권이라 칸이 없다.
+        if (subject.Scenario.Tiers.Contains(ScenarioVocabulary.MatchTier) && MatchJudge.Answer(subject.Context) is { } match)
+            yield return new(Annotations.MatchClass, match);
     }
 
     /// <summary>판정원별 답의 annotation 이름 — 쓰는 곳(장부)과 읽는 곳(결과 표 근거)이 같은 이름을 본다.</summary>
@@ -109,6 +112,7 @@ public sealed class DecisionLedger(
         public const string VlmConfidence = "vlm:confidence";
         public const string MlLabel = "ml:label";
         public const string MlConfidence = "ml:confidence";
+        public const string MatchClass = "match:class";
     }
 
     /// <summary>

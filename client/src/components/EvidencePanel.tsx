@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { useResource } from '../hooks/useResource'
 import type { RunWithPin } from '../hooks/usePin'
 import { getDecisionEvidence, rejudgeResult } from '../lib/api'
+import { scoreText } from '../lib/judgeSources'
 import {
   agreementText,
   evidenceSummary,
@@ -101,8 +102,7 @@ function EvidenceView({
 
       {e.ml !== undefined && (
         <p className="text-xs text-slate-300">
-          전용 ML 의 답 <span className="font-mono text-slate-100">{e.ml.label}</span> (
-          {(e.ml.confidence * 100).toFixed(0)}%)
+          전용 ML 의 답 <span className="font-mono text-slate-100">{e.ml.label}</span> ({scoreText(e.ml.confidence, 'probability')})
           {e.agreement !== undefined && (
             <span className={e.agreement ? ' text-emerald-300' : ' text-amber-300'}>
               {' '}

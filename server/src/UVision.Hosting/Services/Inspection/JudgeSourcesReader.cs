@@ -35,7 +35,12 @@ public sealed class JudgeSourcesReader(StoragePaths paths)
     {
         var a = provenance.Annotations ?? new Dictionary<string, string>();
         var operative = a.GetValueOrDefault("operative:source") is "vlm" or "ml" ? a["operative:source"] : null;
-        var judges = (provenance.Path ?? []).Select(step => Answer(step, a, operative)).ToList();
+        // Shadow 단계의 전용 모델은 침묵 수집이다 — 응답 · 레코드가 그 답을 숨기므로(작업자가 보지 않는다) 이 보기도 숨긴다.
+        var shadow = a.GetValueOrDefault("operative:stage") == "shadow";
+        var judges = (provenance.Path ?? [])
+            .Where(step => !(shadow && step.Kind == JudgeKind.Ml))
+            .Select(step => Answer(step, a, operative))
+            .ToList();
         return new JudgeSources { ImageId = imageId, Operative = operative, Judges = judges };
     }
 
@@ -65,6 +70,7 @@ public sealed class JudgeSourcesReader(StoragePaths paths)
                 Score = Number(a, DecisionLedger.Annotations.MlConfidence),
                 ScoreKind = a.ContainsKey(DecisionLedger.Annotations.MlConfidence) ? "probability" : null,
             },
+            _ when step.TierId == "match" => answer with { Class = a.GetValueOrDefault(DecisionLedger.Annotations.MatchClass) },
             _ when step.TierId == "memory" => answer with
             {
                 Class = a.GetValueOrDefault("memory:agreed_class"),

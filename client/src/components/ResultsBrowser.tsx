@@ -371,10 +371,9 @@ function ResultDetail({
         <EvidencePanel scenarioId={result.scenario_id} date={date} imageId={result.image_id} runWithPin={runWithPin} />
 
         <dl className="grid grid-cols-2 gap-2 text-sm">
-          <dt className="text-slate-400">신뢰도</dt>
-          <dd className="text-right font-mono text-emerald-400">
-            {(result.confidence * 100).toFixed(0)}%
-          </dd>
+          {/* 어느 판정원의 수치인지는 판정 근거(위)가 말한다 — 여기서는 퍼센트(확률처럼 읽힘)로 쓰지 않는다(원장 D-135). */}
+          <dt className="text-slate-400">확신</dt>
+          <dd className="text-right font-mono text-emerald-400">{result.confidence.toFixed(2)}</dd>
           <dt className="text-slate-400">시각</dt>
           <dd className="text-right text-slate-200">{formatDateTime(result.timestamp)}</dd>
           <dt className="text-slate-400">태블릿</dt>
