@@ -34,6 +34,8 @@ export function labelToneOf(
 ): (value: string) => 'ok' | 'ng' {
   if (scenario?.type === 'classification')
     return (value) => (scenario.classes?.find((c) => sameClass(c.id, value))?.must_catch === true ? 'ng' : 'ok')
+  // 오투입 확인의 판정원 답은 `MATCH` · `MISMATCH` 다(사람 라벨은 저장값 OK/NG) — 좋은 쪽은 `MATCH` 도 같다.
+  if (scenario?.type === 'verification') return (value) => (sameClass(value, 'OK') || sameClass(value, 'MATCH') ? 'ok' : 'ng')
   return (value) => (sameClass(value, 'OK') ? 'ok' : 'ng')
 }
 

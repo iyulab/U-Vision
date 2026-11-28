@@ -88,6 +88,14 @@ describe('labels', () => {
 })
 
 describe('labelToneOf', () => {
+  it('오투입 확인은 판정원 답 MATCH 도 좋은 쪽이다(결과 표 판정원 칸이 MATCH 를 빨갛게 칠하지 않게)', () => {
+    const tone = labelToneOf({ type: 'verification' })
+    expect(tone('MATCH')).toBe('ok')
+    expect(tone('OK')).toBe('ok')
+    expect(tone('MISMATCH')).toBe('ng')
+    expect(tone('NG')).toBe('ng')
+  })
+
   it('검사 · 오투입 확인: OK 는 초록, 나머지(불량 유형 · NG · 불일치)는 빨강', () => {
     const tone = labelToneOf({ type: 'inspection', classes: [{ id: 'OK' }, { id: 'scratch' }] })
     expect(tone('OK')).toBe('ok')
