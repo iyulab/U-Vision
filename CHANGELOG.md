@@ -4,6 +4,8 @@ Changes to the `UVision.Hosting` and `UVision.Client` NuGet packages. Versions 0
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-11-28
+
 ### Added
 - Scenario classes take an optional `color`, one token of a fixed identity palette (`blue`, `teal`, `violet`, `pink`, `indigo`, `cyan`, `brown`, `slate` — the status colours red, amber and green are not offered), and an optional `alert`, the reaction when a photo is decided as that class: `none`, `notice` or `stop`. Other values are rejected with `400`. Both fields are omitted when unset, so existing scenarios are unchanged.
 - The reaction of the decided class is recorded at judgment time as `alert` in the v2 result (`POST /v2/inspect`), the stored record and the decision event; it never changes `verdict`. The OPC UA result-ready event and its result content carry it as `Alert` (empty when unset), and CSV export adds an `alert` column only when some record in the export carries one.
