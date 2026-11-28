@@ -20,8 +20,10 @@ public static class ReplaySource
     {
         foreach (var day in days)
         {
+            // 재생 · 곡선은 측정이다 — 학습용 흐름의 라벨(문제 큐의 능동 선택 · 운영 화면 즉시 보정)은 어려운 사례로 치우쳐 있어
+            // 정답으로 읽지 않는다(메트릭과 같은 규칙, 원장 D-129). 그 판정은 라벨 없는 판정으로 남는다.
             var labels = (await labelStore.ListAsync(scenarioId, day, cancellationToken))
-                .Where(l => l.OperativeLabel is not null)
+                .Where(l => l.OperativeLabel is not null && !l.IsLearnStream)
                 .ToDictionary(l => l.ImageId, l => l.OperativeLabel!, StringComparer.Ordinal);
             var ledger = paths.LedgerJsonl(scenarioId, day);
             if (!File.Exists(ledger))

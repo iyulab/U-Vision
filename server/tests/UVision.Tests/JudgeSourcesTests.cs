@@ -114,4 +114,26 @@ public class JudgeSourcesTests
         Assert.Equal("NG", sources.Judges[1].Class);
         Assert.Null(sources.Judges[1].Score); // 라우터의 신뢰도는 그 단의 자기평가와 같은 값이라는 보장이 없다
     }
+
+    [Fact]
+    public async Task ReplayAndCurves_DoNotReadLabelsFromTheLearningStream()
+    {
+        // 운영 화면 즉시 보정(통로 operator → 학습용 흐름)은 측정의 정답이 아니다 — 재생 · 플라이휠 곡선도 메트릭과 같이 거른다.
+        using var factory = new UVisionApiFactory();
+        var client = factory.CreateClient();
+        var corrected = (await InspectV2Async(client)).GetProperty("decision_id").GetString()!;
+        var reviewed = (await InspectV2Async(client)).GetProperty("decision_id").GetString()!;
+        await client.PutAsJsonAsync("/api/u-vision/results/label", new LabelInput
+        { ScenarioId = "demo", Date = Today(), ImageId = corrected, Label = "NG", Via = "operator" });
+        await client.PutAsJsonAsync("/api/u-vision/results/label", new LabelInput
+        { ScenarioId = "demo", Date = Today(), ImageId = reviewed, Label = "NG", Via = "results" });
+
+        var entries = new Dictionary<string, string?>();
+        await foreach (var e in UVision.Api.Services.Memory.ReplaySource.ReadAsync(
+            "demo", [Today()], factory.Services.GetRequiredService<ILabelStore>(), factory.Services.GetRequiredService<StoragePaths>()))
+            entries[e.SubjectId] = e.HumanLabel;
+
+        Assert.Null(entries[corrected]);
+        Assert.Equal("NG", entries[reviewed]);
+    }
 }
