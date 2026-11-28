@@ -16,28 +16,28 @@
   },
   "dependencies": {
     "@uplatform/brand": "^0.5.0",
-    "barcode-detector": "^3.2.3",
-    "react": "^19.2.7",
-    "react-dom": "^19.2.7"
+    "barcode-detector": "^3.2.5",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
   },
   "devDependencies": {
-    "@tailwindcss/vite": "^4.3.0",
+    "@tailwindcss/vite": "^4.3.5",
     "@testing-library/dom": "^10.4.2",
     "@testing-library/react": "^16.3.3",
-    "@types/node": "^26.6.6",
-    "@types/react": "^19.2.17",
-    "@types/react-dom": "^19.2.3",
+    "@types/node": "^26.6.11",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-basic-ssl": "^2.3.0",
-    "@vitejs/plugin-react": "^6.0.2",
+    "@vitejs/plugin-react": "^6.3.0",
     "cross-env": "^10.1.0",
-    "fake-indexeddb": "^6.2.7",
+    "fake-indexeddb": "^6.2.8",
     "happy-dom": "^21.0.4",
     "json-schema-to-typescript": "^16.0.0",
-    "oxlint": "^1.90.0",
+    "oxlint": "^1.95.0",
     "tailwindcss": "^4.3.0",
     "typescript": "^7.0.2",
-    "vite": "^8.3.6",
+    "vite": "^8.4.0",
     "vite-plugin-pwa": "^2.0.0",
-    "vitest": "^5.0.5"
+    "vitest": "^5.1.2"
   }
 }
