@@ -4,6 +4,9 @@ Changes to the `UVision.Hosting` and `UVision.Client` NuGet packages. Versions 0
 
 ## [Unreleased]
 
+### Changed
+- Upgraded the ASP.NET Core OpenAPI package and test hosts to 10.0.15 (from 10.0.14). No code change; the full server test suite passes.
+
 ## [0.9.0] - 2026-11-28
 
 ### Added
