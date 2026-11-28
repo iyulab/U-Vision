@@ -4,6 +4,9 @@ Changes to the `UVision.Hosting` and `UVision.Client` NuGet packages. Versions 0
 
 ## [Unreleased]
 
+### Added
+- `PUT /results/label` takes an optional `via`, the channel the label came through: `operator` (a correction made on the operating screen right after the judgment) or `results` (the results screen). The label event records it (`history[].via`); answers from the question queue carry `via: "question"`. A correction from the operating screen is stored in the learning stream (`stream: "learn"`), so recall, the promotion signal and the label audit do not read it: an operator only corrects what they happened to notice, which is a biased sample. `question` and unknown values are refused with 400. Without `via` the stored event is unchanged.
+
 ### Changed
 - Upgraded the ASP.NET Core OpenAPI package and test hosts to 10.0.15 (from 10.0.14). No code change; the full server test suite passes.
 

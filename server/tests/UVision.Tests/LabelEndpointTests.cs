@@ -157,4 +157,69 @@ public class LabelEndpointTests : IClassFixture<UVisionApiFactory>
         Assert.Equal(HttpStatusCode.BadRequest, bad.StatusCode);
     }
 
+    /// <summary>라벨 이벤트 한 건(마지막) — 사이드카 원문에서.</summary>
+    private static async Task<JsonElement> LastEventAsync(HttpClient client, string imageId)
+    {
+        var labels = await (await client.GetAsync($"/api/u-vision/results/labels?scenario_id=demo&date={Today}"))
+            .Content.ReadFromJsonAsync<JsonElement>();
+        var match = labels.EnumerateArray().First(l => l.GetProperty("image_id").GetString() == imageId);
+        return match.GetProperty("history").EnumerateArray().Last();
+    }
+
+    [Fact]
+    public async Task PutLabel_FromTheOperatingScreen_RecordsTheChannel_AndGoesToTheLearningStream()
+    {
+        var client = _factory.CreateClient();
+        var imageId = await InspectAsync(client);
+
+        var put = await client.PutAsJsonAsync("/api/u-vision/results/label", new LabelInput
+        { ScenarioId = "demo", Date = Today, ImageId = imageId, Label = "NG", Via = "operator" });
+        Assert.Equal(HttpStatusCode.OK, put.StatusCode);
+
+        var last = await LastEventAsync(client, imageId);
+        Assert.Equal("operator", last.GetProperty("via").GetString());
+        // 작업자가 알아챈 것만 고친 선택 편향 — 측정(재현율 · 격상 신호 · 감사)이 읽지 않는 학습용 흐름(원장 D-129).
+        Assert.Equal("learn", last.GetProperty("stream").GetString());
+    }
+
+    [Fact]
+    public async Task PutLabel_FromTheResultsScreen_RecordsTheChannel_AndStaysMeasured()
+    {
+        var client = _factory.CreateClient();
+        var imageId = await InspectAsync(client);
+
+        await client.PutAsJsonAsync("/api/u-vision/results/label", new LabelInput
+        { ScenarioId = "demo", Date = Today, ImageId = imageId, Label = "OK", Via = "results" });
+
+        var last = await LastEventAsync(client, imageId);
+        Assert.Equal("results", last.GetProperty("via").GetString());
+        Assert.False(last.TryGetProperty("stream", out _));
+    }
+
+    [Fact]
+    public async Task PutLabel_WithoutAChannel_WritesTheSameEventAsBefore()
+    {
+        var client = _factory.CreateClient();
+        var imageId = await InspectAsync(client);
+
+        await client.PutAsJsonAsync("/api/u-vision/results/label", new LabelInput
+        { ScenarioId = "demo", Date = Today, ImageId = imageId, Label = "OK" });
+
+        var last = await LastEventAsync(client, imageId);
+        Assert.False(last.TryGetProperty("via", out _));
+        Assert.False(last.TryGetProperty("stream", out _));
+    }
+
+    [Theory]
+    [InlineData("question")] // 문제 큐의 답은 문제 답 엔드포인트로만 — 여기서 그 통로를 사칭하지 못한다
+    [InlineData("tablet")]
+    public async Task PutLabel_RejectsAChannelItDoesNotServe(string via)
+    {
+        var client = _factory.CreateClient();
+        var imageId = await InspectAsync(client);
+
+        var put = await client.PutAsJsonAsync("/api/u-vision/results/label", new LabelInput
+        { ScenarioId = "demo", Date = Today, ImageId = imageId, Label = "OK", Via = via });
+        Assert.Equal(HttpStatusCode.BadRequest, put.StatusCode);
+    }
 }

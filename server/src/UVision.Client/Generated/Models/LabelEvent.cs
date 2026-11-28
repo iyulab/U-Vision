@@ -54,6 +54,14 @@ namespace UVision.Client.Models
 #else
         public string Stream { get; set; }
 #endif
+        /// <summary>The via property</summary>
+#if NETSTANDARD2_1_OR_GREATER || NETCOREAPP3_1_OR_GREATER
+#nullable enable
+        public string? Via { get; set; }
+#nullable restore
+#else
+        public string Via { get; set; }
+#endif
         /// <summary>
         /// Instantiates a new <see cref="global::UVision.Client.Models.LabelEvent"/> and sets the default values.
         /// </summary>
@@ -84,6 +92,7 @@ namespace UVision.Client.Models
                 { "label", n => { Label = n.GetStringValue(); } },
                 { "mode", n => { Mode = n.GetStringValue(); } },
                 { "stream", n => { Stream = n.GetStringValue(); } },
+                { "via", n => { Via = n.GetStringValue(); } },
             };
         }
         /// <summary>
@@ -98,6 +107,7 @@ namespace UVision.Client.Models
             writer.WriteStringValue("label", Label);
             writer.WriteStringValue("mode", Mode);
             writer.WriteStringValue("stream", Stream);
+            writer.WriteStringValue("via", Via);
             writer.WriteAdditionalData(AdditionalData);
         }
     }

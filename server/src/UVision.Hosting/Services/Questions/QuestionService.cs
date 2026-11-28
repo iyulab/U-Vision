@@ -272,13 +272,13 @@ public sealed class QuestionService
             if (abstain)
             {
                 await _labels.AppendAbstainAsync(
-                    scenarioId, question.Date, question.ImageId, by, cancellationToken, question.Stream);
+                    scenarioId, question.Date, question.ImageId, by, cancellationToken, question.Stream, LabelVia.Question);
                 await _questions.TryCloseAsync(scenarioId, questionId, QuestionState.Abstained, null, by, cancellationToken);
                 return new AnswerOutcome.Recorded(questionId, "abstain");
             }
 
             await _labels.AppendLabelAsync(
-                scenarioId, question.Date, question.ImageId, choice!, by, cancellationToken, question.Stream);
+                scenarioId, question.Date, question.ImageId, choice!, by, cancellationToken, question.Stream, LabelVia.Question);
             await _questions.TryCloseAsync(scenarioId, questionId, QuestionState.Answered, choice, by, cancellationToken);
             return new AnswerOutcome.Recorded(questionId, "label");
         }

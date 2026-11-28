@@ -78,6 +78,9 @@ public static class LabelEndpoints
     {
         if (await PhotoSurface.RejectMonitoringAsync(scenarioStore, input.ScenarioId, "사람 라벨", cancellationToken) is { } monitoring)
             return monitoring;
+        // 문제 큐의 답은 문제 답 엔드포인트로 온다 — 여기서 받는 통로는 운영 화면 · 결과 조회뿐.
+        if (input.Via is not (null or LabelVia.Operator or LabelVia.Results))
+            return Results.Problem(statusCode: 400, detail: $"허용되지 않은 라벨 통로: '{input.Via}' (operator · results)");
         if (!LabelSet.IsValid(input.Label, await AllowedLabelsAsync(input.ScenarioId, scenarioStore, cancellationToken)))
             return Results.Problem(statusCode: 400, detail: $"허용되지 않은 라벨: '{input.Label}'");
         // 라벨은 판정 레코드에 매인 사실이다 — 없는 레코드(오타 난 image_id · 삭제된 시나리오)에 «성공» 하며 사이드카를 남기지 않는다.
@@ -86,8 +89,10 @@ public static class LabelEndpoints
 
         try
         {
+            // 운영 화면 즉시 보정은 작업자가 알아챈 것만 고치는 선택 편향이라 학습용 흐름 — 측정이 읽지 않는다(원장 D-129).
             await labelStore.AppendLabelAsync(
-                input.ScenarioId, input.Date, input.ImageId, input.Label, input.By ?? "", cancellationToken);
+                input.ScenarioId, input.Date, input.ImageId, input.Label, input.By ?? "", cancellationToken,
+                stream: input.Via == LabelVia.Operator ? LabelStream.Learn : null, via: input.Via);
         }
         catch (ArgumentException) // 형식 위반 scenario_id/date/image_id → 400
         {

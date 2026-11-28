@@ -1008,6 +1008,7 @@ export interface LabelEvent {
   at: string
   mode: string
   stream?: string
+  via?: string
 }
 /**
  * This interface was referenced by `Contract`'s JSON-Schema
@@ -1019,6 +1020,7 @@ export interface LabelInput {
   image_id: string
   label: string
   by?: null | string
+  via?: null | string
 }
 /**
  * This interface was referenced by `Contract`'s JSON-Schema

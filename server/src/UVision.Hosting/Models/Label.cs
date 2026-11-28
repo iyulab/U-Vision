@@ -124,6 +124,14 @@ public sealed record LabelEvent
     [JsonPropertyName("stream")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? Stream { get; init; }
+
+    /// <summary>
+    /// 라벨이 들어온 통로(<see cref="LabelVia"/>) — <c>operator</c>(운영 화면 즉시 보정) · <c>results</c>(결과 조회) ·
+    /// <c>question</c>(사람 문제 큐). 없으면 null(이전 이벤트). 쓰지 않을 땐 직렬화에서 빠져 이전 사이드카와 byte 같다.
+    /// </summary>
+    [JsonPropertyName("via")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Via { get; init; }
 }
 
 /// <summary>감사 상태 요약(C1) — <see cref="LabelAuditStatus"/>.</summary>
@@ -164,6 +172,13 @@ public sealed record LabelInput
 
     /// <summary>라벨러 식별 = device UUID(D4). 선택적 — 누락 시 "".</summary>
     [JsonPropertyName("by")] public string? By { get; init; }
+
+    /// <summary>
+    /// 라벨을 붙인 통로 — <c>operator</c>(운영 화면 즉시 보정) · <c>results</c>(결과 조회). 선택적 — 없으면 통로를 남기지 않는다.
+    /// <c>operator</c> 는 학습용 흐름(<c>learn</c>)으로 쌓여 측정(재현율 · 격상 신호 · 감사)이 읽지 않는다(원장 D-129).
+    /// 문제 큐의 답은 이 엔드포인트가 아니라 문제 답 엔드포인트로 들어온다.
+    /// </summary>
+    [JsonPropertyName("via")] public string? Via { get; init; }
 }
 
 /// <summary><c>POST {api}/results/audit</c> 블라인드 재라벨 제출 본문(C1).</summary>

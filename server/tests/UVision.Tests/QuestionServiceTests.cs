@@ -111,6 +111,7 @@ public class QuestionServiceTests : IDisposable
         var label = await _labels.ReadAsync(Scenario, q.Date, q.ImageId);
         Assert.Equal("NG", label!.OperativeLabel);
         Assert.True(label.IsLearnStream);
+        Assert.Equal(LabelVia.Question, label.History!.Last().Via); // 통로 = 문제 큐(원장 D-129)
         var closed = await _questions.ReadAsync(Scenario, q.QuestionId);
         Assert.Equal(QuestionState.Answered, closed!.State);
         Assert.Equal("NG", closed.Answer);
