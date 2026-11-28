@@ -13,6 +13,12 @@ import {
 import type { StoredLabel } from './types'
 
 describe('classNameOf', () => {
+  it('대소문자만 다른 값(ML 의 ng)은 선언된 철자 · OK/NG 로 보인다', () => {
+    expect(classNameOf({ classes: [{ id: 'OK' }, { id: 'NG' }] })('ng')).toBe('NG')
+    expect(classNameOf({ classes: [{ id: 'OK' }, { id: 'Dent' }] })('dent')).toBe('Dent')
+    expect(classNameOf(undefined)('ok')).toBe('OK')
+  })
+
   it('표시 이름이 있으면 그 이름(대소문자 무시), 없으면 시나리오 유형의 말', () => {
     const typed = classNameOf({ classes: [{ id: 'OK' }, { id: 'scratch', label: '긁힘' }, { id: 'dent' }] })
     expect(typed('scratch')).toBe('긁힘')

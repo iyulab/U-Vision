@@ -12,12 +12,18 @@ export function labelsOf(scenario: Pick<Scenario, 'type' | 'classes'> | undefine
 
 /**
  * 클래스 값(판정 · 라벨 · 유형 id)을 화면에 보일 이름으로 — 시나리오가 표시 이름을 붙인 클래스는 그 이름, 그 밖은
- * 시나리오 유형의 말(오투입 확인의 일치/불일치, 나머지는 값 그대로). 저장값은 바꾸지 않는다.
+ * 시나리오 유형의 말(오투입 확인의 일치/불일치, 나머지는 값 그대로). 저장값은 바꾸지 않는다. 대소문자만 다른 값(ML 의 `ng`)은
+ * 선언된 클래스 · OK/NG 의 철자로 보인다(같은 클래스다 — `sameClass`).
  */
 export function classNameOf(scenario: Pick<Scenario, 'type' | 'classes'> | undefined): (value: string) => string {
-  return (value) =>
-    scenario?.classes?.find((c) => sameClass(c.id, value))?.label ?? termOf(value, scenario?.type)
+  return (value) => {
+    const declared = scenario?.classes?.find((c) => sameClass(c.id, value))
+    if (declared) return declared.label ?? termOf(declared.id, scenario?.type)
+    return termOf(BINARY.find((b) => sameClass(b, value)) ?? value, scenario?.type)
+  }
 }
+
+const BINARY = ['OK', 'NG', 'MATCH', 'MISMATCH']
 
 /**
  * 라벨 버튼의 색 — `'ok'`(초록) · `'ng'`(빨강). 검사 · 오투입 확인은 값이 `OK` 면 초록, 나머지(불량 유형 · NG)는 빨강이다.
@@ -28,7 +34,7 @@ export function labelToneOf(
 ): (value: string) => 'ok' | 'ng' {
   if (scenario?.type === 'classification')
     return (value) => (scenario.classes?.find((c) => sameClass(c.id, value))?.must_catch === true ? 'ng' : 'ok')
-  return (value) => (value === 'OK' ? 'ok' : 'ng')
+  return (value) => (sameClass(value, 'OK') ? 'ok' : 'ng')
 }
 
 /** 레코드가 판정한 클래스 — 불량 유형 시나리오면 `class`, 그 밖은 `verdict` 가 곧 클래스다. */

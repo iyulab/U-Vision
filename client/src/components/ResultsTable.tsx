@@ -112,6 +112,7 @@ export function ResultsTable({
                       failed={sourcesFailed}
                       record={r}
                       nameOf={nameOf}
+                      paint={(cls) => colorOf?.(cls) ?? (toneOf(cls) === 'ok' ? '#059669' : '#dc2626')}
                     />
                   </td>
                 ))}
@@ -183,6 +184,7 @@ function JudgeCellView({
   failed,
   record,
   nameOf,
+  paint,
 }: {
   tier: string
   source: JudgeSources | undefined
@@ -190,6 +192,8 @@ function JudgeCellView({
   failed: boolean
   record: StoredResult
   nameOf: (value: string) => string
+  /** 클래스 칩의 바탕 — 최종 칸과 같은 규칙(식별 색, 없으면 OK 초록 · 나머지 빨강). */
+  paint: (cls: string) => string
 }) {
   if (failed) return <span className="text-xs text-slate-500">근거를 읽지 못했습니다</span>
   if (loading) return <span className="text-xs text-slate-600">…</span>
@@ -197,7 +201,7 @@ function JudgeCellView({
   switch (cell.state) {
     case 'no_record':
       return tier === 'ml' && record.ml ? (
-        <Answer cls={record.ml.label} score={scoreText(record.ml.confidence, 'probability')} nameOf={nameOf} />
+        <Answer cls={record.ml.label} score={scoreText(record.ml.confidence, 'probability')} nameOf={nameOf} paint={paint} />
       ) : (
         <span className="text-xs text-slate-500">이 열이 생기기 전 기록</span>
       )
@@ -216,6 +220,7 @@ function JudgeCellView({
           cls={cell.cls}
           score={cell.score}
           nameOf={nameOf}
+          paint={paint}
           mark={cell.state === 'decided' ? '확정' : '관찰'}
           dim={cell.state === 'observed'}
         />
@@ -227,12 +232,14 @@ function Answer({
   cls,
   score,
   nameOf,
+  paint,
   mark,
   dim = false,
 }: {
   cls: string | undefined
   score: string | null
   nameOf: (value: string) => string
+  paint: (cls: string) => string
   mark?: '확정' | '관찰'
   dim?: boolean
 }) {
@@ -240,9 +247,10 @@ function Answer({
     <span className={`flex flex-col gap-0.5 text-xs ${dim ? 'opacity-60' : ''}`}>
       <span className="inline-flex items-center gap-1">
         <span
-          className={`rounded px-1.5 py-0.5 font-semibold text-white ${
-            cls === undefined ? 'bg-slate-700' : 'bg-slate-600'
-          } ${mark === '확정' ? 'ring-2 ring-white' : ''}`}
+          className={`rounded px-1.5 py-0.5 font-semibold text-white ${cls === undefined ? 'bg-slate-700' : ''} ${
+            mark === '확정' ? 'ring-2 ring-white' : ''
+          }`}
+          style={cls === undefined ? undefined : { background: paint(cls) }}
         >
           {cls === undefined ? '?' : nameOf(cls)}
         </span>
