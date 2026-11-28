@@ -65,6 +65,31 @@ public class DecisionLedgerTests
     }
 
     [Fact]
+    public async Task EachJudgeAnswer_IsRecorded_EvenWhenItDidNotDecide()
+    {
+        // VLM 만 — VLM 답만 있고 ML 칸은 없다.
+        using (var vlmOnly = new UVisionApiFactory())
+        {
+            var body = await (await vlmOnly.CreateClient().PostAsync("/api/u-vision/inspect", Form()))
+                .Content.ReadFromJsonAsync<JsonElement>();
+            var a = Assert.Single(await ReadLedgerAsync(vlmOnly)).Provenance.Annotations!;
+            Assert.Equal(body.GetProperty("verdict").GetString(), a["vlm:class"]);
+            Assert.Equal(body.GetProperty("confidence").GetDouble(),
+                double.Parse(a["vlm:confidence"], CultureInfo.InvariantCulture), 4);
+            Assert.False(a.ContainsKey("ml:label"));
+        }
+
+        // ML 이 켜져 있으면 확정하지 못한(Shadow) ML 의 답도 남는다 — 레코드에는 없는 유일한 기록.
+        using var withMl = new MlEnabledFactory();
+        (await withMl.CreateClient().PostAsync("/api/u-vision/inspect", Form())).EnsureSuccessStatusCode();
+        var annotations = Assert.Single(await ReadLedgerAsync(withMl)).Provenance.Annotations!;
+        Assert.True(annotations.ContainsKey("vlm:class"));
+        Assert.False(string.IsNullOrEmpty(annotations["ml:label"]));
+        var mlConfidence = double.Parse(annotations["ml:confidence"], CultureInfo.InvariantCulture);
+        Assert.InRange(mlConfidence, 0, 1);
+    }
+
+    [Fact]
     public async Task TeacherEdition_FollowsReferenceImages_NotJustTheModel()
     {
         // 같은 모델 · 같은 프롬프트라도 기준 이미지가 바뀌면 교사 판(r)이 바뀌고, 안 바뀌면 같다.

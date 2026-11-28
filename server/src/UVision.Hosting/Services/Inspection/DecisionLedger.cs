@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.Globalization;
 using HoneAI;
 using HoneAI.Routing;
 using UVision.Api.Configuration;
@@ -83,6 +84,34 @@ public sealed class DecisionLedger(
     }
 
     /// <summary>
+    /// VLM · ML 이 낸 답을 annotation 으로 — <c>vlm:class</c> · <c>vlm:confidence</c> · <c>ml:label</c> · <c>ml:confidence</c>.
+    /// 답하지 못한 판정원(실패 · 꺼짐)은 칸이 없다. VLM 답이 시나리오가 선언하지 않은 클래스면 클래스 칸을 적지 않는다.
+    /// </summary>
+    internal static IEnumerable<KeyValuePair<string, string>> TierAnswers(LedgerSubject subject)
+    {
+        if (subject.Vlm is { } vlm)
+        {
+            if (subject.Scenario.ClassOf(vlm) is { } vlmClass)
+                yield return new(Annotations.VlmClass, vlmClass);
+            yield return new(Annotations.VlmConfidence, vlm.Confidence.ToString("0.####", CultureInfo.InvariantCulture));
+        }
+        if (subject.Ml?.Result is { } ml)
+        {
+            yield return new(Annotations.MlLabel, ml.Label);
+            yield return new(Annotations.MlConfidence, ml.Confidence.ToString("0.####", CultureInfo.InvariantCulture));
+        }
+    }
+
+    /// <summary>판정원별 답의 annotation 이름 — 쓰는 곳(장부)과 읽는 곳(결과 표 근거)이 같은 이름을 본다.</summary>
+    public static class Annotations
+    {
+        public const string VlmClass = "vlm:class";
+        public const string VlmConfidence = "vlm:confidence";
+        public const string MlLabel = "ml:label";
+        public const string MlConfidence = "ml:confidence";
+    }
+
+    /// <summary>
     /// 한 판정을 장부에 적는다. <paramref name="operative"/> 는 실제로 응답·레코드에 쓴 결정이다
     /// (fail-closed 면 verdict 없음). <paramref name="provenance"/> 가 null(라우터 실패)이면 적지 않는다.
     /// </summary>
@@ -97,6 +126,11 @@ public sealed class DecisionLedger(
             var annotations = new Dictionary<string, string>(operative.ToAnnotations(), StringComparer.Ordinal);
             // 기억 단의 거리 · 이웃 수 · 인코더 판 — 문턱을 재생으로 고르는 원천 자료.
             foreach (var (k, v) in subject.Memory?.ToAnnotations() ?? new Dictionary<string, string>())
+                annotations[k] = v;
+            // 판정원마다 낸 답 — 확정하지 않은 단의 답(ML 주판정일 때의 VLM, 권한 없는 단의 ML)은 레코드에 남지 않아 여기가
+            // 유일한 기록이다. 결과 표의 판정원별 열이 읽는다(원장 D-129 · D-135). 숫자는 단마다 뜻이 다르다 — VLM 은 보정되지 않은
+            // 자기평가, ML 은 모델 확률.
+            foreach (var (k, v) in TierAnswers(subject))
                 annotations[k] = v;
             // 계수의 근거 — 센 개수 · 기대 · 문턱 · 검출 모델 판(개수 오차를 모델별로 가르는 원천 자료).
             foreach (var (k, v) in subject.Count?.ToAnnotations() ?? new Dictionary<string, string>())
