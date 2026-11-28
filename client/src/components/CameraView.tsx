@@ -11,6 +11,7 @@ import { useMotionDetection } from '../hooks/useMotionDetection'
 import { useWakeLock } from '../hooks/useWakeLock'
 import { unavailableHintText, unavailableReasonText } from './unavailablePanel'
 import { InspectionHistory } from './InspectionHistory'
+import { QuickCorrection } from './QuickCorrection'
 import { RoiOverlay } from './RoiOverlay'
 import { VerdictBadge } from './VerdictBadge'
 
@@ -27,6 +28,10 @@ interface CameraViewProps {
   classes?: ScenarioClass[] | null
   /** 반응(`alert`)이 정해진 검사 시나리오의 클래스 — 있으면 결과 v2 로 판정해 반응을 받는다. */
   reactionClasses?: ScenarioClass[] | null
+  /** 즉시 보정의 선택지 — 시나리오가 받는 라벨(`labelsOf`). 비면 즉시 보정을 그리지 않는다. */
+  labels?: string[]
+  /** 라벨 값 → 표시 이름(`classNameOf`). */
+  nameOf?: (value: string) => string
 }
 
 /**
@@ -42,6 +47,8 @@ export function CameraView({
   expectedPart = null,
   classes = null,
   reactionClasses = null,
+  labels = [],
+  nameOf = (value) => value,
 }: CameraViewProps) {
   const { videoRef, ready, error } = useCamera()
   const inspection = useInspection(videoRef, scenarioId, roi, minSharpness, expectedPart, classes, reactionClasses)
@@ -152,6 +159,17 @@ export function CameraView({
         )}
 
         <VerdictBadge result={inspection.latest} phase={inspection.phase} />
+
+        {/* 즉시 보정 — 직전 판정에만, 다음 촬영 전까지(판정마다 새로 그린다). 늦게 판정된 지난 캡처는 결과 조회에서 고친다. */}
+        {inspection.phase === 'done' && inspection.latest && !inspection.latest.late && labels.length > 0 && (
+          <QuickCorrection
+            key={inspection.latest.image_id}
+            scenarioId={scenarioId}
+            result={inspection.latest}
+            labels={labels}
+            nameOf={nameOf}
+          />
+        )}
 
         <div className="flex w-full flex-wrap items-end justify-between gap-3">
           {/* 카메라 없이 사진 파일로 판정 — 카메라가 없거나 막힌 기기 · 보관된 사진 */}

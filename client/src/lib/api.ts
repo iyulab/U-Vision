@@ -246,11 +246,13 @@ export async function putLabel(
   imageId: string,
   label: string,
   by?: string,
+  /** 라벨을 붙인 통로 — `operator`(운영 화면 즉시 보정 → 학습용 흐름) · `results`(결과 조회). */
+  via?: 'operator' | 'results',
 ): Promise<void> {
   const res = await fetch(`${API_BASE}/results/label`, {
     method: 'PUT',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ scenario_id: scenarioId, date, image_id: imageId, label, by }),
+    body: JSON.stringify({ scenario_id: scenarioId, date, image_id: imageId, label, by, via }),
   })
   await ensureOk(res, '라벨 저장')
 }

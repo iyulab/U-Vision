@@ -94,7 +94,7 @@ export function ResultsBrowser({
     })
     try {
       if (label === null) await deleteLabel(scenarioId, date, imageId)
-      else await putLabel(scenarioId, date, imageId, label, getDeviceId())
+      else await putLabel(scenarioId, date, imageId, label, getDeviceId(), 'results')
     } catch (e) {
       // 실패 시 서버 상태로 재동기화 — 뷰가 바뀌었으면 키가 달라 지금 뷰에 보이지 않는다.
       setLabelError(e instanceof Error ? e.message : '라벨 저장 실패')

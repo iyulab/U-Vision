@@ -22,6 +22,7 @@ import type { Scenario } from './lib/types'
 import { isCounting } from './lib/counting'
 import { isClassification } from './lib/classification'
 import { isVerification, reactionClassesOf } from './lib/verification'
+import { classNameOf, labelsOf } from './lib/labels'
 
 /** 시나리오 캡처 설정 → 모션 감지 config. downscaleWidth 는 시나리오에 없으므로 클라 기본 보존. */
 function toMotionConfig(s: Scenario): MotionConfig {
@@ -103,6 +104,8 @@ export default function App() {
           expectedPart={isVerification(active) ? expectedPart : null}
           classes={activeClasses}
           reactionClasses={activeReactionClasses}
+          labels={labelsOf(active)}
+          nameOf={classNameOf(active)}
         />
       ) : (
         <NoScenario loaded={loaded} onAdmin={() => setShowAdmin(true)} />
