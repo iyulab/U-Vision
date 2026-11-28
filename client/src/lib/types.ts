@@ -9,7 +9,6 @@ export type Verdict = Wire.Verdict
 export type MlResult = Wire.MlResult
 export type ContestedBy = Wire.ContestedBy
 export type InspectResultV2 = Wire.InspectResultV2
-export type DetectionUnavailable = Wire.DetectionUnavailableResponse
 export type StoredResult = Wire.StoredResult
 export type CountInfo = Wire.CountInfo
 export type Scenario = Wire.Scenario

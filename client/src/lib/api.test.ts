@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { ApiError, DetectionUnavailableError, demoteAuthority, getAdminStatus, getAnomalyMap, inspectImage, listAuditSample, putAudit, questionImageUrl, setupAdmin } from './api'
+import { ApiError, demoteAuthority, getAdminStatus, getAnomalyMap, listAuditSample, putAudit, questionImageUrl, setupAdmin } from './api'
 
 function mockFetch(status: number, body: unknown) {
   return vi.fn().mockResolvedValue({
@@ -13,41 +13,6 @@ function mockFetch(status: number, body: unknown) {
 
 afterEach(() => {
   vi.restoreAllMocks()
-})
-
-describe('inspectImage', () => {
-  it('503 detection_unavailable → DetectionUnavailableError(+mlHint)', async () => {
-    vi.stubGlobal('fetch', mockFetch(503, {
-      detection_unavailable: true,
-      reason: 'vlm_unavailable',
-      ml_hint: { label: 'ng', confidence: 0.8 },
-    }))
-
-    const err = await inspectImage(new Blob(), 's', 'd', 'l').catch((e) => e)
-    expect(err).toBeInstanceOf(DetectionUnavailableError)
-    expect(err.reason).toBe('vlm_unavailable')
-    expect(err.mlHint).toEqual({ label: 'ng', confidence: 0.8 })
-  })
-
-  it('200 → InspectResult 반환', async () => {
-    vi.stubGlobal('fetch', mockFetch(200, {
-      verdict: 'OK', findings: '', confidence: 0.9, timestamp: 't', image_id: 'img_1',
-    }))
-
-    const result = await inspectImage(new Blob(), 's', 'd', 'l')
-    expect(result.verdict).toBe('OK')
-  })
-
-  it('캡처 id 를 Idempotency-Key 헤더로 보낸다(없으면 헤더 없음)', async () => {
-    const fetch = mockFetch(200, { verdict: 'OK', findings: '', confidence: 0.9, timestamp: 't', image_id: 'img_1' })
-    vi.stubGlobal('fetch', fetch)
-
-    await inspectImage(new Blob(), 's', 'd', 'l', undefined, 'cap-1')
-    await inspectImage(new Blob(), 's', 'd', 'l')
-
-    expect(fetch.mock.calls[0][1].headers).toEqual({ 'Idempotency-Key': 'cap-1' })
-    expect(fetch.mock.calls[1][1].headers).toBeUndefined()
-  })
 })
 
 describe('audit api', () => {

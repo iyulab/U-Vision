@@ -1,4 +1,4 @@
-import type { AdminStatus, Ambiguity, AnomalyMap, AuthorityState, DecisionEvidence, DetectionUnavailable, EdgeNode, EdgeNodeEvents, EdgeTokenInput, EdgeTokenIssued, RejudgeResponse, EventsStatus, FlywheelReport, HealthStatus, InspectResult, InspectResultV2, JudgeSources, MemoryReport, MetricsSummary, MlResult, Question, QuestionAnswer, Reference, RetentionPurgeInput, RetentionPurgeResponse, Scenario, SolverTrust, ScenarioInput, StoredLabel, StoredResult, TrainingList, TrainingReadiness, TrainingRun } from './types'
+import type { AdminStatus, Ambiguity, AnomalyMap, AuthorityState, DecisionEvidence, EdgeNode, EdgeNodeEvents, EdgeTokenInput, EdgeTokenIssued, RejudgeResponse, EventsStatus, FlywheelReport, HealthStatus, InspectResultV2, JudgeSources, MemoryReport, MetricsSummary, MlResult, Question, QuestionAnswer, Reference, RetentionPurgeInput, RetentionPurgeResponse, Scenario, SolverTrust, ScenarioInput, StoredLabel, StoredResult, TrainingList, TrainingReadiness, TrainingRun } from './types'
 import type { QuestionAnswerInput } from './contract.gen'
 import type { AuthorityStage } from './authority'
 import { resolveApiBase } from './runtimeConfig'
@@ -77,35 +77,9 @@ function idempotency(captureId?: string): HeadersInit | undefined {
   return captureId ? { 'Idempotency-Key': captureId } : undefined
 }
 
-/** 캡처 이미지를 서버로 보내 판정 결과를 받는다. device 식별자는 멀티태블릿 출처 구분용(additive). */
-export async function inspectImage(
-  image: Blob,
-  scenarioId: string,
-  deviceId: string,
-  deviceLabel: string,
-  capturedAt?: string,
-  captureId?: string,
-): Promise<InspectResult> {
-  const form = new FormData()
-  form.append('image', image, 'capture.jpg')
-  form.append('scenario_id', scenarioId)
-  form.append('device_id', deviceId)
-  form.append('device_label', deviceLabel)
-  if (capturedAt) form.append('captured_at', capturedAt)
-
-  const res = await post(`${API_BASE}/inspect`, form, idempotency(captureId))
-  if (res.status === 503) {
-    const body = (await res.json().catch(() => null)) as DetectionUnavailable | null
-    if (body?.detection_unavailable)
-      throw new DetectionUnavailableError(body.reason, body.ml_hint)
-  }
-  await ensureOk(res, '판정 요청')
-  return (await res.json()) as InspectResult
-}
-
 /**
- * 결과 v2 로 판정한다(`POST /v2/inspect`) — 오투입 확인처럼 요청 맥락(기대 품번 · 장치가 읽은 코드)이 필요한
- * 시나리오에 쓴다. 판정 불가(503)는 v1 과 같이 DetectionUnavailableError.
+ * 결과 v2 로 판정한다(`POST /v2/inspect`) — 운영 화면의 모든 판정이 이 길이다(v1 은 기권한 기록을 화면으로 돌려주지 못한다).
+ * 오투입 확인은 요청 맥락(기대 품번 · 장치가 읽은 코드)을 함께 싣는다. 판정 불가(503)는 DetectionUnavailableError.
  */
 export async function inspectImageV2(
   image: Blob,
