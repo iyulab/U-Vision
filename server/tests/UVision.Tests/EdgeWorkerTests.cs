@@ -528,7 +528,9 @@ public class EdgeWorkerTests
         Assert.True(await Eventually(() => rig.Sink.States().Contains(CameraState.NoSignal)), "the end of the recording is lost signal");
         await Task.Delay(300);
         Assert.Equal(1, opens);
-        Assert.Equal(3, rig.Sink.TrackFrames());
+        // Not replayed: never more frames than the recording has. Fewer is allowed — the runner keeps only the newest frame,
+        // so a frame that arrives while the previous one is still being processed (a loaded machine) is dropped by design.
+        Assert.InRange(rig.Sink.TrackFrames(), 1, 3);
     }
 
     [Fact]
