@@ -47,6 +47,7 @@ export function toInspectResult(v2: InspectResultV2, classes?: ScenarioClass[], 
     posture: v2.posture,
     contested_by: v2.contested_by,
     class_label: v2.class,
+    ...(v2.settled_by ? { settled_by: v2.settled_by } : {}),
   }
 }
 

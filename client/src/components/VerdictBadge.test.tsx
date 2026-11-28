@@ -29,6 +29,24 @@ describe('VerdictBadge 소견', () => {
 
     render(<VerdictBadge result={result({ findings: '' })} phase="done" />)
     expect(screen.queryByText('표면이 깨끗하다')).toBeNull()
-    expect(screen.getByText(/신뢰도 82%/)).toBeTruthy()
+    expect(screen.getByText(/확신 0.82/)).toBeTruthy()
+  })
+})
+
+describe('VerdictBadge 근거 한 줄(원장 D-135)', () => {
+  it('v2 로 VLM 이 확정하면 «AI 자기평가» 와 보정되지 않은 값이라는 말 — 퍼센트로 쓰지 않는다', () => {
+    render(<VerdictBadge result={result({ confidence: 0.96, settled_by: { tier: 'vlm', kind: 'vlm' } })} phase="done" />)
+    const line = screen.getByTestId('confidence-line').textContent ?? ''
+    expect(line).toContain('확정: VLM')
+    expect(line).toContain('AI 자기평가 0.96')
+    expect(line).toContain('보정되지 않은 값')
+    expect(line).not.toContain('%')
+  })
+
+  it('전용 모델이 확정하면 «확률»', () => {
+    render(<VerdictBadge result={result({ confidence: 0.91, settled_by: { tier: 'ml', kind: 'ml' } })} phase="done" />)
+    const line = screen.getByTestId('confidence-line').textContent ?? ''
+    expect(line).toContain('확정: 전용 모델 · 확률 0.91')
+    expect(line).not.toContain('보정되지 않은 값')
   })
 })

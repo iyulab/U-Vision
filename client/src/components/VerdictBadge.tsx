@@ -1,7 +1,29 @@
 import type { InspectionPhase } from '../hooks/useInspection'
 import type { InspectResult } from '../lib/types'
+import { badgeSourceLine } from '../lib/judgeSources'
 import { verdictLabel } from '../lib/verification'
 import { reviewBandText } from './verdictBadgeText'
+
+/**
+ * 판정의 근거 한 줄(원장 D-135) — 결과 v2 로 판정해 확정한 판정원을 알면 «확정: VLM · AI 자기평가 0.96 (보정되지 않은 값)» ·
+ * «확정: 전용 모델 · 확률 0.91». v1 로 판정한 화면은 판정원을 모르므로 출처를 지어내지 않고 «확신» 만 — 퍼센트로 쓰지 않는다
+ * (VLM 의 자기평가는 보정되지 않은 값이라 확률처럼 읽히면 안 된다).
+ */
+function ConfidenceLine({ result }: { result: InspectResult }) {
+  const source = badgeSourceLine(result)
+  if (!source)
+    return (
+      <p className="mt-2 text-sm text-white/80" data-testid="confidence-line">
+        확신 {result.confidence.toFixed(2)}
+      </p>
+    )
+  return (
+    <p className="mt-2 rounded-lg bg-black/30 px-3 py-1 text-sm text-white" data-testid="confidence-line">
+      확정: <b>{source.who}</b> · <span className={source.uncalibrated ? 'text-amber-200' : ''}>{source.score}</span>
+      {source.uncalibrated && <span className="ml-1 text-white/70">(보정되지 않은 값)</span>}
+    </p>
+  )
+}
 
 /**
  * 판정 결과 대형 배지 — 작업자가 멀리서도 OK/NG 를 즉시 인식하도록.
@@ -78,9 +100,7 @@ export function VerdictBadge({
             {result.findings}
           </p>
         )}
-        <p className="mt-2 text-sm text-white/80">
-          신뢰도 {(result.confidence * 100).toFixed(0)}%
-        </p>
+        <ConfidenceLine result={result} />
         {reviewBandText(result) && (
           <p className="mt-3 rounded-full bg-amber-500/90 px-4 py-1 text-sm font-semibold text-white">
             {reviewBandText(result)}

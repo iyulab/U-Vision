@@ -26,6 +26,9 @@ export type TrainingList = Wire.TrainingListResponse
 export type MemoryReport = Wire.MemoryReport
 export type AnomalyMap = Wire.AnomalyMap
 export type DecisionEvidence = Wire.DecisionEvidence
+export type JudgeSources = Wire.JudgeSources
+export type JudgeAnswer = Wire.JudgeAnswer
+export type SettledBy = Wire.SettledBy
 export type EvidenceStep = Wire.EvidenceStep
 export type RejudgeResponse = Wire.RejudgeResponse
 export type RejudgeOpinion = Wire.RejudgeOpinion
@@ -75,6 +78,8 @@ export type ScenarioRoi = Wire.Roi
 export type InspectResult = Wire.InspectResponse & {
   /** 확정에 맞선 아래 단의 must-catch 답(결과 v2 로 판정했을 때만) — 있으면 검토 대기. */
   contested_by?: ContestedBy[]
+  /** 실제로 답을 쓴 판정원(결과 v2 로 판정했을 때만) — 배지의 근거 한 줄이 수치의 뜻을 가른다(원장 D-135). */
+  settled_by?: Wire.SettledBy
   /** 시나리오 클래스(결과 v2 로 판정했을 때 — 오투입 확인의 'MATCH'·'MISMATCH'). 서버 v1 응답에는 없다. */
   class_label?: string
   /** 다중 분류에서 결정된 클래스의 표시 이름(시나리오가 붙인 이름, 없으면 id) — 배지가 OK/NG 대신 이 이름을 보인다. */
