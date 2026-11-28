@@ -3,6 +3,9 @@ using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
+using Microsoft.Extensions.DependencyInjection;
+using UVision.Api.Models;
+using UVision.Api.Storage;
 using Xunit;
 
 namespace UVision.Tests;
@@ -63,6 +66,26 @@ public class DecisionEvidenceTests
         Assert.Equal("vlm", body.GetProperty("annotations").GetProperty("operative:source").GetString());
         // 판정원이 하나면 검토 신호 · ML 가 없다.
         Assert.False(body.TryGetProperty("ml", out _));
+    }
+
+    [Fact]
+    public async Task SettledBy_IsTheJudgeThatActuallyDecided_NotTheObservationRouter()
+    {
+        // 전용 모델이 주판정(ml_primary)이면 판정은 ML 이 낸다. 관찰 전용 라우터는 정책 스냅숏이 없어 늘 VLM 을 꼭대기에서
+        // 확정으로 적는다 — 근거 보기의 «확정» 은 실제로 쓴 결정이어야 결과 v2 의 settled_by 와 같은 말을 한다.
+        using var factory = new MlEnabledFactory();
+        var store = factory.Services.GetRequiredService<IAuthorityStore>();
+        await store.SetStageAsync("demo", AuthorityStage.MlPrimary, "test", "promote", null);
+        var client = factory.CreateClient();
+        var resp = await client.PostAsync("/api/u-vision/v2/inspect", Form());
+        Assert.Equal(HttpStatusCode.OK, resp.StatusCode);
+        var v2 = await resp.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal("ml", v2.GetProperty("settled_by").GetProperty("tier").GetString());
+
+        var body = await (await GetEvidenceAsync(client, v2.GetProperty("decision_id").GetString()!))
+            .Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal("ml", body.GetProperty("settled_by").GetProperty("tier").GetString());
+        Assert.Equal("ml", body.GetProperty("settled_by").GetProperty("kind").GetString());
     }
 
     [Fact]

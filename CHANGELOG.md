@@ -10,6 +10,9 @@ Changes to the `UVision.Hosting` and `UVision.Client` NuGet packages. Versions 0
 ### Changed
 - Upgraded the ASP.NET Core OpenAPI package and test hosts to 10.0.15 (from 10.0.14). No code change; the full server test suite passes.
 
+### Fixed
+- `GET /results/decision`: `settled_by` names the judge whose answer was actually used (the same as `settled_by` in the v2 result). It named the observation-only router's top tier, so with the dedicated model primary (`ml_primary`) the evidence said the VLM had decided a judgment the dedicated model made. Counting judgments and ledger lines without the operative decision keep the router's tier. The console's evidence line reads the other tiers' router "settled" as "answered".
+
 ## [0.9.0] - 2026-11-28
 
 ### Added

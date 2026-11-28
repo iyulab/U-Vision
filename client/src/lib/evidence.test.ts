@@ -49,7 +49,20 @@ describe('evidenceSummary', () => {
           { tier: 'vlm', kind: 'vlm', outcome: 'settled' },
         ],
       }),
-    ).toBe('VLM(vlm 단)이 확정 · 아래 1단은 답했으나 확정 권한 없음')
+    ).toBe('VLM(vlm 단)이 확정 · 다른 1단은 답했으나 확정 권한 없음')
+  })
+
+  it('실제로 확정한 단이 아닌 단의 라우터 «확정» 은 «답함» 으로 — 전용 모델이 주판정일 때', () => {
+    expect(
+      evidenceSummary({
+        ...BASE,
+        settled_by: { tier: 'ml', kind: 'ml' },
+        path: [
+          { tier: 'ml', kind: 'ml', outcome: 'shadowed' },
+          { tier: 'vlm', kind: 'vlm', outcome: 'settled' },
+        ],
+      }),
+    ).toBe('전용 ML(ml 단)이 확정 · 다른 1단은 답함')
   })
 
   it('장부가 없으면 지어내지 않고 그렇게 말한다', () => {

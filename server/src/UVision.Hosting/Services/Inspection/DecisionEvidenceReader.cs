@@ -42,9 +42,7 @@ public sealed class DecisionEvidenceReader(
             OracleOpinion = sidecar?.LatestOracleOpinion,
             Rejudges = rejudges.Count > 0 ? rejudges : null,
             LedgerRecorded = provenance is not null,
-            SettledBy = provenance?.TierId is { } tierId
-                ? new SettledBy { Tier = tierId, Kind = provenance.Kind.ToString().ToLowerInvariant() }
-                : null,
+            SettledBy = SettledByOf(provenance, record),
             TierVersion = provenance?.TierVersion,
             Path = provenance?.Path?.Select(EvidenceStep.From).ToList(),
             Annotations = provenance?.Annotations is { Count: > 0 } annotations
@@ -52,6 +50,23 @@ public sealed class DecisionEvidenceReader(
                     .ToDictionary(kv => kv.Key, kv => kv.Value, StringComparer.Ordinal)
                 : null,
         };
+    }
+
+    /// <summary>
+    /// 이 판정을 실제로 낸 판정원 — 장부의 <c>operative:source</c>(응답 · 레코드에 쓴 결정, 결과 v2 의 <c>settled_by</c> 와 같은 값).
+    /// 라우터의 확정 단(<see cref="PredictionProvenance.TierId"/>)은 관찰 전용이라 정책 스냅숏이 없으면 늘 꼭대기를 적는다 —
+    /// 전용 모델이 주판정일 때 그것을 «확정» 으로 보이면 사실과 다르다. 계수 판정 · 실제 결정이 적히지 않은 옛 줄은 라우터 단을 쓴다.
+    /// </summary>
+    private static SettledBy? SettledByOf(PredictionProvenance? provenance, StoredResult record)
+    {
+        if (provenance is null)
+            return null;
+        var source = provenance.Annotations?.GetValueOrDefault("operative:source");
+        if (record.Count is null && source is "vlm" or "ml")
+            return new SettledBy { Tier = source, Kind = source };
+        return provenance.TierId is { } tierId
+            ? new SettledBy { Tier = tierId, Kind = provenance.Kind.ToString().ToLowerInvariant() }
+            : null;
     }
 
     /// <summary>그 날 장부에서 이 판정의 첫 줄 — 장부가 없는 날 · 줄이 없는 판정은 null.</summary>

@@ -39,10 +39,12 @@ export function evidenceSummary(e: DecisionEvidence): string {
   if (!e.ledger_recorded || e.settled_by === undefined)
     return '결정 장부에 이 판정의 기록이 없어 경로를 알 수 없습니다'
   const head = `${kindText(e.settled_by.kind)}(${e.settled_by.tier} 단)이 확정`
-  const below = (e.path ?? []).filter((s) => s.tier !== e.settled_by!.tier)
-  if (below.length === 0) return head
-  const outcomes = [...new Set(below.map((s) => outcomeText(s.outcome)))].join(' · ')
-  return `${head} · 아래 ${below.length}단은 ${outcomes}`
+  const others = (e.path ?? []).filter((s) => s.tier !== e.settled_by!.tier)
+  if (others.length === 0) return head
+  // 경로는 관찰 전용 라우터의 것이다 — 실제로 확정한 단(settled_by)이 아닌 단의 «settled» 는 «답했다» 는 뜻일 뿐이다
+  // (예: 전용 모델이 주판정일 때 라우터는 꼭대기의 VLM 을 확정으로 적는다).
+  const outcomes = [...new Set(others.map((s) => (s.outcome === 'settled' ? '답함' : outcomeText(s.outcome))))].join(' · ')
+  return `${head} · 다른 ${others.length}단은 ${outcomes}`
 }
 
 /** 장부 annotation 을 표시 순서로 — 실제로 쓴 결정(`operative:*`)이 먼저, 나머지는 이름순. */
