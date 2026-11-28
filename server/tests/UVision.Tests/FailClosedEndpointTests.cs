@@ -67,6 +67,21 @@ public class FailClosedEndpointTests
     }
 
     [Fact]
+    public async Task VlmDown_MlEnabled_V2CarriesTheSameMlHint()
+    {
+        // 결과 v2 로 부르는 운영 화면도 판정 불가 때 ML 참고 의견을 본다(v1 과 같은 값 — 판정이 아니다).
+        using var factory = new MlEnabledFactory();
+        var resp = await ClientWithDownVlm(factory).PostAsync("/api/u-vision/v2/inspect", Form("demo"));
+
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, resp.StatusCode);
+        var json = await resp.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.True(json.GetProperty("detection_unavailable").GetBoolean());
+        Assert.True(json.TryGetProperty("ml_hint", out var hint));
+        Assert.True(hint.GetProperty("label").GetString() is "ok" or "ng");
+        Assert.False(json.TryGetProperty("class", out _));
+    }
+
+    [Fact]
     public async Task VlmDown_MlDisabled_OmitsMlHint()
     {
         using var factory = new UVisionApiFactory();  // ML none

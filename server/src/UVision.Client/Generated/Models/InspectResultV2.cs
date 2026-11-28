@@ -15,6 +15,8 @@ namespace UVision.Client.Models
     {
         /// <summary>Stores additional data not described in the OpenAPI description found when deserializing. Can be used for serialization as well.</summary>
         public IDictionary<string, object> AdditionalData { get; set; }
+        /// <summary>The agreement property</summary>
+        public bool? Agreement { get; set; }
         /// <summary>The alert property</summary>
 #if NETSTANDARD2_1_OR_GREATER || NETCOREAPP3_1_OR_GREATER
 #nullable enable
@@ -93,6 +95,22 @@ namespace UVision.Client.Models
 #endif
         /// <summary>The primary error message.</summary>
         public override string Message { get => base.Message; }
+        /// <summary>The ml property</summary>
+#if NETSTANDARD2_1_OR_GREATER || NETCOREAPP3_1_OR_GREATER
+#nullable enable
+        public global::UVision.Client.Models.MlResult? Ml { get; set; }
+#nullable restore
+#else
+        public global::UVision.Client.Models.MlResult Ml { get; set; }
+#endif
+        /// <summary>The ml_hint property</summary>
+#if NETSTANDARD2_1_OR_GREATER || NETCOREAPP3_1_OR_GREATER
+#nullable enable
+        public global::UVision.Client.Models.MlResult? MlHint { get; set; }
+#nullable restore
+#else
+        public global::UVision.Client.Models.MlResult MlHint { get; set; }
+#endif
         /// <summary>The origin property</summary>
 #if NETSTANDARD2_1_OR_GREATER || NETCOREAPP3_1_OR_GREATER
 #nullable enable
@@ -186,6 +204,7 @@ namespace UVision.Client.Models
         {
             return new Dictionary<string, Action<IParseNode>>
             {
+                { "agreement", n => { Agreement = n.GetBoolValue(); } },
                 { "alert", n => { Alert = n.GetStringValue(); } },
                 { "captured_at", n => { CapturedAt = n.GetStringValue(); } },
                 { "class", n => { Class = n.GetStringValue(); } },
@@ -197,6 +216,8 @@ namespace UVision.Client.Models
                 { "device_id", n => { DeviceId = n.GetStringValue(); } },
                 { "device_label", n => { DeviceLabel = n.GetStringValue(); } },
                 { "findings", n => { Findings = n.GetStringValue(); } },
+                { "ml", n => { Ml = n.GetObjectValue<global::UVision.Client.Models.MlResult>(global::UVision.Client.Models.MlResult.CreateFromDiscriminatorValue); } },
+                { "ml_hint", n => { MlHint = n.GetObjectValue<global::UVision.Client.Models.MlResult>(global::UVision.Client.Models.MlResult.CreateFromDiscriminatorValue); } },
                 { "origin", n => { Origin = n.GetStringValue(); } },
                 { "origin_ref", n => { OriginRef = n.GetStringValue(); } },
                 { "path", n => { Path = n.GetCollectionOfObjectValues<global::UVision.Client.Models.PathStepV2>(global::UVision.Client.Models.PathStepV2.CreateFromDiscriminatorValue)?.AsList(); } },
@@ -216,6 +237,7 @@ namespace UVision.Client.Models
         public virtual void Serialize(ISerializationWriter writer)
         {
             if(ReferenceEquals(writer, null)) throw new ArgumentNullException(nameof(writer));
+            writer.WriteBoolValue("agreement", Agreement);
             writer.WriteStringValue("alert", Alert);
             writer.WriteStringValue("captured_at", CapturedAt);
             writer.WriteStringValue("class", Class);
@@ -227,6 +249,8 @@ namespace UVision.Client.Models
             writer.WriteStringValue("device_id", DeviceId);
             writer.WriteStringValue("device_label", DeviceLabel);
             writer.WriteStringValue("findings", Findings);
+            writer.WriteObjectValue<global::UVision.Client.Models.MlResult>("ml", Ml);
+            writer.WriteObjectValue<global::UVision.Client.Models.MlResult>("ml_hint", MlHint);
             writer.WriteStringValue("origin", Origin);
             writer.WriteStringValue("origin_ref", OriginRef);
             writer.WriteCollectionOfObjectValues<global::UVision.Client.Models.PathStepV2>("path", Path);

@@ -58,6 +58,21 @@ public sealed record InspectResultV2
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public bool? RequiresReview { get; init; }
 
+    /// <summary>전용 ML 의 답(라벨 · 신뢰도) — ML 단을 물었을 때만. 확정한 단이 아니어도 싣는다(검토 띠가 «ML 은 무엇이라 했나» 를 보인다).</summary>
+    [JsonPropertyName("ml")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public MlResult? Ml { get; init; }
+
+    /// <summary>VLM 과 ML 의 답이 같은가 — 두 판정원이 다 답했을 때만.</summary>
+    [JsonPropertyName("agreement")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public bool? Agreement { get; init; }
+
+    /// <summary>판정 불가(<see cref="DetectionUnavailable"/>)인데 ML 은 답했을 때의 참고 의견 — 판정이 아니다(사람 확인 보조).</summary>
+    [JsonPropertyName("ml_hint")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public MlResult? MlHint { get; init; }
+
     /// <summary>운영 자세 — 확인 전까지 다음 캡처를 막아야 할 때만 <c>review_block</c>.</summary>
     [JsonPropertyName("posture")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]

@@ -966,6 +966,9 @@ export interface InspectResultV2 {
   confidence?: number
   findings?: string
   requires_review?: boolean
+  ml?: MlResult
+  agreement?: boolean
+  ml_hint?: MlResult
   posture?: string
   contested_by?: ContestedBy[]
   path?: PathStepV2[]

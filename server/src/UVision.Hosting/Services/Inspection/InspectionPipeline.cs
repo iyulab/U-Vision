@@ -94,14 +94,11 @@ public sealed partial class InspectionPipeline(
                 new OperativeDecision(null, SourceName(decision), AuthorityStageJsonConverter.ToWire(stage), MetricsRow.PostureFailClosed),
                 cancellationToken);
 
+            var mlHint = decision.VerdictSource == VerdictSource.Ml
+                ? (result is null ? null : new MlResult { Label = result.Verdict.ToString(), Confidence = result.Confidence })
+                : (ml is null ? null : new MlResult { Label = ml.Label, Confidence = ml.Confidence });
             return new InspectionOutcome.Unavailable(
-                new DetectionUnavailableResponse
-                {
-                    Reason = decision.Reason!,
-                    MlHint = decision.VerdictSource == VerdictSource.Ml
-                        ? (result is null ? null : new MlResult { Label = result.Verdict.ToString(), Confidence = result.Confidence })
-                        : (ml is null ? null : new MlResult { Label = ml.Label, Confidence = ml.Confidence }),
-                },
+                new DetectionUnavailableResponse { Reason = decision.Reason!, MlHint = mlHint },
                 new InspectResultV2
                 {
                     DecisionId = failedSubject.DecisionId,
@@ -110,6 +107,7 @@ public sealed partial class InspectionPipeline(
                     Path = PathStepV2.From(failedRoute),
                     DetectionUnavailable = true,
                     Reason = decision.Reason,
+                    MlHint = mlHint,
                     DeviceId = NullIfEmpty(capture.DeviceId),
                     DeviceLabel = NullIfEmpty(capture.DeviceLabel),
                     CapturedAt = capture.CapturedAt,
@@ -237,6 +235,8 @@ public sealed partial class InspectionPipeline(
             Confidence = confidence,
             Findings = useMl ? null : findings,
             RequiresReview = requiresReview,
+            Ml = mlResult,
+            Agreement = agreement,
             Posture = posture,
             ContestedBy = contests.Count > 0 ? contests : null,
             Path = PathStepV2.From(route),

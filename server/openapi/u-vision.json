@@ -5706,6 +5706,15 @@
           "requires_review": {
             "type": "boolean"
           },
+          "ml": {
+            "$ref": "#/components/schemas/MlResult"
+          },
+          "agreement": {
+            "type": "boolean"
+          },
+          "ml_hint": {
+            "$ref": "#/components/schemas/MlResult"
+          },
           "posture": {
             "type": "string"
           },

@@ -159,7 +159,7 @@ public partial class InspectV2GoldenTests
         """;
     private const string ExpectedMl =
         """
-        {"decision_id":"img_ID","scenario_id":"demo","timestamp":"TS","class":"NG","settled_by":{"tier":"vlm","kind":"vlm"},"confidence":0.79,"findings":"모의 불량 소견: 표면 결함 의심 영역 검출(mock — 실제 판정 아님).","requires_review":false,"path":[{"tier":"ml","outcome":"escalated"},{"tier":"vlm","outcome":"settled"}],"device_id":"tab-1","device_label":"라인1"}
+        {"decision_id":"img_ID","scenario_id":"demo","timestamp":"TS","class":"NG","settled_by":{"tier":"vlm","kind":"vlm"},"confidence":0.79,"findings":"모의 불량 소견: 표면 결함 의심 영역 검출(mock — 실제 판정 아님).","requires_review":false,"ml":{"label":"ng","confidence":0.6922},"agreement":true,"path":[{"tier":"ml","outcome":"escalated"},{"tier":"vlm","outcome":"settled"}],"device_id":"tab-1","device_label":"라인1"}
         """;
     private const string ExpectedUnavailable =
         """
