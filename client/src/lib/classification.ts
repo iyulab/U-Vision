@@ -45,7 +45,11 @@ export function blankClass(): ClassDraft {
 /** 저장된 시나리오 → 편집기 줄. 선별이 아니면 빈 줄 둘(유형을 선별로 바꿀 때의 시작점). */
 export function classDraftsOf(scenario: Pick<Scenario, 'type' | 'classes'>): ClassDraft[] {
   if (!isClassification(scenario) || !scenario.classes?.length) return emptyClassDrafts()
-  return scenario.classes.map((c) => ({
+  return scenario.classes.map(draftOf)
+}
+
+function draftOf(c: ScenarioClass): ClassDraft {
+  return {
     id: c.id,
     label: c.label ?? '',
     description: c.description ?? '',
@@ -54,7 +58,56 @@ export function classDraftsOf(scenario: Pick<Scenario, 'type' | 'classes'>): Cla
     color: c.color !== undefined && isClassColor(c.color) ? c.color : null,
     alert: c.alert === 'notice' || c.alert === 'stop' ? c.alert : 'none',
     saved: true,
-  }))
+  }
+}
+
+/**
+ * 검사(`inspection`)의 시작 줄 — 정상 `OK`(아래 단이 확정해도 됨) 하나와 불량 `NG`(꼭 잡을 값) 하나. 서버가 `classes` 없는 검사에서
+ * 파생하는 값과 같아, 이 모양 그대로면 저장이 `classes` 를 보내지 않는다(파일이 그대로).
+ */
+export function emptyInspectionDrafts(): ClassDraft[] {
+  return [
+    { ...blankClass(), id: 'OK', settleable: true },
+    { ...blankClass(), id: 'NG', mustCatch: true },
+  ]
+}
+
+/**
+ * 저장된 검사 시나리오 → 편집기 줄. 정상 줄(`OK`)이 맨 위 하나이고 나머지는 불량 유형이다. 검사의 확정 권한은 줄의 자리가 정한다 —
+ * 정상은 언제나 확정 허용, 불량 유형은 언제나 꼭 잡을 값(서버 `Validate` 가 그 밖을 거절한다). 검사가 아니면 시작 줄(유형을 검사로 바꿀 때).
+ */
+export function inspectionDraftsOf(scenario: Pick<Scenario, 'type' | 'classes'>): ClassDraft[] {
+  if ((scenario.type ?? 'inspection') !== 'inspection') return emptyInspectionDrafts()
+  if (!scenario.classes?.length) return emptyInspectionDrafts().map((d) => ({ ...d, saved: true }))
+  const ok = scenario.classes.find((c) => c.id === 'OK')
+  const defects = scenario.classes.filter((c) => c.id !== 'OK')
+  return [
+    { ...(ok ? draftOf(ok) : { ...blankClass(), id: 'OK', saved: true }), settleable: true, mustCatch: false },
+    ...defects.map((c) => ({ ...draftOf(c), settleable: false, mustCatch: true })),
+  ]
+}
+
+/** 검사 편집기 줄의 거부 사유 — 서버 검사 분기와 같다(정상 줄 맨 위 · 불량 유형 하나 이상 · OK 는 유형이 아님 + 줄 공통 규칙). */
+export function inspectionDraftsError(drafts: ClassDraft[]): string | null {
+  const [ok, ...defects] = drafts
+  if (ok?.id !== 'OK') return '정상(OK) 줄이 맨 위에 있어야 한다'
+  if (defects.length === 0) return '불량 유형이 하나 이상 있어야 한다'
+  if (defects.some((d) => d.id.trim().toUpperCase() === 'OK')) return 'OK 는 불량 유형이 아니다'
+  return rowsError(drafts)
+}
+
+/**
+ * 검사 저장이 보낼 `classes` — 수정 시작 때의 줄과 같으면 보내지 않는다(undefined: 서버가 저장된 값 · 파생 OK/NG 를 그대로 둔다).
+ * 시작 줄이 파생값과 같아 아무것도 고치지 않은 저장과 새 시나리오의 기본 줄은 `classes` 를 파일에 쓰지 않는다.
+ */
+export function inspectionClassesToSend(drafts: ClassDraft[], original: ClassDraft[]): ScenarioClass[] | undefined {
+  const next = classesOfInspectionDrafts(drafts)
+  return JSON.stringify(next) === JSON.stringify(classesOfInspectionDrafts(original)) ? undefined : next
+}
+
+/** 검사 편집기 줄 → 시나리오 `classes` — 확정 권한은 줄의 자리로 정해 보낸다(화면이 플래그를 바꿀 수 없다). */
+export function classesOfInspectionDrafts(drafts: ClassDraft[]): ScenarioClass[] {
+  return classesOfDrafts(drafts.map((d, i) => ({ ...d, settleable: i === 0, mustCatch: i > 0 })))
 }
 
 /**
@@ -63,6 +116,11 @@ export function classDraftsOf(scenario: Pick<Scenario, 'type' | 'classes'>): Cla
  */
 export function classDraftsError(drafts: ClassDraft[]): string | null {
   if (drafts.length < 2) return '클래스는 둘 이상이어야 한다'
+  return rowsError(drafts)
+}
+
+/** 줄 공통 규칙 — id 형식 · 표시 이름 · 설명 · 플래그 동시 금지 · id · 표시 이름 겹침. */
+function rowsError(drafts: ClassDraft[]): string | null {
   for (const d of drafts) {
     const id = d.id.trim()
     if (!CLASS_ID.test(id)) return `클래스 id 는 영문 · 숫자 · '_' · '-' 로 64자까지: ${id === '' ? '(빈 칸)' : id}`

@@ -7,10 +7,15 @@ import { usePin, type PinRunResult } from '../hooks/usePin'
 import { useResource } from '../hooks/useResource'
 import { AdminSetup } from './AdminSetup'
 import { countDraftOf, countLine, EMPTY_COUNT_DRAFT, EXTRA_POLICIES, parseCountDraft, type CountDraft } from '../lib/counting'
-import { classesFor, defectsOf, formatDefects, parseDefects, type Defect } from '../lib/defectClasses'
+import { defectsOf } from '../lib/defectClasses'
 import {
   classDraftsError,
   classDraftsOf,
+  classesOfInspectionDrafts,
+  emptyInspectionDrafts,
+  inspectionClassesToSend,
+  inspectionDraftsError,
+  inspectionDraftsOf,
   classesOfDrafts,
   classSummary,
   emptyClassDrafts,
@@ -77,10 +82,10 @@ interface DraftScenario {
   type: ScenarioType
   /** 수정 시작 때의 유형 — 바뀌었을 때만 type 을 보낸다(생략하면 서버가 저장된 값을 유지). */
   originalType?: ScenarioType
-  /** 검사의 불량 유형 입력란(쉼표 구분) — 비우면 OK/NG. */
-  defects: string
-  /** 수정 시작 때의 불량 유형 — 바뀌었을 때만 classes 를 보낸다. */
-  originalDefects: Defect[]
+  /** 검사(type=inspection)의 줄 — 맨 위 정상(OK) 하나 + 불량 유형 하나 이상. */
+  inspectionDrafts: ClassDraft[]
+  /** 수정 시작 때의 검사 줄(검사가 아니었으면 서버가 파생하는 시작 줄) — 다를 때만 classes 를 보낸다. */
+  originalInspectionDrafts: ClassDraft[]
   /** 개수 세기(type=counting) 입력란. */
   count: CountDraft
   /** 다중 분류(type=classification)의 클래스 편집 줄. */
@@ -335,13 +340,14 @@ function ScenarioManager({
 
   function save() {
     if (!draft || !draft.name.trim()) return
-    const parsed = parseDefects(draft.defects)
-    if ('error' in parsed) return
+    const inspection = draft.type === 'inspection'
+    if (inspection && inspectionDraftsError(draft.inspectionDrafts)) return
     const newId = draft.id ? '' : (draft.newId ?? '').trim()
     if (newId && !isValidScenarioId(newId)) return
-    // 불량 유형은 검사에서 바뀌었을 때만 보낸다 — 생략하면 서버가 저장된 classes 를 그대로 둔다.
-    const defectsChanged =
-      draft.type === 'inspection' && formatDefects(parsed.defects) !== formatDefects(draft.originalDefects)
+    // 검사 줄은 바뀌었을 때만 보낸다(inspectionClassesToSend) — 생략하면 서버가 저장된 classes(없으면 파생 OK/NG)를 그대로 둔다.
+    const inspectionClasses = inspection
+      ? inspectionClassesToSend(draft.inspectionDrafts, draft.originalInspectionDrafts)
+      : undefined
     // 개수 세기는 기대 개수가 필수라 입력란을 서버 필드로 옮긴다(막힌 입력은 저장 버튼이 이미 꺼져 있다).
     const counting = draft.type === 'counting' ? parseCountDraft(draft.count) : null
     if (counting && 'error' in counting) return
@@ -376,7 +382,7 @@ function ScenarioManager({
       ...(draft.type === 'verification' || draft.type === 'counting' || draft.type !== (draft.originalType ?? 'inspection')
         ? { type: draft.type }
         : {}),
-      ...(defectsChanged ? { classes: classesFor(parsed.defects) } : {}),
+      ...(inspectionClasses ? { classes: inspectionClasses } : {}),
       ...(classesChanged ? { classes: classesOfDrafts(draft.classDrafts) } : {}),
       ...(counting && 'fields' in counting ? counting.fields : {}),
     }
@@ -410,8 +416,8 @@ function ScenarioManager({
               referenceCap: DEFAULT_REFERENCE_CAP,
               allowCloudEgress: false,
               type: 'inspection',
-              defects: '',
-              originalDefects: [],
+              inspectionDrafts: emptyInspectionDrafts(),
+              originalInspectionDrafts: emptyInspectionDrafts(),
               count: EMPTY_COUNT_DRAFT,
               classDrafts: emptyClassDrafts(),
               originalClassDrafts: [],
@@ -470,8 +476,8 @@ function ScenarioManager({
                   allowCloudEgress: s.allow_cloud_egress,
                   type: s.type ?? 'inspection',
                   originalType: s.type ?? 'inspection',
-                  defects: formatDefects(defectsOf(s)),
-                  originalDefects: defectsOf(s),
+                  inspectionDrafts: inspectionDraftsOf(s),
+                  originalInspectionDrafts: inspectionDraftsOf(s),
                   count: countDraftOf(s),
                   classDrafts: classDraftsOf(s),
                   originalClassDrafts: classDraftsOf(s),
@@ -574,34 +580,6 @@ function PresetSelect({
         ))}
       </div>
       <span className="text-xs text-slate-500">{hint}</span>
-    </label>
-  )
-}
-
-/**
- * 검사의 불량 유형 — 비우면 OK/NG 판정, 적으면 NG 를 그 유형으로 나눠 판정한다(VLM 이 유형을 대고, 사람 라벨 · 학습
- * 데이터도 유형으로 남는다). 이미 쌓인 기록의 라벨은 바뀌지 않는다.
- */
-function DefectsField({ draft, onChange }: { draft: DraftScenario; onChange: (d: DraftScenario) => void }) {
-  const parsed = parseDefects(draft.defects)
-  return (
-    <label className="block space-y-1">
-      <span className="text-sm text-slate-300">불량 유형(선택)</span>
-      <input
-        value={draft.defects}
-        onChange={(e) => onChange({ ...draft, defects: e.target.value })}
-        placeholder="비우면 OK / NG. 예: scratch=긁힘, dent=찍힘, stain=얼룩"
-        className="w-full rounded-lg border border-slate-600 bg-slate-900 px-3 py-2 font-mono text-sm text-white placeholder-slate-500 focus:border-emerald-400 focus:outline-none"
-      />
-      {'error' in parsed ? (
-        <span className="block text-xs text-red-300">{parsed.error}</span>
-      ) : (
-        <span className="block text-xs text-slate-500">
-          «id=표시 이름» 을 쉼표로 나눠 적습니다 — id(영문)는 학습 데이터 · 판정 기록의 키, 표시 이름은 화면 · 내보내기에
-          보이는 말입니다. 유형을 적으면 판정이 NG 대신 유형을 남기고, 라벨 버튼도 유형별로 바뀝니다. 운영 화면은 그대로
-          OK / NG 로 보입니다.
-        </span>
-      )}
     </label>
   )
 }
@@ -864,7 +842,13 @@ function ScenarioForm({
             </span>
           )}
         </div>
-        {draft.type === 'inspection' && <DefectsField draft={draft} onChange={onChange} />}
+        {draft.type === 'inspection' && (
+          <ClassesField
+            kind="inspection"
+            classes={draft.inspectionDrafts}
+            onChange={(inspectionDrafts) => onChange({ ...draft, inspectionDrafts })}
+          />
+        )}
         {draft.type === 'classification' && (
           <ClassesField classes={draft.classDrafts} onChange={(classDrafts) => onChange({ ...draft, classDrafts })} />
         )}
@@ -970,7 +954,7 @@ function ScenarioForm({
           <ReferenceGallery
             scenarioId={draft.id}
             runWithPin={runWithPin}
-            defectNames={draft.originalDefects.map((d) => d.label ?? d.id)}
+            defectNames={defectsOf({ type: 'inspection', classes: classesOfInspectionDrafts(draft.originalInspectionDrafts) }).map((d) => d.label ?? d.id)}
             scenarioType={draft.originalType}
             classes={classesOfDrafts(draft.originalClassDrafts)}
           />
@@ -1012,7 +996,7 @@ function ScenarioForm({
               busy ||
               !draft.name.trim() ||
               (!!draft.id && draft.originalType !== undefined && draft.type !== draft.originalType && draft.typeChangeConfirmed !== true) ||
-              'error' in parseDefects(draft.defects) ||
+              (draft.type === 'inspection' && inspectionDraftsError(draft.inspectionDrafts) !== null) ||
               (draft.type === 'counting' && 'error' in parseCountDraft(draft.count)) ||
               (draft.type === 'classification' && classDraftsError(draft.classDrafts) !== null) ||
               (!draft.id && !!draft.newId?.trim() && !isValidScenarioId(draft.newId.trim()))

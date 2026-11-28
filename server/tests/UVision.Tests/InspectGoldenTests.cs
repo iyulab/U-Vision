@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Net;
 using System.Net.Http.Headers;
+using System.Net.Http.Json;
 using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
@@ -67,6 +68,28 @@ public partial class InspectGoldenTests
         Assert.Equal(ExpectedVlmOnlyBody, body);
         Assert.Equal(ExpectedVlmOnlyStored, stored);
         // ML 비활성(① 단계)도 메트릭 행을 남긴다 — ML 필드 없이 vlm_only. 응답 · 레코드는 그대로다.
+        Assert.Equal(ExpectedVlmOnlyMetrics, metrics);
+    }
+
+    [Fact]
+    public async Task ColourOnlyEditOfTheDerivedClasses_KeepsResponseRecordAndMetricsByteStable()
+    {
+        // 콘솔 검사 줄 편집기가 색만 고쳐 저장하면 파생 OK/NG 가 명시 classes 로 파일에 적힌다(확정 권한은 자리로 고정 — OK 확정 허용 ·
+        // NG 꼭 잡을 값). 판정 경로 · 응답 · 레코드 · 메트릭은 파생값일 때와 byte 같아야 한다.
+        using var factory = new PinFactory();
+        var client = factory.CreateClient();
+        client.DefaultRequestHeaders.Add("X-Admin-Pin", PinFactory.Pin);
+        var scenario = await client.GetFromJsonAsync<Scenario>("/api/u-vision/scenarios/demo");
+        var put = await client.PutAsJsonAsync("/api/u-vision/scenarios/demo", scenario! with
+        {
+            Classes = [new() { Id = "OK", Settleable = true, Color = "teal" }, new() { Id = "NG", MustCatch = true, Color = "violet" }],
+        });
+        Assert.Equal(HttpStatusCode.OK, put.StatusCode);
+
+        var (body, stored, metrics) = await InspectAsync(factory, client);
+
+        Assert.Equal(ExpectedVlmOnlyBody, body);
+        Assert.Equal(ExpectedVlmOnlyStored, stored);
         Assert.Equal(ExpectedVlmOnlyMetrics, metrics);
     }
 

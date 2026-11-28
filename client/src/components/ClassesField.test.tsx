@@ -2,7 +2,7 @@ import { cleanup, fireEvent, render, screen, within } from '@testing-library/rea
 import { useState } from 'react'
 import { afterEach, describe, expect, it } from 'vitest'
 
-import { classDraftsOf, emptyClassDrafts, type ClassDraft } from '../lib/classification'
+import { classDraftsOf, emptyClassDrafts, emptyInspectionDrafts, type ClassDraft } from '../lib/classification'
 import { ClassesField } from './ClassesField'
 
 afterEach(cleanup)
@@ -13,6 +13,42 @@ function Host({ initial, onState }: { initial: ClassDraft[]; onState?: (c: Class
   onState?.(classes)
   return <ClassesField classes={classes} onChange={setClasses} />
 }
+
+function InspectionHost({ initial, onState }: { initial: ClassDraft[]; onState?: (c: ClassDraft[]) => void }) {
+  const [classes, setClasses] = useState(initial)
+  onState?.(classes)
+  return <ClassesField kind="inspection" classes={classes} onChange={setClasses} />
+}
+
+describe('ClassesField — 검사(inspection)', () => {
+  it('정상 줄은 id 가 잠기고 지울 수 없으며 확정 허용 잠금 표지, 불량 유형 줄은 꼭 잡을 값 잠금 표지', () => {
+    render(<InspectionHost initial={emptyInspectionDrafts()} />)
+    const [okRow, ngRow] = screen.getAllByTestId('class-row')
+    expect((within(okRow).getByLabelText('클래스 1 id') as HTMLInputElement).readOnly).toBe(true)
+    expect(within(okRow).queryByLabelText('클래스 1 지우기')).toBeNull()
+    expect(within(okRow).getByTestId('authority-lock').textContent).toMatch(/확정해도 됨/)
+    expect(within(ngRow).getByTestId('authority-lock').textContent).toMatch(/꼭 잡을 값/)
+    expect(within(ngRow).getByLabelText('클래스 2 지우기')).toBeTruthy()
+    expect(screen.queryByRole('checkbox')).toBeNull() // 확정 권한은 화면에서 바꿀 수 없다
+  })
+
+  it('불량 유형 추가는 꼭 잡을 값 줄을 더하고, 불량 유형을 모두 지우면 저장 불가 사유', () => {
+    let state: ClassDraft[] = []
+    render(<InspectionHost initial={emptyInspectionDrafts()} onState={(c) => (state = c)} />)
+    fireEvent.click(screen.getByText('+ 불량 유형 추가'))
+    expect(state[2].mustCatch).toBe(true)
+    fireEvent.click(screen.getByLabelText('클래스 3 지우기'))
+    fireEvent.click(screen.getByLabelText('클래스 2 지우기'))
+    expect(screen.getByTestId('classes-error').textContent).toMatch(/불량 유형이 하나 이상/)
+  })
+
+  it('색을 비운 줄은 상태 색 — 정상 초록 · 불량 빨강', () => {
+    render(<InspectionHost initial={emptyInspectionDrafts()} />)
+    const dots = screen.getAllByTestId('class-dot').map((d) => (d as HTMLElement).style.background)
+    expect(dots).toEqual(['#059669', '#dc2626'])
+    expect(screen.getAllByText('상태 색')).toHaveLength(2)
+  })
+})
 
 describe('ClassesField', () => {
   it('새 시나리오는 빈 줄 둘로 시작하고 id 가 비어 있다는 사유를 보인다', () => {

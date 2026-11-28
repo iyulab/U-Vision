@@ -7,6 +7,10 @@ import {
   classesOfDrafts,
   classSummary,
   emptyClassDrafts,
+  emptyInspectionDrafts,
+  inspectionClassesToSend,
+  inspectionDraftsError,
+  inspectionDraftsOf,
   isClassification,
   MAX_CLASS_DESCRIPTION,
   sameClassDrafts,
@@ -15,6 +19,58 @@ import {
 import { defectsOf } from './defectClasses'
 
 const row = (over: Partial<ClassDraft>): ClassDraft => ({ ...blankClass(), ...over })
+
+describe('검사 줄(inspection)', () => {
+  it('classes 가 없는 검사는 파생 OK/NG 를 저장된 줄로 — 그대로 저장하면 classes 를 보내지 않는다', () => {
+    const drafts = inspectionDraftsOf({ type: 'inspection' })
+    expect(drafts.map((d) => [d.id, d.settleable, d.mustCatch, d.saved])).toEqual([
+      ['OK', true, false, true],
+      ['NG', false, true, true],
+    ])
+    expect(inspectionClassesToSend(drafts, drafts)).toBeUndefined()
+    expect(inspectionDraftsOf({})).toEqual(drafts) // 유형이 없으면 검사
+  })
+
+  it('새 시나리오의 기본 줄도 파생값과 같아 classes 를 보내지 않는다', () => {
+    expect(inspectionClassesToSend(emptyInspectionDrafts(), emptyInspectionDrafts())).toBeUndefined()
+  })
+
+  it('색만 고친 저장은 확정 권한을 그대로 보낸다 — 정상은 확정 허용, NG 는 꼭 잡을 값(라우터 정책 무변경)', () => {
+    const original = inspectionDraftsOf({ type: 'inspection' })
+    const edited = original.map((d, i) => (i === 1 ? { ...d, color: 'violet' as const, alert: 'stop' as const } : d))
+    expect(inspectionClassesToSend(edited, original)).toEqual([
+      { id: 'OK', settleable: true },
+      { id: 'NG', must_catch: true, color: 'violet', alert: 'stop' },
+    ])
+  })
+
+  it('저장된 불량 유형을 읽을 때 정상 줄을 맨 위로, 확정 권한을 자리로 맞춘다', () => {
+    const drafts = inspectionDraftsOf({
+      type: 'inspection',
+      classes: [
+        { id: 'SCRATCH', label: '긁힘', must_catch: true, description: '선 모양 자국' },
+        { id: 'OK', settleable: true, color: 'teal' },
+      ],
+    })
+    expect(drafts.map((d) => [d.id, d.settleable, d.mustCatch, d.color, d.description])).toEqual([
+      ['OK', true, false, 'teal', ''],
+      ['SCRATCH', false, true, null, '선 모양 자국'],
+    ])
+  })
+
+  it('선별 · 오투입 확인에서 검사로 바꿀 때는 시작 줄(저장 전)', () => {
+    expect(inspectionDraftsOf({ type: 'classification', classes: [{ id: 'A' }, { id: 'B' }] })).toEqual(emptyInspectionDrafts())
+  })
+
+  it('거부 사유 — 불량 유형 0 줄 · OK 를 유형으로 · 겹친 id · 빈 id', () => {
+    const [ok, ng] = emptyInspectionDrafts()
+    expect(inspectionDraftsError([ok])).toMatch(/불량 유형이 하나 이상/)
+    expect(inspectionDraftsError([ok, { ...ng, id: 'ok' }])).toMatch(/OK 는 불량 유형이 아니다/)
+    expect(inspectionDraftsError([ok, ng, { ...ng, id: 'ng' }])).toMatch(/겹친다/)
+    expect(inspectionDraftsError([ok, { ...ng, id: '' }])).toMatch(/빈 칸/)
+    expect(inspectionDraftsError([ok, ng])).toBeNull()
+  })
+})
 
 describe('isClassification', () => {
   it('유형이 classification 일 때만', () => {
