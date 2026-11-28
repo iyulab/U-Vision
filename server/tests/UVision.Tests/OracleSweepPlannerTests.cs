@@ -18,6 +18,11 @@ public class OracleSweepPlannerTests
         Assert.True(OracleSweepPlanner.NeedsOracle(Result(true), null));
 
     [Fact]
+    public void NeedsOracle_AbstainedRecord_False() =>
+        // 기권 기록 — 오라클의 «모름» 을 적을 칸이 없어 스윕마다 같은 호출을 되풀이하게 된다(사람이 정한다).
+        Assert.False(OracleSweepPlanner.NeedsOracle(Result(true) with { Verdict = Verdict.NG, Abstained = true }, null));
+
+    [Fact]
     public void NeedsOracle_NotRequiresReview_False() =>
         Assert.False(OracleSweepPlanner.NeedsOracle(Result(false), null));
 

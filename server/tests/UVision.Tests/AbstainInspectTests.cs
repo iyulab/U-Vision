@@ -233,6 +233,92 @@ public class AbstainInspectTests
         }
     }
 
+    /// <summary>장부에 남는 기권 한 줄의 annotation — 실제 결정 없음 + 기권 표지(기억은 답했다).</summary>
+    private static readonly Dictionary<string, string> AbstainedLine = new()
+    {
+        ["operative:verdict"] = "none",
+        ["operative:source"] = "vlm",
+        ["operative:stage"] = "advisory",
+        ["operative:posture"] = "review_block",
+        ["operative:abstained"] = "true",
+        ["memory:agreed_class"] = "NG",
+        ["memory:nearest_distance"] = "0.05",
+    };
+
+    private static readonly UVision.Api.Services.Scenarios.EffectiveScenario Inspection =
+        UVision.Api.Services.Scenarios.EffectiveScenario.Resolve(
+            new Scenario { ScenarioId = "demo", Name = "d", Criteria = "c" }, mlEnabled: false, memoryEnabled: true);
+
+    [Fact]
+    public void FlywheelCurve_AbstainedLine_IsNoOperativeDecision_NorAPassedDefect()
+    {
+        // 사람이 NG 로 정한 기권 사진 — 실제 판정이 없으니 «실제 판정 일치» 에 들지 않고, 막아 세웠으니 «불량 통과» 도 아니다.
+        // 같은 줄은 기억의 답을 사람 라벨로 재는 데에는 그대로 쓰인다.
+        var c = UVision.Api.Services.Memory.FlywheelCurve.FromAnnotations(AbstainedLine, Inspection, "NG")!;
+        Assert.Null(c.OperativeClass);
+        var p = Assert.Single(UVision.Api.Services.Memory.FlywheelCurve.Build([c], Inspection, bucketSize: 5, memoryMaxDistance: 0.15));
+        Assert.Null(p.OperativeAgreement);
+        Assert.Equal(1, p.LabeledDefects);
+        Assert.Equal(0, p.OperativeMissed);
+        Assert.Equal(1, p.MemoryAnswered);
+        Assert.Equal(1.0, p.MemoryAgreement);
+    }
+
+    [Fact]
+    public void MemoryReplay_AbstainedLine_HasNoTeacher()
+    {
+        var c = UVision.Api.Services.Memory.MemoryReplay.FromAnnotations(AbstainedLine, Inspection, "NG")!;
+        Assert.Null(c.TeacherClass);          // 기권의 NG 보기를 교사 답으로 읽지 않는다
+        Assert.Equal("NG", c.HumanLabel);     // 사람 라벨은 정답으로 남는다
+    }
+
+    [Fact]
+    public async Task Training_TakesAnAbstainedPhotoOnlyOnceAPersonLabelledIt()
+    {
+        // 기권 사진은 사람이 정하면 학습 입력이 된다(가장 어려운 사진이 버려지지 않는다) — 정하지 않은 것은 NG 보기가 라벨로 새지 않는다.
+        var root = Path.Combine(Path.GetTempPath(), "uvtest_" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            var paths = new StoragePaths(new StorageOptions { DataPath = root }, root);
+            var inspections = new FileInspectionStore(paths);
+            var labels = new FileLabelStore(paths);
+            foreach (var id in new[] { "img_labelled", "img_unlabelled" })
+                await inspections.SaveAsync(new byte[] { 1, 2, 3 }, "jpg", new StoredResult
+                {
+                    ScenarioId = "demo", ImageId = id, Verdict = Verdict.NG, Findings = "가려짐", Confidence = 0,
+                    Timestamp = "2026-11-28T10:00:00.0000000Z", ImageFile = id + ".jpg",
+                    RequiresReview = true, Posture = "review_block", Abstained = true,
+                });
+            await labels.AppendLabelAsync("demo", "2026-11-28", "img_labelled", "OK", "dev");
+
+            var loaded = await new UVision.Api.Services.Training.TrainingCandidateSource(inspections, labels).LoadAsync("demo", default);
+
+            var only = Assert.Single(loaded.Items);
+            Assert.Equal("img_labelled", only.ImageId);
+            Assert.Equal("OK", only.Label);         // 사람이 정한 값 — 기권의 NG 보기가 아니다
+            Assert.True(only.HardNegative);         // 검토 대기였던 사진은 어려운 사례로 표시된다
+        }
+        finally
+        {
+            if (Directory.Exists(root)) Directory.Delete(root, true);
+        }
+    }
+
+    [Fact]
+    public void Metrics_AbstainedVerification_StillCountsTheDeviceCodeMismatch()
+    {
+        // 오투입 확인에서 장치가 읽은 코드가 기대 품번과 다른데 VLM 이 «모름» — 대조 단의 불일치는 VLM 과 독립인 신호라 그대로 센다.
+        var row = new MetricsRow
+        {
+            ImageId = "x", Timestamp = "2026-11-28T00:00:00Z", Verdict = Verdict.NG, MlDegraded = false, VlmOnly = true,
+            Posture = "review_block", Match = "MISMATCH", Abstained = true,
+        };
+        var s = MetricsAggregator.Summarize("demo", "2026-11-28", [row], [], new AuthorityOptions());
+        Assert.Equal(1, s.MatchMismatches);
+        Assert.Equal(0, s.Inspections);
+        Assert.Equal(1, s.Abstained);
+    }
+
     [Fact]
     public void Metrics_WithoutAbstentions_OmitTheRate()
     {

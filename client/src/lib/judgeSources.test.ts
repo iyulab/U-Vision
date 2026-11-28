@@ -19,6 +19,13 @@ describe('scoreText', () => {
 })
 
 describe('badgeSourceLine', () => {
+  it('계수의 검출기는 «전용 모델 · 확률» 이 아니라 가장 약한 상자 점수', () => {
+    expect(badgeSourceLine({ settled_by: { tier: 'detector', kind: 'ml' }, confidence: 0.62 })).toEqual({
+      who: '검출기', score: '가장 약한 상자 0.62', uncalibrated: false,
+    })
+    expect(judgeTitle('detector', 'ml')).toBe('검출기')
+  })
+
   it('v2 로 판정해 확정 단을 알면 그 단의 말로', () => {
     expect(badgeSourceLine({ settled_by: { tier: 'vlm', kind: 'vlm' }, confidence: 0.96 })).toEqual({
       who: 'VLM',

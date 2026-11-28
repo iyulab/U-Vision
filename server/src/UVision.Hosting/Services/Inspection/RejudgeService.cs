@@ -64,7 +64,9 @@ public sealed class RejudgeService(
             : new InspectionContext { ExpectedPart = record!.ExpectedPart, ObservedCode = record.ObservedCode };
 
         var asked = await Task.WhenAll(request.Tiers.Select(t => AskAsync(scenario, request, context, image.Data, t, cancellationToken)));
-        var opinions = asked.Select(o => o.Status == "answered"
+        // 기권한 기록은 견줄 원 판정이 없다 — 그 NG 는 fail-closed 보기일 뿐이라 «원 판정과 다름» 도, 원 판정의 한 표도 없다.
+        var abstained = original.Abstained == true;
+        var opinions = asked.Select(o => o.Status == "answered" && !abstained
             ? o with { DiffersFromOriginal = !string.Equals(o.Class, original.Class, StringComparison.OrdinalIgnoreCase) }
             : o).ToList();
 
@@ -75,9 +77,10 @@ public sealed class RejudgeService(
             Date = request.Date,
             RequestedAt = DateTime.UtcNow.ToString("o", CultureInfo.InvariantCulture),
             OriginalClass = original.Class,
+            OriginalAbstained = abstained ? true : null,
             OriginalVersion = original.TierVersion,
             Opinions = opinions,
-            Synthesis = Synthesize(original.Class, opinions),
+            Synthesis = Synthesize(abstained ? null : original.Class, opinions),
         };
         try
         {
@@ -117,18 +120,24 @@ public sealed class RejudgeService(
 
     /// <summary>
     /// 결정적 요약 — 문장이 아니라 코드와 표. 원 판정을 한 표로 세고, 답한 판정원이 모두 원 판정과 같은 클래스면
-    /// <c>unanimous</c>, 하나라도 다르면 <c>split</c>, 아무도 답하지 못하면 <c>none_answered</c>.
+    /// <c>unanimous</c>, 하나라도 다르면 <c>split</c>, 아무도 답하지 못하면 <c>none_answered</c>. 원 판정원이 기권했으면
+    /// (<paramref name="originalClass"/> = null) 원 판정의 표 없이 답한 판정원끼리 — 모두 같은 클래스면 <c>unanimous</c>.
     /// </summary>
-    internal static RejudgeSynthesis Synthesize(string originalClass, IReadOnlyList<RejudgeOpinion> opinions)
+    internal static RejudgeSynthesis Synthesize(string? originalClass, IReadOnlyList<RejudgeOpinion> opinions)
     {
         var answered = opinions.Where(o => o.Status == "answered").ToList();
-        var votes = new SortedDictionary<string, int>(StringComparer.Ordinal) { [originalClass] = 1 };
+        var votes = new SortedDictionary<string, int>(StringComparer.Ordinal);
+        if (originalClass is not null)
+            votes[originalClass] = 1;
         foreach (var o in answered)
             votes[o.Class!] = votes.GetValueOrDefault(o.Class!) + 1;
         var differing = answered.Where(o => o.DiffersFromOriginal == true).Select(o => o.Tier).ToList();
+        var split = originalClass is null
+            ? answered.Select(o => o.Class!).Distinct(StringComparer.OrdinalIgnoreCase).Count() > 1
+            : differing.Count > 0;
         return new RejudgeSynthesis
         {
-            Agreement = answered.Count == 0 ? "none_answered" : differing.Count == 0 ? "unanimous" : "split",
+            Agreement = answered.Count == 0 ? "none_answered" : split ? "split" : "unanimous",
             DifferingTiers = differing,
             Answered = answered.Count,
             Votes = votes,

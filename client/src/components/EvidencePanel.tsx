@@ -161,7 +161,9 @@ function EvidenceView({
 function RejudgeCard({ rejudge: r }: { rejudge: RejudgeResponse }) {
   return (
     <div className="space-y-1 rounded-lg bg-slate-800/80 p-2 text-xs">
-      <p className="text-slate-400">{new Date(r.requested_at).toLocaleString('ko-KR')} · 원 판정 {r.original_class}</p>
+      <p className="text-slate-400">
+        {new Date(r.requested_at).toLocaleString('ko-KR')} · 원 판정 {r.original_abstained ? '없음(기권)' : r.original_class}
+      </p>
       <ul className="space-y-0.5">
         {r.opinions.map((o) => (
           <li key={o.tier} className="flex items-baseline justify-between gap-3">
@@ -173,7 +175,7 @@ function RejudgeCard({ rejudge: r }: { rejudge: RejudgeResponse }) {
           </li>
         ))}
       </ul>
-      <p className="text-slate-200">{agreementText(r.synthesis)}</p>
+      <p className="text-slate-200">{agreementText(r.synthesis, r.original_abstained === true)}</p>
       <p className="text-slate-500">
         표 <span className="font-mono">{votesText(r.synthesis.votes)}</span>
       </p>

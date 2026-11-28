@@ -90,8 +90,16 @@ public sealed record RejudgeResponse
     /// <summary>재판정을 요청한 시각(서버 UTC, ISO 8601).</summary>
     [JsonPropertyName("requested_at")] public required string RequestedAt { get; init; }
 
-    /// <summary>원 판정의 클래스.</summary>
+    /// <summary>원 판정의 클래스 — 원 판정원이 기권했으면(<see cref="OriginalAbstained"/>) 판정이 아니라 fail-closed 보기 <c>NG</c>.</summary>
     [JsonPropertyName("original_class")] public required string OriginalClass { get; init; }
+
+    /// <summary>
+    /// 원 판정원이 기권한 기록이다 — 견줄 원 판정이 없어 판정원마다 <c>differs_from_original</c> 이 없고, 종합은 답한 판정원끼리만 센다.
+    /// 기권이 아니면 생략.
+    /// </summary>
+    [JsonPropertyName("original_abstained")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public bool? OriginalAbstained { get; init; }
 
     /// <summary>원 판정을 낸 단의 판 — 결정 장부가 있을 때만.</summary>
     [JsonPropertyName("original_version")]

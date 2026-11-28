@@ -36,6 +36,8 @@ export function kindText(kind: string): string {
  * 근거 한 줄 요약 — 누가 확정했고 아래 단은 어떻게 됐는가. 장부가 없으면 경로를 지어내지 않고 그렇게 말한다(정직성).
  */
 export function evidenceSummary(e: DecisionEvidence): string {
+  // 기권(원장 D-128) — 확정한 단이 없는 것은 장부가 없어서가 아니다.
+  if (e.abstained) return '판정원이 기권했습니다(«모름») — 아무도 확정하지 않았고 사람 확인을 기다립니다'
   if (!e.ledger_recorded || e.settled_by === undefined)
     return '결정 장부에 이 판정의 기록이 없어 경로를 알 수 없습니다'
   const head = `${kindText(e.settled_by.kind)}(${e.settled_by.tier} 단)이 확정`
@@ -78,7 +80,10 @@ export function tierText(tier: string): string {
 }
 
 /** 재판정의 결정적 요약(서버가 코드로 준 것)을 한 줄 문장으로 — 문장은 보는 쪽이 정한다. */
-export function agreementText(s: RejudgeSynthesis): string {
+export function agreementText(s: RejudgeSynthesis, originalAbstained = false): string {
+  // 원 판정원이 기권한 기록은 견줄 원 판정이 없다 — 답한 판정원끼리 같은지만 말한다.
+  if (originalAbstained && s.agreement === 'unanimous') return `답한 ${s.answered}곳이 같은 답입니다(원 판정은 기권)`
+  if (originalAbstained && s.agreement === 'split') return '답한 판정원끼리 답이 다릅니다(원 판정은 기권)'
   switch (s.agreement) {
     case 'unanimous':
       return `답한 ${s.answered}곳 모두 원 판정과 같습니다`

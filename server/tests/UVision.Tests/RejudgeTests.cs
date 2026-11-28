@@ -290,4 +290,20 @@ public class RejudgeTests
         Assert.Equal("NG", body.GetProperty("human_label").GetString());
         Assert.Equal("OK", body.GetProperty("oracle_opinion").GetString());
     }
+
+    [Fact]
+    public void Synthesis_OfAnAbstainedRecord_CountsOnlyTheJudgesThatAnswered()
+    {
+        // 원 판정원이 기권한 기록 — 그 NG 는 판정이 아니라 표가 없다. 답한 판정원끼리 같으면 unanimous, 다르면 split.
+        static UVision.Api.Models.RejudgeOpinion Answered(string tier, string cls) =>
+            new() { Tier = tier, Kind = "vlm", Status = "answered", Class = cls };
+        var same = UVision.Api.Services.Inspection.RejudgeService.Synthesize(null, [Answered("vlm", "OK"), Answered("oracle", "OK")]);
+        Assert.Equal("unanimous", same.Agreement);
+        Assert.Equal(new Dictionary<string, int> { ["OK"] = 2 }, same.Votes);
+        Assert.Empty(same.DifferingTiers);
+
+        var split = UVision.Api.Services.Inspection.RejudgeService.Synthesize(null, [Answered("vlm", "OK"), Answered("oracle", "NG")]);
+        Assert.Equal("split", split.Agreement);
+        Assert.Equal("none_answered", UVision.Api.Services.Inspection.RejudgeService.Synthesize(null, []).Agreement);
+    }
 }

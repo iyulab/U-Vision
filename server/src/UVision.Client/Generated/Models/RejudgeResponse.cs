@@ -38,6 +38,8 @@ namespace UVision.Client.Models
 #else
         public List<global::UVision.Client.Models.RejudgeOpinion> Opinions { get; set; }
 #endif
+        /// <summary>The original_abstained property</summary>
+        public bool? OriginalAbstained { get; set; }
         /// <summary>The original_class property</summary>
 #if NETSTANDARD2_1_OR_GREATER || NETCOREAPP3_1_OR_GREATER
 #nullable enable
@@ -106,6 +108,7 @@ namespace UVision.Client.Models
                 { "date", n => { Date = n.GetStringValue(); } },
                 { "image_id", n => { ImageId = n.GetStringValue(); } },
                 { "opinions", n => { Opinions = n.GetCollectionOfObjectValues<global::UVision.Client.Models.RejudgeOpinion>(global::UVision.Client.Models.RejudgeOpinion.CreateFromDiscriminatorValue)?.AsList(); } },
+                { "original_abstained", n => { OriginalAbstained = n.GetBoolValue(); } },
                 { "original_class", n => { OriginalClass = n.GetStringValue(); } },
                 { "original_version", n => { OriginalVersion = n.GetStringValue(); } },
                 { "requested_at", n => { RequestedAt = n.GetStringValue(); } },
@@ -123,6 +126,7 @@ namespace UVision.Client.Models
             writer.WriteStringValue("date", Date);
             writer.WriteStringValue("image_id", ImageId);
             writer.WriteCollectionOfObjectValues<global::UVision.Client.Models.RejudgeOpinion>("opinions", Opinions);
+            writer.WriteBoolValue("original_abstained", OriginalAbstained);
             writer.WriteStringValue("original_class", OriginalClass);
             writer.WriteStringValue("original_version", OriginalVersion);
             writer.WriteStringValue("requested_at", RequestedAt);

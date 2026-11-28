@@ -25,6 +25,7 @@ export function scoreText(score: number | undefined, kind: string | undefined): 
 export function judgeTitle(tier: string, kind?: string): string {
   if (tier === 'memory') return '기억'
   if (tier === 'match') return '대조'
+  if (tier === 'detector') return '검출기' // 계수 — 종류는 ml 이지만 전용 분류 모델이 아니다
   if (tier === 'ml' || kind === 'ml') return '전용 모델'
   if (tier === 'vlm' || kind === 'vlm') return 'VLM'
   return tier
@@ -38,6 +39,9 @@ export function badgeSourceLine(
   result: Pick<InspectResult, 'settled_by' | 'confidence'>,
 ): { who: string; score: string; uncalibrated: boolean } | null {
   const kind = result.settled_by?.kind
+  // 계수의 검출기 — 수치는 판정의 확률이 아니라 센 상자 가운데 가장 낮은 점수다(가장 약한 근거).
+  if (result.settled_by?.tier === 'detector')
+    return { who: '검출기', score: `가장 약한 상자 ${result.confidence.toFixed(2)}`, uncalibrated: false }
   if (kind === 'vlm') return { who: 'VLM', score: scoreText(result.confidence, 'self_report')!, uncalibrated: true }
   if (kind === 'ml') return { who: '전용 모델', score: scoreText(result.confidence, 'probability')!, uncalibrated: false }
   return null

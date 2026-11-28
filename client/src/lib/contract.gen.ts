@@ -488,6 +488,7 @@ export interface RejudgeResponse {
   date: string
   requested_at: string
   original_class: string
+  original_abstained?: boolean
   original_version?: string
   opinions: RejudgeOpinion[]
   synthesis: RejudgeSynthesis

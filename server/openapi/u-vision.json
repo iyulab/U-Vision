@@ -7031,6 +7031,9 @@
           "original_class": {
             "type": "string"
           },
+          "original_abstained": {
+            "type": "boolean"
+          },
           "original_version": {
             "type": "string"
           },

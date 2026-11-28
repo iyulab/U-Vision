@@ -136,6 +136,9 @@ public static class MetricsAggregator
             if (r.Abstained)
             {
                 abstained++;
+                // 대조 단의 답(장치가 읽은 코드)은 VLM 의 기권과 독립인 신호라 그대로 센다 — «코드 불일치 + VLM 모름» 이 불일치 건수에서 빠지지 않게.
+                if (r.Match == ScenarioVocabulary.Mismatch) matchMismatches++;
+                else if (r.Match == MatchAbstained) matchAbstained++;
                 continue;  // verdict 는 fail-closed 보기일 뿐 — 판정 집계 · 라벨 조인 제외(사람 라벨이 붙어도 재현율에 들지 않는다)
             }
             inspections++;
