@@ -234,6 +234,15 @@ public sealed record MetricsSummary
     /// <summary>사람 라벨 = OK 인 건(오경보율 분모 = ground-truth 음성). 학습용 라벨은 들지 않는다.</summary>
     [JsonPropertyName("labeled_ok")] public int LabeledOk { get; init; }
 
+    /// <summary>
+    /// 사람 라벨이 시나리오가 지금 선언하지 않은 클래스(지운 클래스)라 정답으로 쓰지 않은 건 — <see cref="Labeled"/> 와 같은 기준(판정 행과
+    /// 조인된 라벨)으로 세고, <see cref="Labeled"/> 에는 들지 않는다.
+    /// 사이드카는 그대로라 클래스를 다시 선언하면 돌아온다. 없으면 생략.
+    /// </summary>
+    [JsonPropertyName("labeled_undeclared")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public int? LabeledUndeclared { get; init; }
+
     /// <summary>labeled_ok 중 VLM verdict 가 NG 인 건(오경보).</summary>
     [JsonPropertyName("vlm_false_alarms")] public int VlmFalseAlarms { get; init; }
 

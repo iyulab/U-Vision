@@ -111,7 +111,7 @@ public sealed class DatasetExportTrimmerTests : IDisposable
             return Task.FromResult(ids);
         }
 
-        public Task<DatasetExportManifest> ExportAsync(string scenarioId, string exportId, ScenarioTraining? rules = null, CancellationToken cancellationToken = default) =>
+        public Task<DatasetExportManifest> ExportAsync(string scenarioId, string exportId, UVision.Api.Services.Training.TrainingScope scope, CancellationToken cancellationToken = default) =>
             throw new NotSupportedException();
 
         public Task<DatasetExportManifest?> ReadManifestAsync(string scenarioId, string exportId, CancellationToken cancellationToken = default) =>

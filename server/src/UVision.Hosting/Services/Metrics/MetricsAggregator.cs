@@ -23,10 +23,15 @@ public static class MetricsAggregator
     /// 라벨(사람 · ML)이 NG 쪽인가 — 불량 유형을 나누는 시나리오는 모든 유형이 NG 다(<see cref="Scenarios.EffectiveScenario.VerdictOf"/>).
     /// 생략하면 이분 판정(<c>NG</c>, 대소문자 무시). recall 은 «불량을 불량으로 잡았나»라 유형이 달라도 맞힌 것으로 센다.
     /// </param>
+    /// <param name="isDeclared">
+    /// 사람 라벨이 시나리오가 지금 선언한 값인가(<see cref="Scenarios.EffectiveScenario.Declares(string)"/>) — 아니면(지운 클래스) 정답으로
+    /// 쓰지 않고 <see cref="MetricsSummary.LabeledUndeclared"/> 로 센다. 생략하면 모든 라벨을 받는다(시나리오가 없는 지난 메트릭).
+    /// </param>
     public static MetricsSummary Summarize(
         string scenarioId, string date,
         IReadOnlyList<MetricsRow> rows, IReadOnlyList<StoredLabel> labels,
-        AuthorityOptions options, Func<string, bool>? isNg = null, int? windowDays = null)
+        AuthorityOptions options, Func<string, bool>? isNg = null, int? windowDays = null,
+        Func<string, bool>? isDeclared = null)
     {
         isNg ??= IsBinaryNg;
         // 라벨 일관성 집계(C1) — audit 상태별 카운팅. NG recall 루프와 독립.
@@ -67,11 +72,24 @@ public static class MetricsAggregator
         // image_id → 사람 라벨(정답). operative 라벨만(oracle-only 제외 — GT 없음).
         // 마지막 값 우선(라벨은 last-write-wins 사이드카).
         var labelOf = new Dictionary<string, string>(StringComparer.Ordinal);
+        var undeclaredImages = new HashSet<string>(StringComparer.Ordinal); // 지운 클래스의 라벨 — 정답에서 빼고 수만 드러낸다.
+        var labeledUndeclared = 0;
         var oracledImages = new HashSet<string>(StringComparer.Ordinal); // 오라클 소견이 기록된 image_id(커버리지 조인).
         foreach (var l in measured)
         {
             if (l.OperativeLabel is { } op)
-                labelOf[l.ImageId] = op;
+            {
+                if (isDeclared is null || isDeclared(op))
+                {
+                    labelOf[l.ImageId] = op;
+                    undeclaredImages.Remove(l.ImageId);
+                }
+                else
+                {
+                    labelOf.Remove(l.ImageId);
+                    undeclaredImages.Add(l.ImageId);
+                }
+            }
             if (l.LatestOracleOpinion is not null)
                 oracledImages.Add(l.ImageId);
         }
@@ -149,7 +167,11 @@ public static class MetricsAggregator
             }
 
             if (!labelOf.TryGetValue(r.ImageId, out var truth))
+            {
+                // labeled 와 같은 기준(판정 행과 조인된 라벨)으로 센다 — 행이 없는 라벨까지 세면 두 수를 나란히 읽을 수 없다.
+                if (undeclaredImages.Contains(r.ImageId)) labeledUndeclared++;
                 continue;
+            }
             labeled++;
             classification.AddLabeled(r.Class, truth);
 
@@ -253,6 +275,7 @@ public static class MetricsAggregator
             Labeled = labeled,
             LabeledNg = labeledNg,
             LabeledOk = labeledOk,
+            LabeledUndeclared = labeledUndeclared > 0 ? labeledUndeclared : null,
             VlmFalseAlarms = vlmFalseAlarms,
             MlOkScored = mlOkScored,
             MlFalseAlarms = mlFalseAlarms,

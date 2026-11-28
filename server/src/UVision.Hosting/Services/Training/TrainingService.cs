@@ -68,8 +68,8 @@ public sealed class TrainingService(
             else
             {
                 exportId = NewId();
-                var rules = EffectiveScenario.Resolve(scenario, mlEnabled: false).Training;
-                manifest = await exporter.ExportAsync(scenarioId, exportId, rules, ct);
+                var scope = TrainingScope.Of(EffectiveScenario.Resolve(scenario, mlEnabled: false));
+                manifest = await exporter.ExportAsync(scenarioId, exportId, scope, ct);
                 await trimmer.TrimAsync(scenarioId, exportId, ct);
             }
             if (manifest.Total == 0 || manifest.Classes.Count < 2)

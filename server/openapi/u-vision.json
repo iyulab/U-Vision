@@ -4626,6 +4626,10 @@
           "dropped_ok_over_cap": {
             "type": "integer",
             "format": "int32"
+          },
+          "dropped_undeclared": {
+            "type": "integer",
+            "format": "int32"
           }
         }
       },
@@ -6210,6 +6214,10 @@
             "format": "int32"
           },
           "labeled_ok": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "labeled_undeclared": {
             "type": "integer",
             "format": "int32"
           },
@@ -7967,6 +7975,10 @@
             "format": "int32"
           },
           "rebuild_min_new_labels": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "dropped_undeclared": {
             "type": "integer",
             "format": "int32"
           },

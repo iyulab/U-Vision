@@ -5,6 +5,17 @@ export function readinessLine(
   r: TrainingReadiness,
   nameOf: (id: string) => string = (id) => id,
 ): { tone: 'ready' | 'pending'; text: string } {
+  const line = readinessCore(r, nameOf)
+  // 지운 클래스의 라벨은 학습에 들지 않는다 — 수를 덧붙여 «왜 표본이 줄었나» 를 화면에서 읽게 한다.
+  return r.dropped_undeclared === undefined
+    ? line
+    : { ...line, text: `${line.text} · 지운 클래스의 라벨 ${r.dropped_undeclared}건 제외` }
+}
+
+function readinessCore(
+  r: TrainingReadiness,
+  nameOf: (id: string) => string,
+): { tone: 'ready' | 'pending'; text: string } {
   const perClass = r.classes.map((c) => `${nameOf(c.id)} ${c.count}/${r.min_per_class}`).join(' · ')
   if (r.active_version === undefined) {
     return r.build_ready

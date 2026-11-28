@@ -521,6 +521,12 @@ function Cards({ summary }: { summary: MetricsSummary }) {
 
       <p className="text-xs text-slate-500">
         라벨 진척 {fraction(summary.labeled, summary.inspections)} · 미라벨 검사는 NG recall · 오경보율 분모에서 제외됩니다.
+        {summary.labeled_undeclared !== undefined && (
+          <span data-testid="labeled-undeclared">
+            {' '}
+            지운 클래스의 사람 라벨 {summary.labeled_undeclared}건은 정답으로 쓰지 않았습니다(클래스를 다시 추가하면 돌아옵니다).
+          </span>
+        )}
       </p>
     </div>
   )

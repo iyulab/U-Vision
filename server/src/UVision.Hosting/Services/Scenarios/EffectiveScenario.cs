@@ -95,6 +95,17 @@ public sealed record EffectiveScenario(
         : Classes.Select(c => c.Id).ToList();
 
     /// <summary>
+    /// 사람 라벨이 지금 선언된 값인가(<see cref="Labels"/>, 대소문자 무시). 시나리오에서 지운 클래스의 라벨은 사이드카에 그대로 남지만
+    /// (다시 선언하면 돌아온다) 읽는 곳 모두 — 메트릭 정답 · 학습 선정 · export · 학습 준비 · 기억 동기화 — 가 이 규칙 하나로 빼고 뺀 수를
+    /// 드러낸다. 읽는 곳마다 다르게 다루면 같은 라벨이 메트릭에서는 OK, 학습에서는 별도 클래스, 기억에서는 없음이 된다.
+    /// </summary>
+    public bool Declares(string label) => Declares(Labels, label);
+
+    /// <inheritdoc cref="Declares(string)"/>
+    public static bool Declares(IReadOnlyList<string> labels, string label) =>
+        labels.Any(l => string.Equals(l, label, StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>
     /// 이분 판정(<see cref="Verdict"/>)을 이 시나리오의 클래스 id 로 — 유형을 모르는 판정원(권한 단계 · 오투입 대조)의
     /// 답을 옮길 때. 오투입 확인은 «기대 품번과 같다/다르다»로 읽는다.
     /// </summary>

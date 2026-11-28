@@ -23,16 +23,16 @@ public sealed class FileDatasetExporter : IDatasetExporter
         _labels = labels;
     }
 
-    /// <param name="rules">선정 규칙(시나리오 <c>trust.training</c>) — 생략하면 기본값.</param>
+    /// <param name="scope">선정 규칙(시나리오 <c>trust.training</c>)과 지금 선언된 라벨.</param>
     public async Task<DatasetExportManifest> ExportAsync(
-        string scenarioId, string exportId, ScenarioTraining? rules = null, CancellationToken cancellationToken = default)
+        string scenarioId, string exportId, TrainingScope scope, CancellationToken cancellationToken = default)
     {
         // 경로 형식 위반(scenarioId/exportId)은 여기서 ArgumentException → 엔드포인트 400.
         var manifestPath = _paths.DatasetManifest(scenarioId, exportId);
-        rules ??= ScenarioTraining.Default;
+        var rules = scope.Rules;
 
         var candidates = await new TrainingCandidateSource(_inspections, _labels).LoadAsync(scenarioId, cancellationToken);
-        var selection = TrainingSetSelector.Select(candidates.Items, rules);
+        var selection = TrainingSetSelector.Select(candidates.Items, scope);
 
         var items = new List<DatasetItem>();
         var counts = new Dictionary<string, int>(StringComparer.Ordinal);
@@ -96,6 +96,7 @@ public sealed class FileDatasetExporter : IDatasetExporter
                 HardNegatives = selection.Selected.Count(c => c.HardNegative),
                 DroppedConflicted = selection.DroppedConflicted,
                 DroppedOkOverCap = selection.DroppedOkOverCap,
+                DroppedUndeclared = selection.DroppedUndeclared > 0 ? selection.DroppedUndeclared : null,
             },
         };
 

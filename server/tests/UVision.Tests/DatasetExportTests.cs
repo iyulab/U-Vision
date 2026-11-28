@@ -5,6 +5,7 @@ using System.Threading.Tasks;
 using UVision.Api.Configuration;
 using UVision.Api.Models;
 using UVision.Api.Services.Dataset;
+using UVision.Api.Services.Training;
 using UVision.Api.Storage;
 using Xunit;
 
@@ -18,6 +19,7 @@ public class DatasetExportTests
 {
     private const string Scenario = "demo";
     private const string ExportId = "exp-test";
+    private static readonly TrainingScope Scope = new(ScenarioTraining.Default, ["OK", "NG"]);
 
     private static (StoragePaths paths, FileInspectionStore ins, FileLabelStore lab) NewStores()
     {
@@ -49,7 +51,7 @@ public class DatasetExportTests
         await SeedLabeled(ins, lab, "2026-06-11", "img_c", "NG");
         var exporter = new FileDatasetExporter(paths, ins, lab);
 
-        var manifest = await exporter.ExportAsync(Scenario, ExportId);
+        var manifest = await exporter.ExportAsync(Scenario, ExportId, Scope);
 
         Assert.Equal(3, manifest.Total);
         Assert.Equal(2, manifest.Classes.Single(c => c.ClassDir == "ok").Count);
@@ -70,7 +72,7 @@ public class DatasetExportTests
         await lab.AppendLabelAsync(Scenario, "2026-06-10", "img_learn", "NG", "dev", stream: Api.Services.Label.LabelStream.Learn);
         var exporter = new FileDatasetExporter(paths, ins, lab);
 
-        var manifest = await exporter.ExportAsync(Scenario, ExportId);
+        var manifest = await exporter.ExportAsync(Scenario, ExportId, Scope);
 
         Assert.Null(manifest.Items.Single(i => i.ImageId == "img_plain").Stream);
         Assert.Equal("learn", manifest.Items.Single(i => i.ImageId == "img_learn").Stream);
@@ -91,7 +93,7 @@ public class DatasetExportTests
         await lab.AppendAuditAsync(Scenario, "2026-06-10", "img_disputed", "OK", "dev"); // 블라인드 재라벨이 어긋남
         var exporter = new FileDatasetExporter(paths, ins, lab);
 
-        var manifest = await exporter.ExportAsync(Scenario, ExportId);
+        var manifest = await exporter.ExportAsync(Scenario, ExportId, Scope);
 
         Assert.DoesNotContain(manifest.Items, i => i.ImageId == "img_disputed");
         Assert.Equal(1, manifest.Selection!.DroppedConflicted);
@@ -112,7 +114,7 @@ public class DatasetExportTests
         });
         var exporter = new FileDatasetExporter(paths, ins, lab);
 
-        var manifest = await exporter.ExportAsync(Scenario, ExportId);
+        var manifest = await exporter.ExportAsync(Scenario, ExportId, Scope);
 
         Assert.Equal(1, manifest.Total);
         Assert.DoesNotContain(manifest.Items, i => i.ImageId == "img_unlabeled");
@@ -126,7 +128,7 @@ public class DatasetExportTests
             await SeedLabeled(ins, lab, "2026-06-10", $"img_{i}", "OK");
         var exporter = new FileDatasetExporter(paths, ins, lab);
 
-        var manifest = await exporter.ExportAsync(Scenario, ExportId);
+        var manifest = await exporter.ExportAsync(Scenario, ExportId, Scope);
 
         Assert.Contains(manifest.Warnings, w => w.Contains("클래스가 1개"));
     }
@@ -139,7 +141,7 @@ public class DatasetExportTests
         await SeedLabeled(ins, lab, "2026-06-10", "img_b", "NG");
         var exporter = new FileDatasetExporter(paths, ins, lab);
 
-        var manifest = await exporter.ExportAsync(Scenario, ExportId);
+        var manifest = await exporter.ExportAsync(Scenario, ExportId, Scope);
 
         Assert.Contains(manifest.Warnings, w => w.Contains("학습 기준") && w.Contains($"{ScenarioTraining.Default.MinPerClass}장 미만"));
     }
@@ -155,10 +157,10 @@ public class DatasetExportTests
         await SeedLabeled(ins, lab, "2026-06-10", "img_d", "NG");
         var exporter = new FileDatasetExporter(paths, ins, lab);
 
-        var strict = await exporter.ExportAsync(Scenario, "export-strict", ScenarioTraining.Default with { MinPerClass = 3 });
+        var strict = await exporter.ExportAsync(Scenario, "export-strict", Scope with { Rules = ScenarioTraining.Default with { MinPerClass = 3 } });
         Assert.Equal(2, strict.Warnings.Count(w => w.Contains("3장 미만")));
 
-        var lenient = await exporter.ExportAsync(Scenario, "export-lenient", ScenarioTraining.Default with { MinPerClass = 2 });
+        var lenient = await exporter.ExportAsync(Scenario, "export-lenient", Scope with { Rules = ScenarioTraining.Default with { MinPerClass = 2 } });
         Assert.DoesNotContain(lenient.Warnings, w => w.Contains("학습 기준"));
     }
 
@@ -171,7 +173,7 @@ public class DatasetExportTests
         await lab.AppendLabelAsync(Scenario, "2026-06-10", "img_orphan", "NG", "dev");
         var exporter = new FileDatasetExporter(paths, ins, lab);
 
-        var manifest = await exporter.ExportAsync(Scenario, ExportId);
+        var manifest = await exporter.ExportAsync(Scenario, ExportId, Scope);
 
         Assert.Equal(1, manifest.Total);
         Assert.DoesNotContain(manifest.Items, i => i.ImageId == "img_orphan");
@@ -184,7 +186,7 @@ public class DatasetExportTests
         var (paths, ins, lab) = NewStores();
         var exporter = new FileDatasetExporter(paths, ins, lab);
 
-        var manifest = await exporter.ExportAsync(Scenario, ExportId);
+        var manifest = await exporter.ExportAsync(Scenario, ExportId, Scope);
 
         Assert.Equal(0, manifest.Total);
         Assert.Empty(manifest.Items);
@@ -198,7 +200,7 @@ public class DatasetExportTests
         await SeedLabeled(ins, lab, "2026-06-10", "img_a", "OK");
         var exporter = new FileDatasetExporter(paths, ins, lab);
 
-        var manifest = await exporter.ExportAsync(Scenario, ExportId);
+        var manifest = await exporter.ExportAsync(Scenario, ExportId, Scope);
 
         var json = await File.ReadAllTextAsync(paths.DatasetManifest(Scenario, ExportId));
         Assert.Contains("\"export_id\"", json); // snake_case wire 정책 보존
@@ -213,6 +215,6 @@ public class DatasetExportTests
         var exporter = new FileDatasetExporter(paths, ins, lab);
 
         await Assert.ThrowsAsync<ArgumentException>(
-            () => exporter.ExportAsync(Scenario, "../escape"));
+            () => exporter.ExportAsync(Scenario, "../escape", Scope));
     }
 }

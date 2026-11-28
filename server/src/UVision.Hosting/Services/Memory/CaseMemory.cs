@@ -304,16 +304,23 @@ public sealed class CaseMemory(
         // 확정 사례 = 사람이 확정했고 감사 충돌이 없고 시나리오가 선언한 클래스인 라벨. 라벨 사이드카만 읽는다 — 이 일은
         // 주기마다 돌므로 판정 레코드 전부를 읽는 학습 후보 조인을 쓰지 않는다. 짝 이미지가 없는 라벨은 아래에서 건너뛴다.
         var confirmed = new List<ConfirmedCase>();
+        var undeclared = 0;
         foreach (var date in await inspections.ListDatesAsync(scenario.ScenarioId, cancellationToken))
         {
             foreach (var label in await labels.ListAsync(scenario.ScenarioId, date, cancellationToken))
             {
-                if (label.OperativeLabel is { } operative
-                    && label.Audit?.Status != LabelAuditStatus.Conflicted
-                    && scenario.ClassFor(operative) is { } cls)
+                if (label.OperativeLabel is not { } operative || label.Audit?.Status == LabelAuditStatus.Conflicted)
+                    continue;
+                // 지운 클래스의 라벨은 기억하지 않는다 — 메트릭 · 학습과 같은 규칙(EffectiveScenario.Declares), 수는 로그로.
+                if (scenario.Declares(operative) && scenario.ClassFor(operative) is { } cls)
                     confirmed.Add(new ConfirmedCase(label.ImageId, date, cls));
+                else
+                    undeclared++;
             }
         }
+        if (undeclared > 0)
+            logger.LogInformation(
+                "기억 동기화: 선언 밖 클래스의 라벨 {Count} 건을 뺐다 (scenario={ScenarioId})", undeclared, scenario.ScenarioId);
 
         var key = _encoderKeys.GetValueOrDefault(scenario.ScenarioId);
         var cached = key is null

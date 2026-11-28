@@ -101,8 +101,8 @@ public static class DatasetEndpoints
                 return Results.Problem(statusCode: 409, detail: NotTrainable);
 
             var exportId = NewExportId();
-            var rules = EffectiveScenario.Resolve(scenario, mlEnabled: false).Training;
-            var manifest = await exporter.ExportAsync(scenarioId, exportId, rules, ct);
+            var scope = TrainingScope.Of(EffectiveScenario.Resolve(scenario, mlEnabled: false));
+            var manifest = await exporter.ExportAsync(scenarioId, exportId, scope, ct);
             await trimmer.TrimAsync(scenarioId, exportId, ct); // 옵션(기본 꺼짐)이 켜졌을 때만 오래된 export 를 정리
             return Results.Created(
                 ApiLocation.For(request, options, $"datasets/{exportId}/manifest?scenario_id={scenarioId}"), manifest);
@@ -139,7 +139,7 @@ public static class DatasetEndpoints
 
             var effective = EffectiveScenario.Resolve(scenario, mlEnabled: false);
             var candidates = await new TrainingCandidateSource(inspections, labels).LoadAsync(scenarioId, ct);
-            var selection = TrainingSetSelector.Select(candidates.Items, effective.Training);
+            var selection = TrainingSetSelector.Select(candidates.Items, TrainingScope.Of(effective));
 
             var active = (await registry.ReadPointerAsync(scenarioId, ct))?.ActiveVersion;
             string? trainedAt = null;
@@ -158,6 +158,7 @@ public static class DatasetEndpoints
                 NewLabelsSinceModel = r.NewLabelsSinceModel,
                 RebuildMinNewLabels = effective.Training.RebuildMinNewLabels,
                 RebuildSuggested = r.RebuildSuggested,
+                DroppedUndeclared = selection.DroppedUndeclared > 0 ? selection.DroppedUndeclared : null,
             });
         }
         catch (ArgumentException)

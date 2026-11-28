@@ -410,6 +410,7 @@ export interface DatasetSelection {
   hard_negatives: number
   dropped_conflicted: number
   dropped_ok_over_cap: number
+  dropped_undeclared?: number
 }
 /**
  * This interface was referenced by `Contract`'s JSON-Schema
@@ -1121,6 +1122,7 @@ export interface MetricsSummary {
   labeled_ng: number
   vlm_ng_hits: number
   labeled_ok: number
+  labeled_undeclared?: number
   vlm_false_alarms: number
   ml_ok_scored: number
   ml_false_alarms: number
@@ -1582,5 +1584,6 @@ export interface TrainingReadinessResponse {
   active_version?: string
   new_labels_since_model?: number
   rebuild_min_new_labels: number
+  dropped_undeclared?: number
   rebuild_suggested?: boolean
 }

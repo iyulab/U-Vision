@@ -32,6 +32,8 @@ namespace UVision.Client.Models
 #else
         public List<global::UVision.Client.Models.TrainingClassCountDto> Classes { get; set; }
 #endif
+        /// <summary>The dropped_undeclared property</summary>
+        public int? DroppedUndeclared { get; set; }
         /// <summary>The min_per_class property</summary>
         public int? MinPerClass { get; set; }
         /// <summary>The new_labels_since_model property</summary>
@@ -76,6 +78,7 @@ namespace UVision.Client.Models
                 { "active_version", n => { ActiveVersion = n.GetStringValue(); } },
                 { "build_ready", n => { BuildReady = n.GetBoolValue(); } },
                 { "classes", n => { Classes = n.GetCollectionOfObjectValues<global::UVision.Client.Models.TrainingClassCountDto>(global::UVision.Client.Models.TrainingClassCountDto.CreateFromDiscriminatorValue)?.AsList(); } },
+                { "dropped_undeclared", n => { DroppedUndeclared = n.GetIntValue(); } },
                 { "min_per_class", n => { MinPerClass = n.GetIntValue(); } },
                 { "new_labels_since_model", n => { NewLabelsSinceModel = n.GetIntValue(); } },
                 { "rebuild_min_new_labels", n => { RebuildMinNewLabels = n.GetIntValue(); } },
@@ -93,6 +96,7 @@ namespace UVision.Client.Models
             writer.WriteStringValue("active_version", ActiveVersion);
             writer.WriteBoolValue("build_ready", BuildReady);
             writer.WriteCollectionOfObjectValues<global::UVision.Client.Models.TrainingClassCountDto>("classes", Classes);
+            writer.WriteIntValue("dropped_undeclared", DroppedUndeclared);
             writer.WriteIntValue("min_per_class", MinPerClass);
             writer.WriteIntValue("new_labels_since_model", NewLabelsSinceModel);
             writer.WriteIntValue("rebuild_min_new_labels", RebuildMinNewLabels);

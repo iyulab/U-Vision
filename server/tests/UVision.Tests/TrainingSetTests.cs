@@ -19,6 +19,7 @@ public class TrainingSetTests : IClassFixture<PinFactory>
     public TrainingSetTests(PinFactory factory) => _factory = factory;
 
     private static readonly ScenarioTraining Rules = new() { MinPerClass = 2, OkRatioCap = 2, RebuildMinNewLabels = 2 };
+    private static readonly TrainingScope Scope = new(Rules, ["OK", "NG", "scratch", "dent"]);
 
     private static TrainingCandidate C(
         string id, string label, bool conflicted = false, bool hard = false, string at = "2026-10-20T00:00:00Z") =>
@@ -27,10 +28,21 @@ public class TrainingSetTests : IClassFixture<PinFactory>
     [Fact]
     public void Select_DropsOpenAuditConflicts()
     {
-        var s = TrainingSetSelector.Select([C("a", "NG"), C("b", "NG", conflicted: true)], Rules);
+        var s = TrainingSetSelector.Select([C("a", "NG"), C("b", "NG", conflicted: true)], Scope);
 
         Assert.Equal(["a"], s.Selected.Select(c => c.ImageId));
         Assert.Equal(1, s.DroppedConflicted);
+    }
+
+    [Fact]
+    public void Select_DropsLabelsOfClassesTheScenarioNoLongerDeclares_BeforeTheOkCap()
+    {
+        // 지운 클래스(«removed») 라벨은 NG 쪽으로 세지 않는다 — 셌다면 OK 상한이 부풀어 OK 를 더 넣는다.
+        var s = TrainingSetSelector.Select([C("n", "NG"), C("r1", "removed"), C("r2", "REMOVED"), C("o1", "OK"), C("o2", "OK"), C("o3", "OK")], Scope);
+
+        Assert.Equal(2, s.DroppedUndeclared);
+        Assert.DoesNotContain(s.Selected, c => c.Label.Equals("removed", StringComparison.OrdinalIgnoreCase));
+        Assert.Equal(1, s.DroppedOkOverCap);   // NG 1 × 상한 2 = OK 2
     }
 
     [Fact]
@@ -38,7 +50,7 @@ public class TrainingSetTests : IClassFixture<PinFactory>
     {
         // NG 쪽 2건(유형 둘) → OK 상한 4. 검토 건 OK(h)는 상한 밖에서 늘 넣는다.
         var oks = Enumerable.Range(0, 10).Select(i => C($"ok{i}", "OK")).ToList();
-        var s = TrainingSetSelector.Select([.. oks, C("s", "scratch"), C("d", "dent"), C("h", "OK", hard: true)], Rules);
+        var s = TrainingSetSelector.Select([.. oks, C("s", "scratch"), C("d", "dent"), C("h", "OK", hard: true)], Scope);
 
         Assert.Equal(4, s.Selected.Count(c => c.Label == "OK" && !c.HardNegative));
         Assert.Contains(s.Selected, c => c.ImageId == "h");
@@ -49,8 +61,8 @@ public class TrainingSetTests : IClassFixture<PinFactory>
     public void Select_OkSampleIsDeterministic()
     {
         var oks = Enumerable.Range(0, 10).Select(i => C($"ok{i}", "OK")).ToList();
-        var first = TrainingSetSelector.Select([.. oks, C("n", "NG")], Rules).Selected.Select(c => c.ImageId);
-        var again = TrainingSetSelector.Select([C("n", "NG"), .. Enumerable.Reverse(oks)], Rules).Selected.Select(c => c.ImageId);
+        var first = TrainingSetSelector.Select([.. oks, C("n", "NG")], Scope).Selected.Select(c => c.ImageId);
+        var again = TrainingSetSelector.Select([C("n", "NG"), .. Enumerable.Reverse(oks)], Scope).Selected.Select(c => c.ImageId);
 
         Assert.Equal(first, again);
     }
@@ -58,7 +70,7 @@ public class TrainingSetTests : IClassFixture<PinFactory>
     [Fact]
     public void Select_NoNgSide_KeepsAllOk()
     {
-        var s = TrainingSetSelector.Select([C("a", "OK"), C("b", "OK"), C("c", "OK")], Rules);
+        var s = TrainingSetSelector.Select([C("a", "OK"), C("b", "OK"), C("c", "OK")], Scope);
         Assert.Equal(3, s.Selected.Count);
     }
 

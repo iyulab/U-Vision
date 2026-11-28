@@ -18,19 +18,34 @@ public sealed record TrainingCandidate(
     string ImageId, string Date, string Label, string LabeledAt, bool Conflicted, bool HardNegative, string? Stream = null);
 
 /// <summary>선정 결과 — 학습에 넣는 건과 뺀 이유별 수.</summary>
+/// <param name="DroppedUndeclared">시나리오가 지금 선언하지 않은 클래스의 라벨(지운 클래스) — 사이드카는 그대로라 다시 선언하면 돌아온다.</param>
 public sealed record TrainingSelection(
-    IReadOnlyList<TrainingCandidate> Selected, int DroppedConflicted, int DroppedOkOverCap);
+    IReadOnlyList<TrainingCandidate> Selected, int DroppedConflicted, int DroppedOkOverCap, int DroppedUndeclared);
 
 /// <summary>
-/// 학습 데이터 선정 규칙 — 순수 함수. 열린 감사 충돌이 있는 라벨은 빼고, NG 쪽(불량 유형 전부)과 검토 건은
+/// 학습 선정이 시나리오에서 받는 몫 — 선정 규칙과 지금 선언된 라벨. 라벨 어휘를 함께 받는 이유: 지운 클래스의 라벨을 학습기에
+/// 다시 가르치지 않으려면 선정이 «지금의 선언»을 알아야 한다(메트릭 · 기억 동기화와 같은 규칙).
+/// </summary>
+public sealed record TrainingScope(ScenarioTraining Rules, IReadOnlyList<string> Labels)
+{
+    public static TrainingScope Of(Scenarios.EffectiveScenario scenario) => new(scenario.Training, scenario.Labels);
+
+    /// <inheritdoc cref="Scenarios.EffectiveScenario.Declares(string)"/>
+    public bool Declares(string label) => Scenarios.EffectiveScenario.Declares(Labels, label);
+}
+
+/// <summary>
+/// 학습 데이터 선정 규칙 — 순수 함수. 선언 밖 라벨(지운 클래스)과 열린 감사 충돌이 있는 라벨은 빼고, NG 쪽(불량 유형 전부)과 검토 건은
 /// 전량 넣고, 나머지 OK 는 NG 쪽 건수 × <see cref="ScenarioTraining.OkRatioCap"/> 까지만 넣는다(희소한 NG 가 묻히지 않게).
 /// OK 표본은 image_id 해시 순이라 결정론적이고 날짜에 치우치지 않는다.
 /// </summary>
 public static class TrainingSetSelector
 {
-    public static TrainingSelection Select(IEnumerable<TrainingCandidate> candidates, ScenarioTraining rules)
+    public static TrainingSelection Select(IEnumerable<TrainingCandidate> candidates, TrainingScope scope)
     {
+        var rules = scope.Rules;
         var usable = candidates.ToList();
+        var undeclared = usable.RemoveAll(c => !scope.Declares(c.Label));
         var conflicted = usable.RemoveAll(c => c.Conflicted);
 
         var cappedOk = usable.Where(c => IsOk(c.Label) && !c.HardNegative).ToList();
@@ -45,7 +60,7 @@ public static class TrainingSetSelector
             .OrderBy(c => c.Date, StringComparer.Ordinal)
             .ThenBy(c => c.ImageId, StringComparer.Ordinal)
             .ToList();
-        return new TrainingSelection(selected, conflicted, cappedOk.Count - keptOk.Count);
+        return new TrainingSelection(selected, conflicted, cappedOk.Count - keptOk.Count, undeclared);
     }
 
     /// <summary>좋은 쪽 라벨인가 — 검사 · 오투입 확인 모두 사람 라벨의 좋은 쪽은 <c>OK</c> 다.</summary>

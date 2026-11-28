@@ -18,6 +18,8 @@ namespace UVision.Client.Models
         public int? DroppedConflicted { get; set; }
         /// <summary>The dropped_ok_over_cap property</summary>
         public int? DroppedOkOverCap { get; set; }
+        /// <summary>The dropped_undeclared property</summary>
+        public int? DroppedUndeclared { get; set; }
         /// <summary>The hard_negatives property</summary>
         public int? HardNegatives { get; set; }
         /// <summary>The ok_ratio_cap property</summary>
@@ -49,6 +51,7 @@ namespace UVision.Client.Models
             {
                 { "dropped_conflicted", n => { DroppedConflicted = n.GetIntValue(); } },
                 { "dropped_ok_over_cap", n => { DroppedOkOverCap = n.GetIntValue(); } },
+                { "dropped_undeclared", n => { DroppedUndeclared = n.GetIntValue(); } },
                 { "hard_negatives", n => { HardNegatives = n.GetIntValue(); } },
                 { "ok_ratio_cap", n => { OkRatioCap = n.GetDoubleValue(); } },
             };
@@ -62,6 +65,7 @@ namespace UVision.Client.Models
             if(ReferenceEquals(writer, null)) throw new ArgumentNullException(nameof(writer));
             writer.WriteIntValue("dropped_conflicted", DroppedConflicted);
             writer.WriteIntValue("dropped_ok_over_cap", DroppedOkOverCap);
+            writer.WriteIntValue("dropped_undeclared", DroppedUndeclared);
             writer.WriteIntValue("hard_negatives", HardNegatives);
             writer.WriteDoubleValue("ok_ratio_cap", OkRatioCap);
             writer.WriteAdditionalData(AdditionalData);

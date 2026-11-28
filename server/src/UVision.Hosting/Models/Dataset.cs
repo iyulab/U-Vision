@@ -88,6 +88,11 @@ public sealed record DatasetSelection
 
     /// <summary>OK 상한을 넘어 뺀 OK.</summary>
     [JsonPropertyName("dropped_ok_over_cap")] public required int DroppedOkOverCap { get; init; }
+
+    /// <summary>시나리오가 지금 선언하지 않은 클래스(지운 클래스)의 라벨이라 뺀 수 — 없으면 생략.</summary>
+    [JsonPropertyName("dropped_undeclared")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public int? DroppedUndeclared { get; init; }
 }
 
 /// <summary>
@@ -118,6 +123,11 @@ public sealed record TrainingReadinessResponse
     public int? NewLabelsSinceModel { get; init; }
 
     [JsonPropertyName("rebuild_min_new_labels")] public required int RebuildMinNewLabels { get; init; }
+
+    /// <summary>시나리오가 지금 선언하지 않은 클래스(지운 클래스)의 라벨이라 학습 준비에서 뺀 수 — 없으면 생략.</summary>
+    [JsonPropertyName("dropped_undeclared")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public int? DroppedUndeclared { get; init; }
 
     [JsonPropertyName("rebuild_suggested")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]

@@ -80,6 +80,8 @@ namespace UVision.Client.Models
         public int? LabeledNg { get; set; }
         /// <summary>The labeled_ok property</summary>
         public int? LabeledOk { get; set; }
+        /// <summary>The labeled_undeclared property</summary>
+        public int? LabeledUndeclared { get; set; }
         /// <summary>The match_abstained property</summary>
         public int? MatchAbstained { get; set; }
         /// <summary>The match_mismatches property</summary>
@@ -199,6 +201,7 @@ namespace UVision.Client.Models
                 { "labeled", n => { Labeled = n.GetIntValue(); } },
                 { "labeled_ng", n => { LabeledNg = n.GetIntValue(); } },
                 { "labeled_ok", n => { LabeledOk = n.GetIntValue(); } },
+                { "labeled_undeclared", n => { LabeledUndeclared = n.GetIntValue(); } },
                 { "match_abstained", n => { MatchAbstained = n.GetIntValue(); } },
                 { "match_mismatches", n => { MatchMismatches = n.GetIntValue(); } },
                 { "ml_auroc", n => { MlAuroc = n.GetDoubleValue(); } },
@@ -261,6 +264,7 @@ namespace UVision.Client.Models
             writer.WriteIntValue("labeled", Labeled);
             writer.WriteIntValue("labeled_ng", LabeledNg);
             writer.WriteIntValue("labeled_ok", LabeledOk);
+            writer.WriteIntValue("labeled_undeclared", LabeledUndeclared);
             writer.WriteIntValue("match_abstained", MatchAbstained);
             writer.WriteIntValue("match_mismatches", MatchMismatches);
             writer.WriteDoubleValue("ml_auroc", MlAuroc);

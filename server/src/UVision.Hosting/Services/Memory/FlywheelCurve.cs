@@ -88,7 +88,8 @@ public static class FlywheelCurve
     public static CurveCase? FromAnnotations(
         IReadOnlyDictionary<string, string>? annotations, EffectiveScenario scenario, string? humanLabel, string? mlLabel = null)
     {
-        if (humanLabel is null || annotations is null)
+        // 지운 클래스의 라벨은 정답이 아니다 — 메트릭 · 학습과 같은 규칙(EffectiveScenario.Declares).
+        if (humanLabel is null || annotations is null || !scenario.Declares(humanLabel))
             return null;
         string? operative = annotations.TryGetValue("operative:class", out var cls) ? cls
             : annotations.TryGetValue("operative:verdict", out var v) && Enum.TryParse<Verdict>(v, out var verdict) ? scenario.ClassOf(verdict)

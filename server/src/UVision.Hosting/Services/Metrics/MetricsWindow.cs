@@ -31,8 +31,10 @@ public static class MetricsWindow
         }
         // 삭제된 시나리오의 지난 메트릭은 이분 판정으로 읽는다.
         var scenario = await scenarioStore.GetAsync(scenarioId, cancellationToken);
-        var isNg = scenario is null ? null : EffectiveScenario.Resolve(scenario, mlEnabled: false).NgLabelRule;
+        var effective = scenario is null ? null : EffectiveScenario.Resolve(scenario, mlEnabled: false);
+        var isNg = effective?.NgLabelRule;
         // 메트릭 없음(ML 비활성·미검사)도 빈 집계 — "데이터 없음"을 오류가 아니라 0 으로 정직히.
-        return MetricsAggregator.Summarize(scenarioId, date, rows, labels, authorityOptions, isNg, days > 1 ? days : null);
+        return MetricsAggregator.Summarize(
+            scenarioId, date, rows, labels, authorityOptions, isNg, days > 1 ? days : null, effective is null ? null : effective.Declares);
     }
 }

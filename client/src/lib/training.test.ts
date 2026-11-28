@@ -35,6 +35,11 @@ describe('readinessLine', () => {
     expect(readinessLine({ ...base, active_version: 'v2', new_labels_since_model: 3, rebuild_suggested: false }).tone).toBe('pending')
   })
 
+  it('지운 클래스의 라벨이 빠졌으면 그 수를 덧붙이고, 없으면 문구가 그대로다', () => {
+    expect(readinessLine({ ...base, build_ready: false, dropped_undeclared: 3 }).text).toMatch(/ · 지운 클래스의 라벨 3건 제외$/)
+    expect(readinessLine({ ...base, build_ready: false }).text).not.toContain('지운 클래스')
+  })
+
   it('모델이 배운 데이터셋을 모르면 세지 않는다', () => {
     expect(readinessLine({ ...base, active_version: 'v1' }).text).toContain('셀 수 없습니다')
   })
