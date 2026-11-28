@@ -1,7 +1,8 @@
-import { useEffect, useRef, useState } from 'react'
+import { useRef, useState } from 'react'
 
 import { deleteReference, listReferences, referenceUrl, uploadReference } from '../lib/api'
 import type { PinRunResult } from '../hooks/usePin'
+import { useResource } from '../hooks/useResource'
 import type { Reference, ScenarioClass } from '../lib/types'
 import { emptyClassNotice, groupByClass, missingReferenceNotice, splitReferences } from '../lib/references'
 
@@ -32,35 +33,24 @@ export function ReferenceGallery({
   scenarioType,
   classes = [],
 }: ReferenceGalleryProps) {
-  const [refs, setRefs] = useState<Reference[]>([])
-  const [loaded, setLoaded] = useState(false)
-  const [error, setError] = useState<string | null>(null)
+  // 목록은 시나리오 id 를 키로 읽는다 — 시나리오가 바뀌면 이전 시나리오의 목록 · 오류가 남지 않는다.
+  const list = useResource(scenarioId, () => listReferences(scenarioId), '목록 로드 실패')
+  const refs: Reference[] = list.data ?? []
+  const loaded = list.data !== undefined
+  const [mutationError, setMutationError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
-
-  async function reload() {
-    try {
-      setRefs(await listReferences(scenarioId))
-      setLoaded(true)
-    } catch (e) {
-      setError(e instanceof Error ? e.message : '목록 로드 실패')
-    }
-  }
-
-  useEffect(() => {
-    void reload()
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [scenarioId])
+  const error = mutationError ?? list.error
 
   async function mutate(action: (pin: string) => Promise<void>) {
     setBusy(true)
-    setError(null)
+    setMutationError(null)
     try {
       const result = await runWithPin(action)
-      if (result === 'ok') await reload()
-      else if (result === 'unauthorized') setError('PIN 이 올바르지 않습니다. 다시 시도하세요.')
+      if (result === 'ok') await list.reload()
+      else if (result === 'unauthorized') setMutationError('PIN 이 올바르지 않습니다. 다시 시도하세요.')
       // 'cancelled' → 조용히 무시
     } catch (e) {
-      setError(e instanceof Error ? e.message : '요청 실패')
+      setMutationError(e instanceof Error ? e.message : '요청 실패')
     } finally {
       setBusy(false)
     }
