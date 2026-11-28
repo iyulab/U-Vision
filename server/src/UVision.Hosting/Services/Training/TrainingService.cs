@@ -80,17 +80,18 @@ public sealed class TrainingService(
             var slot = SlotOf(scenarioId);
             var runId = NewId();
             string jobId;
+            StagedData? staged = null;
             try
             {
-                var dataLocation = await trainer.StageAsync(
+                staged = await trainer.StageAsync(
                     paths.DatasetImagesRoot(scenarioId, manifest.ExportId), $"{slot}-{manifest.ExportId}", ct);
-                jobId = await trainer.StartAsync(slot, dataLocation, ct);
+                jobId = await trainer.StartAsync(slot, staged.Location, ct);
             }
-            catch (Exception ex) when (ex is InvalidOperationException or IOException or UnauthorizedAccessException or HttpRequestException
-                                       || ex is TaskCanceledException && !ct.IsCancellationRequested)
+            catch (Exception ex) when (IsLearnerFailure(ex, ct))
             {
-                // 학습기에 닿지 못했거나 요청을 거절했다 — 기록을 남기지 않는다(시작하지 못한 것은 학습이 아니다).
+                // 학습기에 닿지 못했거나 요청을 거절했다 — 기록을 남기지 않는다(시작하지 못한 것은 학습이 아니다). 올린 데이터는 바로 지운다.
                 logger.LogWarning(ex, "학습 시작 실패 (scenario={ScenarioId}, export={ExportId})", scenarioId, manifest.ExportId);
+                if (staged?.UploadId is { } orphan) await TryReleaseAsync(orphan, scenarioId, ct);
                 throw new TrainingRefusedException(502, "학습기가 학습을 시작하지 못했다: " + (MloopModelTrainer.Scrub(ex.Message) ?? ex.GetType().Name));
             }
 
@@ -103,6 +104,7 @@ public sealed class TrainingService(
                 ExportId = manifest.ExportId,
                 ModelName = slot,
                 JobId = jobId,
+                DataUpload = staged.UploadId,
                 StartedBy = by ?? "",
                 StartedAt = now,
                 UpdatedAt = now,
@@ -120,7 +122,7 @@ public sealed class TrainingService(
     public async Task<IReadOnlyList<TrainingRun>> ListAsync(string scenarioId, CancellationToken ct)
     {
         var all = await runs.ListAsync(scenarioId, ct);
-        if (all.All(r => TrainingStates.IsTerminal(r.State) && (r.State != TrainingStates.Completed || r.RegisteredVersion is not null)))
+        if (!all.Any(NeedsRefresh))
             return all;
 
         await _lock.WaitAsync(ct);
@@ -153,11 +155,43 @@ public sealed class TrainingService(
     }
 
     private static bool NeedsRefresh(TrainingRun run) =>
-        !TrainingStates.IsTerminal(run.State) || (run.State == TrainingStates.Completed && run.RegisteredVersion is null);
+        !TrainingStates.IsTerminal(run.State) || (run.State == TrainingStates.Completed && run.RegisteredVersion is null) || run.DataUpload is not null;
+
+    /// <summary>끝났고 등록할 것도 없다(실패했거나 후보가 올라갔다).</summary>
+    private static bool IsSettled(TrainingRun run) =>
+        run.State == TrainingStates.Failed || run.State == TrainingStates.Completed && run.RegisteredVersion is not null;
+
+    private static bool IsLearnerFailure(Exception ex, CancellationToken ct) =>
+        ex is InvalidOperationException or IOException or UnauthorizedAccessException or HttpRequestException
+        || ex is TaskCanceledException && !ct.IsCancellationRequested;
+
+    /// <summary>다 쓴 학습 데이터를 학습기에서 지운다 — 실패는 degrade(로그만, 기록에 남겨 다음 조회에서 다시 지운다).</summary>
+    private async Task<bool> TryReleaseAsync(string uploadId, string scenarioId, CancellationToken ct)
+    {
+        try
+        {
+            await trainer.ReleaseAsync(uploadId, ct);
+            return true;
+        }
+        catch (Exception ex) when (IsLearnerFailure(ex, ct))
+        {
+            logger.LogWarning(ex, "학습 데이터를 학습기에서 지우지 못했다 — 다음 조회에서 다시 지운다 (scenario={ScenarioId})", scenarioId);
+            return false;
+        }
+    }
 
     /// <summary>잠금을 쥔 채 한 번의 기록을 학습기의 지금 모습으로 갱신한다(학습기에 닿지 못하면 그대로 둔다).</summary>
     private async Task<TrainingRun> RefreshLockedAsync(TrainingRun run, CancellationToken ct)
     {
+        if (IsSettled(run))
+        {
+            // 끝났고 등록도 끝났다 — 남은 일은 올린 데이터를 지우는 것뿐이다.
+            if (run.DataUpload is not { } held || !await TryReleaseAsync(held, run.ScenarioId, ct)) return run;
+            var released = run with { DataUpload = null };
+            await runs.WriteAsync(released, ct);
+            return released;
+        }
+
         TrainingProgress progress;
         if (run.State == TrainingStates.Completed)
         {
@@ -212,6 +246,10 @@ public sealed class TrainingService(
                 updated = updated with { RegisteredVersion = version };
             }
         }
+
+        // 학습이 끝났으면(등록까지 끝난 뒤) 올린 데이터를 지운다 — 실패하면 칸을 남겨 다음 조회에서 다시.
+        if (updated.DataUpload is { } upload && IsSettled(updated) && await TryReleaseAsync(upload, run.ScenarioId, ct))
+            updated = updated with { DataUpload = null };
 
         if (updated != run) await runs.WriteAsync(updated, ct);
         return updated;

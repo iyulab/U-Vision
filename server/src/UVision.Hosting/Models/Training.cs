@@ -54,6 +54,14 @@ public sealed record TrainingRun
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? RegisteredVersion { get; init; }
 
+    /// <summary>
+    /// 학습기에 올린 학습 데이터의 id(학습기 쪽 업로드). 학습이 끝나면(완료 · 실패) 엔진이 지우고 이 칸도 비운다 — 남아 있으면 아직
+    /// 지우지 못한 것이다(다음 조회에서 다시 지운다). 데이터를 올리지 않는 학습기면 없다.
+    /// </summary>
+    [JsonPropertyName("data_upload")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? DataUpload { get; init; }
+
     /// <summary>시작한 사람(요청의 <c>by</c> — 누락 시 빈 문자열).</summary>
     [JsonPropertyName("started_by")] public string StartedBy { get; init; } = "";
 

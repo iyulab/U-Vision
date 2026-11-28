@@ -24,4 +24,10 @@ public sealed class TrainingOptions
     /// <summary>mloop serve 한 번 호출의 시간 제한(초, 1~600). 학습 자체가 아니라 «시작 · 상태 조회» 한 번의 상한이다.</summary>
     public int TimeoutSeconds { get; set; } = 30;
 
+    /// <summary>
+    /// 학습 데이터 업로드(<c>POST /datasets</c>) 한 번의 시간 제한(초, 1~3600). 사진 수백 장이면 수백 MB 라(VisA 한 대상 600 장 ≈ 160 MB)
+    /// 시작 · 상태 조회보다 길게 둔다 — 느린 망에서 <see cref="TimeoutSeconds"/> 안에 다 올라가지 않는다.
+    /// </summary>
+    public int UploadTimeoutSeconds { get; set; } = 600;
+
 }

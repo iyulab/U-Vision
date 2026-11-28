@@ -16,7 +16,8 @@ public sealed class DisabledModelTrainer : IModelTrainer
 
     private static InvalidOperationException Off() => new("학습 호출이 꺼져 있다(UVision:Training:Provider=none)");
 
-    public Task<string> StageAsync(string classFoldersRoot, string folderName, CancellationToken cancellationToken = default) => throw Off();
+    public Task<StagedData> StageAsync(string classFoldersRoot, string folderName, CancellationToken cancellationToken = default) => throw Off();
+    public Task ReleaseAsync(string uploadId, CancellationToken cancellationToken = default) => throw Off();
     public Task<string> StartAsync(string modelSlot, string dataLocation, CancellationToken cancellationToken = default) => throw Off();
     public Task<TrainingProgress> GetAsync(string jobId, CancellationToken cancellationToken = default) => throw Off();
 }
@@ -30,8 +31,10 @@ public sealed class MockModelTrainer : IModelTrainer
     public string Name => "mock";
     public bool IsEnabled => true;
 
-    public Task<string> StageAsync(string classFoldersRoot, string folderName, CancellationToken cancellationToken = default) =>
-        Task.FromResult("datasets/" + folderName);
+    public Task<StagedData> StageAsync(string classFoldersRoot, string folderName, CancellationToken cancellationToken = default) =>
+        Task.FromResult(new StagedData("datasets/" + folderName, null));
+
+    public Task ReleaseAsync(string uploadId, CancellationToken cancellationToken = default) => Task.CompletedTask;
 
     public Task<string> StartAsync(string modelSlot, string dataLocation, CancellationToken cancellationToken = default) =>
         Task.FromResult("mock-" + Guid.NewGuid().ToString("N")[..8]);
@@ -49,17 +52,17 @@ public sealed class MockModelTrainer : IModelTrainer
 /// <para>
 /// 학습 데이터는 HTTP 로 건넨다: <see cref="StageAsync"/> 가 export 한 클래스 폴더를 zip 하나로 묶어 <c>POST /datasets</c>(MLoop 0.52+,
 /// HoneAI <c>UploadDatasetAsync</c>)로 올리고, 서버가 돌려준 경로를 <c>dataFile</c> 로 쓴다 — 엔진과 MLoop 가 파일시스템을 나눌 필요가 없다.
-/// 올린 데이터는 MLoop 서버의 보존 규칙(<c>Serve:Datasets:*</c>)이 정리한다.
+/// 올린 데이터는 학습이 끝나면 엔진이 지운다(<see cref="ReleaseAsync"/>).
 /// </para>
 /// </summary>
-public sealed partial class MloopModelTrainer(IMLoopClient client, TrainingOptions options) : IModelTrainer
+public sealed partial class MloopModelTrainer(IMLoopClient client, TrainingOptions options, IMLoopClient? uploadClient = null) : IModelTrainer
 {
     private const string ImageClassification = "image-classification";
 
     public string Name => "mloop";
     public bool IsEnabled => true;
 
-    public async Task<string> StageAsync(string classFoldersRoot, string folderName, CancellationToken cancellationToken = default)
+    public async Task<StagedData> StageAsync(string classFoldersRoot, string folderName, CancellationToken cancellationToken = default)
     {
         StoragePaths.Id(folderName); // 화이트리스트 거부 — 업로드 파일 이름이 된다
         if (!Directory.Exists(classFoldersRoot))
@@ -73,8 +76,8 @@ public sealed partial class MloopModelTrainer(IMLoopClient client, TrainingOptio
                 cancellationToken);
             await using var content = await StoragePaths.OpenReadResilientAsync(zipPath, cancellationToken);
             // 과제를 같이 보내 서버가 폴더 모양을 지금 확인하게 한다(틀리면 학습 시작 전에 이유와 함께 거절).
-            var dataset = await client.UploadDatasetAsync(new MLoopDatasetUpload(folderName + ".zip", content, ImageClassification), cancellationToken);
-            return dataset.DataPath;
+            var dataset = await (uploadClient ?? client).UploadDatasetAsync(new MLoopDatasetUpload(folderName + ".zip", content, ImageClassification), cancellationToken);
+            return new StagedData(dataset.DataPath, dataset.Id);
         }
         catch (MLoopClientException ex)
         {
@@ -83,6 +86,18 @@ public sealed partial class MloopModelTrainer(IMLoopClient client, TrainingOptio
         finally
         {
             try { File.Delete(zipPath); } catch (IOException) { } // 임시 파일 — 지우지 못해도 학습은 계속된다
+        }
+    }
+
+    public async Task ReleaseAsync(string uploadId, CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            await client.DeleteDatasetAsync(uploadId, cancellationToken); // false = 이미 없다 — 할 일이 없다
+        }
+        catch (MLoopClientException ex)
+        {
+            throw new InvalidOperationException(Scrub(ex.Message), ex);
         }
     }
 
@@ -166,7 +181,11 @@ public static class ModelTrainerFactory
                     throw new ArgumentException("training provider mloop 는 Endpoint(mloop serve base URL, 비면 UVision:Ml:Endpoint) 설정이 필요합니다");
                 if (options.TimeoutSeconds is < 1 or > 600)
                     throw new ArgumentException("UVision:Training:TimeoutSeconds 는 1~600 이어야 합니다");
-                return new MloopModelTrainer(MloopClient.Create(endpoint, options.TimeoutSeconds, token), options);
+                if (options.UploadTimeoutSeconds is < 1 or > 3600)
+                    throw new ArgumentException("UVision:Training:UploadTimeoutSeconds 는 1~3600 이어야 합니다");
+                // 업로드만 긴 시간 제한의 클라이언트로 — 시작 · 상태 조회가 오래 매달리지 않게 둘을 나눈다.
+                return new MloopModelTrainer(MloopClient.Create(endpoint, options.TimeoutSeconds, token), options,
+                    MloopClient.Create(endpoint, options.UploadTimeoutSeconds, token));
 
             default:
                 throw new ArgumentException($"알 수 없는 training provider: {options.Provider}");

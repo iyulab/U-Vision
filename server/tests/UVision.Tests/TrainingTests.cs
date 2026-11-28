@@ -148,9 +148,10 @@ public class TrainingTests
             await File.WriteAllBytesAsync(Path.Combine(root.FullName, "ng", "b.jpg"), [4, 5, 6]);
             var handler = new ScriptedHandler(_ => (HttpStatusCode.Created, UploadedDataset));
 
-            var location = await Trainer(handler).StageAsync(root.FullName, "uv-pills-e1");
+            var staged = await Trainer(handler).StageAsync(root.FullName, "uv-pills-e1");
 
-            Assert.Equal("datasets/uploads/ds-1/content", location);
+            Assert.Equal("datasets/uploads/ds-1/content", staged.Location);
+            Assert.Equal("ds-1", staged.UploadId); // 다 쓴 뒤 지울 업로드
             var (method, uri, body) = Assert.Single(handler.Requests);
             Assert.Equal(HttpMethod.Post, method);
             Assert.StartsWith("/datasets", uri);
@@ -271,10 +272,59 @@ public class TrainingTests
     {
         public string Name => "scripted";
         public bool IsEnabled => true;
-        public Task<string> StageAsync(string classFoldersRoot, string folderName, CancellationToken cancellationToken = default) => Task.FromResult("datasets/" + folderName);
+        public List<string> Released { get; } = [];
+        public bool RefuseRelease { get; set; }
+        public Task<StagedData> StageAsync(string classFoldersRoot, string folderName, CancellationToken cancellationToken = default) =>
+            Task.FromResult(new StagedData("datasets/" + folderName, "up-1"));
+        public Task ReleaseAsync(string uploadId, CancellationToken cancellationToken = default)
+        {
+            if (RefuseRelease) throw new InvalidOperationException("a job still trains on it");
+            Released.Add(uploadId);
+            return Task.CompletedTask;
+        }
         public Task<string> StartAsync(string modelSlot, string dataLocation, CancellationToken cancellationToken = default) => Task.FromResult("job-1");
         public Task<TrainingProgress> GetAsync(string jobId, CancellationToken cancellationToken = default) =>
             Task.FromResult(new TrainingProgress(TrainingStates.Completed, null, "exp-007", new Dictionary<string, double> { ["micro_accuracy"] = 1 }));
+    }
+
+    [Fact]
+    public async Task AFinishedRun_ReleasesItsUploadedData_Once_AndRetriesWhenTheLearnerRefused()
+    {
+        var dir = Directory.CreateTempSubdirectory("uv-train-release-");
+        try
+        {
+            var paths = new StoragePaths(new StorageOptions { DataPath = dir.FullName }, dir.FullName);
+            var runs = new FileTrainingRunStore(paths);
+            var trainer = new CompletedTrainer { RefuseRelease = true };
+            var service = new TrainingService(trainer, runs, null!, null!, null!, new FileModelRegistry(paths), paths,
+                Microsoft.Extensions.Logging.Abstractions.NullLogger<TrainingService>.Instance);
+            const string now = "2026-11-28T00:00:00.0000000Z";
+            await runs.WriteAsync(new TrainingRun
+            {
+                RunId = "r1", ScenarioId = "pills", State = TrainingStates.Running, ExportId = "exp-a", ModelName = "uv-pills", JobId = "job-1",
+                DataUpload = "up-1", StartedAt = now, UpdatedAt = now,
+            });
+
+            // 학습이 끝나 후보가 올라가도 학습기가 지우기를 거절하면 칸을 남긴다(다음 조회에서 다시).
+            var first = await service.GetAsync("pills", "r1", CancellationToken.None);
+            Assert.Equal(TrainingStates.Completed, first!.State);
+            Assert.Equal("v1", first.RegisteredVersion);
+            Assert.Equal("up-1", first.DataUpload);
+
+            trainer.RefuseRelease = false;
+            var second = await service.GetAsync("pills", "r1", CancellationToken.None);
+            Assert.Null(second!.DataUpload);
+            Assert.Equal(["up-1"], trainer.Released);
+
+            var third = await service.GetAsync("pills", "r1", CancellationToken.None); // 다 지웠으면 다시 부르지 않는다
+            Assert.Null(third!.DataUpload);
+            Assert.Equal(["up-1"], trainer.Released);
+            Assert.Equal("v1", third.RegisteredVersion);
+        }
+        finally
+        {
+            dir.Delete(recursive: true);
+        }
     }
 
     [Fact]
@@ -366,7 +416,9 @@ public class TrainingTests
     {
         public string Name => "scripted";
         public bool IsEnabled => true;
-        public Task<string> StageAsync(string classFoldersRoot, string folderName, CancellationToken cancellationToken = default) => Task.FromResult("datasets/" + folderName);
+        public Task<StagedData> StageAsync(string classFoldersRoot, string folderName, CancellationToken cancellationToken = default) =>
+            Task.FromResult(new StagedData("datasets/" + folderName, null));
+        public Task ReleaseAsync(string uploadId, CancellationToken cancellationToken = default) => Task.CompletedTask;
         public Task<string> StartAsync(string modelSlot, string dataLocation, CancellationToken cancellationToken = default) => Task.FromResult("job-1");
         public Task<TrainingProgress> GetAsync(string jobId, CancellationToken cancellationToken = default) => Task.FromResult(new TrainingProgress(TrainingStates.Running));
     }

@@ -1561,6 +1561,7 @@ export interface TrainingRun {
   }
   message?: string
   registered_version?: string
+  data_upload?: string
   started_by: string
   started_at: string
   updated_at: string

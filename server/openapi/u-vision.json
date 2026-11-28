@@ -8017,6 +8017,9 @@
           "registered_version": {
             "type": "string"
           },
+          "data_upload": {
+            "type": "string"
+          },
           "started_by": {
             "type": "string"
           },

@@ -22,6 +22,14 @@ namespace UVision.Client.Models
 #else
         public string CompletedAt { get; set; }
 #endif
+        /// <summary>The data_upload property</summary>
+#if NETSTANDARD2_1_OR_GREATER || NETCOREAPP3_1_OR_GREATER
+#nullable enable
+        public string? DataUpload { get; set; }
+#nullable restore
+#else
+        public string DataUpload { get; set; }
+#endif
         /// <summary>The experiment property</summary>
 #if NETSTANDARD2_1_OR_GREATER || NETCOREAPP3_1_OR_GREATER
 #nullable enable
@@ -152,6 +160,7 @@ namespace UVision.Client.Models
             return new Dictionary<string, Action<IParseNode>>
             {
                 { "completed_at", n => { CompletedAt = n.GetStringValue(); } },
+                { "data_upload", n => { DataUpload = n.GetStringValue(); } },
                 { "experiment", n => { Experiment = n.GetStringValue(); } },
                 { "export_id", n => { ExportId = n.GetStringValue(); } },
                 { "job_id", n => { JobId = n.GetStringValue(); } },
@@ -175,6 +184,7 @@ namespace UVision.Client.Models
         {
             if(ReferenceEquals(writer, null)) throw new ArgumentNullException(nameof(writer));
             writer.WriteStringValue("completed_at", CompletedAt);
+            writer.WriteStringValue("data_upload", DataUpload);
             writer.WriteStringValue("experiment", Experiment);
             writer.WriteStringValue("export_id", ExportId);
             writer.WriteStringValue("job_id", JobId);
