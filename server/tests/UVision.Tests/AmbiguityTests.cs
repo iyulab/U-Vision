@@ -41,6 +41,17 @@ public class AmbiguitySummaryTests
     }
 
     [Fact]
+    public void AbstainedPhotos_AreTheTargetedGroup_BecauseTheyWereChosenForBeingHard()
+    {
+        // 선별이 판정원이 기권한 사진을 먼저 묻는다 — 어려운 쪽에 치우친 표본이라 대표 집단(무작위)에 섞이면 시나리오의 모호성이 부풀려 보인다.
+        var s = AmbiguitySummary.Summarize("s", [.. Many(1, 3, QuestionReason.Abstained), .. Many(4, 0, QuestionReason.Random)]);
+
+        Assert.False(QuestionThreshold.IsRepresentative(QuestionReason.Abstained));
+        Assert.Equal((4, 0), (s.Representative.Answered, s.Representative.Abstained));
+        Assert.Equal((1, 3), (s.Targeted.Answered, s.Targeted.Abstained));
+    }
+
+    [Fact]
     public void PlantedQuestions_AreNotCounted_BecauseTheyBelongToSolverTrust()
     {
         var s = AmbiguitySummary.Summarize("s", [Q(QuestionState.Abstained, QuestionReason.Plant, planted: true)]);
