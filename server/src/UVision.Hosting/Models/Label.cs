@@ -5,7 +5,7 @@ namespace UVision.Api.Models;
 
 /// <summary>
 /// 디스크에 영속화되는 사람 라벨 — <c>{image_id}.label.json</c> 의 스키마.
-/// 불변 VLM 레코드(<see cref="StoredResult"/>)와 분리된 가변 사이드카. 정정/삭제 가능.
+/// 불변 VLM 레코드(<see cref="StoredResult"/>)와 분리된 가변 사이드카. 정정하거나 거둘 수 있고, 그 이력이 남는다.
 /// <para>
 /// label 은 <b>string</b>(열린 클래스 식별자) — <see cref="Verdict"/> enum 을 재사용하지 않는다.
 /// 현재 값은 "OK"/"NG"(<see cref="LabelSet"/>)지만 다중분류는 허용 값만 늘면 되고 스키마 변경이 없다.
@@ -36,13 +36,17 @@ public sealed record StoredLabel
     public LabelAudit? Audit { get; init; }
 
     /// <summary>
-    /// operative(사람) 라벨 = history 의 최신 <see cref="LabelMode.Label"/> 이벤트.
-    /// 없으면 flat <see cref="Label"/>(구 사이드카), 둘 다 없으면 null(oracle-only 또는 미라벨).
+    /// operative(사람) 라벨 = history 의 최신 <see cref="LabelMode.Label"/> 이벤트 — 그 뒤에 <see cref="LabelMode.Retract"/> 가 오면
+    /// 효력이 없다(거둔 라벨). 없으면 flat <see cref="Label"/>(구 사이드카), 둘 다 없으면 null(oracle-only · 거둔 라벨 · 미라벨).
     /// 표·검토큐·감사는 이 값을 GT 로 읽는다(oracle 이벤트는 operative 가 아니다 — D2 위계).
     /// </summary>
     [JsonIgnore]
-    public string? OperativeLabel =>
-        History?.LastOrDefault(e => e.Mode == LabelMode.Label)?.Label ?? Label;
+    public string? OperativeLabel => OperativeEvent?.Label ?? Label;
+
+    /// <summary>지금 효력이 있는 라벨 이벤트 — 라벨과 거둠 가운데 마지막이 라벨일 때만. 거뒀거나 라벨이 없으면 null.</summary>
+    [JsonIgnore]
+    public LabelEvent? OperativeEvent =>
+        History?.LastOrDefault(e => e.Mode is LabelMode.Label or LabelMode.Retract) is { Mode: LabelMode.Label } e ? e : null;
 
     /// <summary>
     /// 오라클(④-B)의 최신 2차 소견 = history 의 최신 <see cref="LabelMode.Oracle"/> 이벤트.
@@ -51,8 +55,7 @@ public sealed record StoredLabel
     /// </summary>
     /// <summary>operative 라벨의 출제 흐름 표식(<see cref="LabelStream"/>) — 없으면 null(표식 없는 라벨).</summary>
     [JsonIgnore]
-    public string? OperativeStream =>
-        History?.LastOrDefault(e => e.Mode == LabelMode.Label)?.Stream;
+    public string? OperativeStream => OperativeEvent?.Stream;
 
     /// <summary>
     /// operative 라벨이 학습용 출제(<see cref="LabelStream.Learn"/>)에서 왔는가 — 맞으면 측정(재현율 · 격상 신호 · 감사 일관성)이
@@ -67,7 +70,7 @@ public sealed record StoredLabel
     /// </summary>
     [JsonIgnore]
     public bool IsDatasetLabel =>
-        History?.LastOrDefault(e => e.Mode == LabelMode.Label)?.By.StartsWith(CaptureOrigin.LabelerPrefix, StringComparison.Ordinal) == true;
+        OperativeEvent?.By.StartsWith(CaptureOrigin.LabelerPrefix, StringComparison.Ordinal) == true;
 
     /// <summary>
     /// 사람이 «모르겠음» 한 횟수 = history 의 <see cref="LabelMode.Abstain"/> 이벤트 수. 기권은 라벨이 아니라서
@@ -114,7 +117,7 @@ public sealed record LabelEvent
     /// <summary>이벤트 시각. ISO-8601 UTC.</summary>
     [JsonPropertyName("at")] public required string At { get; init; }
 
-    /// <summary><see cref="LabelMode"/> — label(operative)/audit(블라인드)/oracle(④-B 2차의견·비operative)/abstain(모르겠음·비operative).</summary>
+    /// <summary><see cref="LabelMode"/> — label(operative)/audit(블라인드)/oracle(④-B 2차의견·비operative)/abstain(모르겠음·비operative)/retract(라벨을 거둠 — 라벨 칸은 빈 문자열).</summary>
     [JsonPropertyName("mode")] public required string Mode { get; init; }
 
     /// <summary>

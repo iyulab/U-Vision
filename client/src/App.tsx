@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 
+import { NoScenario } from './components/NoScenario'
+import { SimulatedBanner } from './components/SimulatedBanner'
 import { CameraView } from './components/CameraView'
 import { Console } from './components/Console'
 import { QuestionCard } from './components/QuestionCard'
@@ -34,9 +36,11 @@ function toMotionConfig(s: Scenario): MotionConfig {
 }
 
 export default function App() {
-  // 목록 로드에 실패해도 화면은 뜬다(서버 미가동 등) — 안내는 zero-scenario 경로가 처리.
+  // 목록 로드에 실패해도 화면은 뜬다(서버 미가동 등) — 다만 «읽지 못함» 을 «하나도 없음» 으로 보이지 않는다.
   const scenarioList = useResource('scenarios', listScenarios, '목록 로드 실패')
   const loaded = !scenarioList.loading
+  // 한 번도 읽지 못한 실패 — 이전에 읽은 목록이 있으면(다시 읽기 실패) 그 목록으로 계속 간다.
+  const loadError = scenarioList.data === undefined ? scenarioList.error : null
   const scenarios = useMemo(() => operableScenarios(scenarioList.data ?? []), [scenarioList.data])
   // 작업자가 고른 시나리오 id — 실제 활성 시나리오는 live 목록에서 해석한다(삭제 · 최초 실행 · 전체 삭제 흡수).
   const [activeId, setActiveId] = useState<string | null>(() => getStoredScenarioId())
@@ -65,11 +69,13 @@ export default function App() {
   const activeScenarioId = active?.scenario_id ?? null
 
   // 저장소를 해석된 활성 시나리오에 맞춘다 — 다음 실행이 지금 보이는 시나리오로 시작하게.
+  // 목록을 읽지 못했을 때는 건드리지 않는다 — 서버가 잠깐 닿지 않았다고 작업자가 고른 시나리오를 잊으면, 다음 실행이 고르지 않은
+  // 첫 시나리오(다른 판정 기준)로 조용히 시작한다.
   useEffect(() => {
-    if (!loaded) return
+    if (!loaded || loadError !== null) return
     if (activeScenarioId === null) clearStoredScenarioId()
     else setStoredScenarioId(activeScenarioId)
-  }, [loaded, activeScenarioId])
+  }, [loaded, loadError, activeScenarioId])
   // worker 재생성을 막기 위해 config 객체를 active 기준으로 안정화.
   // ⚠️ 모든 Hook 은 조건부 return 위에 둔다 — admin 전환 시 hook 수가 달라지면 안 된다(Rules of Hooks).
   const motionConfig = useMemo(() => (active ? toMotionConfig(active) : null), [active])
@@ -93,7 +99,9 @@ export default function App() {
   }
 
   return (
-    <div className="relative h-screen w-full overflow-hidden bg-black">
+    <div className="flex h-screen w-full flex-col bg-black">
+      <SimulatedBanner />
+      <div className="relative min-h-0 w-full flex-1 overflow-hidden">
       {active && motionConfig ? (
         <CameraView
           scenarioId={active.scenario_id}
@@ -108,7 +116,7 @@ export default function App() {
           nameOf={classNameOf(active)}
         />
       ) : (
-        <NoScenario loaded={loaded} onAdmin={() => setShowAdmin(true)} />
+        <NoScenario loaded={loaded} error={loadError} onAdmin={() => setShowAdmin(true)} onRetry={() => void scenarioList.reload()} />
       )}
 
       {/* 우상단 컨트롤: 촬영 모드 + 태블릿 라벨 + 활성 시나리오 선택 + 관리 진입 */}
@@ -212,25 +220,6 @@ export default function App() {
           </main>
         </div>
       )}
-    </div>
-  )
-}
-
-function NoScenario({ loaded, onAdmin }: { loaded: boolean; onAdmin: () => void }) {
-  return (
-    <div className="flex h-full w-full items-center justify-center p-6 text-center">
-      <div className="space-y-4">
-        <p className="text-lg text-slate-300">
-          {loaded ? '등록된 검사 시나리오가 없습니다.' : '불러오는 중…'}
-        </p>
-        {loaded && (
-          <button
-            onClick={onAdmin}
-            className="rounded-lg bg-emerald-500 px-5 py-2.5 text-sm font-semibold text-white hover:bg-emerald-400"
-          >
-            관리에서 시나리오 만들기
-          </button>
-        )}
       </div>
     </div>
   )

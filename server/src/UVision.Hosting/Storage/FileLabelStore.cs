@@ -211,20 +211,31 @@ public sealed class FileLabelStore : ILabelStore
         return raw?.Normalized();
     }
 
-    public async Task DeleteAsync(
-        string scenarioId, string date, string imageId,
+    public async Task RetractAsync(
+        string scenarioId, string date, string imageId, string by,
         CancellationToken cancellationToken = default)
     {
         var path = _paths.LabelJson(scenarioId, date, imageId); // 형식 위반 → ArgumentException(→400)
-        if (File.Exists(path))
-            File.Delete(path);
-        await _indexGate.WaitAsync(cancellationToken);
-        try
+        var written = await WithPathLockAsync(path, () => RetractLockedAsync(path, by, cancellationToken), cancellationToken);
+        if (written is not null)
+            await IndexPutAsync(scenarioId, date, written, cancellationToken);
+    }
+
+    private static async Task<StoredLabel?> RetractLockedAsync(string path, string by, CancellationToken cancellationToken)
+    {
+        var existing = await ReadNormalizedAsync(path, cancellationToken);
+        if (existing?.OperativeLabel is null)
+            return null; // 거둘 라벨이 없다 — 사이드카를 새로 만들지 않는다
+        var now = DateTime.UtcNow.ToString("o", CultureInfo.InvariantCulture);
+        // 지우지 않고 거둔 사실을 더한다 — 누가 언제 무엇으로 확정했고 거뒀는지, 그 라벨을 본 감사 · 오라클 소견이 남는다.
+        var updated = existing with
         {
-            if (_index.TryGetValue(_paths.DateDir(scenarioId, date), out var loaded))
-                loaded.Remove(imageId);
-        }
-        finally { _indexGate.Release(); }
+            Label = null,
+            Timestamp = now,
+            History = [.. existing.History ?? [], new LabelEvent { Label = "", By = by, At = now, Mode = LabelMode.Retract }],
+        };
+        await StoragePaths.AtomicWriteJsonAsync(path, updated, cancellationToken);
+        return updated;
     }
 
     public async Task<IReadOnlyList<StoredLabel>> ListAsync(

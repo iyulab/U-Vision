@@ -43,7 +43,7 @@ public sealed class TrainingCandidateSource(IInspectionStore inspections, ILabel
                     label.ImageId,
                     date,
                     label.OperativeLabel!,
-                    label.History?.LastOrDefault(e => e.Mode == LabelMode.Label)?.At ?? label.Timestamp,
+                    label.OperativeEvent?.At ?? label.Timestamp,
                     label.Audit?.Status == LabelAuditStatus.Conflicted,
                     result.RequiresReview == true || result.Agreement == false,
                     label.OperativeStream));

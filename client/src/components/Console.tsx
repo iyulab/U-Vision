@@ -31,6 +31,7 @@ import type { Scenario } from '../lib/types'
 import { AuthorityPanel } from './AuthorityPanel'
 import { LabelAudit } from './LabelAudit'
 import { DataVolumePanel } from './DataVolumePanel'
+import { SimulatedBanner } from './SimulatedBanner'
 import { EdgeNodesPanel } from './EdgeNodesPanel'
 import { EventsStatusPanel } from './EventsStatusPanel'
 import { MetricsDashboard } from './MetricsDashboard'
@@ -151,6 +152,7 @@ export function Console({ onClose, onChanged, activeScenarioId }: ConsoleProps) 
 
   return (
     <div className="flex min-h-screen w-full flex-col bg-slate-900 text-slate-100">
+      <SimulatedBanner />
       <header className="flex items-center justify-between gap-3 border-b border-slate-700 px-6 py-4">
         {/* 좁은 화면에서는 탭 줄이 가로로 넘친다(글자 단위 줄바꿈 대신) — 탭 이름은 한 줄을 지킨다. */}
         <div className="flex min-w-0 items-center gap-1 overflow-x-auto">

@@ -425,6 +425,7 @@ public static class MetricsAggregator
         foreach (var e in history)
         {
             if (e.Mode == LabelMode.Label) prior = e.Label;
+            else if (e.Mode == LabelMode.Retract) prior = null; // 거둔 라벨은 재라벨의 짝이 아니다
             else if (e.Mode == LabelMode.Audit)
                 return prior is null ? null : (prior, e.Label);
         }

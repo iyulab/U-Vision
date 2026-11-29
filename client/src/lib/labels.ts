@@ -49,11 +49,15 @@ export function sameClass(a: string, b: string): boolean {
   return a.toLowerCase() === b.toLowerCase()
 }
 
-/** operative(사람) 라벨 = history 최신 mode:'label' 이벤트, 없으면 flat label, 둘 다 없으면 undefined. */
+/**
+ * operative(사람) 라벨 = history 에서 라벨(`label`)과 거둠(`retract`) 가운데 마지막이 라벨일 때 그 라벨 — 거둔 라벨은 효력이 없다.
+ * 이력에 둘 다 없으면 flat label, 그것도 없으면 undefined.
+ */
 export function operativeLabel(l: StoredLabel | undefined): string | undefined {
   if (!l) return undefined
-  const fromHistory = [...(l.history ?? [])].reverse().find((e) => e.mode === 'label')?.label
-  return fromHistory ?? l.label
+  const last = [...(l.history ?? [])].reverse().find((e) => e.mode === 'label' || e.mode === 'retract')
+  if (last?.mode === 'retract') return undefined
+  return last?.label ?? l.label
 }
 
 /**

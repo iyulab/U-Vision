@@ -243,14 +243,15 @@ export async function putLabel(
   await ensureOk(res, '라벨 저장')
 }
 
-/** 사람 라벨 삭제(무인증, 미라벨로 환원). */
+/** 사람 라벨을 거둔다(무인증, 미라벨로 환원) — 서버는 지우지 않고 거둔 사실을 이력에 더한다(`by` = 거둔 장치). */
 export async function deleteLabel(
   scenarioId: string,
   date: string,
   imageId: string,
+  by?: string,
 ): Promise<void> {
   const res = await fetch(
-    `${API_BASE}/results/label?scenario_id=${encodeURIComponent(scenarioId)}&date=${encodeURIComponent(date)}&image_id=${encodeURIComponent(imageId)}`,
+    `${API_BASE}/results/label?scenario_id=${encodeURIComponent(scenarioId)}&date=${encodeURIComponent(date)}&image_id=${encodeURIComponent(imageId)}${by ? `&by=${encodeURIComponent(by)}` : ''}`,
     { method: 'DELETE' },
   )
   await ensureOk(res, '라벨 삭제')
@@ -368,10 +369,23 @@ export async function startTraining(scenarioId: string, pin: string, by?: string
   return (await res.json()) as TrainingRun
 }
 
-/** 모델 판을 현재 판으로 올린다(PIN) — 판정에 쓰이는 것은 사람이 정한다(권한 단계가 쓰이는 정도를 가른다). */
-export async function promoteModel(scenarioId: string, version: string, pin: string, by?: string): Promise<void> {
+/**
+ * 모델 판을 현재 판으로 올린다(PIN) — 판정에 쓰이는 것은 사람이 정한다(권한 단계가 쓰이는 정도를 가른다). ML 이 판정 권한을 가진
+ * 단계에서는 서버가 명시 확인 없이 409 로 거절한다 — `acknowledgeUnverified` 는 그것을 알고 올린다는 표시이고 포인터에 남는다.
+ */
+export async function promoteModel(
+  scenarioId: string,
+  version: string,
+  pin: string,
+  by?: string,
+  acknowledgeUnverified?: boolean,
+): Promise<void> {
+  const query = new URLSearchParams()
+  if (by) query.set('by', by)
+  if (acknowledgeUnverified) query.set('acknowledge_unverified', 'true')
+  const qs = query.toString()
   const res = await fetch(
-    `${API_BASE}/scenarios/${encodeURIComponent(scenarioId)}/models/${encodeURIComponent(version)}/promote${by ? `?by=${encodeURIComponent(by)}` : ''}`,
+    `${API_BASE}/scenarios/${encodeURIComponent(scenarioId)}/models/${encodeURIComponent(version)}/promote${qs ? `?${qs}` : ''}`,
     { method: 'POST', headers: { [PIN_HEADER]: pin } },
   )
   await ensureOk(res, '모델 판 승격')

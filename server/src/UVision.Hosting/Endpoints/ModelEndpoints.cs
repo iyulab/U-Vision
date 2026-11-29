@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Mvc;
 using UVision.Api.Auth;
 using UVision.Api.Models;
+using UVision.Api.Services.Authority;
 using UVision.Api.Services.Scenarios;
 using UVision.Api.Storage;
 
@@ -51,6 +52,7 @@ public static class ModelEndpoints
             {
                 ActiveVersion = pointer?.ActiveVersion,
                 PreviousVersion = pointer?.PreviousVersion,
+                AcknowledgedUnverified = pointer?.AcknowledgedUnverified,
                 Versions = versions,
             });
         }
@@ -89,14 +91,26 @@ public static class ModelEndpoints
     }
 
     private static async Task<IResult> PromoteAsync(
-        string id, string version, IModelRegistry registry, IScenarioStore scenarioStore, CancellationToken ct,
-        [FromQuery(Name = "by")] string? by = null)
+        string id, string version, IModelRegistry registry, IScenarioStore scenarioStore, IAuthorityStore authorityStore,
+        CancellationToken ct,
+        [FromQuery(Name = "by")] string? by = null,
+        [FromQuery(Name = "acknowledge_unverified")] bool? acknowledgeUnverified = null)
     {
         if (await PhotoSurface.RejectMissingOrMonitoringAsync(scenarioStore, id, "모델 버전", ct) is { } rejected)
             return rejected;
         try
         {
-            await registry.PromoteAsync(id, version, by ?? "", ct);
+            // ML 이 판정 권한을 가진 단계에서 판을 바꾸면 운영 기록이 없는 판이 다음 판정부터 판정한다 — 단계 격상과 같은 명시 확인을
+            // 받고 그 사실을 포인터에 남긴다. 권한이 없는 단계에서는 판을 바꿔도 판정이 바뀌지 않으므로 묻지 않는다.
+            // TODO: 후보가 그림자 판으로 신뢰를 번 뒤 승격하는 관문이 서면 이 확인을 그 관문으로 바꾼다.
+            var stage = AuthorityResolver.Resolve(await authorityStore.ReadAsync(id, ct));
+            var changes = (await registry.ReadPointerAsync(id, ct))?.ActiveVersion != version;
+            var unverified = changes && AuthorityPromotionGuard.GivesMlAuthority(stage);
+            if (unverified && acknowledgeUnverified != true)
+                return Results.Problem(statusCode: 409, detail:
+                    $"이 시나리오는 ML 이 판정 권한을 가진 단계({AuthorityStageJsonConverter.ToWire(stage)})입니다 — 판을 바꾸면 운영 기록이 없는 판이 다음 판정부터 판정합니다. "
+                    + "알고 승격하려면 요청에 acknowledge_unverified=true 를 더하세요 — 확인한 사실이 포인터에 남습니다.");
+            await registry.PromoteAsync(id, version, by ?? "", ct, acknowledgedUnverified: unverified);
         }
         catch (KeyNotFoundException)
         {

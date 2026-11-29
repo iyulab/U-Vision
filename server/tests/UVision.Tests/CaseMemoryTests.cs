@@ -381,7 +381,7 @@ public class CaseMemoryTests
         await memory.SyncOnceAsync(CancellationToken.None);
 
         var labels = factory.Services.GetRequiredService<Api.Storage.ILabelStore>();
-        await labels.DeleteAsync("demo", Today, imageId);
+        await labels.RetractAsync("demo", Today, imageId, "dev");
         await memory.SyncOnceAsync(CancellationToken.None);
 
         var outcome = await memory.RecallAsync(

@@ -6,12 +6,27 @@ import type { TrainingList, TrainingRun } from '../lib/types'
 
 const getTraining = vi.fn<(id: string) => Promise<TrainingList>>()
 const startTraining = vi.fn<(id: string, pin: string, by?: string) => Promise<TrainingRun>>()
-const promoteModel = vi.fn<(id: string, version: string, pin: string) => Promise<void>>()
+const promoteModel = vi.fn<(id: string, version: string, pin: string, by?: string, acknowledge?: boolean) => Promise<void>>()
+
+// 서버가 답한 실패 — 패널은 상태 코드로 «확인이 필요하다»(409)와 다른 실패를 가른다. (vi.mock 이 파일 맨 위로 올라가므로 hoisted 로 만든다.)
+const { ApiError } = vi.hoisted(() => ({
+  ApiError: class ApiError extends Error {
+    constructor(
+      readonly status: number,
+      message: string,
+    ) {
+      super(message)
+    }
+  },
+}))
 
 vi.mock('../lib/api', () => ({
+  ApiError,
   getTraining: (id: string) => getTraining(id),
   startTraining: (id: string, pin: string, by?: string) => startTraining(id, pin, by),
-  promoteModel: (id: string, version: string, pin: string) => promoteModel(id, version, pin),
+  // 확인 없이 부르면 인자 셋 그대로 — 알고 올릴 때만 뒤 인자가 붙는다.
+  promoteModel: (id: string, version: string, pin: string, by?: string, acknowledge?: boolean) =>
+    acknowledge === undefined ? promoteModel(id, version, pin) : promoteModel(id, version, pin, by, acknowledge),
 }))
 
 import { TrainingPanel } from './TrainingPanel'
@@ -85,6 +100,45 @@ describe('TrainingPanel', () => {
     fireEvent.click(screen.getByRole('button', { name: '후보 판 v1 승격' }))
 
     await waitFor(() => expect(promoteModel).toHaveBeenCalledWith('s1', 'v1', '1234'))
+  })
+
+  it('서버가 확인을 요구하면(409) 오류 대신 확인 상자를 열고, 알고 승격하면 그 표시를 붙여 다시 보낸다', async () => {
+    getTraining.mockResolvedValue(list(true, [run()]))
+    promoteModel.mockRejectedValueOnce(new ApiError(409, '모델 판 승격 실패 (409) ML 이 판정 권한을 가진 단계'))
+    promoteModel.mockResolvedValueOnce()
+    render(<TrainingPanel scenarioId="s1" activeVersion={undefined} runWithPin={runWithPin} />)
+    fireEvent.click(await screen.findByRole('button', { name: '후보 판 v1 승격' }))
+
+    const box = await screen.findByTestId('model-acknowledge-box')
+    expect(box.textContent).toContain('운영 기록이 없는 판')
+    expect(screen.queryByText(/모델 판 승격 실패/)).toBeNull() // 오류 줄로 띄우지 않는다
+
+    fireEvent.click(screen.getByRole('button', { name: '알고 승격' }))
+
+    await waitFor(() => expect(promoteModel).toHaveBeenLastCalledWith('s1', 'v1', '1234', undefined, true))
+    await waitFor(() => expect(screen.queryByTestId('model-acknowledge-box')).toBeNull())
+  })
+
+  it('확인 상자에서 취소하면 다시 보내지 않는다', async () => {
+    getTraining.mockResolvedValue(list(true, [run()]))
+    promoteModel.mockRejectedValueOnce(new ApiError(409, '확인 필요'))
+    render(<TrainingPanel scenarioId="s1" activeVersion={undefined} runWithPin={runWithPin} />)
+    fireEvent.click(await screen.findByRole('button', { name: '후보 판 v1 승격' }))
+    await screen.findByTestId('model-acknowledge-box')
+
+    fireEvent.click(screen.getByRole('button', { name: '취소' }))
+
+    expect(screen.queryByTestId('model-acknowledge-box')).toBeNull()
+    expect(promoteModel).toHaveBeenCalledTimes(1)
+  })
+
+  it('409 가 아닌 승격 실패는 그대로 오류로 보인다', async () => {
+    getTraining.mockResolvedValue(list(true, [run()]))
+    promoteModel.mockRejectedValueOnce(new ApiError(404, '모델 판 승격 실패 (404) 모델 버전 없음: v1'))
+    render(<TrainingPanel scenarioId="s1" activeVersion={undefined} runWithPin={runWithPin} />)
+    fireEvent.click(await screen.findByRole('button', { name: '후보 판 v1 승격' }))
+    expect(await screen.findByText(/모델 버전 없음/)).toBeTruthy()
+    expect(screen.queryByTestId('model-acknowledge-box')).toBeNull()
   })
 
   it('후보가 이미 지금의 판이면 승격 단추를 보이지 않는다', async () => {

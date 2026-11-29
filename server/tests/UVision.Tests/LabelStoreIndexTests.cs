@@ -43,16 +43,17 @@ public class LabelStoreIndexTests : IDisposable
     }
 
     [Fact]
-    public async Task List_DropsADeletedLabel()
+    public async Task List_ShowsARetractedLabelAsUnlabeled()
     {
         var store = new FileLabelStore(_paths);
         await store.AppendLabelAsync(Scenario, Date, "a", "OK", "dev");
         await store.AppendLabelAsync(Scenario, Date, "b", "OK", "dev");
         Assert.Equal(2, (await store.ListAsync(Scenario, Date)).Count);
 
-        await store.DeleteAsync(Scenario, Date, "a");
+        await store.RetractAsync(Scenario, Date, "a", "dev");
 
-        Assert.Equal(["b"], (await store.ListAsync(Scenario, Date)).Select(l => l.ImageId));
+        // 색인이 쓰기를 따라간다 — 거둔 라벨은 사이드카가 남되 효력 있는 라벨이 없다.
+        Assert.Equal(["b"], (await store.ListAsync(Scenario, Date)).Where(l => l.OperativeLabel is not null).Select(l => l.ImageId));
     }
 
     [Fact]

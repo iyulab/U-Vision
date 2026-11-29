@@ -55,6 +55,13 @@ public sealed record ModelPointer
     [JsonPropertyName("updated_at")] public required string UpdatedAt { get; init; }
 
     [JsonPropertyName("updated_by")] public string UpdatedBy { get; init; } = "";
+
+    /// <summary>
+    /// ML 이 판정 권한을 가진 단계에서 운영 기록 없이 이 판으로 바꿨음을 알고 승격했는가 — 그렇게 승격했을 때만 <c>true</c>, 아니면 칸이 없다.
+    /// </summary>
+    [JsonPropertyName("acknowledged_unverified")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public bool? AcknowledgedUnverified { get; init; }
 }
 
 /// <summary>레지스트리 register 입력(서비스 경계 — wire 타입 아님).</summary>

@@ -47,7 +47,7 @@ export function QuickCorrection({
 
   async function undo() {
     try {
-      await deleteLabel(scenarioId, date, result.image_id)
+      await deleteLabel(scenarioId, date, result.image_id, getDeviceId())
       setState({ kind: 'idle' })
     } catch (e) {
       setState({ kind: 'failed', label: state.kind === 'saved' ? state.label : '', reason: e instanceof Error ? e.message : '요청 실패' })

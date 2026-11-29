@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 
 import type { RunWithPin } from '../hooks/usePin'
 import { useResource } from '../hooks/useResource'
-import { getTraining, promoteModel, startTraining } from '../lib/api'
+import { ApiError, getTraining, promoteModel, startTraining } from '../lib/api'
 import { trainingLine } from '../lib/training'
 
 const POLL_MS = 5000
@@ -32,6 +32,8 @@ export function TrainingPanel({
   const training = useResource(scenarioId, () => getTraining(scenarioId), '학습 상태 조회 실패')
   const [actionError, setActionError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
+  // 서버가 «ML 이 판정 권한을 가진 단계» 라 확인을 요구한 승격의 판 — 확인하면 알고 올린다는 표시를 붙여 다시 보낸다.
+  const [confirming, setConfirming] = useState<string | null>(null)
 
   const data = training.data
   const line = data?.enabled ? trainingLine(data.runs) : null
@@ -85,12 +87,47 @@ export function TrainingPanel({
             <button
               type="button"
               disabled={busy}
-              onClick={() => void mutate((pin) => promoteModel(scenarioId, candidate, pin))}
+              onClick={() =>
+                void mutate(async (pin) => {
+                  try {
+                    await promoteModel(scenarioId, candidate, pin)
+                  } catch (e) {
+                    // 409 = 확인이 필요하다는 서버의 답 — 오류로 띄우지 않고 확인 상자를 연다.
+                    if (!(e instanceof ApiError && e.status === 409)) throw e
+                    setConfirming(candidate)
+                  }
+                })
+              }
               className="rounded-lg border border-emerald-500 px-3 py-1.5 font-semibold text-emerald-300 disabled:opacity-50"
             >
               후보 판 {candidate} 승격
             </button>
           )}
+        </div>
+      )}
+      {confirming && runWithPin && (
+        <div data-testid="model-acknowledge-box" className="space-y-2 rounded-lg border border-amber-500/60 bg-amber-950/40 p-3">
+          <p className="text-amber-200">
+            이 시나리오는 지금 전용 모델이 판정 권한을 갖고 있습니다. 판 {confirming} 으로 바꾸면 운영 기록이 없는 판이 다음 판정부터 판정하고, 알고
+            바꿨다는 사실이 기록에 남습니다. 바꾸시겠습니까?
+          </p>
+          <div className="flex gap-2">
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => {
+                const target = confirming
+                setConfirming(null)
+                void mutate((pin) => promoteModel(scenarioId, target, pin, undefined, true))
+              }}
+              className="rounded-lg bg-amber-500 px-3 py-1.5 font-semibold text-slate-950 disabled:opacity-50"
+            >
+              알고 승격
+            </button>
+            <button type="button" onClick={() => setConfirming(null)} className="rounded-lg bg-slate-700 px-3 py-1.5 font-semibold text-slate-200">
+              취소
+            </button>
+          </div>
         </div>
       )}
       {belowRecommended && !active && (

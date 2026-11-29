@@ -106,17 +106,40 @@ public class LabelStoreTests
     }
 
     [Fact]
-    public async Task Delete_RemovesSidecar_AndIsNoopWhenAbsent()
+    public async Task Retract_LeavesNoOperativeLabel_ButKeepsTheHistory_AndIsNoopWhenThereIsNothingToRetract()
     {
         var paths = NewPaths(out _);
         var store = new FileLabelStore(paths);
         await store.AppendLabelAsync("demo", "2026-06-09", "img_abc", "OK", "dev");
+        await store.AppendOracleAsync("demo", "2026-06-09", "img_abc", "NG", "oracle");
+        await store.AppendAuditAsync("demo", "2026-06-09", "img_abc", "NG", "auditor");
 
-        await store.DeleteAsync("demo", "2026-06-09", "img_abc");
-        Assert.Null(await store.ReadAsync("demo", "2026-06-09", "img_abc"));
+        await store.RetractAsync("demo", "2026-06-09", "img_abc", "dev2");
 
-        // 없는 것 삭제 = no-op(예외 없음).
-        await store.DeleteAsync("demo", "2026-06-09", "img_abc");
+        var after = (await store.ReadAsync("demo", "2026-06-09", "img_abc"))!;
+        Assert.Null(after.OperativeLabel);                      // 미라벨로 돌아갔다
+        Assert.Null(after.Label);
+        Assert.Equal(                                           // 앞선 라벨 · 오라클 소견 · 감사는 그대로, 거둔 사실이 더해진다
+            [LabelMode.Label, LabelMode.Oracle, LabelMode.Audit, LabelMode.Retract], after.History!.Select(e => e.Mode));
+        Assert.Equal("dev2", after.History![^1].By);
+        Assert.Equal("NG", after.LatestOracleOpinion);
+        Assert.Equal(LabelAuditStatus.Conflicted, after.Audit?.Status);
+
+        // 거둘 것이 없으면 no-op — 이력이 늘지 않고, 없는 사이드카를 만들지도 않는다.
+        await store.RetractAsync("demo", "2026-06-09", "img_abc", "dev2");
+        Assert.Equal(4, (await store.ReadAsync("demo", "2026-06-09", "img_abc"))!.History!.Count);
+        await store.RetractAsync("demo", "2026-06-09", "img_none", "dev2");
+        Assert.Null(await store.ReadAsync("demo", "2026-06-09", "img_none"));
+    }
+
+    [Fact]
+    public async Task Relabel_AfterRetract_IsOperativeAgain()
+    {
+        var store = new FileLabelStore(NewPaths(out _));
+        await store.AppendLabelAsync("demo", "2026-06-09", "img_abc", "OK", "dev");
+        await store.RetractAsync("demo", "2026-06-09", "img_abc", "dev");
+        await store.AppendLabelAsync("demo", "2026-06-09", "img_abc", "NG", "dev");
+        Assert.Equal("NG", (await store.ReadAsync("demo", "2026-06-09", "img_abc"))!.OperativeLabel);
     }
 
     [Fact]

@@ -22,7 +22,7 @@ namespace UVision.Client.Results.Label
         /// </summary>
         /// <param name="pathParameters">Path parameters for the request</param>
         /// <param name="requestAdapter">The request adapter to use to execute the requests.</param>
-        public LabelRequestBuilder(Dictionary<string, object> pathParameters, IRequestAdapter requestAdapter) : base(requestAdapter, "{+baseurl}/results/label", pathParameters)
+        public LabelRequestBuilder(Dictionary<string, object> pathParameters, IRequestAdapter requestAdapter) : base(requestAdapter, "{+baseurl}/results/label{?by*}", pathParameters)
         {
         }
         /// <summary>
@@ -30,7 +30,7 @@ namespace UVision.Client.Results.Label
         /// </summary>
         /// <param name="rawUrl">The raw URL to use for the request builder.</param>
         /// <param name="requestAdapter">The request adapter to use to execute the requests.</param>
-        public LabelRequestBuilder(string rawUrl, IRequestAdapter requestAdapter) : base(requestAdapter, "{+baseurl}/results/label", rawUrl)
+        public LabelRequestBuilder(string rawUrl, IRequestAdapter requestAdapter) : base(requestAdapter, "{+baseurl}/results/label{?by*}", rawUrl)
         {
         }
         /// <returns>A <see cref="Stream"/></returns>
@@ -90,7 +90,7 @@ namespace UVision.Client.Results.Label
         public RequestInformation ToDeleteRequestInformation(Action<RequestConfiguration<global::UVision.Client.Results.Label.LabelRequestBuilder.LabelRequestBuilderDeleteQueryParameters>> requestConfiguration = default)
         {
 #endif
-            var requestInfo = new RequestInformation(Method.DELETE, "{+baseurl}/results/label?date={date}&image_id={image_id}&scenario_id={scenario_id}", PathParameters);
+            var requestInfo = new RequestInformation(Method.DELETE, "{+baseurl}/results/label?date={date}&image_id={image_id}&scenario_id={scenario_id}{&by*}", PathParameters);
             requestInfo.Configure(requestConfiguration);
             requestInfo.Headers.TryAdd("Accept", "application/problem+json");
             return requestInfo;
@@ -128,6 +128,19 @@ namespace UVision.Client.Results.Label
         public partial class LabelRequestBuilderDeleteQueryParameters 
         #pragma warning restore CS1591
         {
+#if NETSTANDARD2_1_OR_GREATER || NETCOREAPP3_1_OR_GREATER
+#nullable enable
+            #pragma warning disable CS1591
+            [QueryParameter("by")]
+            public string? By { get; set; }
+            #pragma warning restore CS1591
+#nullable restore
+#else
+            #pragma warning disable CS1591
+            [QueryParameter("by")]
+            public string By { get; set; }
+            #pragma warning restore CS1591
+#endif
 #if NETSTANDARD2_1_OR_GREATER || NETCOREAPP3_1_OR_GREATER
 #nullable enable
             #pragma warning disable CS1591

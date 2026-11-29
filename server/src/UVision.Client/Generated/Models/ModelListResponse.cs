@@ -12,6 +12,8 @@ namespace UVision.Client.Models
     public partial class ModelListResponse : IAdditionalDataHolder, IParsable
     #pragma warning restore CS1591
     {
+        /// <summary>The acknowledged_unverified property</summary>
+        public bool? AcknowledgedUnverified { get; set; }
         /// <summary>The active_version property</summary>
 #if NETSTANDARD2_1_OR_GREATER || NETCOREAPP3_1_OR_GREATER
 #nullable enable
@@ -63,6 +65,7 @@ namespace UVision.Client.Models
         {
             return new Dictionary<string, Action<IParseNode>>
             {
+                { "acknowledged_unverified", n => { AcknowledgedUnverified = n.GetBoolValue(); } },
                 { "active_version", n => { ActiveVersion = n.GetStringValue(); } },
                 { "previous_version", n => { PreviousVersion = n.GetStringValue(); } },
                 { "versions", n => { Versions = n.GetCollectionOfObjectValues<global::UVision.Client.Models.ModelVersionManifest>(global::UVision.Client.Models.ModelVersionManifest.CreateFromDiscriminatorValue)?.AsList(); } },
@@ -75,6 +78,7 @@ namespace UVision.Client.Models
         public virtual void Serialize(ISerializationWriter writer)
         {
             if(ReferenceEquals(writer, null)) throw new ArgumentNullException(nameof(writer));
+            writer.WriteBoolValue("acknowledged_unverified", AcknowledgedUnverified);
             writer.WriteStringValue("active_version", ActiveVersion);
             writer.WriteStringValue("previous_version", PreviousVersion);
             writer.WriteCollectionOfObjectValues<global::UVision.Client.Models.ModelVersionManifest>("versions", Versions);

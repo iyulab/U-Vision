@@ -73,7 +73,7 @@ public sealed class ModelBindingResolverTests : IDisposable
             throw new NotSupportedException();
         public Task<ModelPointer?> ReadPointerAsync(string scenarioId, CancellationToken ct = default) =>
             throw new InvalidOperationException("simulated I/O failure");
-        public Task PromoteAsync(string scenarioId, string version, string by, CancellationToken ct = default) =>
+        public Task PromoteAsync(string scenarioId, string version, string by, CancellationToken ct = default, bool acknowledgedUnverified = false) =>
             throw new NotSupportedException();
         public Task<bool> RollbackAsync(string scenarioId, string by, CancellationToken ct = default) =>
             throw new NotSupportedException();

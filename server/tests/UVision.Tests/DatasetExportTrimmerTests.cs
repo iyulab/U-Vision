@@ -135,7 +135,7 @@ public sealed class DatasetExportTrimmerTests : IDisposable
         public Task<string> RegisterAsync(string scenarioId, ModelRegistration registration, CancellationToken ct = default) => throw new NotSupportedException();
         public Task<ModelVersionManifest?> ReadManifestAsync(string scenarioId, string version, CancellationToken ct = default) => throw new NotSupportedException();
         public Task<ModelPointer?> ReadPointerAsync(string scenarioId, CancellationToken ct = default) => throw new NotSupportedException();
-        public Task PromoteAsync(string scenarioId, string version, string by, CancellationToken ct = default) => throw new NotSupportedException();
+        public Task PromoteAsync(string scenarioId, string version, string by, CancellationToken ct = default, bool acknowledgedUnverified = false) => throw new NotSupportedException();
         public Task<bool> RollbackAsync(string scenarioId, string by, CancellationToken ct = default) => throw new NotSupportedException();
     }
 }

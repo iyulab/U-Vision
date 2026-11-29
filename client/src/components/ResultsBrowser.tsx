@@ -96,7 +96,7 @@ export function ResultsBrowser({
       labels: label === null ? others : [...others, { image_id: imageId, label, timestamp: new Date().toISOString() }],
     })
     try {
-      if (label === null) await deleteLabel(scenarioId, date, imageId)
+      if (label === null) await deleteLabel(scenarioId, date, imageId, getDeviceId())
       else await putLabel(scenarioId, date, imageId, label, getDeviceId(), 'results')
     } catch (e) {
       // 실패 시 서버 상태로 재동기화 — 뷰가 바뀌었으면 키가 달라 지금 뷰에 보이지 않는다.

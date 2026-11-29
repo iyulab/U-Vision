@@ -8,6 +8,7 @@ import {
   labelsOf,
   labelToneOf,
   latestOracleOpinion,
+  operativeLabel,
   sameClass,
 } from './labels'
 import type { StoredLabel } from './types'
@@ -112,5 +113,22 @@ describe('labelToneOf', () => {
     expect(tone('NG')).toBe('ok') // 이름이 NG 여도 꼭 잡을 값이 아니면 빨강이 아니다
     expect(tone('REJECT')).toBe('ng')
     expect(tone('ghost')).toBe('ok')
+  })
+})
+
+describe('operativeLabel — 거둔 라벨', () => {
+  const event = (mode: string, label: string) => ({ label, by: 'dev', at: '2026-11-29T00:00:00Z', mode })
+  const sidecar = (history: ReturnType<typeof event>[], label?: string) => ({ image_id: 'a', timestamp: '2026-11-29T00:00:00Z', label, history })
+
+  it('마지막이 거둠이면 효력 있는 라벨이 없다 — 앞선 라벨 · 오라클 소견이 이력에 남아 있어도', () => {
+    expect(operativeLabel(sidecar([event('label', 'OK'), event('oracle', 'NG'), event('retract', '')]))).toBeUndefined()
+  })
+
+  it('거둔 뒤 다시 붙인 라벨은 효력이 있다', () => {
+    expect(operativeLabel(sidecar([event('label', 'OK'), event('retract', ''), event('label', 'NG')]))).toBe('NG')
+  })
+
+  it('거둠 뒤의 감사 · 기권 이벤트는 효력을 되살리지 않는다', () => {
+    expect(operativeLabel(sidecar([event('label', 'OK'), event('retract', ''), event('abstain', '')]))).toBeUndefined()
   })
 })

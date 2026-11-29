@@ -60,7 +60,7 @@ describe('QuickCorrection 운영 화면 즉시 보정(원장 D-129)', () => {
 
     fireEvent.click(screen.getByText('되돌리기'))
     expect(await screen.findByText('아니요, 실은…')).toBeTruthy()
-    expect(deleteLabel).toHaveBeenCalledWith('flange', '2026-11-28', 'img_1')
+    expect(deleteLabel).toHaveBeenCalledWith('flange', '2026-11-28', 'img_1', 'device-1') // 거둔 장치가 이력에 남는다
   })
 
   it('기권(원장 D-128)이면 고칠 판정이 없다 — «무엇인가요? 정하기» 로 모든 클래스를 고른다', async () => {

@@ -106,11 +106,13 @@ public static class LabelEndpoints
         [FromQuery(Name = "date")] string date,
         [FromQuery(Name = "image_id")] string imageId,
         ILabelStore labelStore,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        [FromQuery(Name = "by")] string? by = null)
     {
         try
         {
-            await labelStore.DeleteAsync(scenarioId, date, imageId, cancellationToken);
+            // 라벨을 거둔다 — 사이드카는 남고 거둔 사실이 이력에 더해진다(앞선 라벨 · 감사 · 오라클 소견 보존).
+            await labelStore.RetractAsync(scenarioId, date, imageId, by ?? "", cancellationToken);
         }
         catch (ArgumentException)
         {

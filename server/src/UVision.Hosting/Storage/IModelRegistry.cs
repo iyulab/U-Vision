@@ -24,7 +24,7 @@ public interface IModelRegistry
     Task<ModelPointer?> ReadPointerAsync(string scenarioId, CancellationToken ct = default);
 
     /// <summary>지정 버전을 active 로 격상(previous ← 현 active). 버전 없으면 KeyNotFoundException.</summary>
-    Task PromoteAsync(string scenarioId, string version, string by, CancellationToken ct = default);
+    Task PromoteAsync(string scenarioId, string version, string by, CancellationToken ct = default, bool acknowledgedUnverified = false);
 
     /// <summary>active↔previous 스왑(직전 promote 취소). previous 없으면 false.</summary>
     Task<bool> RollbackAsync(string scenarioId, string by, CancellationToken ct = default);

@@ -941,6 +941,7 @@ export interface HealthResponse {
   status: string
   provider: string
   data_volume?: DataVolumeStatus
+  simulated?: string[]
 }
 /**
  * This interface was referenced by `Contract`'s JSON-Schema
@@ -1199,6 +1200,7 @@ export interface PromotionBasis {
 export interface ModelListResponse {
   active_version: null | string
   previous_version: null | string
+  acknowledged_unverified?: boolean
   versions: ModelVersionManifest[]
 }
 /**

@@ -89,7 +89,7 @@ public sealed class FileModelRegistry : IModelRegistry
         return await JsonSerializer.DeserializeAsync<ModelPointer>(stream, StoragePaths.Json, ct);
     }
 
-    public async Task PromoteAsync(string scenarioId, string version, string by, CancellationToken ct = default)
+    public async Task PromoteAsync(string scenarioId, string version, string by, CancellationToken ct = default, bool acknowledgedUnverified = false)
     {
         // 버전 존재 검증 — 없으면 KeyNotFoundException(→ 엔드포인트 404).
         _ = await ReadManifestAsync(scenarioId, version, ct)
@@ -112,6 +112,7 @@ public sealed class FileModelRegistry : IModelRegistry
                 PreviousVersion = previous,
                 UpdatedAt = now,
                 UpdatedBy = by,
+                AcknowledgedUnverified = acknowledgedUnverified ? true : null,
             };
             await StoragePaths.AtomicWriteJsonAsync(_paths.ModelPointerFile(scenarioId), pointer, ct);
         }

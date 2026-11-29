@@ -3,7 +3,11 @@ using Microsoft.AspNetCore.Mvc;
 using UVision.Api.Configuration;
 using UVision.Api.Auth;
 using UVision.Api.Models;
+using UVision.Api.Services.Counting;
 using UVision.Api.Services.Inspection;
+using UVision.Api.Services.Memory;
+using UVision.Api.Services.Ml;
+using UVision.Api.Services.Training;
 using UVision.Api.Services.Vlm;
 using UVision.Api.Storage;
 
@@ -19,8 +23,25 @@ public static class InspectEndpoints
 {
     public static void MapInspectEndpoints(this RouteGroupBuilder group)
     {
-        group.MapGet("/health", (IVlmProvider provider, DataVolumeReader volume) =>
-            Results.Ok(new HealthResponse { Status = "ok", Provider = provider.Name, DataVolume = volume.Read() }))
+        group.MapGet("/health", (
+                IVlmProvider provider, IMlClassifier classifier, IImageEmbedder embedder, IObjectDetector detector, IModelTrainer trainer,
+                DataVolumeReader volume) =>
+            {
+                // 모의 구현으로 도는 판정원 — 키 없이 뜨는 기본 설정이 실제 검사처럼 보이지 않게 화면이 읽는다.
+                string[] simulated =
+                [
+                    .. new (string Role, string Name)[]
+                    {
+                        ("vlm", provider.Name), ("ml", classifier.Name), ("memory", embedder.Name),
+                        ("detector", detector.Name), ("training", trainer.Name),
+                    }.Where(j => j.Name == "mock").Select(j => j.Role),
+                ];
+                return Results.Ok(new HealthResponse
+                {
+                    Status = "ok", Provider = provider.Name, DataVolume = volume.Read(),
+                    Simulated = simulated.Length > 0 ? simulated : null,
+                });
+            })
             .WithName("GetHealth")
             .Produces<HealthResponse>();
 

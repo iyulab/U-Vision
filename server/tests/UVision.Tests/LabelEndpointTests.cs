@@ -58,7 +58,7 @@ public class LabelEndpointTests : IClassFixture<UVisionApiFactory>
     }
 
     [Fact]
-    public async Task DeleteLabel_RemovesSidecar()
+    public async Task DeleteLabel_RetractsTheLabel_AndTheHistoryStays()
     {
         var client = _factory.CreateClient();
         var imageId = await InspectAsync(client);
@@ -71,8 +71,9 @@ public class LabelEndpointTests : IClassFixture<UVisionApiFactory>
 
         var labels = await (await client.GetAsync($"/api/u-vision/results/labels?scenario_id=demo&date={Today}"))
             .Content.ReadFromJsonAsync<JsonElement>();
-        Assert.DoesNotContain(labels.EnumerateArray(),
-            l => l.GetProperty("image_id").GetString() == imageId);
+        var retracted = labels.EnumerateArray().First(l => l.GetProperty("image_id").GetString() == imageId);
+        Assert.False(retracted.TryGetProperty("label", out _)); // 효력 있는 라벨이 없다
+        Assert.Equal(["label", "retract"], retracted.GetProperty("history").EnumerateArray().Select(e => e.GetProperty("mode").GetString()).ToArray());
     }
 
     [Fact]

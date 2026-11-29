@@ -47,9 +47,12 @@ public interface ILabelStore
         string scenarioId, string date, string imageId, string by,
         CancellationToken cancellationToken = default, string? stream = null, string? via = null);
 
-    /// <summary>라벨 사이드카를 삭제한다(미라벨로 환원). 없으면 no-op.</summary>
-    Task DeleteAsync(
-        string scenarioId, string date, string imageId,
+    /// <summary>
+    /// 사람 라벨을 거둔다(미라벨로 환원) — 사이드카는 지우지 않고 거둔 사실을 이력에 더한다: 앞선 라벨 · 감사 · 오라클 소견이 남는다.
+    /// 효력 있는 라벨이 없으면(사이드카 없음 · 이미 거둠) no-op.
+    /// </summary>
+    Task RetractAsync(
+        string scenarioId, string date, string imageId, string by,
         CancellationToken cancellationToken = default);
 
     /// <summary>시나리오·날짜의 모든 라벨(표 병합용). 없으면 빈 리스트.</summary>

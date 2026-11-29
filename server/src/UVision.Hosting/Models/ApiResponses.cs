@@ -15,6 +15,14 @@ public sealed record HealthResponse
     [JsonPropertyName("data_volume")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public DataVolumeStatus? DataVolume { get; init; }
+
+    /// <summary>
+    /// 모의(mock) 구현으로 도는 판정원의 역할 — <c>vlm</c> · <c>ml</c> · <c>memory</c> · <c>detector</c> · <c>training</c>.
+    /// 모의 판정원의 답은 실제 검사가 아니다(사진 내용을 읽지 않는다) — 화면은 이 칸이 있으면 그 사실을 띄운다. 없으면 칸이 없다(additive).
+    /// </summary>
+    [JsonPropertyName("simulated")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyList<string>? Simulated { get; init; }
 }
 
 /// <summary>데이터 루트가 놓인 볼륨의 여유(<c>GET /health</c>).</summary>
@@ -61,5 +69,11 @@ public sealed record ModelListResponse
 {
     [JsonPropertyName("active_version")] public string? ActiveVersion { get; init; }
     [JsonPropertyName("previous_version")] public string? PreviousVersion { get; init; }
+
+    /// <summary>지금 판이 «판정 권한이 있는 단계에서 운영 기록 없이» 승격됐으면 <c>true</c>, 아니면 칸이 없다.</summary>
+    [JsonPropertyName("acknowledged_unverified")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public bool? AcknowledgedUnverified { get; init; }
+
     [JsonPropertyName("versions")] public required IReadOnlyList<ModelVersionManifest> Versions { get; init; }
 }

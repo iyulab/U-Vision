@@ -979,6 +979,13 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "by",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -3363,6 +3370,13 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "acknowledge_unverified",
+            "in": "query",
+            "schema": {
+              "type": "boolean"
+            }
           }
         ],
         "responses": {
@@ -5681,6 +5695,12 @@
           },
           "data_volume": {
             "$ref": "#/components/schemas/DataVolumeStatus"
+          },
+          "simulated": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           }
         }
       },
@@ -6535,6 +6555,9 @@
               "null",
               "string"
             ]
+          },
+          "acknowledged_unverified": {
+            "type": "boolean"
           },
           "versions": {
             "type": "array",

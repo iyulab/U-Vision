@@ -76,7 +76,7 @@ export function CameraView({
   const showNextPrompt = auto && inspection.phase === 'done' && !(motion?.isStill ?? false)
 
   return (
-    <div className="relative h-screen w-full overflow-hidden bg-black">
+    <div className="relative h-full w-full overflow-hidden bg-black">
       <video ref={videoRef} className="h-full w-full object-cover" playsInline muted autoPlay />
       <RoiOverlay roi={roi} />
 
