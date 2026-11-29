@@ -244,3 +244,91 @@ describe('queueSender 재시도 간격', () => {
   })
 })
 
+describe('queueSender — 결말을 큐에서 빼기 전에 알린다(장부)', () => {
+  it('보낸 결과 · 서버의 거절은 항목이 아직 큐에 있는 동안 받는다 — 그 사이 페이지가 죽어도 항목이 남는다', async () => {
+    const q = await freshQueue()
+    await q.add(item('a', '2026-10-22T01:00:00.000Z'))
+    await q.add(item('b', '2026-10-22T01:00:01.000Z'))
+    let fail = false
+    const sender = createQueueSender(q, async () => {
+      if (fail) throw new ApiError(400, 'bad')
+      return 'ok'
+    })
+    const seen: string[] = []
+    const onSettle = async (o: { kind: string; item: QueuedCapture }) => {
+      seen.push(`${o.kind}:${o.item.id}:큐${await q.count()}`)
+    }
+
+    await sender.sendOne('a', onSettle)
+    fail = true
+    await sender.sendOne('b', onSettle)
+
+    expect(seen).toEqual(['sent:a:큐2', 'failed:b:큐1'])
+    expect(await q.count()).toBe(0)
+  })
+
+  it('받는 쪽이 던져도 보내기 결말은 그대로다', async () => {
+    const q = await freshQueue()
+    await q.add(item('a', '2026-10-22T01:00:00.000Z'))
+    const sender = createQueueSender(q, async () => 'ok')
+    const outcome = await sender.sendOne('a', async () => {
+      throw new Error('장부 쓰기 실패')
+    })
+    expect(outcome).toMatchObject({ kind: 'sent', result: 'ok' })
+    expect(await q.count()).toBe(0)
+  })
+
+  it('서버에 닿지 못한 것 · 서버가 받지 못한 것(5xx)은 결말이 아니라 알리지 않는다', async () => {
+    const q = await freshQueue()
+    await q.add(item('a', '2026-10-22T01:00:00.000Z'))
+    let error: unknown = new NetworkError(new TypeError('Failed to fetch'))
+    const sender = createQueueSender(q, async () => {
+      throw error
+    })
+    const onSettle = vi.fn()
+
+    await sender.sendOne('a', onSettle)
+    error = new ApiError(503, 'x')
+    await sender.sendOne('a', onSettle)
+
+    expect(onSettle).not.toHaveBeenCalled()
+    expect(await q.count()).toBe(1)
+  })
+
+  it('비우기는 연결이 끊겨 멈췄는지 알려 준다', async () => {
+    const q = await freshQueue()
+    await q.add(item('a', '2026-10-22T01:00:00.000Z'))
+    let offline = true
+    const sender = createQueueSender(q, async () => {
+      if (offline) throw new NetworkError(new TypeError('Failed to fetch'))
+      return 'ok'
+    })
+    expect(await sender.drain(() => {})).toEqual({ offline: true })
+    offline = false
+    expect(await sender.drain(() => {})).toEqual({ offline: false })
+  })
+
+  it('받아들이지 않은 항목의 다음 시도(가장 이른 것)를 알려 주고, 풀리면 비운다', async () => {
+    const q = await freshQueue()
+    await q.add(item('a', '2026-10-22T01:00:00.000Z'))
+    let ok = false
+    const sender = createQueueSender(
+      q,
+      async () => {
+        if (!ok) throw new ApiError(500, 'x')
+        return 'ok'
+      },
+      () => 1_000,
+    )
+    expect(sender.retryInfo()).toBeNull()
+
+    await sender.sendOne('a')
+    expect(sender.retryInfo()).toEqual({ attempts: 1, nextAt: 1_000 + retryDelayMs(1) })
+    await sender.sendOne('a')
+    expect(sender.retryInfo()).toEqual({ attempts: 2, nextAt: 1_000 + retryDelayMs(2) })
+
+    ok = true
+    await sender.sendOne('a')
+    expect(sender.retryInfo()).toBeNull()
+  })
+})

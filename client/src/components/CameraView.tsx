@@ -1,9 +1,11 @@
+import { useState } from 'react'
+
 import type { CaptureMode } from '../lib/captureMode'
 import { isInspectionFree } from '../lib/capturePolicy'
 import type { MotionConfig } from '../lib/motion'
+import type { LedgerEntry } from '../lib/pendingLedger'
 import type { Roi } from '../lib/roi'
 import type { ScenarioClass } from '../lib/types'
-import { shortVerdictLabel } from '../lib/verification'
 import { useCamera } from '../hooks/useCamera'
 import { useContinuousCapture } from '../hooks/useContinuousCapture'
 import { useInspection } from '../hooks/useInspection'
@@ -12,6 +14,7 @@ import { useWakeLock } from '../hooks/useWakeLock'
 import { unavailableHintText, unavailableReasonText } from './unavailablePanel'
 import { blockReasonText } from './verdictBadgeText'
 import { InspectionHistory } from './InspectionHistory'
+import { ArrivalToast, LedgerChip, LedgerSheet, PendingPill, StuckChip } from './PendingLedger'
 import { QuickCorrection } from './QuickCorrection'
 import { RoiOverlay } from './RoiOverlay'
 import { VerdictBadge } from './VerdictBadge'
@@ -33,6 +36,8 @@ interface CameraViewProps {
   labels?: string[]
   /** 라벨 값 → 표시 이름(`classNameOf`). */
   nameOf?: (value: string) => string
+  /** 장부 항목의 «결과 조회에서 열기» — 서버에 레코드가 있는 항목만 부른다. 없으면 그 단추를 그리지 않는다. */
+  onOpenResult?: (entry: LedgerEntry) => void
 }
 
 /**
@@ -50,6 +55,7 @@ export function CameraView({
   reactionClasses = null,
   labels = [],
   nameOf = (value) => value,
+  onOpenResult,
 }: CameraViewProps) {
   const { videoRef, ready, error } = useCamera()
   const inspection = useInspection(videoRef, scenarioId, roi, minSharpness, expectedPart, classes, reactionClasses)
@@ -59,6 +65,7 @@ export function CameraView({
   useContinuousCapture(motion, inspection.phase, inspection.trigger, ready && auto)
   useWakeLock(ready)
 
+  const [sheetOpen, setSheetOpen] = useState(false)
   const busy = !isInspectionFree(inspection.phase)
   const statusLabel = error
     ? `카메라 오류: ${error}`
@@ -97,6 +104,10 @@ export function CameraView({
           {statusLabel}
         </div>
 
+        {/* 미결 캡처 장부(원장 D-148) — 확인할 캡처는 사람이 «확인함» 을 누를 때까지 칩으로 남는다(다음 촬영은 막지 않는다). */}
+        <ArrivalToast arrival={inspection.arrival} />
+        <LedgerChip entries={inspection.ledger} pulse={inspection.arrival !== null} onOpen={() => setSheetOpen(true)} />
+        <StuckChip count={inspection.stuckCount} />
         {inspection.phase === 'done' && inspection.latest?.alert === 'notice' && (
           // 주의의 띠 — 무엇에 대한 주의인지 글로(시안 ②). 다음 촬영은 막지 않으므로 누를 것이 없다. 이 덩이에 두어 상태 · 대기 · 알림과
           // 겹치지 않는다(우상단 컨트롤 아래).
@@ -109,33 +120,12 @@ export function CameraView({
             (흐름은 계속)
           </div>
         )}
-        {inspection.pending > 0 && (
-          <div className="rounded-full bg-slate-700/90 px-4 py-2 text-sm font-medium text-white backdrop-blur">
-            판정 대기 {inspection.pending}건
-            {inspection.storageDurable === false && (
-              <span className="ml-2 text-amber-300">· 기기 보관 보장 안 됨 — 연결을 복구하세요</span>
-            )}
-          </div>
-        )}
-        {inspection.lateAlerts.length > 0 && (
-          <div className="flex w-full items-center gap-4 rounded-xl bg-red-600/95 px-5 py-3 text-white shadow-lg">
-            <span className="text-sm font-semibold">
-              대기했다 판정된 {shortVerdictLabel(inspection.lateAlerts[0])} {inspection.lateAlerts.length}건 — 촬영{' '}
-              {inspection.lateAlerts
-                .map((a) => new Date(a.captured_at ?? a.timestamp).toLocaleTimeString('ko-KR'))
-                .join(', ')}
-            </span>
-            <button
-              onClick={inspection.dismissLateAlerts}
-              className="shrink-0 rounded-full bg-white px-4 py-1 text-sm font-semibold text-red-700"
-            >
-              확인
-            </button>
-          </div>
-        )}
-        {inspection.queueNotice && (
-          <div className="w-full rounded-lg bg-amber-600/90 px-4 py-2 text-sm text-white">{inspection.queueNotice}</div>
-        )}
+        <PendingPill
+          pending={inspection.pending}
+          cause={inspection.queueCause}
+          retry={inspection.retryInfo}
+          storageDurable={inspection.storageDurable}
+        />
         {inspection.phase === 'unavailable' && (
           <div className="flex w-full flex-col items-center rounded-xl bg-amber-500/90 px-6 py-4 text-center text-white">
             <span className="text-lg font-bold">⚠️ 판정 불가 — 사람 확인 필요</span>
@@ -159,7 +149,7 @@ export function CameraView({
           <div className="rounded-full bg-emerald-600/90 px-6 py-3 text-base font-semibold text-white">다음 품목을 올려놓으세요</div>
         )}
 
-        <VerdictBadge result={inspection.latest} phase={inspection.phase} />
+        <VerdictBadge result={inspection.latest} phase={inspection.phase} queueCause={inspection.queueCause} />
 
         {/* 즉시 보정 — 직전 판정에만, 다음 촬영 전까지(판정마다 새로 그린다). 늦게 판정된 지난 캡처는 결과 조회에서 고친다. */}
         {inspection.phase === 'done' && inspection.latest && !inspection.latest.late && labels.length > 0 && (
@@ -214,6 +204,18 @@ export function CameraView({
           aria-hidden
           data-testid="notice-frame"
           className="pointer-events-none absolute inset-0 z-10 animate-pulse border-8 border-amber-500"
+        />
+      )}
+      {sheetOpen && (
+        <LedgerSheet
+          entries={inspection.ledger}
+          acknowledgedCount={inspection.acknowledgedCount}
+          durable={inspection.ledgerDurable}
+          waiting={inspection.pending}
+          sending={inspection.draining}
+          onAcknowledge={inspection.acknowledgeLedger}
+          onOpenResult={onOpenResult}
+          onClose={() => setSheetOpen(false)}
         />
       )}
       {inspection.phase === 'blocked' && (

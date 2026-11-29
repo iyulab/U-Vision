@@ -27,6 +27,7 @@ export function ResultsBrowser({
   lockedScenarioId,
   lockedDate,
   runWithPin,
+  openImageId,
 }: {
   /** 관리자 PIN 러너 — 있으면(관리 콘솔) 판정 근거에 «다시 판정» 조작이 더해진다. 작업자 화면은 넘기지 않는다. */
   runWithPin?: RunWithPin
@@ -36,6 +37,8 @@ export function ResultsBrowser({
   lockedScenarioId?: string
   /** 지정 시 날짜를 이것으로 고정하고 날짜 select 를 숨긴다(예: 오늘). */
   lockedDate?: string
+  /** 지정 시 이 결과가 목록에 있으면 열린 채로 시작한다(미결 캡처 장부의 «결과 조회에서 열기»). 목록에 없으면 목록만 보인다. */
+  openImageId?: string
 }) {
   const [scenarioId, setScenarioId] = useState(
     () => lockedScenarioId ?? initialScenarioId ?? scenarios[0]?.scenario_id ?? '',
@@ -68,6 +71,13 @@ export function ResultsBrowser({
   const labels: StoredLabel[] =
     labelEdits !== null && labelEdits.key === viewKey ? labelEdits.labels : (view.data?.[1] ?? [])
   const [selected, setSelected] = useState<StoredResult | null>(null)
+  // 한 번만 — 목록이 처음 읽혔을 때 그 결과를 열고, 닫은 뒤 다시 열지 않는다(렌더 중에 맞춘다: 읽힌 그 렌더에서 바로 열린다).
+  const [opened, setOpened] = useState(false)
+  if (!opened && openImageId !== undefined && view.data) {
+    setOpened(true)
+    const found = results.find((r) => r.image_id === openImageId)
+    if (found) setSelected(found)
+  }
   const [reviewOnly, setReviewOnly] = useState(false)
   const [labelError, setLabelError] = useState<string | null>(null)
   const error = labelError ?? datesRes.error ?? view.error

@@ -20,6 +20,9 @@ export function NoScenario({
         <div className="space-y-4">
           <p className="text-lg font-semibold text-red-300">검사 시나리오를 불러오지 못했습니다.</p>
           <p className="text-sm text-slate-400">서버에 닿지 못했거나 서버가 답하지 못했습니다 — {error}</p>
+          <p className="text-sm text-slate-400">
+            이 기기에 저장된 설정도 없습니다 — 한 번은 연결된 상태에서 열어 시나리오를 받아야 오프라인으로 촬영할 수 있습니다.
+          </p>
           <button onClick={onRetry} className="rounded-lg bg-sky-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-sky-500">
             다시 시도
           </button>

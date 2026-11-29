@@ -20,9 +20,15 @@ const state = (over: Partial<InspectionState> = {}): InspectionState => ({
   unavailable: null,
   pending: 0,
   storageDurable: true,
-  queueNotice: null,
-  lateAlerts: [],
-  dismissLateAlerts: vi.fn(),
+  ledger: [],
+  acknowledgedCount: 0,
+  ledgerDurable: true,
+  arrival: null,
+  acknowledgeLedger: vi.fn(),
+  queueCause: null,
+  retryInfo: null,
+  stuckCount: 0,
+  draining: false,
   trigger: vi.fn(),
   uploadFile: vi.fn(),
   acknowledge: vi.fn(),
@@ -68,5 +74,57 @@ describe('CameraView 사진 파일 판정', () => {
     expect(screen.getByText('⚠️ 판정 불가 — 사람 확인 필요')).toBeTruthy()
     expect(screen.getByTestId('unavailable-reason').textContent).toContain('연결하지 못했')
     expect(screen.queryByText(/신뢰도/)).toBeNull()
+  })
+})
+
+describe('CameraView 미결 캡처 장부', () => {
+  const ng = {
+    id: 'a',
+    kind: 'ng' as const,
+    capturedAt: '2026-11-29T05:00:00Z',
+    recordedAt: '2026-11-29T05:01:00Z',
+    scenarioId: 's',
+    label: 'NG',
+    summary: '긁힘',
+  }
+
+  it('확인할 캡처가 있으면 칩이 뜨고, 누르면 시트가 열리며 닫으면 촬영 화면 그대로다', () => {
+    h.inspection = state({ ledger: [ng] })
+    render(<CameraView {...props} />)
+
+    fireEvent.click(screen.getByTestId('ledger-chip'))
+    expect(screen.getByTestId('ledger-sheet')).toBeTruthy()
+    fireEvent.click(screen.getByLabelText('닫기'))
+    expect(screen.queryByTestId('ledger-sheet')).toBeNull()
+    expect(screen.getByTestId('ledger-chip')).toBeTruthy()
+    expect(screen.getByTestId('photo-upload')).toBeTruthy()
+  })
+
+  it('시트의 «확인함» 이 훅의 acknowledgeLedger 로 이어진다', () => {
+    h.inspection = state({ ledger: [ng] })
+    render(<CameraView {...props} />)
+
+    fireEvent.click(screen.getByTestId('ledger-chip'))
+    fireEvent.click(screen.getByText('확인함'))
+    expect(h.inspection.acknowledgeLedger).toHaveBeenCalledWith(['a'])
+  })
+
+  it('확인할 것이 없으면 칩도 없다', () => {
+    h.inspection = state()
+    render(<CameraView {...props} />)
+    expect(screen.queryByTestId('ledger-chip')).toBeNull()
+  })
+
+  it('서버가 받지 못해 큐에 남으면 «오프라인» 이 아니라 «서버가 받지 못했습니다» 로 보인다', () => {
+    h.inspection = state({ phase: 'queued', queueCause: 'server', pending: 1 })
+    render(<CameraView {...props} />)
+    expect(screen.getByTestId('queued-badge').textContent).toContain('서버가 받지 못했습니다')
+    expect(screen.queryByText('오프라인 — 캡처 저장됨')).toBeNull()
+  })
+
+  it('연결이 없어 큐에 남으면 «오프라인» 으로 보인다', () => {
+    h.inspection = state({ phase: 'queued', queueCause: 'offline', pending: 1 })
+    render(<CameraView {...props} />)
+    expect(screen.getByText('오프라인 — 캡처 저장됨')).toBeTruthy()
   })
 })

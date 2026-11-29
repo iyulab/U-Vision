@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useEffectEvent, useRef, useState, type RefObject } from 'react'
+import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState, type RefObject } from 'react'
 
 import { playAlertSound } from '../lib/alertSound'
 import { readCode } from '../lib/barcode'
@@ -8,8 +8,10 @@ import { getCaptureSender, sendCapture } from '../lib/captureSend'
 import { type InspectionPhase } from '../lib/capturePolicy'
 import { getDeviceId, getDeviceLabel } from '../lib/deviceIdentity'
 import { classifyTriggerError } from '../lib/inspectionError'
-import { addLateAlert } from '../lib/lateResults'
-import { isStuckNotice, type SendOutcome, stuckNotice } from '../lib/queueSender'
+import { getPendingLedger } from '../lib/ledgerStore'
+import { arrivalAlertKind, entryFromFailure, entryFromResult, type LedgerEntry } from '../lib/pendingLedger'
+import type { RetryInfo, SendOutcome, SettledOutcome } from '../lib/queueSender'
+import { makeThumbnail } from '../lib/thumbnail'
 import type { Roi } from '../lib/roi'
 import type { InspectResult, MlResult, ScenarioClass } from '../lib/types'
 
@@ -26,12 +28,27 @@ export interface InspectionState {
   pending: number
   /** 기기가 큐 저장소를 지켜 주는가 — false 면 대기 중인 캡처가 브라우저 정리로 사라질 수 있다. 모름은 null. */
   storageDurable: boolean | null
-  /** 큐에서 늦게 보낸 캡처가 서버에서 거부됐을 때의 알림(현재 캡처의 오류와 따로 둔다). */
-  queueNotice: string | null
-  /** 늦게 판정된 NG — 운영자가 확인할 때까지 남는다(현재 판정 · 차단 게이트와 따로). */
-  lateAlerts: InspectResult[]
-  /** 늦은 NG 알림을 확인했다. */
-  dismissLateAlerts: () => void
+  /**
+   * 미결 캡처 장부(원장 D-148) — 화면에서 이미 지나간 캡처 가운데 사람이 확인해야 하는 것(늦게 판정된 검토 대기 · NG · 경보 · 기권, 서버가 판정
+   * 불가로 거절해 끝난 «판정 못함»). 사람이 «확인함» 을 누를 때까지 기기에 남는다(현재 판정 · 차단 게이트와 따로).
+   */
+  ledger: LedgerEntry[]
+  /** 오늘 «확인함» 을 누른 항목 수(시트 안내용). */
+  acknowledgedCount: number
+  /** 장부가 기기 저장소에 실제로 보관되고 있는가 — false 면 이 페이지를 닫을 때 사라진다. */
+  ledgerDurable: boolean
+  /** 방금 장부에 올라온 항목 — 토스트용(`seq` 가 바뀌면 새로 도착한 것). */
+  arrival: { entry: LedgerEntry; seq: number } | null
+  /** 장부 항목을 «확인함» 으로 바꾼다. */
+  acknowledgeLedger: (ids: string[]) => void
+  /** 큐에 캡처가 남은 이유 — 서버에 닿지 못함(offline)과 서버가 받지 못함(server: 500 · 502 · 503 · 504)을 가른다. */
+  queueCause: 'offline' | 'server' | null
+  /** 서버가 받지 못한 항목의 다음 시도 정보 — 시도 횟수 · 시각. */
+  retryInfo: RetryInfo | null
+  /** 서버가 계속(연달아 5번 이상) 받지 못한 항목 수. */
+  stuckCount: number
+  /** 쌓인 캡처를 서버로 비우는 중. */
+  draining: boolean
   /** 캡처→업로드→판정 1회 실행. 진행 중이면 무시(중복 트리거 방지). */
   trigger: () => void
   /** 카메라 없이 사진 파일(JPEG · PNG) 한 장을 같은 경로(기기 큐 → 서버 판정)로 판정한다. 진행 중이면 무시. */
@@ -74,8 +91,13 @@ export function useInspection(
   const [unavailable, setUnavailable] = useState<{ reason: string; mlHint?: MlResult } | null>(null)
   const [pending, setPending] = useState(0)
   const [storageDurable, setStorageDurable] = useState<boolean | null>(null)
-  const [queueNotice, setQueueNotice] = useState<string | null>(null)
-  const [lateAlerts, setLateAlerts] = useState<InspectResult[]>([])
+  const [ledgerAll, setLedgerAll] = useState<LedgerEntry[]>([])
+  const [ledgerDurable, setLedgerDurable] = useState(true)
+  const [arrival, setArrival] = useState<{ entry: LedgerEntry; seq: number } | null>(null)
+  const [queueCause, setQueueCause] = useState<'offline' | 'server' | null>(null)
+  const [retryInfo, setRetryInfo] = useState<RetryInfo | null>(null)
+  const [stuckCount, setStuckCount] = useState(0)
+  const [draining, setDraining] = useState(false)
   const inFlight = useRef(false)
   /** 지금 화면이 기다리는 캡처 — 큐 비우기가 먼저 보내도 이 캡처면 화면 판정으로 낸다. */
   const currentId = useRef<string | null>(null)
@@ -85,7 +107,49 @@ export function useInspection(
   const refreshPending = useCallback(async () => {
     const sender = await getCaptureSender()
     setPending(sender ? await sender.count() : 0)
+    if (sender) {
+      setRetryInfo(sender.retryInfo())
+      setStuckCount(sender.stuckCount())
+    }
   }, [])
+
+  const refreshLedger = useCallback(async () => {
+    const ledger = await getPendingLedger()
+    setLedgerAll(await ledger.list())
+    setLedgerDurable(ledger.durable())
+  }, [])
+
+  /**
+   * 서버가 결정한 결말을 큐에서 빼기 **전에** 장부에 올린다 — 화면이 직접 기다리던 캡처가 아니고 확인할 것이 있으면. 사진은 보낼 때 손에 있는
+   * 바이트에서 작게 줄여 둔다(판정 못함은 서버에도 사진이 없다). 장부 쓰기는 거절되지 않고, 못 만든 사진은 «사진 없음» 으로 남는다.
+   */
+  const settle = useCallback(
+    async (o: SettledOutcome<InspectResult>) => {
+      if (o.item.id === currentId.current) return
+      const now = new Date().toISOString()
+      const thumb = (await makeThumbnail(o.item.bytes, o.item.type)) ?? undefined
+      const entry =
+        o.kind === 'sent'
+          ? entryFromResult(o.item.id, o.item.capturedAt, o.item.scenarioId, o.result, now, thumb)
+          : entryFromFailure(o.item.id, o.item.capturedAt, o.item.scenarioId, o.error, now, thumb)
+      if (entry === null) return
+      await (await getPendingLedger()).record(entry)
+      await refreshLedger()
+      setArrival((a) => ({ entry, seq: (a?.seq ?? 0) + 1 }))
+      playAlertSound(arrivalAlertKind(entry, o.kind === 'sent' ? o.result : undefined))
+    },
+    [refreshLedger],
+  )
+
+  const acknowledgeLedger = useCallback(
+    (ids: string[]) => {
+      void (async () => {
+        await (await getPendingLedger()).acknowledge(ids, new Date().toISOString())
+        await refreshLedger()
+      })()
+    },
+    [refreshLedger],
+  )
 
   const showResult = useCallback((result: InspectResult) => {
     setLatest(result)
@@ -104,6 +168,10 @@ export function useInspection(
 
   const onDrained = useCallback(
     (o: SendOutcome<InspectResult>) => {
+      if (o.kind === 'retry') {
+        setQueueCause('server')
+        return
+      }
       if (o.kind === 'sent' && o.item.id === currentId.current) {
         currentId.current = null
         showResult(o.result)
@@ -111,11 +179,9 @@ export function useInspection(
         currentId.current = null
         showFailure(o.error)
       } else if (o.kind === 'sent') {
+        // 늦은 결과는 이력에만 — 확인할 것이 있으면 `settle` 이 이미 장부에 올렸다(큐에서 빼기 전).
         const late = { ...o.result, late: true, captured_at: o.item.capturedAt }
         setHistory((h) => [late, ...h].slice(0, HISTORY_LIMIT))
-        setLateAlerts((a) => addLateAlert(a, late))
-      } else if (o.kind === 'failed') {
-        setQueueNotice(`대기했던 캡처(${new Date(o.item.capturedAt).toLocaleTimeString('ko-KR')}) 판정 실패 — ${classifyTriggerError(o.error).error ?? '판정 불가'}`)
       }
     },
     [showResult, showFailure],
@@ -125,18 +191,27 @@ export function useInspection(
   useEffect(() => {
     let cancelled = false
     const drain = async (force: boolean) => {
+      // 처음 · 다시 연결됐을 때(force)는 기기에 남은 장부도 다시 읽는다 — 새로고침 전에 올라온 항목이 칩에 바로 보이게.
+      if (force) await refreshLedger()
       const sender = await getCaptureSender()
       if (!sender || cancelled) return
       setStorageDurable(sender.durable)
-      await sender.drain(onDrained, { force })
+      const queued = await sender.count()
+      if (queued > 0) setDraining(true)
+      const { offline } = await sender.drain(onDrained, { force, onSettle: settle })
+      setDraining(false)
       if (cancelled) return
       const left = await sender.count()
       setPending(left)
-      // 서버가 계속 받아들이지 않는 캡처가 있으면 알린다(간격을 늘려 다시 보내는 중) — 다 풀리면 그 문구만 걷는다.
-      const stuck = stuckNotice(sender.stuckCount())
-      setQueueNotice((prev) => stuck ?? (isStuckNotice(prev) ? null : prev))
+      if (offline) setQueueCause('offline')
+      // 서버가 계속 받아들이지 않는 캡처 수(간격을 늘려 다시 보내는 중) · 다음 시도 — 다 풀리면 0.
+      setStuckCount(sender.stuckCount())
+      setRetryInfo(sender.retryInfo())
       // 다 보냈으면 «오프라인 — 저장됨» 상태를 내린다(다음 캡처를 기다리는 상태로).
-      if (left === 0) setPhase((p) => (p === 'queued' ? 'idle' : p))
+      if (left === 0) {
+        setQueueCause(null)
+        setPhase((p) => (p === 'queued' ? 'idle' : p))
+      }
     }
     const drainNow = () => void drain(true)
     drainNow()
@@ -149,7 +224,7 @@ export function useInspection(
       window.removeEventListener('online', drainNow)
       window.clearInterval(timer)
     }
-  }, [onDrained])
+  }, [onDrained, settle, refreshLedger])
 
   /** 사진 한 장의 수명주기 — 카메라 프레임이든 고른 파일이든 같은 경로(흐림 거부 → 기기 큐 → 서버)를 탄다. */
   const submit = useCallback(
@@ -200,7 +275,7 @@ export function useInspection(
             return
           }
           currentId.current = item.id
-          const outcome = await sender.sendOne(item.id)
+          const outcome = await sender.sendOne(item.id, settle)
           if (outcome.kind === 'sent') {
             currentId.current = null
             showResult(outcome.result)
@@ -209,8 +284,9 @@ export function useInspection(
             showFailure(outcome.error)
           } else if (outcome.kind === 'offline' || outcome.kind === 'retry') {
             // 화면은 다음 캡처로 넘어간다 — 이 캡처의 판정은 나중에 이력으로만(차단 게이트를 걸지 않는다).
-            // retry(서버가 저장 못 함)도 같다: 큐에 남아 다시 보낸다.
+            // retry(서버가 저장 못 함)도 같다: 큐에 남아 다시 보낸다 — 다만 «연결 없음» 이 아니라 «서버가 받지 못함» 으로 보인다.
             currentId.current = null
+            setQueueCause(outcome.kind === 'offline' ? 'offline' : 'server')
             setPhase('queued')
           }
           // 'gone' — 큐 비우기가 먼저 보냈고 onDrained 가 이미 화면에 냈다.
@@ -222,7 +298,7 @@ export function useInspection(
         }
       })()
     },
-    [scenarioId, minSharpness, expectedPart, classes, reactionClasses, showResult, showFailure, refreshPending],
+    [scenarioId, minSharpness, expectedPart, classes, reactionClasses, showResult, showFailure, refreshPending, settle],
   )
 
   const trigger = useCallback(() => {
@@ -248,7 +324,8 @@ export function useInspection(
     setPhase((p) => (p === 'blocked' ? 'done' : p))
   }, [])
 
-  const dismissLateAlerts = useCallback(() => setLateAlerts([]), [])
+  const ledger = useMemo(() => ledgerAll.filter((e) => e.acknowledgedAt === undefined), [ledgerAll])
+  const acknowledgedCount = ledgerAll.length - ledger.length
 
   return {
     phase,
@@ -258,9 +335,15 @@ export function useInspection(
     unavailable,
     pending,
     storageDurable,
-    queueNotice,
-    lateAlerts,
-    dismissLateAlerts,
+    ledger,
+    acknowledgedCount,
+    ledgerDurable,
+    arrival,
+    acknowledgeLedger,
+    queueCause,
+    retryInfo,
+    stuckCount,
+    draining,
     trigger,
     uploadFile,
     acknowledge,

@@ -1,6 +1,7 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useEffectEvent, useMemo, useState } from 'react'
 
 import { NoScenario } from './components/NoScenario'
+import { OfflineStartBanner } from './components/OfflineStartBanner'
 import { SimulatedBanner } from './components/SimulatedBanner'
 import { CameraView } from './components/CameraView'
 import { Console } from './components/Console'
@@ -21,6 +22,7 @@ import { getCaptureMode, setCaptureMode, type CaptureMode } from './lib/captureM
 import { getDeviceLabel, setDeviceLabel } from './lib/deviceIdentity'
 import { DEFAULT_MOTION_CONFIG, type MotionConfig } from './lib/motion'
 import { fromScenarioRoi } from './lib/roi'
+import { loadScenarioCache, saveScenarioCache } from './lib/scenarioCache'
 import type { Scenario } from './lib/types'
 import { isCounting } from './lib/counting'
 import { isClassification } from './lib/classification'
@@ -41,9 +43,24 @@ export default function App() {
   const scenarioList = useResource('scenarios', listScenarios, '목록 로드 실패')
   const loaded = !scenarioList.loading
   // 한 번 읽힌 목록은 다시 읽기가 실패해도 쥐고 간다 — 서버가 잠깐 닿지 않았다고 돌던 운영 화면을 내리지 않는다.
-  const knownScenarios = useLastGood(scenarioList.data)
-  // 한 번도 읽지 못한 실패만 실패 화면으로 보인다.
+  const liveScenarios = useLastGood(scenarioList.data)
+  // 오프라인 시작 — 한 번도 못 읽은 채 서버가 안 닿으면, 기기에 저장된 마지막 목록으로 촬영만 한다(판정은 연결된 뒤 서버가).
+  const [cache] = useState(() => loadScenarioCache())
+  const offlineStart = liveScenarios === undefined && scenarioList.error !== null && cache !== null
+  const knownScenarios = liveScenarios ?? (offlineStart ? cache.scenarios : undefined)
+  // 읽을 수도 저장된 것도 없는 실패만 실패 화면으로 보인다.
   const loadError = knownScenarios === undefined ? scenarioList.error : null
+  // 성공적으로 읽은 목록을 기기에 갱신해 둔다(외부 저장소와 맞추는 일 — 상태가 아니다).
+  useEffect(() => {
+    if (scenarioList.data) saveScenarioCache(scenarioList.data)
+  }, [scenarioList.data])
+  // 오프라인 시작 동안은 연결이 돌아왔는지 주기적으로 다시 읽는다 — 돌아오면 서버 목록으로 바뀌고 경고가 걷힌다.
+  const reloadScenarios = useEffectEvent(() => void scenarioList.reload())
+  useEffect(() => {
+    if (!offlineStart) return
+    const timer = window.setInterval(reloadScenarios, 15_000)
+    return () => window.clearInterval(timer)
+  }, [offlineStart])
   const scenarios = useMemo(() => operableScenarios(knownScenarios ?? []), [knownScenarios])
   // 작업자가 고른 시나리오 id — 실제 활성 시나리오는 live 목록에서 해석한다(삭제 · 최초 실행 · 전체 삭제 흡수).
   const [activeId, setActiveId] = useState<string | null>(() => getStoredScenarioId())
@@ -51,6 +68,8 @@ export default function App() {
   const [captureMode, setCaptureModeState] = useState<CaptureMode>(() => getCaptureMode())
   const [deviceLabel, setDeviceLabelState] = useState<string>(() => getDeviceLabel())
   const [showTodayList, setShowTodayList] = useState(false)
+  // 미결 캡처 장부에서 «결과 조회에서 열기» 로 들어온 결과 — 오늘 이력이 그 결과를 열고 시작한다.
+  const [openImageId, setOpenImageId] = useState<string | undefined>(undefined)
   const [showQuestions, setShowQuestions] = useState(false)
   // 오투입 확인의 기대 품번 — 작업지시가 바뀔 때 작업자가 고친다(MES 연동 전). 저장하지 않는다: 지난 작업의 품번이
   // 다음 실행에 남아 잘못 대조되지 않게.
@@ -104,6 +123,7 @@ export default function App() {
   return (
     <div className="flex h-screen w-full flex-col bg-black">
       <SimulatedBanner />
+      {offlineStart && cache && <OfflineStartBanner syncedAt={cache.syncedAt} />}
       <div className="relative min-h-0 w-full flex-1 overflow-hidden">
       {active && motionConfig ? (
         <CameraView
@@ -117,6 +137,10 @@ export default function App() {
           reactionClasses={activeReactionClasses}
           labels={labelsOf(active)}
           nameOf={classNameOf(active)}
+          onOpenResult={(entry) => {
+            setOpenImageId(entry.imageId)
+            setShowTodayList(true)
+          }}
         />
       ) : (
         <NoScenario loaded={loaded} error={loadError} onAdmin={() => setShowAdmin(true)} onRetry={() => void scenarioList.reload()} />
@@ -207,7 +231,10 @@ export default function App() {
               오늘 이력 — {active.name} · {todayUtc}
             </h1>
             <button
-              onClick={() => setShowTodayList(false)}
+              onClick={() => {
+                setShowTodayList(false)
+                setOpenImageId(undefined)
+              }}
               className="rounded-lg bg-slate-700 px-4 py-2 text-sm font-medium hover:bg-slate-600"
             >
               운영 화면
@@ -219,6 +246,7 @@ export default function App() {
               initialScenarioId={active.scenario_id}
               lockedScenarioId={active.scenario_id}
               lockedDate={todayUtc}
+              openImageId={openImageId}
             />
           </main>
         </div>

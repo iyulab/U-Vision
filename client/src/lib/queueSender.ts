@@ -1,6 +1,17 @@
 import { ApiError, NetworkError } from './api'
 import type { CaptureQueue, QueuedCapture } from './captureQueue'
 
+/** 서버가 결정한 결말 — 항목을 큐에서 빼기 **전에** 호출부(장부)가 받는다. */
+export type SettledOutcome<R> =
+  | { kind: 'sent'; item: QueuedCapture; result: R }
+  | { kind: 'failed'; item: QueuedCapture; error: unknown }
+
+/**
+ * 결말을 큐에서 빼기 전에 받는 곳 — 큐에서 지운 뒤 화면 상태만 바꾸면 그 사이 페이지가 죽을 때 «확인할 캡처» 가 어디에도 남지 않는다.
+ * 던진 오류는 삼킨다(장부는 보내기 경로를 막지 않는다 — 장부 쪽이 스스로 degrade 한다).
+ */
+export type OnSettle<R> = (outcome: SettledOutcome<R>) => Promise<void> | void
+
 /** 큐 항목 하나를 보낸 결말. */
 export type SendOutcome<R> =
   | { kind: 'sent'; item: QueuedCapture; result: R }
@@ -52,6 +63,12 @@ export function isStuckNotice(text: string | null): boolean {
  * 큐에서 꺼내 보내는 단일 통로 — 모든 보내기를 한 줄로 세워(동시에 하나) 같은 항목이 두 번 가지 않게 한다.
  * 방금 찍은 캡처는 `sendOne` 으로 바로, 쌓인 캡처는 `drain` 으로 먼저 찍은 것부터 보낸다.
  */
+/** 다음 시도 정보 — 가장 이른 다음 시도 시각과 그 항목의 연속 실패 횟수. 막힌 항목이 없으면 null. */
+export interface RetryInfo {
+  attempts: number
+  nextAt: number
+}
+
 export function createQueueSender<R>(
   queue: CaptureQueue,
   send: (item: QueuedCapture) => Promise<R>,
@@ -67,7 +84,15 @@ export function createQueueSender<R>(
     return run
   }
 
-  const sendOne = (id: string): Promise<SendOutcome<R>> =>
+  const settle = async (outcome: SettledOutcome<R>, onSettle?: OnSettle<R>): Promise<void> => {
+    try {
+      await onSettle?.(outcome)
+    } catch {
+      // 장부 쓰기 실패는 보내기 결말을 바꾸지 않는다.
+    }
+  }
+
+  const sendOne = (id: string, onSettle?: OnSettle<R>): Promise<SendOutcome<R>> =>
     exclusive(async () => {
       const item = await queue.get(id)
       if (!item) {
@@ -76,6 +101,7 @@ export function createQueueSender<R>(
       }
       try {
         const result = await send(item)
+        await settle({ kind: 'sent', item, result }, onSettle)
         await queue.remove(id)
         failures.delete(id)
         return { kind: 'sent', item, result }
@@ -86,6 +112,7 @@ export function createQueueSender<R>(
           failures.set(id, { count, nextAt: now() + retryDelayMs(count) })
           return { kind: 'retry', item, error }
         }
+        await settle({ kind: 'failed', item, error }, onSettle)
         await queue.remove(id)
         failures.delete(id)
         return { kind: 'failed', item, error }
@@ -97,18 +124,29 @@ export function createQueueSender<R>(
    * 서버가 받아들이지 않은 항목은 다음 시도 시각(`retryDelayMs`)이 오기 전에는 건너뛴다 — 주기 재시도가 같은 항목을 15초마다
    * 두드리지 않게. `force`(연결이 돌아왔다는 신호처럼 «지금 해 보라» 는 계기)는 기다리지 않는다.
    */
-  const drain = async (onOutcome: (o: SendOutcome<R>) => void, options: { force?: boolean } = {}): Promise<void> => {
+  const drain = async (
+    onOutcome: (o: SendOutcome<R>) => void,
+    options: { force?: boolean; onSettle?: OnSettle<R> } = {},
+  ): Promise<{ offline: boolean }> => {
     for (const id of await queue.ids()) {
       const backoff = failures.get(id)
       if (!options.force && backoff && now() < backoff.nextAt) continue
-      const outcome = await sendOne(id)
-      if (outcome.kind === 'offline') return
+      const outcome = await sendOne(id, options.onSettle)
+      if (outcome.kind === 'offline') return { offline: true }
       onOutcome(outcome)
     }
+    return { offline: false }
   }
 
   /** 연달아 `STUCK_AFTER_FAILURES` 번 이상 받아들여지지 않은 항목 수. */
   const stuckCount = (): number => [...failures.values()].filter((f) => f.count >= STUCK_AFTER_FAILURES).length
 
-  return { sendOne, drain, stuckCount }
+  /** 서버가 받아들이지 않아 다시 보내려고 기다리는 항목 가운데 가장 이른 다음 시도. */
+  const retryInfo = (): RetryInfo | null => {
+    let best: RetryInfo | null = null
+    for (const f of failures.values()) if (best === null || f.nextAt < best.nextAt) best = { attempts: f.count, nextAt: f.nextAt }
+    return best
+  }
+
+  return { sendOne, drain, stuckCount, retryInfo }
 }

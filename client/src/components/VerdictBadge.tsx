@@ -39,9 +39,12 @@ function ConfidenceLine({ result }: { result: InspectResult }) {
 export function VerdictBadge({
   result,
   phase,
+  queueCause = null,
 }: {
   result: InspectResult | null
   phase: InspectionPhase
+  /** 캡처가 큐에 남은 이유 — 서버에 닿지 못함(offline)과 서버가 받지 못함(server)은 작업자가 할 일이 달라 문구를 가른다. */
+  queueCause?: 'offline' | 'server' | null
 }) {
   const busy = phase === 'capturing' || phase === 'uploading'
 
@@ -58,11 +61,19 @@ export function VerdictBadge({
   if (phase === 'unavailable') return null
 
   if (phase === 'queued') {
+    const server = queueCause === 'server'
     return (
       <div className="flex w-full justify-center">
-        <div className="flex flex-col items-center rounded-2xl bg-slate-700/90 px-8 py-4 text-center text-white backdrop-blur">
-          <span className="text-lg font-semibold">오프라인 — 캡처 저장됨</span>
-          <span className="mt-1 text-sm text-white/80">연결되면 자동으로 판정합니다. 다음 품목을 계속하세요.</span>
+        <div
+          data-testid="queued-badge"
+          className={`flex flex-col items-center rounded-2xl px-8 py-4 text-center text-white backdrop-blur ${server ? 'bg-amber-800/95' : 'bg-slate-700/90'}`}
+        >
+          <span className="text-lg font-semibold">{server ? '서버가 받지 못했습니다 — 캡처 저장됨' : '오프라인 — 캡처 저장됨'}</span>
+          <span className="mt-1 text-sm text-white/80">
+            {server
+              ? '서버에는 닿지만 판정 · 저장을 하지 못했습니다. 기기에 남겨 두고 다시 보냅니다. 다음 품목을 계속하세요.'
+              : '연결되면 자동으로 판정합니다. 다음 품목을 계속하세요.'}
+          </span>
         </div>
       </div>
     )

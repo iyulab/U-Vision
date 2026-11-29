@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ApiError, DetectionUnavailableError, NetworkError } from '../lib/api'
 import { openCaptureQueue, type QueuedCapture } from '../lib/captureQueue'
 import type { CaptureSender } from '../lib/captureSend'
+import { createMemoryLedger, type PendingLedger } from '../lib/ledgerStore'
 import { createQueueSender } from '../lib/queueSender'
 import type { InspectResult } from '../lib/types'
 import { useInspection } from './useInspection'
@@ -15,6 +16,7 @@ const h = vi.hoisted(() => ({
   durable: true as boolean | null,
   send: vi.fn<(item: QueuedCapture) => Promise<InspectResult>>(),
   sender: null as Promise<CaptureSender | null> | null,
+  ledger: null as Promise<PendingLedger> | null,
 }))
 
 vi.mock('../lib/capture', () => ({
@@ -24,6 +26,11 @@ vi.mock('../lib/barcode', () => ({ readCode: async () => 'P-100' }))
 vi.mock('../lib/captureSend', () => ({
   sendCapture: (item: QueuedCapture) => h.send(item),
   getCaptureSender: () => h.sender,
+}))
+// 장부는 메모리 구현으로 바꿔 끼운다(IndexedDB 저장 자체는 ledgerStore.test) — 같은 장부를 두 번째 마운트가 다시 읽는다.
+vi.mock('../lib/ledgerStore', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../lib/ledgerStore')>()),
+  getPendingLedger: () => h.ledger,
 }))
 
 let dbSeq = 0
@@ -68,6 +75,7 @@ beforeEach(() => {
   h.durable = true
   h.send.mockReset()
   h.sender = null
+  h.ledger = Promise.resolve(createMemoryLedger())
 })
 
 describe('useInspection', () => {
@@ -226,7 +234,7 @@ describe('useInspection', () => {
     expect(await queue.count()).toBe(0)
   })
 
-  it('서버에 닿지 못하면 queued 로 두고, 연결이 돌아와 다 보내면 idle 로 내린다', async () => {
+  it('서버에 닿지 못하면 queued(연결 없음)로 두고, 연결이 돌아와 다 보내면 idle 로 내린다 — 늦은 NG 는 장부에 오른다', async () => {
     const queue = await useRealQueue()
     h.send.mockRejectedValue(new NetworkError(new TypeError('fetch failed')))
     const { result: hook } = await mounted()
@@ -234,7 +242,9 @@ describe('useInspection', () => {
     act(() => hook.current.trigger())
     await waitFor(() => expect(hook.current.phase).toBe('queued'))
     await waitFor(() => expect(hook.current.pending).toBe(1))
+    expect(hook.current.queueCause).toBe('offline')
     expect(await queue.count()).toBe(1)
+    const queuedId = h.send.mock.calls[0][0].id
 
     const late = result('NG')
     h.send.mockResolvedValue(late)
@@ -244,14 +254,54 @@ describe('useInspection', () => {
 
     await waitFor(() => expect(hook.current.pending).toBe(0))
     expect(hook.current.phase).toBe('idle')
-    // 늦은 판정은 이력과 알림에만 — 현재 판정(latest)을 덮지 않는다.
+    expect(hook.current.queueCause).toBeNull()
+    // 늦은 판정은 이력과 장부에만 — 현재 판정(latest)을 덮지 않는다.
     expect(hook.current.latest).toBeNull()
     expect(hook.current.history[0]).toMatchObject({ image_id: late.image_id, late: true })
     expect(hook.current.history[0].captured_at).toBeTruthy()
-    expect(hook.current.lateAlerts.map((a) => a.image_id)).toEqual([late.image_id])
+    expect(hook.current.ledger).toMatchObject([{ id: queuedId, kind: 'ng', imageId: late.image_id }])
+    expect(hook.current.arrival?.entry.id).toBe(queuedId)
 
-    act(() => hook.current.dismissLateAlerts())
-    expect(hook.current.lateAlerts).toEqual([])
+    // 확인함을 눌러야만 줄어든다.
+    act(() => hook.current.acknowledgeLedger([queuedId]))
+    await waitFor(() => expect(hook.current.ledger).toEqual([]))
+    expect(hook.current.acknowledgedCount).toBe(1)
+  })
+
+  it('OK 보기인데 검토 대기(review_block)인 늦은 결과도 장부에 오른다 — 늦은 OK 는 오르지 않는다', async () => {
+    await useRealQueue()
+    h.send.mockRejectedValue(new NetworkError(new TypeError('fetch failed')))
+    const { result: hook } = await mounted()
+    act(() => hook.current.trigger())
+    await waitFor(() => expect(hook.current.pending).toBe(1))
+    act(() => hook.current.trigger())
+    await waitFor(() => expect(hook.current.pending).toBe(2))
+
+    h.send.mockResolvedValueOnce(result('OK', { posture: 'review_block' })).mockResolvedValueOnce(result('OK'))
+    await act(async () => {
+      window.dispatchEvent(new Event('online'))
+    })
+
+    await waitFor(() => expect(hook.current.pending).toBe(0))
+    expect(hook.current.ledger.map((e) => e.kind)).toEqual(['review_block'])
+    expect(hook.current.history.filter((r) => r.late)).toHaveLength(2)
+  })
+
+  it('장부는 다시 열어도(새로고침) 남는다', async () => {
+    await useRealQueue()
+    h.send.mockRejectedValue(new NetworkError(new TypeError('fetch failed')))
+    const first = await mounted()
+    act(() => first.result.current.trigger())
+    await waitFor(() => expect(first.result.current.pending).toBe(1))
+    h.send.mockResolvedValue(result('NG'))
+    await act(async () => {
+      window.dispatchEvent(new Event('online'))
+    })
+    await waitFor(() => expect(first.result.current.ledger).toHaveLength(1))
+    first.unmount()
+
+    const second = await mounted()
+    await waitFor(() => expect(second.result.current.ledger).toHaveLength(1))
   })
 
   it('서버가 저장에 실패(500)해도 캡처를 버리지 않고 queued 로 두었다가 회복되면 보낸다', async () => {
@@ -262,6 +312,8 @@ describe('useInspection', () => {
     act(() => hook.current.trigger())
     await waitFor(() => expect(hook.current.phase).toBe('queued'))
     expect(hook.current.error).toBeNull()
+    // 서버에는 닿았다 — «오프라인» 이 아니라 «서버가 받지 못함» 이다.
+    expect(hook.current.queueCause).toBe('server')
     expect(await queue.count()).toBe(1)
 
     const late = result('OK')
@@ -287,7 +339,8 @@ describe('useInspection', () => {
       await act(async () => {
         window.dispatchEvent(new Event('online'))
       })
-    await waitFor(() => expect(hook.current.queueNotice).toContain('계속 받지 못하고'))
+    await waitFor(() => expect(hook.current.stuckCount).toBe(1))
+    expect(hook.current.retryInfo?.attempts).toBeGreaterThanOrEqual(5)
     expect(await queue.count()).toBe(1)
 
     h.send.mockResolvedValue(result('OK'))
@@ -296,10 +349,11 @@ describe('useInspection', () => {
     })
 
     await waitFor(() => expect(hook.current.pending).toBe(0))
-    expect(hook.current.queueNotice).toBeNull()
+    expect(hook.current.stuckCount).toBe(0)
+    expect(hook.current.retryInfo).toBeNull()
   })
 
-  it('늦게 보낸 캡처를 서버가 거부하면 알림만 남기고 큐에서 뺀다', async () => {
+  it('늦게 보낸 캡처를 서버가 거부하면 «판정 못함» 으로 장부에 남기고 큐에서 뺀다 — 썸네일을 못 만들어도 항목은 남는다', async () => {
     const queue = await useRealQueue()
     h.send.mockRejectedValue(new NetworkError(new TypeError('fetch failed')))
     const { result: hook } = await mounted()
@@ -307,15 +361,29 @@ describe('useInspection', () => {
     act(() => hook.current.trigger())
     await waitFor(() => expect(hook.current.pending).toBe(1))
 
-    h.send.mockRejectedValue(new Error('잘못된 요청'))
+    h.send.mockRejectedValue(new DetectionUnavailableError('vlm_unavailable'))
     await act(async () => {
       window.dispatchEvent(new Event('online'))
     })
 
-    await waitFor(() => expect(hook.current.queueNotice).toContain('잘못된 요청'))
+    await waitFor(() => expect(hook.current.ledger).toHaveLength(1))
+    expect(hook.current.ledger[0]).toMatchObject({ kind: 'unjudged', thumb: undefined })
+    expect(hook.current.ledger[0].summary).toContain('판정 불가')
+    expect(hook.current.ledger[0].imageId).toBeUndefined()
     expect(hook.current.pending).toBe(0)
     expect(hook.current.phase).toBe('idle')
     expect(await queue.count()).toBe(0)
+  })
+
+  it('화면이 직접 기다리던 캡처의 판정 불가는 장부에 오르지 않는다 — 화면이 보여 준다', async () => {
+    await useRealQueue()
+    h.send.mockRejectedValue(new DetectionUnavailableError('vlm_unavailable'))
+    const { result: hook } = await mounted()
+
+    act(() => hook.current.trigger())
+
+    await waitFor(() => expect(hook.current.phase).toBe('unavailable'))
+    expect(hook.current.ledger).toEqual([])
   })
 
   it('기기가 저장을 지켜 주지 않으면 그 사실을 알린다', async () => {

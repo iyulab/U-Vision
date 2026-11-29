@@ -25,6 +25,8 @@ describe('NoScenario', () => {
     render(<NoScenario loaded error="목록 로드 실패" onAdmin={vi.fn()} onRetry={onRetry} />)
     expect(screen.getByText('검사 시나리오를 불러오지 못했습니다.')).toBeTruthy()
     expect(screen.getByText(/목록 로드 실패/)).toBeTruthy()
+    // 저장된 설정도 없다 — 오프라인으로 촬영하려면 한 번은 연결돼야 한다.
+    expect(screen.getByText(/저장된 설정도 없습니다/)).toBeTruthy()
     expect(screen.queryByText('등록된 검사 시나리오가 없습니다.')).toBeNull()
     expect(screen.queryByRole('button', { name: '관리에서 시나리오 만들기' })).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: '다시 시도' }))
