@@ -68,6 +68,33 @@ public sealed class RuleRunnerTests : IDisposable
     }
 
     [Fact]
+    public void AnEventThatCouldNotBeWritten_IsKept_AndWrittenInOrderOnceTheDiskAcceptsAgain()
+    {
+        // 규칙의 상태는 사건을 낸 순간 넘어간다 — 디스크가 그 순간 쓰기를 거절했다고 사건을 버리면 그 전이는 다시 나오지 않는다.
+        var failing = true;
+        var written = new List<string>();
+        var runner = new RuleRunner((scenario, kind, time, data) =>
+        {
+            if (failing) throw new IOException("disk full");
+            written.Add(kind);
+        });
+        runner.Configure(Config("v1", Watch()));
+
+        Assert.Throws<IOException>(() => runner.OnFrame(Frame(0, Box())));   // 소스 ok 기준선을 쓰지 못했다 — 수신 쪽이 세도록 올린다
+        Assert.Throws<IOException>(() => runner.OnFrame(Frame(1, Box())));   // 안정된 개수의 기준선도 쥔다
+        Assert.Equal(2, runner.EventsPending);
+        Assert.Empty(written);
+
+        failing = false;
+        runner.OnFrame(Frame(2, Box()));                                      // 새 사건이 없는 프레임에서도 쥔 것을 쓴다
+
+        Assert.Equal(["source_state", "count_changed"], written);            // 난 순서 그대로
+        Assert.Equal(0, runner.EventsPending);
+        Assert.Equal(2, runner.EventsEnqueued);
+        Assert.Equal(0, runner.EventsDropped);
+    }
+
+    [Fact]
     public void Events_SurviveARestart_BecauseTheyAreCompleteOnDiskWhenEnqueueReturns()
     {
         var durable = _dir + "-durable";

@@ -22,6 +22,14 @@ namespace UVision.Client.Models
 #else
         public string AgentVersion { get; set; }
 #endif
+        /// <summary>The delivery_blocked property</summary>
+#if NETSTANDARD2_1_OR_GREATER || NETCOREAPP3_1_OR_GREATER
+#nullable enable
+        public string? DeliveryBlocked { get; set; }
+#nullable restore
+#else
+        public string DeliveryBlocked { get; set; }
+#endif
         /// <summary>The dropped_crops property</summary>
         public long? DroppedCrops { get; set; }
         /// <summary>The outbox_bytes property</summary>
@@ -64,6 +72,7 @@ namespace UVision.Client.Models
             return new Dictionary<string, Action<IParseNode>>
             {
                 { "agent_version", n => { AgentVersion = n.GetStringValue(); } },
+                { "delivery_blocked", n => { DeliveryBlocked = n.GetStringValue(); } },
                 { "dropped_crops", n => { DroppedCrops = n.GetLongValue(); } },
                 { "outbox_bytes", n => { OutboxBytes = n.GetLongValue(); } },
                 { "outbox_depth", n => { OutboxDepth = n.GetIntValue(); } },
@@ -79,6 +88,7 @@ namespace UVision.Client.Models
         {
             if(ReferenceEquals(writer, null)) throw new ArgumentNullException(nameof(writer));
             writer.WriteStringValue("agent_version", AgentVersion);
+            writer.WriteStringValue("delivery_blocked", DeliveryBlocked);
             writer.WriteLongValue("dropped_crops", DroppedCrops);
             writer.WriteLongValue("outbox_bytes", OutboxBytes);
             writer.WriteIntValue("outbox_depth", OutboxDepth);

@@ -44,8 +44,7 @@ public sealed record OutboxStats(int Depth, long DroppedCrops, long Bytes, int P
 /// <item><b>재시작에 남는다</b>: 열 때 디스크를 훑어 큐 순서 · 번호를 되살린다. 쓰는 도중 멈춰 남은 임시 파일은 보내지 않고 치운다.</item>
 /// <item><b>순서</b>: 큐 순서 번호가 파일 이름이라 오래된 것부터 나간다. 번호별 하위 디렉터리(1000개씩)로 열거 비용을 묶는다.</item>
 /// <item><b>번호는 줄어들지도 건너뛰지도 않는다</b>: 사건의 <c>seq</c> 는 열 때 파일들의 최댓값과 저장된 고수위 가운데 큰 쪽 다음부터 이어진다.
-/// 고수위 표지는 느슨하게(64건마다) 쓰므로 비정상 종료 뒤 이미 보낸 번호가 다시 쓰일 수는 있어도 — 엔진은 그것을 구멍이 아닌 늦은 도착으로
-/// 센다 — 구멍을 만들 번호 건너뛰기는 없다.</item>
+/// 고수위 표지를 번호를 받을 때마다 남기므로 비정상 종료 뒤에도 이미 보낸 번호를 다시 쓰지 않고, 구멍을 만들 번호 건너뛰기도 없다.</item>
 /// <item><b>디스크 상한</b>: 넘으면 <b>크롭부터 오래된 순으로</b> 버리고 버린 수를 센다. 사건 본문은 버리지 않는다.</item>
 /// </list>
 /// 한 프로세스가 한 디렉터리를 쓴다는 전제(에이전트 하나)이고 스레드 안전하다.
@@ -53,7 +52,9 @@ public sealed record OutboxStats(int Depth, long DroppedCrops, long Bytes, int P
 public sealed class AgentOutbox : IDisposable
 {
     public const int ItemsPerBucket = 1000;
-    private const int HighWaterEvery = 64;
+    // 번호를 받을 때마다 표지를 남긴다 — 느슨하게 남기면 비정상 종료 뒤 이미 보낸 번호가 다시 쓰여, 엔진이 «가장 큰 번호 = 가장 최근» 으로
+    // 읽는 노드 상태가 낡은 사건(이미 해제된 경보)을 지금 상태로 보인다. 사건마다 이미 파일 하나를 쓰므로 쓰기 한 번이 더해질 뿐이다.
+    private const int HighWaterEvery = 1;
 
     private static readonly JsonSerializerOptions Json = new() { WriteIndented = false };
 

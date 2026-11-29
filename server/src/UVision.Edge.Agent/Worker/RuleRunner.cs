@@ -12,9 +12,21 @@ namespace UVision.Edge.Agent.Worker;
 /// </para>
 /// 평가기는 스레드 안전하지 않으므로 소켓 읽기 쪽 호출과 구성 교체를 한 자물쇠로 직렬화한다.
 /// </summary>
-public sealed class RuleRunner(AgentOutbox outbox, TimeProvider? clock = null) : IWorkerSink
+/// <param name="write">사건 하나를 디스크에 완결하는 함수(시나리오 · 종류 · 장치 시각 · data) — 실패하면 던진다.</param>
+/// <param name="clock">시계(시험용).</param>
+public sealed class RuleRunner(Action<string, string, DateTimeOffset, System.Text.Json.JsonElement?> write, TimeProvider? clock = null) : IWorkerSink
 {
+    public RuleRunner(AgentOutbox outbox, TimeProvider? clock = null)
+        : this((scenario, kind, time, data) => outbox.EnqueueEvent(scenario, kind, time, data), clock) { }
+
+    /// <summary>아직 디스크에 쓰지 못한 사건을 쥘 수 있는 최대 수 — 넘으면 가장 오래된 것부터 버리고 센다(메모리를 끝없이 쓰지 않는다).</summary>
+    public const int MaxPending = 10_000;
+
     private readonly object _gate = new();
+    // 규칙이 낸 사건 가운데 아직 디스크에 완결하지 못한 것 — 순서대로. 규칙의 상태(올라간 경보 등)는 사건을 낸 순간 이미 넘어갔으므로,
+    // 쓰기가 실패했다고 사건을 버리면 그 전이는 다시 나오지 않는다(올라간 경보가 엔진에 영영 도착하지 않는다).
+    private readonly Queue<(RuleEvent Event, bool Stale)> _pending = new();
+    private long _pendingDropped;
     private RuleEngine _engine = new([]);
     private long _events;
     private string? _configVersion;
@@ -28,6 +40,15 @@ public sealed class RuleRunner(AgentOutbox outbox, TimeProvider? clock = null) :
 
     /// <summary>지금까지 outbox 에 넣은 사건 수(진단용).</summary>
     public long EventsEnqueued => Interlocked.Read(ref _events);
+
+    /// <summary>디스크에 쓰지 못해 쥐고 있는 사건 수 — 0 이어야 정상이다.</summary>
+    public int EventsPending
+    {
+        get { lock (_gate) return _pending.Count; }
+    }
+
+    /// <summary>쥘 수 있는 수를 넘겨 버린 사건 수 — 0 이어야 정상이다.</summary>
+    public long EventsDropped => Interlocked.Read(ref _pendingDropped);
 
     /// <summary>평가기가 건너뛴 규칙과 사유(잘못된 구성) — 비어 있어야 정상이다.</summary>
     public IReadOnlyList<string> Skipped
@@ -77,11 +98,24 @@ public sealed class RuleRunner(AgentOutbox outbox, TimeProvider? clock = null) :
 
     private void Enqueue(IReadOnlyList<RuleEvent> events)
     {
-        if (events.Count == 0) return;
-        var stale = IsConfigStale?.Invoke() == true;
-        foreach (var e in events)
+        if (events.Count > 0)
         {
-            outbox.EnqueueEvent(e.ScenarioId, e.Kind, e.Time, stale ? WithStaleFlag(e.Data) : e.Data);
+            var stale = IsConfigStale?.Invoke() == true;
+            foreach (var e in events)
+            {
+                if (_pending.Count >= MaxPending)
+                {
+                    _pending.Dequeue();
+                    Interlocked.Increment(ref _pendingDropped);
+                }
+                _pending.Enqueue((e, stale));
+            }
+        }
+        // 먼저 난 사건부터 쓴다. 쓰기가 실패하면 그 사건부터 쥔 채로 예외를 올린다(수신 쪽이 세고 알린다) — 다음 메시지가 올 때 다시 쓴다.
+        while (_pending.TryPeek(out var next))
+        {
+            write(next.Event.ScenarioId, next.Event.Kind, next.Event.Time, next.Stale ? WithStaleFlag(next.Event.Data) : next.Event.Data);
+            _pending.Dequeue();
             Interlocked.Increment(ref _events);
         }
     }

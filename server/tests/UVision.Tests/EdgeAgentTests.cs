@@ -142,6 +142,10 @@ public sealed class EdgeAgentTests : IDisposable
         public volatile bool LoseNextEventsResponse;
         /// <summary>상태 보고 경로를 모르는 옛 엔진을 흉내 낸다(404).</summary>
         public volatile bool StatusRouteMissing;
+        /// <summary>사건 요청을 통째로 거절하는 앞단(프록시의 403 등)을 흉내 낸다 — 0 이면 끔.</summary>
+        public volatile int RejectEventsWith;
+        /// <summary>사건이 이 수를 넘는 요청만 413 으로 거절하는 앞단(본문 크기 제한)을 흉내 낸다 — 0 이면 끔.</summary>
+        public volatile int EventsPerRequestLimit;
         public readonly List<string> Paths = [];
 
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
@@ -150,6 +154,17 @@ public sealed class EdgeAgentTests : IDisposable
             if (Down) throw new HttpRequestException("network down");
             if (StatusRouteMissing && request.RequestUri!.AbsolutePath.EndsWith("/edge/v1/status", StringComparison.Ordinal))
                 return new HttpResponseMessage(HttpStatusCode.NotFound);
+            if (request.RequestUri!.AbsolutePath.EndsWith("/edge/v1/events", StringComparison.Ordinal))
+            {
+                if (RejectEventsWith != 0)
+                    return new HttpResponseMessage((HttpStatusCode)RejectEventsWith) { Content = new StringContent("blocked by the gateway") };
+                if (EventsPerRequestLimit != 0)
+                {
+                    var body = JsonDocument.Parse(await request.Content!.ReadAsStringAsync(ct));
+                    if (body.RootElement.GetProperty("events").GetArrayLength() > EventsPerRequestLimit)
+                        return new HttpResponseMessage(HttpStatusCode.RequestEntityTooLarge);
+                }
+            }
             var response = await base.SendAsync(request, ct);
             if (LoseNextEventsResponse && request.RequestUri!.AbsolutePath.EndsWith("/edge/v1/events", StringComparison.Ordinal))
             {
@@ -483,6 +498,60 @@ public sealed class EdgeAgentTests : IDisposable
         Assert.Equal(1, box.Stats().Parked);
         var reason = Directory.GetFiles(Path.Combine(Dir("a6/outbox"), "parked"), "*.reason").Single();
         Assert.Equal("scenario_not_assigned", File.ReadAllText(reason));
+    }
+
+    [Fact]
+    public async Task ARejectionOfTheWholeRequest_ParksNothing_KeepsTheQueue_AndDeliversOnceTheCauseIsGone()
+    {
+        // 요청 전체의 4xx(앞단 프록시의 403, 범위 밖 시계 오프셋의 400)는 어느 한 사건의 잘못이 아니다 — 사건을 따로 두면 쌓인 큐가
+        // 통째로 빠지고 원인을 고쳐도 돌아오지 않는다. 남겨 두고 물러났다가, 원인이 사라지면 순서대로 보낸다.
+        using var rig = new Rig();
+        using var box = AgentOutbox.Open(Dir("a8/outbox"));
+        var agent = await rig.RegisteredAgentAsync(Dir("a8/state"), box);
+        var at = DateTimeOffset.UtcNow;
+        for (var i = 0; i < 3; i++) box.EnqueueEvent("demo", "count_changed", at);
+
+        rig.Net.RejectEventsWith = 403;
+        var blocked = await agent.RunOnceAsync(CancellationToken.None);
+        Assert.Equal(0, blocked.Parked);
+        Assert.Equal(0, blocked.Sent);
+        Assert.Contains("403", blocked.Blocked);
+        Assert.False(blocked.Offline);                                     // 엔진에는 닿았다 — 끊긴 것과 다르다
+        Assert.Equal(3, box.Stats().Depth);
+        Assert.Equal(0, box.Stats().Parked);
+        var again = await agent.RunOnceAsync(CancellationToken.None);
+        Assert.True(again.NextDelay > blocked.NextDelay);                  // 같은 거절을 계속 두드리지 않는다
+
+        // 운영자가 노드 목록에서 «막혀 있다» 와 그 이유를 본다.
+        var status = (await OnlyNodeAsync(rig)).GetProperty("status");
+        Assert.Contains("403", status.GetProperty("delivery_blocked").GetString());
+        Assert.Equal(3, status.GetProperty("outbox_depth").GetInt32());
+
+        rig.Net.RejectEventsWith = 0;
+        var delivered = await agent.RunOnceAsync(CancellationToken.None);
+        Assert.Equal(3, delivered.Sent);
+        Assert.Null(delivered.Blocked);
+        Assert.Equal(0, box.Stats().Depth);
+        Assert.Equal(3, rig.EngineEventLines().Length);
+        Assert.False((await OnlyNodeAsync(rig)).GetProperty("status").TryGetProperty("delivery_blocked", out _)); // 풀리면 표지도 걷힌다
+    }
+
+    [Fact]
+    public async Task ABatchRefusedForItsSize_IsSentOneEventAtATime_InOrder()
+    {
+        using var rig = new Rig();
+        using var box = AgentOutbox.Open(Dir("a9/outbox"));
+        var agent = await rig.RegisteredAgentAsync(Dir("a9/state"), box);
+        var at = DateTimeOffset.UtcNow;
+        for (var i = 0; i < 3; i++) box.EnqueueEvent("demo", "count_changed", at);
+
+        rig.Net.EventsPerRequestLimit = 1;
+        var report = await agent.RunOnceAsync(CancellationToken.None);
+        Assert.Equal(3, report.Sent);
+        Assert.Equal(0, report.Parked);
+        Assert.Null(report.Blocked);
+        Assert.Equal(0, box.Stats().Depth);
+        Assert.Equal(3, rig.EngineEventLines().Length);
     }
 
     [Fact]

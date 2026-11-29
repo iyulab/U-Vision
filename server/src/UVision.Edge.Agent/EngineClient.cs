@@ -122,13 +122,14 @@ public sealed class EngineClient(HttpClient http, string apiBase, TimeProvider? 
     /// <see cref="PermanentRejectionException"/> 이다.
     /// </summary>
     public async Task PostStatusAsync(
-        string credential, OutboxStats stats, string? agentVersion, CancellationToken ct, WorkerStatusReport? worker = null)
+        string credential, OutboxStats stats, string? agentVersion, CancellationToken ct, WorkerStatusReport? worker = null,
+        string? deliveryBlocked = null)
     {
         using var req = Authorized(HttpMethod.Post, "/edge/v1/status", credential);
         req.Content = JsonContent.Create(new
         {
             outbox_depth = stats.Depth, outbox_bytes = stats.Bytes, dropped_crops = stats.DroppedCrops, parked = stats.Parked,
-            agent_version = agentVersion, worker,
+            delivery_blocked = deliveryBlocked, agent_version = agentVersion, worker,
         });
         using var resp = await http.SendAsync(req, ct);
         if (resp.StatusCode == HttpStatusCode.Unauthorized) throw new CredentialsRejectedException();

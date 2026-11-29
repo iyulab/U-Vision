@@ -101,6 +101,14 @@ public sealed record EdgeStatusReport
     /// <summary>엔진이 영구 거절해 따로 둔 항목 수 — 사람이 봐야 하는 것.</summary>
     [JsonPropertyName("parked")] public required int Parked { get; init; }
 
+    /// <summary>
+    /// 사건 요청이 통째로 거절되어 전달이 막혀 있는 사유(선택, 300자 이하) — 상태 코드와 응답의 앞부분. 어느 한 사건의 잘못이 아니라
+    /// 요청 자체가 받아들여지지 않는 것이라(앞단의 차단 · 범위 밖 시계 오프셋) 에이전트는 사건을 남겨 두고 물러난다. 막혀 있지 않으면 생략.
+    /// </summary>
+    [JsonPropertyName("delivery_blocked")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? DeliveryBlocked { get; init; }
+
     /// <summary>에이전트 판(선택, 40자 이하) — 현장에 어느 판이 깔렸는지 보는 용도.</summary>
     [JsonPropertyName("agent_version")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
@@ -170,6 +178,11 @@ public sealed record EdgeNodeStatus
     [JsonPropertyName("dropped_crops")] public required long DroppedCrops { get; init; }
 
     [JsonPropertyName("parked")] public required int Parked { get; init; }
+
+    /// <summary>사건 요청이 통째로 거절되어 전달이 막혀 있는 사유 — 막혀 있지 않으면 생략.</summary>
+    [JsonPropertyName("delivery_blocked")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? DeliveryBlocked { get; init; }
 
     [JsonPropertyName("agent_version")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]

@@ -242,6 +242,11 @@ public sealed class EdgeNodeStore(StoragePaths paths, TimeProvider clock)
         if (version is { Length: > MaxAgentVersionLength } || version?.Any(char.IsControl) == true)
             throw new ArgumentException($"agent_version 은 제어 문자 없는 {MaxAgentVersionLength}자 이하");
         if (string.IsNullOrEmpty(version)) version = null;
+        var blocked = report.DeliveryBlocked?.Trim();
+        if (blocked is { Length: > MaxBlockedLength })
+            throw new ArgumentException($"delivery_blocked 는 {MaxBlockedLength}자 이하");
+        // 앞단이 준 본문이 섞여 올 수 있다 — 제어 문자는 빈칸으로(화면 · 로그에 그대로 나간다).
+        blocked = string.IsNullOrEmpty(blocked) ? null : new string([.. blocked.Select(c => char.IsControl(c) ? ' ' : c)]);
         var worker = CleanWorker(report.Worker);
 
         var path = paths.EdgeNodeFile(nodeId);
@@ -256,7 +261,7 @@ public sealed class EdgeNodeStore(StoragePaths paths, TimeProvider clock)
             var same = previous is not null
                 && previous.OutboxDepth == report.OutboxDepth && previous.OutboxBytes == report.OutboxBytes
                 && previous.DroppedCrops == report.DroppedCrops && previous.Parked == report.Parked
-                && previous.AgentVersion == version
+                && previous.AgentVersion == version && previous.DeliveryBlocked == blocked
                 && SameWorker(previous.Worker, worker);
             if (same && now - DateTimeOffset.Parse(previous!.ReportedAt, CultureInfo.InvariantCulture) < TouchInterval)
                 return;
@@ -266,13 +271,15 @@ public sealed class EdgeNodeStore(StoragePaths paths, TimeProvider clock)
                 {
                     ReportedAt = now.ToString("o", CultureInfo.InvariantCulture),
                     OutboxDepth = report.OutboxDepth, OutboxBytes = report.OutboxBytes,
-                    DroppedCrops = report.DroppedCrops, Parked = report.Parked, AgentVersion = version, Worker = worker,
+                    DroppedCrops = report.DroppedCrops, Parked = report.Parked, DeliveryBlocked = blocked,
+                    AgentVersion = version, Worker = worker,
                 },
             }, ct);
         }
         finally { _gate.Release(); }
     }
 
+    private const int MaxBlockedLength = 300;
     private const int MaxReasonLength = 200;
     private const int MaxSkippedListed = 10;
 

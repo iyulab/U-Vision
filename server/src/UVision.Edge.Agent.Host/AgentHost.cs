@@ -91,6 +91,7 @@ public static class AgentHost
         try
         {
             var wasOffline = false;
+            string? wasBlocked = null;
             while (!ct.IsCancellationRequested)
             {
                 CycleReport report;
@@ -107,6 +108,10 @@ public static class AgentHost
                 if (report.Offline && !wasOffline) Log($"엔진에 닿지 못합니다 — 쌓아 두고 {report.NextDelay.TotalSeconds:0}초 뒤 다시 시도합니다");
                 if (!report.Offline && wasOffline) Log("엔진에 다시 닿았습니다");
                 wasOffline = report.Offline;
+                if (report.Blocked is not null && wasBlocked != report.Blocked)
+                    Log($"엔진이 사건 요청을 통째로 거절합니다 — 쌓아 두고 물러납니다(따로 두지 않습니다): {report.Blocked}");
+                if (report.Blocked is null && wasBlocked is not null) Log("사건 전달이 다시 풀렸습니다");
+                wasBlocked = report.Blocked;
                 if (report.ConfigChanged)
                 {
                     Log($"구성을 받았습니다 — 시나리오 {agent.Config?.Scenarios.Count ?? 0}개 (버전 {agent.Config?.Version})");

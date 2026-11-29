@@ -98,6 +98,18 @@ describe('describeNode', () => {
     expect(row.flags[1].text).toContain('버린 크롭 2건')
   })
 
+  it('a blocked delivery is flagged with its reason, and says the events are kept', () => {
+    const row = describeNode(
+      node({ status: { reported_at: ago(1000), outbox_depth: 7, outbox_bytes: 10, dropped_crops: 0, parked: 0, delivery_blocked: '엔진이 요청을 거절했다 (403): blocked' } }),
+      NOW,
+    )
+    expect(row.flags).toHaveLength(1)
+    expect(row.flags[0].severity).toBe('bad')
+    expect(row.flags[0].text).toContain('전달이 막혀 있음')
+    expect(row.flags[0].text).toContain('(403)')
+    expect(row.flags[0].text).toContain('남아 있고')
+  })
+
   it('silence past the threshold is "connection lost", not a backlog', () => {
     const row = describeNode(node({ last_seen: ago(STALE_AFTER_MS + 60_000) }), NOW)
     expect(row.worst).toBe('bad')

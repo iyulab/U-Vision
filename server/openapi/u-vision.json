@@ -5287,6 +5287,9 @@
             "type": "integer",
             "format": "int32"
           },
+          "delivery_blocked": {
+            "type": "string"
+          },
           "agent_version": {
             "type": "string"
           },
@@ -5436,6 +5439,9 @@
           "parked": {
             "type": "integer",
             "format": "int32"
+          },
+          "delivery_blocked": {
+            "type": "string"
           },
           "agent_version": {
             "type": "string"

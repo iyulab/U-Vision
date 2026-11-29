@@ -33,8 +33,24 @@ public sealed class AgentOptions
 /// <param name="Offline">엔진에 닿지 못해(또는 일시 오류) 멈췄는가 — 항목은 그대로 남아 있다.</param>
 /// <param name="Revoked">엔진이 자격을 거절했는가 — 에이전트는 더 보내지 않는다.</param>
 /// <param name="NextDelay">다음 사이클까지 기다릴 시간.</param>
+/// <param name="Blocked">
+/// 사건 요청이 통째로 거절되어 전달이 막혔으면 그 사유(상태 코드 · 응답 앞부분) — 엔진에는 닿았으므로 <see cref="Offline"/> 과 다르다.
+/// 항목은 그대로 남아 있고, 원인이 사라지면 순서대로 나간다. 막히지 않았으면 null.
+/// </param>
 public sealed record CycleReport(
-    int Sent, int Duplicates, int Parked, bool ConfigChanged, bool Offline, bool Revoked, TimeSpan NextDelay);
+    int Sent, int Duplicates, int Parked, bool ConfigChanged, bool Offline, bool Revoked, TimeSpan NextDelay, string? Blocked = null);
+
+/// <summary>
+/// 사건 요청 전체가 거절됐다 — 어느 한 사건의 잘못이 아니라 요청이 받아들여지지 않는 것(앞단의 차단 · 범위 밖 시계 오프셋 …).
+/// 사건의 잘못은 엔진이 응답 본문에서 사건마다 알려 주므로, 요청 수준의 거절로는 아무것도 따로 두지 않는다.
+/// </summary>
+internal sealed class DeliveryBlockedException(int sent, int duplicates, int parked, PermanentRejectionException cause)
+    : Exception(cause.Message, cause)
+{
+    public int Sent { get; } = sent;
+    public int Duplicates { get; } = duplicates;
+    public int Parked { get; } = parked;
+}
 
 /// <summary>
 /// 엣지 에이전트 코어(원장 D-102) — 엔진으로 <b>나가는 방향</b>으로만 연결한다. 등록(일회용 토큰 → 노드별 비밀을 디스크에 보관),
@@ -59,6 +75,7 @@ public sealed class EdgeAgent
     private readonly Random _random;
     private readonly ClockOffsetEstimator _offset = new();
     private int _failures;
+    private string? _blocked;
     private bool _statusUnsupported;
 
     /// <summary>
@@ -169,8 +186,17 @@ public sealed class EdgeAgent
             }
             var (sent, duplicates, parked) = await FlushAsync(ct);
             _failures = 0;
+            _blocked = null;
             await ReportStatusAsync(ct);
             return new CycleReport(sent, duplicates, parked, configChanged, false, false, _options.PollInterval);
+        }
+        catch (DeliveryBlockedException ex)
+        {
+            // 엔진에는 닿았다 — 남겨 두고 물러나며, 왜 막혔는지를 상태 보고로 운영자에게 알린다(보고 경로까지 막혀 있으면 로그뿐이다).
+            _failures++;
+            _blocked = Trim(ex.Message);
+            await ReportStatusAsync(ct);
+            return new CycleReport(ex.Sent, ex.Duplicates, ex.Parked, configChanged, false, false, Backoff(), _blocked);
         }
         catch (CredentialsRejectedException)
         {
@@ -206,7 +232,7 @@ public sealed class EdgeAgent
     private async Task ReportStatusAsync(CancellationToken ct)
     {
         if (_statusUnsupported) return;
-        try { await _engine.PostStatusAsync(Credentials!.Bearer, _outbox.Stats(), AgentVersion, ct, WorkerStatus?.Invoke()); }
+        try { await _engine.PostStatusAsync(Credentials!.Bearer, _outbox.Stats(), AgentVersion, ct, WorkerStatus?.Invoke(), _blocked); }
         catch (PermanentRejectionException ex) when (ex.Status is HttpStatusCode.NotFound or HttpStatusCode.MethodNotAllowed)
         {
             _statusUnsupported = true;
@@ -224,9 +250,11 @@ public sealed class EdgeAgent
     private async Task<(int Sent, int Duplicates, int Parked)> FlushAsync(CancellationToken ct)
     {
         int sent = 0, duplicates = 0, parked = 0;
+        // 배치가 통째로 거절되면 한 건씩으로 줄여 다시 보낸다 — 크기 때문에 거절된 것(앞단의 본문 제한 · 건수 상한)이면 그것으로 풀린다.
+        var batchSize = _options.BatchSize;
         while (true)
         {
-            var items = _outbox.Peek(_options.BatchSize);
+            var items = _outbox.Peek(batchSize);
             if (items.Count == 0) return (sent, duplicates, parked);
 
             if (items[0].Kind == OutboxKinds.Crop)
@@ -242,10 +270,16 @@ public sealed class EdgeAgent
             var batch = items.TakeWhile(i => i.Kind == OutboxKinds.Event).ToList();
             EventsResponse response;
             try { response = await _engine.PostEventsAsync(Credentials!.Bearer, batch, _offset.OffsetMs(), ct); }
+            catch (PermanentRejectionException) when (batch.Count > 1)
+            {
+                batchSize = 1;
+                continue;
+            }
             catch (PermanentRejectionException ex)
             {
-                // 배치 전체가 구조적으로 거절(예: 500건 초과) — 첫 항목만 따로 두고 계속하면 같은 일이 반복된다. 사유와 함께 한 건씩 둔다.
-                _outbox.Park(batch[0], ex.Message); parked++; continue;
+                // 한 건짜리 요청도 통째로 거절됐다 — 사건의 잘못이면 엔진이 응답 본문에서 그 사건을 거절했을 것이다. 따로 두지 않는다:
+                // 따로 두면 같은 이유로 쌓인 큐가 한 건씩 전부 빠지고, 원인을 고쳐도 돌아오지 않는다.
+                throw new DeliveryBlockedException(sent, duplicates, parked, ex);
             }
 
             var byId = response.Results.ToDictionary(r => r.EventId, StringComparer.Ordinal);
@@ -264,6 +298,10 @@ public sealed class EdgeAgent
             if (!progressed) throw new HttpRequestException("엔진 응답에 보낸 사건의 결과가 없다");
         }
     }
+
+    private const int MaxBlockedLength = 300;
+
+    private static string Trim(string reason) => reason.Length > MaxBlockedLength ? reason[..MaxBlockedLength] : reason;
 
     private TimeSpan Backoff()
     {

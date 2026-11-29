@@ -778,6 +778,7 @@ export interface EdgeNodeStatus {
   outbox_bytes: number
   dropped_crops: number
   parked: number
+  delivery_blocked?: string
   agent_version?: string
   worker?: EdgeWorkerStatus
 }
@@ -839,6 +840,7 @@ export interface EdgeStatusReport {
   outbox_bytes: number
   dropped_crops: number
   parked: number
+  delivery_blocked?: string
   agent_version?: string
   worker?: EdgeWorkerStatus
 }

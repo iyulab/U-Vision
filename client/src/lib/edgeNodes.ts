@@ -65,6 +65,11 @@ export function describeNode(node: EdgeNode, now: number): NodeRow {
 
   const status = node.status
   if (status) {
+    if (status.delivery_blocked)
+      flags.push({
+        severity: 'bad',
+        text: `전달이 막혀 있음 — 엔진(또는 앞단)이 사건 요청을 통째로 거절합니다. 사건은 노드에 남아 있고 원인이 사라지면 순서대로 옵니다: ${status.delivery_blocked}`,
+      })
     if (status.parked > 0)
       flags.push({ severity: 'bad', text: `따로 둔 항목 ${status.parked}건 — 엔진이 영구 거절한 사건·크롭이라 사람이 봐야 합니다` })
     if (status.dropped_crops > 0)
