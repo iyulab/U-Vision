@@ -148,7 +148,7 @@ export default function App() {
             ))}
           </select>
         )}
-        {active && !isVerification(active) && !isCounting(active) && !isClassification(active) && (
+        {active && !isVerification(active) && !isCounting(active) && (
           <button
             onClick={() => setShowQuestions(true)}
             className="whitespace-nowrap rounded-full bg-black/60 px-4 py-2 text-sm font-medium text-white backdrop-blur hover:bg-black/80"

@@ -1264,6 +1264,7 @@ export interface QuestionAnswerInput {
   question_id: string
   choice?: string
   abstain?: boolean
+  rejected_predicted?: boolean
   by?: string
 }
 /**
@@ -1286,6 +1287,7 @@ export interface QuestionResponse {
   form: string
   choices: string[]
   reason: string
+  predicted_class?: string
   created_at: string
 }
 /**

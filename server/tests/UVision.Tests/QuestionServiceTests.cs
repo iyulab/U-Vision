@@ -26,10 +26,23 @@ public class QuestionServiceTests : IDisposable
 
     public void Dispose() { if (Directory.Exists(_root)) Directory.Delete(_root, true); }
 
-    private QuestionService Service(QuestionsOptions? options = null, string? type = null, int seed = 1) =>
-        new(new FakeScenarios(type), _labels, _questions, _source, options ?? new QuestionsOptions(), _clock, new Random(seed));
+    private static readonly List<ScenarioClass> Surface =
+    [
+        new() { Id = "OK", Label = "정상", Settleable = true },
+        new() { Id = "SCRATCH", Label = "긁힘", MustCatch = true },
+        new() { Id = "DENT", Label = "찍힘" },
+    ];
+
+    private QuestionService Service(QuestionsOptions? options = null, string? type = null, int seed = 1, List<ScenarioClass>? classes = null) =>
+        new(new FakeScenarios(type, classes), _labels, _questions, _source, options ?? new QuestionsOptions(), _clock, new Random(seed));
 
     private static QuestionCandidate C(string id, double? u = null, string date = "2026-10-31") => new(id, date, u);
+
+    /// <summary>선별 후보 — 결정된 클래스가 있다(<paramref name="predicted"/>) 또는 판정원이 기권했다(null).</summary>
+    private static QuestionCandidate Cls(string id, string? predicted, string date = "2026-10-31") =>
+        new(id, date, null, null, predicted, Abstained: predicted is null);
+
+    private QuestionService Surfaces(int seed = 1) => Service(type: "classification", seed: seed, classes: Surface);
 
     private static async Task<StoredQuestion> AskedAsync(QuestionService s, string by = "dev")
     {
@@ -233,15 +246,105 @@ public class QuestionServiceTests : IDisposable
     }
 
     [Fact]
-    public async Task ClassificationScenarios_AreNotSupported_BecauseTheQuestionShapeAssumesAnOkClass()
+    public async Task Classification_AsksToConfirmTheDecidedClass_AndRecordsItOnTheQuestion()
     {
-        _source.Candidates = [C("a")];
+        _source.Candidates = [Cls("a", "SCRATCH")];
 
-        var outcome = await Service(type: "classification").NextAsync(Scenario, "dev", default);
+        var q = await AskedAsync(Surfaces());
 
-        var unsupported = Assert.IsType<QuestionOutcome.Unsupported>(outcome);
-        Assert.Contains("선별", unsupported.Reason);
+        Assert.Equal(QuestionForm.Confirm, q.Form);
+        Assert.Equal("SCRATCH", q.PredictedClass);
+        Assert.Equal(QuestionReason.Random, q.Reason);
+        Assert.Equal(LabelStream.Learn, q.Stream);
+    }
+
+    [Fact]
+    public async Task Classification_AsksAbstainedPhotosFirst_AsAQuestionWithoutAClassToConfirm_ThenFallsBackToRandom()
+    {
+        _source.Candidates = [Cls("decided1", "OK"), Cls("hard", null), Cls("decided2", "DENT")];
+        var s = Surfaces();
+
+        var first = await AskedAsync(s, "dev1");
+        Assert.Equal("hard", first.ImageId);
+        Assert.Equal(QuestionForm.Single, first.Form);
+        Assert.Null(first.PredictedClass);
+        Assert.Equal(QuestionReason.Abstained, first.Reason);
+        Assert.Equal(1, first.PoolSize);
+
+        var second = await AskedAsync(s, "dev2"); // 기권 사진은 이미 물었다 — 그 밖의 사진은 무작위로
+        Assert.NotEqual("hard", second.ImageId);
+        Assert.Equal(QuestionForm.Confirm, second.Form);
+        Assert.Equal(QuestionReason.Random, second.Reason);
+    }
+
+    [Fact]
+    public async Task Classification_DoesNotAskAboutAClassTheScenarioNoLongerDeclares()
+    {
+        _source.Candidates = [Cls("gone", "BURN")];
+
+        Assert.IsType<QuestionOutcome.NothingToAsk>(await Surfaces().NextAsync(Scenario, "dev", default));
         Assert.Empty(await _questions.ListAsync(Scenario, default));
+    }
+
+    [Fact]
+    public async Task Classification_Confirm_YesLabelsThePredictedClass_AndNoRejection()
+    {
+        _source.Candidates = [Cls("a", "SCRATCH")];
+        var s = Surfaces();
+        var q = await AskedAsync(s);
+
+        var outcome = await s.AnswerAsync(Scenario, q.QuestionId, "SCRATCH", false, "dev", default);
+
+        Assert.Equal("label", Assert.IsType<AnswerOutcome.Recorded>(outcome).Kind);
+        var closed = (await _questions.ReadAsync(Scenario, q.QuestionId, default))!;
+        Assert.Equal(QuestionState.Answered, closed.State);
+        Assert.False(closed.RejectedPredicted);
+        Assert.Equal("SCRATCH", (await _labels.ReadAsync(Scenario, "2026-10-31", "a", default))!.OperativeLabel);
+    }
+
+    [Fact]
+    public async Task Classification_Confirm_NoThenAnotherClass_LabelsTheChosenClass_AndRecordsTheRejectionOnTheQuestionOnly()
+    {
+        _source.Candidates = [Cls("a", "SCRATCH")];
+        var s = Surfaces();
+        var q = await AskedAsync(s);
+
+        await s.AnswerAsync(Scenario, q.QuestionId, "DENT", false, "dev", default);
+
+        var closed = (await _questions.ReadAsync(Scenario, q.QuestionId, default))!;
+        Assert.Equal("DENT", closed.Answer);
+        Assert.True(closed.RejectedPredicted);
+        Assert.Equal("DENT", (await _labels.ReadAsync(Scenario, "2026-10-31", "a", default))!.OperativeLabel);
+    }
+
+    [Fact]
+    public async Task Classification_Confirm_NoThenDontKnow_IsAnAbstention_ThatRemembersThePredictionWasRejected()
+    {
+        _source.Candidates = [Cls("a", "SCRATCH"), Cls("b", "OK")];
+        var s = Surfaces();
+        var asked = await AskedAsync(s, "dev1");
+        var other = await AskedAsync(s, "dev2");
+
+        await s.AnswerAsync(Scenario, asked.QuestionId, null, true, "dev1", default, rejectedPredicted: true);
+        await s.AnswerAsync(Scenario, other.QuestionId, null, true, "dev2", default);
+
+        var rejected = (await _questions.ReadAsync(Scenario, asked.QuestionId, default))!;
+        Assert.Equal(QuestionState.Abstained, rejected.State);
+        Assert.True(rejected.RejectedPredicted);
+        Assert.Null((await _labels.ReadAsync(Scenario, asked.Date, asked.ImageId, default))!.OperativeLabel); // 라벨이 아니다
+        Assert.Null((await _questions.ReadAsync(Scenario, other.QuestionId, default))!.RejectedPredicted); // «모르겠음» 만 — 거절 여부를 모른다
+    }
+
+    [Fact]
+    public async Task Classification_Single_NeverCarriesARejection()
+    {
+        _source.Candidates = [Cls("hard", null)];
+        var s = Surfaces();
+        var q = await AskedAsync(s);
+
+        await s.AnswerAsync(Scenario, q.QuestionId, "DENT", false, "dev", default, rejectedPredicted: true);
+
+        Assert.Null((await _questions.ReadAsync(Scenario, q.QuestionId, default))!.RejectedPredicted);
     }
 
     [Fact]
@@ -388,11 +491,11 @@ public class QuestionServiceTests : IDisposable
         public override DateTimeOffset GetUtcNow() => now;
     }
 
-    private sealed class FakeScenarios(string? type) : IScenarioStore
+    private sealed class FakeScenarios(string? type, List<ScenarioClass>? classes = null) : IScenarioStore
     {
         public Task<Scenario?> GetAsync(string scenarioId, CancellationToken cancellationToken = default) =>
             Task.FromResult<Scenario?>(scenarioId == Scenario
-                ? new Scenario { ScenarioId = Scenario, Name = "demo", Criteria = "c", Type = type }
+                ? new Scenario { ScenarioId = Scenario, Name = "demo", Criteria = "c", Type = type, Classes = classes }
                 : null);
 
         public Task<IReadOnlyList<Scenario>> ListAsync(CancellationToken cancellationToken = default) => throw new NotSupportedException();

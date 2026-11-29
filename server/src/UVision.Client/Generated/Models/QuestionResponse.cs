@@ -54,6 +54,14 @@ namespace UVision.Client.Models
 #else
         public string ImageId { get; set; }
 #endif
+        /// <summary>The predicted_class property</summary>
+#if NETSTANDARD2_1_OR_GREATER || NETCOREAPP3_1_OR_GREATER
+#nullable enable
+        public string? PredictedClass { get; set; }
+#nullable restore
+#else
+        public string PredictedClass { get; set; }
+#endif
         /// <summary>The question_id property</summary>
 #if NETSTANDARD2_1_OR_GREATER || NETCOREAPP3_1_OR_GREATER
 #nullable enable
@@ -108,6 +116,7 @@ namespace UVision.Client.Models
                 { "date", n => { Date = n.GetStringValue(); } },
                 { "form", n => { Form = n.GetStringValue(); } },
                 { "image_id", n => { ImageId = n.GetStringValue(); } },
+                { "predicted_class", n => { PredictedClass = n.GetStringValue(); } },
                 { "question_id", n => { QuestionId = n.GetStringValue(); } },
                 { "reason", n => { Reason = n.GetStringValue(); } },
                 { "scenario_id", n => { ScenarioId = n.GetStringValue(); } },
@@ -125,6 +134,7 @@ namespace UVision.Client.Models
             writer.WriteStringValue("date", Date);
             writer.WriteStringValue("form", Form);
             writer.WriteStringValue("image_id", ImageId);
+            writer.WriteStringValue("predicted_class", PredictedClass);
             writer.WriteStringValue("question_id", QuestionId);
             writer.WriteStringValue("reason", Reason);
             writer.WriteStringValue("scenario_id", ScenarioId);

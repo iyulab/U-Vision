@@ -1,7 +1,42 @@
 import { describe, expect, it } from 'vitest'
 
 import { ApiError } from './api'
-import { answerPayload, choiceTone, isClosedQuestion, questionErrorText } from './question'
+import { answerPayload, choiceTone, choicesWithout, isClosedQuestion, questionErrorText, subjectParticle } from './question'
+
+describe('answerPayload — 확인형의 «아니다 → 모르겠음»', () => {
+  it('거절 표시가 있으면 rejected_predicted 를 싣고, 없으면 싣지 않는다', () => {
+    expect(answerPayload('s', 'q1', { kind: 'abstain', rejectedPredicted: true }, 'dev')).toEqual({
+      scenario_id: 's', question_id: 'q1', by: 'dev', abstain: true, rejected_predicted: true,
+    })
+    expect('rejected_predicted' in answerPayload('s', 'q1', { kind: 'abstain', rejectedPredicted: false }, 'dev')).toBe(false)
+    expect('rejected_predicted' in answerPayload('s', 'q1', { kind: 'class', id: 'A' }, 'dev')).toBe(false)
+  })
+})
+
+describe('subjectParticle', () => {
+  it('한글은 받침으로, 숫자는 읽는 소리로 가른다', () => {
+    expect(subjectParticle('긁힘')).toBe('이') // 받침 ㅁ
+    expect(subjectParticle('구멍 없음')).toBe('이')
+    expect(subjectParticle('변색')).toBe('이')
+    expect(subjectParticle('정상')).toBe('이')
+    expect(subjectParticle('찍히다')).toBe('가')
+    expect(subjectParticle('품번 100')).toBe('이') // 영
+    expect(subjectParticle('P-2')).toBe('가') // 이
+    expect(subjectParticle('P-3')).toBe('이') // 삼
+  })
+
+  it('읽는 소리를 알 수 없는 끝글자는 조사를 단정하지 않는다', () => {
+    expect(subjectParticle('OK')).toBe('이(가)')
+    expect(subjectParticle('')).toBe('이(가)')
+  })
+})
+
+describe('choicesWithout', () => {
+  it('예측한 클래스만 뺀다 — 대소문자를 무시하고 순서를 지킨다', () => {
+    expect(choicesWithout(['OK', 'scratch', 'dent'], 'SCRATCH')).toEqual(['OK', 'dent'])
+    expect(choicesWithout(['OK', 'NG'], 'missing')).toEqual(['OK', 'NG'])
+  })
+})
 
 describe('answerPayload', () => {
   it('클래스를 고르면 choice 만 싣고 abstain 은 싣지 않는다', () => {

@@ -45,7 +45,7 @@ public sealed class FileQuestionStore : IQuestionStore
 
     public async Task<bool> TryCloseAsync(
         string scenarioId, string questionId, string state, string? answer, string by,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default, bool? rejectedPredicted = null)
     {
         var path = _paths.QuestionJson(scenarioId, questionId);
         await _gate.WaitAsync(cancellationToken);
@@ -58,6 +58,7 @@ public sealed class FileQuestionStore : IQuestionStore
             {
                 State = state,
                 Answer = answer,
+                RejectedPredicted = rejectedPredicted,
                 AnsweredBy = by,
                 ClosedAt = DateTime.UtcNow.ToString("o", CultureInfo.InvariantCulture),
             };

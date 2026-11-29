@@ -40,6 +40,8 @@ namespace UVision.Client.Models
 #else
         public string QuestionId { get; set; }
 #endif
+        /// <summary>The rejected_predicted property</summary>
+        public bool? RejectedPredicted { get; set; }
         /// <summary>The scenario_id property</summary>
 #if NETSTANDARD2_1_OR_GREATER || NETCOREAPP3_1_OR_GREATER
 #nullable enable
@@ -77,6 +79,7 @@ namespace UVision.Client.Models
                 { "by", n => { By = n.GetStringValue(); } },
                 { "choice", n => { Choice = n.GetStringValue(); } },
                 { "question_id", n => { QuestionId = n.GetStringValue(); } },
+                { "rejected_predicted", n => { RejectedPredicted = n.GetBoolValue(); } },
                 { "scenario_id", n => { ScenarioId = n.GetStringValue(); } },
             };
         }
@@ -91,6 +94,7 @@ namespace UVision.Client.Models
             writer.WriteStringValue("by", By);
             writer.WriteStringValue("choice", Choice);
             writer.WriteStringValue("question_id", QuestionId);
+            writer.WriteBoolValue("rejected_predicted", RejectedPredicted);
             writer.WriteStringValue("scenario_id", ScenarioId);
             writer.WriteAdditionalData(AdditionalData);
         }

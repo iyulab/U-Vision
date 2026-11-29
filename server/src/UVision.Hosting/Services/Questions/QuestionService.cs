@@ -41,9 +41,11 @@ public sealed class LedgerQuestionCandidateSource : IQuestionCandidateSource
                 if (!seen.Add(record.SubjectId))
                     continue;
                 var annotations = record.Provenance.Annotations;
+                var abstained = annotations?.ContainsKey("operative:abstained") == true;
                 candidates.Add(new QuestionCandidate(
                     record.SubjectId, date, QuestionSignals.UncertaintyFromAnnotations(annotations),
-                    QuestionSignals.PatchScoreFromAnnotations(annotations)));
+                    QuestionSignals.PatchScoreFromAnnotations(annotations),
+                    abstained ? null : annotations?.GetValueOrDefault("operative:class"), abstained));
             }
         }
         return candidates;
@@ -126,10 +128,8 @@ public sealed class QuestionService
         var effective = EffectiveScenario.Resolve(scenario, mlEnabled: false);
         if (effective.IsVerification)
             return new QuestionOutcome.Unsupported("오투입 확인 시나리오는 기대 품번 상대로 판정하므로 사진 하나로 묻는 문제를 내지 않는다");
-        // 선별은 아직 문제를 내지 않는다 — 문제 큐의 출제 · 대표 표본 · 정답 심기가 «OK 가 있다»를 전제로 설계됐고(대표 OK 로 문턱을 보정하고, 심는 정답은
-        // 기준 이미지의 ok/ng 에서 고른다), 클래스를 묻는 문제의 모양은 설계 밖이다(계획서 P6).
-        if (effective.IsClassification)
-            return new QuestionOutcome.Unsupported("선별 시나리오는 아직 사진 하나로 묻는 문제를 내지 않는다 — 클래스를 묻는 문제의 모양이 설계되지 않았다");
+        // 선별의 문제 모양은 «클래스 확인» 이다(원장 D-132 · D-142): 결정된 클래스가 있으면 «○○가 맞나요?», 기권한 사진이면 «무엇인가요?». 대표 OK 로 문턱을 보정하는
+        // 불확실 규칙과 기준 이미지의 ok/ng 에서 정답을 고르는 정답 심기는 «OK 가 있다» 를 전제로 해서 선별에는 쓰지 않는다(아래).
         // 계수의 OK/NG 는 센 개수가 허용 범위 안인가에서 나온 파생값이라 «이 사진은 무엇인가» 의 답이 아니고(카드에는 기대 개수도 없다), 개수 정답도 아니다.
         if (effective.IsCounting)
             return new QuestionOutcome.Unsupported("계수 시나리오의 OK/NG 는 센 개수에서 나온 값이라 사진 하나로 묻는 문제를 내지 않는다 — 개수는 결과 화면의 근거 상자로 확인한다");
@@ -145,7 +145,7 @@ public sealed class QuestionService
                 return new QuestionOutcome.Asked(open, effective.Labels);
 
             // 정답 심기 — 켜져 있고(기본 꺼짐) 이번이 심을 차례이면 일반 문제 대신 정답을 아는 기준 이미지 한 장. 심을 이미지가 없으면 일반 문제로.
-            if (_plants is not null && PlantPicker.ShouldPlant(_options.PlantRate, _rng)
+            if (!effective.IsClassification && _plants is not null && PlantPicker.ShouldPlant(_options.PlantRate, _rng)
                 && await _plants.PickAsync(scenario, effective, asked, by, _rng, cancellationToken) is { } plant)
             {
                 var planted = new StoredQuestion
@@ -173,16 +173,20 @@ public sealed class QuestionService
             var candidates = await _candidates.ListAsync(scenarioId, dates, cancellationToken);
             var skip = new HashSet<(string Date, string Image)>(asked.Select(q => (q.Date, q.ImageId)));
             var pool = candidates.Where(c => !skip.Contains((c.Date, c.ImageId))).ToList();
+            // 선별은 결정된 클래스가 지금도 선언돼 있거나(지운 클래스를 «맞나요?» 로 묻지 않는다 — D-139) 기권한 사진만 문제가 된다.
+            if (effective.IsClassification)
+                pool = pool.Where(c => c.Abstained || (c.PredictedClass is { } p && effective.Declares(p))).ToList();
             if (pool.Count == 0)
                 return new QuestionOutcome.NothingToAsk();
-            pool = WithOperatingJudgeUncertainty(pool, candidates, asked);
+            if (!effective.IsClassification)
+                pool = WithOperatingJudgeUncertainty(pool, candidates, asked);
 
             // 라벨이 이미 붙은 사진을 거르려고 라벨 목록을 읽지 않는다(사진마다 파일 하나라 공유에서 수 초~수십 초) —
             // 고른 사진 하나만 확인하고, 이미 라벨이 있으면 빼고 다시 고른다. 낡은 정보로 낸 문제도 답할 때 한 번 더 막힌다.
             QuestionPick? pick = null;
             for (var attempt = 0; attempt < MaxPickAttempts && pool.Count > 0; attempt++)
             {
-                var tried = Pick(pool);
+                var tried = Pick(pool, effective.IsClassification);
                 if (!await IsLabeledAsync(scenarioId, tried.Candidate, cancellationToken))
                 {
                     pick = tried;
@@ -200,17 +204,20 @@ public sealed class QuestionService
                             labeled.Add((date, l.ImageId));
                 pool = pool.Where(c => !labeled.Contains((c.Date, c.ImageId))).ToList();
                 if (pool.Count > 0)
-                    pick = Pick(pool);
+                    pick = Pick(pool, effective.IsClassification);
             }
             if (pick is null)
                 return new QuestionOutcome.NothingToAsk();
+            // 결정된 클래스가 있는 선별 사진은 «○○가 맞나요?», 기권한 사진(클래스 없음)과 선별이 아닌 시나리오는 «무엇인가요?».
+            var confirm = effective.IsClassification && !pick.Candidate.Abstained && pick.Candidate.PredictedClass is not null;
             var question = new StoredQuestion
             {
                 QuestionId = Guid.NewGuid().ToString("N"),
                 ScenarioId = scenarioId,
                 Date = pick.Candidate.Date,
                 ImageId = pick.Candidate.ImageId,
-                Form = QuestionForm.Single,
+                Form = confirm ? QuestionForm.Confirm : QuestionForm.Single,
+                PredictedClass = confirm ? pick.Candidate.PredictedClass : null,
                 Stream = LabelStream.Learn,
                 Reason = pick.Reason,
                 Score = pick.Score,
@@ -227,7 +234,8 @@ public sealed class QuestionService
     }
 
     public async Task<AnswerOutcome> AnswerAsync(
-        string scenarioId, string questionId, string? choice, bool abstain, string by, CancellationToken cancellationToken)
+        string scenarioId, string questionId, string? choice, bool abstain, string by, CancellationToken cancellationToken,
+        bool rejectedPredicted = false)
     {
         if (abstain == (choice is not null))
             return new AnswerOutcome.InvalidChoice("choice 와 abstain 중 정확히 하나만 주어야 한다");
@@ -269,17 +277,25 @@ public sealed class QuestionService
                 return new AnswerOutcome.AlreadyLabeled();
             }
 
+            // 확인형의 «예측이 틀렸다» 는 라벨이 아니라 문제 기록에만 남긴다 — 고른 클래스가 예측과 다르거나 «아니다» 뒤 «모르겠음» 이면 true, «맞다» 면 false.
+            var confirm = question.Form == QuestionForm.Confirm && question.PredictedClass is not null;
+            bool? rejected = !confirm ? null
+                : abstain ? (rejectedPredicted ? true : null)
+                : !string.Equals(choice, question.PredictedClass, StringComparison.OrdinalIgnoreCase);
+
             if (abstain)
             {
                 await _labels.AppendAbstainAsync(
                     scenarioId, question.Date, question.ImageId, by, cancellationToken, question.Stream, LabelVia.Question);
-                await _questions.TryCloseAsync(scenarioId, questionId, QuestionState.Abstained, null, by, cancellationToken);
+                await _questions.TryCloseAsync(
+                    scenarioId, questionId, QuestionState.Abstained, null, by, cancellationToken, rejected);
                 return new AnswerOutcome.Recorded(questionId, "abstain");
             }
 
             await _labels.AppendLabelAsync(
                 scenarioId, question.Date, question.ImageId, choice!, by, cancellationToken, question.Stream, LabelVia.Question);
-            await _questions.TryCloseAsync(scenarioId, questionId, QuestionState.Answered, choice, by, cancellationToken);
+            await _questions.TryCloseAsync(
+                scenarioId, questionId, QuestionState.Answered, choice, by, cancellationToken, rejected);
             return new AnswerOutcome.Recorded(questionId, "label");
         }
         finally { _gate.Release(); }
@@ -320,10 +336,21 @@ public sealed class QuestionService
         return existing is not null && (existing.OperativeLabel is not null || existing.AbstainCount > 0);
     }
 
-    private QuestionPick Pick(IReadOnlyList<QuestionCandidate> pool) =>
-        _options.Rule == QuestionsOptions.UncertainRule
+    private QuestionPick Pick(IReadOnlyList<QuestionCandidate> pool, bool classification)
+    {
+        if (classification)
+        {
+            // 선별: 기권한 사진(어려운 사진 — 학습 가치가 크다)을 먼저, 그 밖은 무작위. 불확실 규칙의 문턱은 대표 «OK» 로 보정하는데 선별에는
+            // OK 가 없을 수 있어 선언 클래스별 읽기가 설 때까지 쓰지 않는다(D-142 — τ 가 없으면 무작위로 시작한다는 §5 와 같은 방침).
+            var abstained = pool.Where(c => c.Abstained).ToList();
+            return abstained.Count > 0
+                ? new QuestionPick(abstained[_rng.Next(abstained.Count)], QuestionReason.Abstained, null, abstained.Count)
+                : new QuestionPick(pool[_rng.Next(pool.Count)], QuestionReason.Random, null, pool.Count);
+        }
+        return _options.Rule == QuestionsOptions.UncertainRule
             ? QuestionSelector.Pick(pool, new QuestionPolicy(_options.RandomFloor), _rng)!
             : new QuestionPick(pool[_rng.Next(pool.Count)], QuestionReason.Random, null, pool.Count);
+    }
 
     /// <summary>오늘부터 거슬러 올라가는 후보 날짜 창(UTC 날짜 버킷, 결과의 날짜 버킷과 같다).</summary>
     private List<string> WindowDates()

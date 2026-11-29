@@ -139,6 +139,7 @@ public static class QuestionEndpoints
                     ImageId = a.Question.Source is null ? a.Question.ImageId : a.Question.QuestionId,
                     Form = a.Question.Form,
                     Choices = a.Choices,
+                    PredictedClass = a.Question.PredictedClass,
                     // 심은 문제의 이유는 풀이자에게 가린다 — 정답률이 풀이자 신뢰로 읽히려면 일반 문제와 겉으로 같아야 한다.
                     Reason = a.Question.Source is null ? a.Question.Reason : QuestionReason.Random,
                     CreatedAt = a.Question.CreatedAt,
@@ -161,7 +162,8 @@ public static class QuestionEndpoints
         try
         {
             return await questions.AnswerAsync(
-                input.ScenarioId, input.QuestionId, input.Choice, input.Abstain, input.By ?? "", cancellationToken) switch
+                input.ScenarioId, input.QuestionId, input.Choice, input.Abstain, input.By ?? "", cancellationToken,
+                input.RejectedPredicted) switch
             {
                 AnswerOutcome.Recorded r => Results.Ok(new QuestionAnswerResponse { QuestionId = r.QuestionId, Recorded = r.Kind }),
                 AnswerOutcome.ScenarioMissing => Results.Problem(statusCode: 404, detail: $"시나리오 없음: {input.ScenarioId}"),

@@ -6,8 +6,11 @@ namespace UVision.Api.Services.Questions;
 /// 아직 사람이 확정하지 않은 사진 하나 — 문제로 내보낼 수 있는 후보. <see cref="Uncertainty"/> 는 기억 단이 그 사진을 판정할 때
 /// 얼마나 헷갈렸나(클수록 불확실)이고, 기억 단이 아무것도 남기지 않았으면 null. <see cref="PatchScore"/> 는 판정 때 장부에 남은
 /// 패치 이상 점수(켜져 있었을 때만) — 패치 판정자가 있으면 불확실도는 이 점수와 문턱의 거리로 다시 잡는다(<see cref="QuestionSignals"/>).
+/// <see cref="PredictedClass"/> 는 판정 때 실제로 쓴 결정의 클래스(장부 <c>operative:class</c>), <see cref="Abstained"/> 는 판정원이 기권해 결정이 없다(D-141) —
+/// 선별 시나리오가 «○○가 맞나요?» 를 물을 수 있는지(결정된 클래스가 있는가)를 가른다.
 /// </summary>
-public sealed record QuestionCandidate(string ImageId, string Date, double? Uncertainty, double? PatchScore = null);
+public sealed record QuestionCandidate(
+    string ImageId, string Date, double? Uncertainty, double? PatchScore = null, string? PredictedClass = null, bool Abstained = false);
 
 /// <summary>
 /// 고른 후보와 그 이유. <see cref="Score"/> 는 불확실도(확률이 아니다) — 무작위로 골랐으면 null.
@@ -35,6 +38,9 @@ public static class QuestionReason
 
     /// <summary>무작위 규칙(기본) — 모든 후보에서 균등하게 고른다.</summary>
     public const string Random = "random";
+
+    /// <summary>판정원이 기권해 결정된 클래스가 없는 사진 — 어려운 사진이라 먼저 묻는다(선별, 원장 D-142). 어려운 쪽에 치우친 표본이다.</summary>
+    public const string Abstained = "abstained";
 
     /// <summary>정답을 아는 기준 이미지를 심었다 — 풀이자의 정답률을 재는 문제. 풀이자에게 보이는 응답은 이 값을 <see cref="Random"/> 으로 가린다.</summary>
     public const string Plant = "plant";

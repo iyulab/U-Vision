@@ -17,7 +17,7 @@ public interface IQuestionStore
     /// </summary>
     Task<bool> TryCloseAsync(
         string scenarioId, string questionId, string state, string? answer, string by,
-        CancellationToken cancellationToken = default);
+        CancellationToken cancellationToken = default, bool? rejectedPredicted = null);
 
     /// <summary>시나리오의 모든 문제. 없으면 빈 목록.</summary>
     Task<IReadOnlyList<StoredQuestion>> ListAsync(string scenarioId, CancellationToken cancellationToken = default);

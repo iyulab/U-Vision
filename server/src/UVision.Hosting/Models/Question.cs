@@ -25,10 +25,17 @@ public static class QuestionSource
     public const string Reference = "reference";
 }
 
-/// <summary>문제 형식 — 단일 출처. 지금은 «이 사진은 클래스 중 무엇인가» 하나.</summary>
+/// <summary>문제 형식 — 단일 출처.</summary>
 public static class QuestionForm
 {
+    /// <summary>«이 사진은 클래스 중 무엇인가» — 클래스 전부 중에서 고른다.</summary>
     public const string Single = "single";
+
+    /// <summary>
+    /// «이 사진은 ○○가 맞나요?»(원장 D-132 · D-142) — 결정된 클래스(<see cref="StoredQuestion.PredictedClass"/>)를 보이고 맞다 / 아니다(→ 나머지 클래스 중 고르기) /
+    /// 모르겠음으로 답한다. 선별 시나리오에서 판정원이 클래스를 낸 사진에만 쓴다 — 기권한 사진은 클래스가 없어 <see cref="Single"/> 이다.
+    /// </summary>
+    public const string Confirm = "confirm";
 }
 
 /// <summary>
@@ -93,6 +100,22 @@ public sealed record StoredQuestion
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? SourceTruth { get; init; }
 
+    /// <summary>
+    /// 확인형(<see cref="QuestionForm.Confirm"/>) 문제가 보이는 결정된 클래스. 다른 형식이면 없다. 눈가림 흐름(측정용)에는 쓰지 않는다 — 예측을 보이면
+    /// «맞다» 쪽으로 쏠린다(원장 D-132 뒤집을 사실).
+    /// </summary>
+    [JsonPropertyName("predicted_class")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? PredictedClass { get; init; }
+
+    /// <summary>
+    /// 확인형에서 풀이자가 «아니다» 를 눌렀는가 — 고른 클래스가 예측과 다르거나, «아니다» 뒤 «모르겠음» 이면 true. 라벨이 아니라 문제 기록에만 남는
+    /// «예측이 틀렸다» 신호다(<see cref="Answer"/> 는 고른 클래스 하나). 답하기 전이거나 «맞다» 면 없다.
+    /// </summary>
+    [JsonPropertyName("rejected_predicted")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public bool? RejectedPredicted { get; init; }
+
     /// <summary>문제를 받은 풀이자(장치 id). 없으면 "".</summary>
     [JsonPropertyName("asked_to")] public required string AskedTo { get; init; }
 
@@ -132,6 +155,11 @@ public sealed record QuestionResponse
 
     [JsonPropertyName("reason")] public required string Reason { get; init; }
 
+    /// <summary>확인형(<c>confirm</c>)이면 «○○가 맞나요?» 의 ○○ 클래스 id. 그 밖의 형식에는 없다.</summary>
+    [JsonPropertyName("predicted_class")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? PredictedClass { get; init; }
+
     [JsonPropertyName("created_at")] public required string CreatedAt { get; init; }
 }
 
@@ -151,6 +179,13 @@ public sealed record QuestionAnswerInput
     [JsonPropertyName("abstain")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public bool Abstain { get; init; }
+
+    /// <summary>
+    /// 확인형 문제에서 «아니다» 를 누른 뒤 «모르겠음» 으로 답한 경우 true — 클래스를 고르면 서버가 예측과 달라서 알 수 있어 보낼 필요가 없다. 다른 형식에서는 무시된다.
+    /// </summary>
+    [JsonPropertyName("rejected_predicted")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool RejectedPredicted { get; init; }
 
     /// <summary>풀이자(장치 id). 선택 — 누락 시 "".</summary>
     [JsonPropertyName("by")]

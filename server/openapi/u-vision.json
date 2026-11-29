@@ -6794,6 +6794,9 @@
           "abstain": {
             "type": "boolean"
           },
+          "rejected_predicted": {
+            "type": "boolean"
+          },
           "by": {
             "type": "string"
           }
@@ -6849,6 +6852,9 @@
             }
           },
           "reason": {
+            "type": "string"
+          },
+          "predicted_class": {
             "type": "string"
           },
           "created_at": {
