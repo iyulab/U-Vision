@@ -89,11 +89,12 @@ function QuestionBody({ question, scenario, queue }: { question: Question; scena
     )
   }
 
-  const photo = (
+  // «아니다» 뒤 선택 단계는 사진을 줄여(선택지에 자리를 준다) — 클래스가 많아도 «모르겠음» 이 화면 안에 남는다.
+  const photo = (compact: boolean) => (
     <img
       src={questionImageUrl(question.scenario_id, question.question_id)}
       alt="확인할 사진"
-      className="max-h-[60vh] w-full rounded-lg bg-black object-contain"
+      className={`${compact ? 'max-h-[30vh]' : 'max-h-[60vh]'} w-full rounded-lg bg-black object-contain`}
     />
   )
   const error = queue.answerError && (
@@ -107,7 +108,7 @@ function QuestionBody({ question, scenario, queue }: { question: Question; scena
     const color = classColorOf(classes, predicted)
     return (
       <>
-        {photo}
+        {photo(false)}
         <h2 className="text-center text-base font-semibold">
           이 사진은{' '}
           <span
@@ -150,7 +151,7 @@ function QuestionBody({ question, scenario, queue }: { question: Question; scena
           ← 다시 보기 («{nameOf(predicted)}{subjectParticle(nameOf(predicted))} 맞나요?»로)
         </button>
       )}
-      {photo}
+      {photo(true)}
       <h2 className="text-center text-base font-semibold">
         {predicted !== null ? '그럼 이 사진은 무엇인가요?' : '이 사진은 무엇인가요?'}
       </h2>
@@ -159,13 +160,15 @@ function QuestionBody({ question, scenario, queue }: { question: Question; scena
       <div className="max-h-[40vh] overflow-y-auto">
         <div className="grid grid-cols-2 gap-3">{others.map(classButton)}</div>
       </div>
-      <button
-        disabled={queue.busy}
-        onClick={() => void queue.answer({ kind: 'abstain', rejectedPredicted: predicted !== null })}
-        className={ABSTAIN_BUTTON}
-      >
-        모르겠음
-      </button>
+      <div className="sticky bottom-0 bg-slate-900 pb-2 pt-1">
+        <button
+          disabled={queue.busy}
+          onClick={() => void queue.answer({ kind: 'abstain', rejectedPredicted: predicted !== null })}
+          className={`${ABSTAIN_BUTTON} w-full`}
+        >
+          모르겠음
+        </button>
+      </div>
     </>
   )
 }
