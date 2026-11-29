@@ -13,6 +13,8 @@ public static class QuestionEndpoints
 {
     public static void MapQuestionEndpoints(this RouteGroupBuilder group)
     {
+        // 읽기만이 아니다 — 풀이자에게 문제를 배정해 문제 기록을 만든다(받은 문제가 열려 있으면 같은 문제를 다시 돌려줘 멱등).
+        // wire 보존(GET 유지)이라 이 자리에서 POST 로 바꾸지 않는다.
         group.MapGet("/questions/next", NextAsync)
             .WithName("GetNextQuestion")
             .Produces<QuestionResponse>()
