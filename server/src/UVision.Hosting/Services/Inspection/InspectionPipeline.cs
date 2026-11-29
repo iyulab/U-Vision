@@ -190,6 +190,10 @@ public sealed partial class InspectionPipeline(
             return new InspectionOutcome.RecordFailed();
         }
 
+        // 레코드가 써졌다 — 이제부터 이 요청의 취소(장치가 연결을 끊음 · 시간 초과)에 따르지 않는다. 뒤 기록(장부 · 메트릭 · 사건)과 재전송
+        // 응답 저장이 끊긴 채 남으면 같은 멱등 키의 재시도가 중복 레코드를 만든다. 레코드 앞(판정원 호출)은 계속 취소를 따른다.
+        cancellationToken = CancellationToken.None;
+
         // 이상 지도(열지도 근거) — 패치 점수를 쌓는 중일 때만, 관찰 자료라 실패해도 판정을 막지 않는다.
         if (evidence.Memory?.Scores?.Map is { } anomalyMap)
         {
@@ -336,6 +340,10 @@ public sealed partial class InspectionPipeline(
             logger.LogError(ex, "기권 레코드 영속화 실패 (scenario={ScenarioId}, image={ImageId})", scenario.ScenarioId, imageId);
             return new InspectionOutcome.RecordFailed();
         }
+
+        // 레코드가 써졌다 — 이제부터 이 요청의 취소(장치가 연결을 끊음 · 시간 초과)에 따르지 않는다. 뒤 기록(장부 · 메트릭 · 사건)과 재전송
+        // 응답 저장이 끊긴 채 남으면 같은 멱등 키의 재시도가 중복 레코드를 만든다. 레코드 앞(판정원 호출)은 계속 취소를 따른다.
+        cancellationToken = CancellationToken.None;
 
         var subject = new LedgerSubject(
             imageId, effective, timestamp, null, evidence.Ml, capture.Context, evidence.Memory, capture.Origin,
@@ -544,6 +552,10 @@ public sealed partial class InspectionPipeline(
             logger.LogError(ex, "검사 결과 영속화 실패 (scenario={ScenarioId}, image={ImageId})", scenario.ScenarioId, imageId);
             return new InspectionOutcome.RecordFailed();
         }
+
+        // 레코드가 써졌다 — 이제부터 이 요청의 취소(장치가 연결을 끊음 · 시간 초과)에 따르지 않는다. 뒤 기록(장부 · 메트릭 · 사건)과 재전송
+        // 응답 저장이 끊긴 채 남으면 같은 멱등 키의 재시도가 중복 레코드를 만든다. 레코드 앞(판정원 호출)은 계속 취소를 따른다.
+        cancellationToken = CancellationToken.None;
 
         var subject = new LedgerSubject(
             imageId, effective, timestamp, null, null, capture.Context, null, capture.Origin, null, decision);

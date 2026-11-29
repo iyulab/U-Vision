@@ -87,7 +87,8 @@ public sealed class InspectionReplays(
                         return result;
                     var body = JsonSerializer.SerializeToUtf8Bytes(
                         replayable, replayable.GetType(), jsonOptions.Value.SerializerOptions);
-                    await SaveSafelyAsync(scenarioId, key, fingerprint, body, cancellationToken);
+                    // 판정은 이미 기록됐다 — 응답을 받을 장치가 끊겼어도 이 저장은 끝내야 같은 키의 재시도가 응답을 돌려받는다.
+                    await SaveSafelyAsync(scenarioId, key, fingerprint, body, CancellationToken.None);
                     return new JsonBody(body, replayed: false);
                 }
                 finally

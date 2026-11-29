@@ -2,12 +2,16 @@ using System.Net;
 using System.Net.Http.Headers;
 using System.Text.Json;
 using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.Http.Json;
+using Microsoft.AspNetCore.TestHost;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using UVision.Api;
 using UVision.Api.Configuration;
+using UVision.Api.Models;
 using UVision.Api.Storage;
 using UVision.Api.Services.Inspection;
 using Xunit;
@@ -117,6 +121,68 @@ public class IdempotencyTests
         await PostAsync(client, "/api/u-vision/inspect", null, Form());
 
         Assert.Equal(4, ResultRecords(factory.DataPath));
+    }
+
+    // 레코드가 써진 뒤 장치가 연결을 끊어도(타임아웃 · 전원) 그 뒤 기록과 재전송 응답 저장은 끝난다 — 끊긴 요청의 취소 토큰이
+    // 판정 뒤 쓰기를 중단시키면 같은 키의 재시도가 중복 레코드를 만든다. TestServer 는 클라이언트 취소를 서버의 요청 취소로
+    // 넘기지 않아 파이프라인과 재전송 저장소를 직접 부른다(엔드포인트가 하는 일과 같다).
+    [Fact]
+    public async Task Client_Abort_After_The_Record_Is_Written_Does_Not_Open_The_Key_Again()
+    {
+        var metrics = new GatedMetricsStore();
+        using var factory = new UVisionApiFactory();
+        using var app = factory.WithWebHostBuilder(b => b.ConfigureTestServices(s => s.AddSingleton<IMetricsStore>(metrics)));
+        _ = app.CreateClient(); // 호스트를 띄운다
+        var pipeline = app.Services.GetRequiredService<InspectionPipeline>();
+        var replays = app.Services.GetRequiredService<InspectionReplays>();
+        var scenario = (await pipeline.FindScenarioAsync("demo", CancellationToken.None))!;
+        var capture = new InspectionCapture(Jpeg, "image/jpeg", "tab-1", null);
+        var runs = 0;
+
+        async Task<(IResult, object?)> Run(CancellationToken ct)
+        {
+            Interlocked.Increment(ref runs);
+            var outcome = await pipeline.RunAsync(scenario, capture, ct);
+            return (Results.Ok(), outcome is InspectionOutcome.Completed done ? done.V2 : null);
+        }
+
+        using var abort = new CancellationTokenSource();
+        var first = replays.RunAsync("demo", "k-abort", "fp", () => Run(abort.Token), abort.Token);
+        await metrics.Reached.Task.WaitAsync(TimeSpan.FromSeconds(10)); // 레코드는 이미 써졌다
+        Assert.Equal(1, ResultRecords(factory.DataPath));
+        await abort.CancelAsync(); // 장치가 연결을 끊었다
+        metrics.Release();
+        await first.WaitAsync(TimeSpan.FromSeconds(20)); // 응답을 받을 사람은 없지만 서버 쪽 마무리는 끝난다
+
+        // 같은 키의 재시도는 판정을 다시 돌리지 않고 저장된 응답을 본다.
+        await replays.RunAsync("demo", "k-abort", "fp", () => Run(CancellationToken.None), CancellationToken.None)
+            .WaitAsync(TimeSpan.FromSeconds(20));
+
+        Assert.Equal(1, runs);
+        Assert.Equal(1, ResultRecords(factory.DataPath));
+        Assert.Equal(1, LedgerLines(factory.DataPath));
+    }
+
+    /// <summary>메트릭 기록에서 멈춰 «레코드는 써졌고 응답은 아직»인 순간을 만든다 — 풀리면 받은 토큰을 그대로 따른다.</summary>
+    private sealed class GatedMetricsStore : IMetricsStore
+    {
+        private readonly TaskCompletionSource _gate = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public TaskCompletionSource Reached { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public void Release() => _gate.TrySetResult();
+
+        public async Task AppendAsync(string scenarioId, MetricsRow row, CancellationToken cancellationToken = default)
+        {
+            Reached.TrySetResult();
+            await _gate.Task;
+            cancellationToken.ThrowIfCancellationRequested();
+        }
+
+        public Task<IReadOnlyList<MetricsRow>> ReadAsync(string scenarioId, string date, CancellationToken cancellationToken = default) =>
+            Task.FromResult<IReadOnlyList<MetricsRow>>([]);
+
+        public Task<IReadOnlyList<string>> ListDatesAsync(string scenarioId, CancellationToken cancellationToken = default) =>
+            Task.FromResult<IReadOnlyList<string>>([]);
     }
 
     [Fact]
