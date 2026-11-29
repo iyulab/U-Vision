@@ -141,10 +141,8 @@ public sealed class EdgeEventStore(
     private async Task AppendAsync(EdgeEventRecord record, DateTimeOffset received, CancellationToken ct)
     {
         var path = paths.EdgeEventsFile(record.NodeId, received.UtcDateTime.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture));
-        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         var bytes = Encoding.UTF8.GetBytes(JsonSerializer.Serialize(record, Compact) + "\n");
-        await using var stream = new FileStream(path, FileMode.Append, FileAccess.Write, FileShare.Read);
-        await stream.WriteAsync(bytes, ct);
+        await StoragePaths.AppendJsonlAsync(path, bytes, ct);
     }
 
     /// <summary>기존 사건 내보내기 outbox 에 같은 봉투로 싣는다 — 받는 곳이 없으면 아무것도 쓰지 않고, 실패는 수신을 막지 않는다(degrade).</summary>

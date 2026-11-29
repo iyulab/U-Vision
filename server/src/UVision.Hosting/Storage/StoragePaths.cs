@@ -395,7 +395,7 @@ public sealed partial class StoragePaths
     };
 
     /// <summary>
-    /// atomic 쓰기: 같은 디렉토리에 temp 작성 후 rename. 동시 읽기가 반쪽 파일을 보지 않는다.
+    /// atomic 쓰기: 같은 디렉토리에 temp 작성(디스크로 내림) 후 rename. 동시 읽기가 반쪽 파일을 보지 않고, 전원이 나가도 빈 파일이 남지 않는다.
     /// Windows 에서 기존 파일 위로의 <c>File.Move</c> 는 throw 하므로 overwrite 모드를 쓴다.
     /// <para>
     /// Windows 는 누가 그 파일을 열고 있는 동안의 덮어쓰기 이동을 <see cref="UnauthorizedAccessException"/>(또는 <see cref="IOException"/>)으로
@@ -411,7 +411,13 @@ public sealed partial class StoragePaths
         var tmp = path + ".tmp-" + Guid.NewGuid().ToString("N");
         try
         {
-            await File.WriteAllBytesAsync(tmp, bytes, ct);
+            // 내용을 디스크에 내린 뒤에 이름을 바꾼다 — 전원이 나가도 «이름은 새 파일인데 내용은 비어 있는» 레코드가 남지 않게.
+            await using (var file = new FileStream(
+                tmp, FileMode.CreateNew, FileAccess.Write, FileShare.None, bufferSize: 4096, FileOptions.Asynchronous))
+            {
+                await file.WriteAsync(bytes, ct);
+                file.Flush(flushToDisk: true);
+            }
             var started = Stopwatch.GetTimestamp();
             for (var attempt = 0; ; attempt++)
             {
@@ -431,6 +437,25 @@ public sealed partial class StoragePaths
             if (File.Exists(tmp)) File.Delete(tmp);
             throw;
         }
+    }
+
+    /// <summary>
+    /// JSONL 에 줄(들)을 덧붙인다(<paramref name="bytes"/> 는 줄바꿈으로 끝나는 완전한 줄). 앞 쓰기가 줄바꿈 없이 잘려 있으면(전원 ·
+    /// 강제 종료) 그 꼬리를 줄바꿈으로 먼저 닫는다 — 안 그러면 새 줄이 잘린 꼬리에 붙어 둘 다 읽을 수 없게 되고, 읽는 쪽은 잘린 줄을
+    /// 건너뛰므로 멀쩡한 줄 하나가 함께 사라진다. 호출부가 같은 파일의 쓰기를 직렬화한다(프로세스 안 · 데이터 폴더 잠금).
+    /// </summary>
+    public static async Task AppendJsonlAsync(string path, ReadOnlyMemory<byte> bytes, CancellationToken ct = default)
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        await using var stream = new FileStream(path, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.Read);
+        if (stream.Length > 0)
+        {
+            stream.Seek(-1, SeekOrigin.End);
+            if (stream.ReadByte() != '\n')
+                await stream.WriteAsync("\n"u8.ToArray(), ct);
+        }
+        stream.Seek(0, SeekOrigin.End);
+        await stream.WriteAsync(bytes, ct);
     }
 
     /// <summary>

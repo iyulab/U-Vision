@@ -38,11 +38,8 @@ public sealed class FileMetricsStore : IMetricsStore
         await _appendLock.WaitAsync(cancellationToken);
         try
         {
-            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-            // O_APPEND 시맨틱 — 끝에만 덧붙인다(기존 줄 무손상). 락이 인터리브를 막는다.
-            await using var stream = new FileStream(
-                path, FileMode.Append, FileAccess.Write, FileShare.Read);
-            await stream.WriteAsync(bytes, cancellationToken);
+            // 끝에만 덧붙인다(기존 줄 무손상 — 잘린 꼬리는 먼저 닫는다). 락이 인터리브를 막는다.
+            await StoragePaths.AppendJsonlAsync(path, bytes, cancellationToken);
         }
         finally
         {

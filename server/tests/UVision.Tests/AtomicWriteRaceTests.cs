@@ -22,6 +22,7 @@ public class AtomicWriteRaceTests : IDisposable
         var path = Path.Combine(_dir, "node.json");
         await StoragePaths.AtomicWriteAsync(path, System.Text.Encoding.UTF8.GetBytes("{\"n\":0,\"pad\":\"" + new string('x', 2000) + "\"}"));
         using var stop = new CancellationTokenSource();
+        var firstRead = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
 
         var reader = Task.Run(async () =>
         {
@@ -32,10 +33,13 @@ public class AtomicWriteRaceTests : IDisposable
                 using var doc = await System.Text.Json.JsonDocument.ParseAsync(stream); // 반쪽 파일이면 JsonException
                 Assert.True(doc.RootElement.TryGetProperty("n", out _));
                 reads++;
+                firstRead.TrySetResult();
             }
             return reads;
         });
 
+        // 부하로 읽기 태스크가 늦게 시작해도 겹침이 생기게 — 읽기가 돌기 시작한 뒤에 쓰기를 센다.
+        await firstRead.Task.WaitAsync(TimeSpan.FromSeconds(30));
         for (var i = 1; i <= 300; i++)
             await StoragePaths.AtomicWriteAsync(path, System.Text.Encoding.UTF8.GetBytes("{\"n\":" + i + ",\"pad\":\"" + new string('y', 2000) + "\"}"));
         await stop.CancelAsync();

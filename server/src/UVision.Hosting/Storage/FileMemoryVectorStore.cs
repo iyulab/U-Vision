@@ -29,9 +29,7 @@ public sealed class FileMemoryVectorStore(StoragePaths paths) : IMemoryVectorSto
         await _appendLock.WaitAsync(cancellationToken);
         try
         {
-            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-            await using var stream = new FileStream(path, FileMode.Append, FileAccess.Write, FileShare.Read);
-            await stream.WriteAsync(bytes, cancellationToken);
+            await StoragePaths.AppendJsonlAsync(path, bytes, cancellationToken);
         }
         finally
         {
