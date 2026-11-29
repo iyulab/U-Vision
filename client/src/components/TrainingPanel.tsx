@@ -48,14 +48,18 @@ export function TrainingPanel({
 
   if (!data?.enabled) return null
 
-  async function mutate(action: (pin: string) => Promise<void>) {
+  /** `action` 이 `false` 를 돌려주면 바뀐 것이 없다는 뜻이다(서버가 확인을 요구해 멈춤) — 다시 읽지 않는다. */
+  async function mutate(action: (pin: string) => Promise<void | boolean>) {
     if (!runWithPin) return
     setBusy(true)
     setActionError(null)
     try {
-      const result = await runWithPin(action)
+      let changed = true
+      const result = await runWithPin(async (pin) => {
+        changed = (await action(pin)) !== false
+      })
       if (result === 'unauthorized') setActionError('PIN 이 올바르지 않습니다.')
-      if (result === 'ok') {
+      if (result === 'ok' && changed) {
         await reload()
         onChanged?.()
       }
@@ -95,6 +99,7 @@ export function TrainingPanel({
                     // 409 = 확인이 필요하다는 서버의 답 — 오류로 띄우지 않고 확인 상자를 연다.
                     if (!(e instanceof ApiError && e.status === 409)) throw e
                     setConfirming(candidate)
+                    return false // 아직 아무것도 바뀌지 않았다 — 다시 읽느라 확인 단추를 묶어 두지 않는다
                   }
                 })
               }

@@ -198,6 +198,15 @@ public sealed class EdgeAgent
             await ReportStatusAsync(ct);
             return new CycleReport(ex.Sent, ex.Duplicates, ex.Parked, configChanged, false, false, Backoff(), _blocked);
         }
+        catch (PermanentRejectionException ex)
+        {
+            // 구성 폴링부터 거절됐다(앞단의 차단은 대개 노드가 부르는 경로 전체에 걸린다) — 사건 요청의 거절과 같은 일이다:
+            // 엔진에는 닿았고, 자격이 회수된 것(401)도 아니다. 예외로 끝내면 호스트가 죽는다 — 물러났다 다시 묻는다.
+            _failures++;
+            _blocked = Trim(ex.Message);
+            await ReportStatusAsync(ct);
+            return new CycleReport(0, 0, 0, configChanged, false, false, Backoff(), _blocked);
+        }
         catch (CredentialsRejectedException)
         {
             Revoked = true;

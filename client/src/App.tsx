@@ -6,6 +6,7 @@ import { CameraView } from './components/CameraView'
 import { Console } from './components/Console'
 import { QuestionCard } from './components/QuestionCard'
 import { ResultsBrowser } from './components/ResultsBrowser'
+import { useLastGood } from './hooks/useLastGood'
 import { useResource } from './hooks/useResource'
 import { useUtcToday } from './hooks/useUtcToday'
 import {
@@ -39,9 +40,11 @@ export default function App() {
   // 목록 로드에 실패해도 화면은 뜬다(서버 미가동 등) — 다만 «읽지 못함» 을 «하나도 없음» 으로 보이지 않는다.
   const scenarioList = useResource('scenarios', listScenarios, '목록 로드 실패')
   const loaded = !scenarioList.loading
-  // 한 번도 읽지 못한 실패 — 이전에 읽은 목록이 있으면(다시 읽기 실패) 그 목록으로 계속 간다.
-  const loadError = scenarioList.data === undefined ? scenarioList.error : null
-  const scenarios = useMemo(() => operableScenarios(scenarioList.data ?? []), [scenarioList.data])
+  // 한 번 읽힌 목록은 다시 읽기가 실패해도 쥐고 간다 — 서버가 잠깐 닿지 않았다고 돌던 운영 화면을 내리지 않는다.
+  const knownScenarios = useLastGood(scenarioList.data)
+  // 한 번도 읽지 못한 실패만 실패 화면으로 보인다.
+  const loadError = knownScenarios === undefined ? scenarioList.error : null
+  const scenarios = useMemo(() => operableScenarios(knownScenarios ?? []), [knownScenarios])
   // 작업자가 고른 시나리오 id — 실제 활성 시나리오는 live 목록에서 해석한다(삭제 · 최초 실행 · 전체 삭제 흡수).
   const [activeId, setActiveId] = useState<string | null>(() => getStoredScenarioId())
   const [showAdmin, setShowAdmin] = useState(false)

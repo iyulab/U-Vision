@@ -146,6 +146,8 @@ public sealed class EdgeAgentTests : IDisposable
         public volatile int RejectEventsWith;
         /// <summary>사건이 이 수를 넘는 요청만 413 으로 거절하는 앞단(본문 크기 제한)을 흉내 낸다 — 0 이면 끔.</summary>
         public volatile int EventsPerRequestLimit;
+        /// <summary>노드가 부르는 모든 경로(<c>/edge/v1/…</c>)를 거절하는 앞단을 흉내 낸다 — 0 이면 끔.</summary>
+        public volatile int RejectNodeApiWith;
         public readonly List<string> Paths = [];
 
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
@@ -154,6 +156,8 @@ public sealed class EdgeAgentTests : IDisposable
             if (Down) throw new HttpRequestException("network down");
             if (StatusRouteMissing && request.RequestUri!.AbsolutePath.EndsWith("/edge/v1/status", StringComparison.Ordinal))
                 return new HttpResponseMessage(HttpStatusCode.NotFound);
+            if (RejectNodeApiWith != 0 && request.RequestUri!.AbsolutePath.Contains("/edge/v1/", StringComparison.Ordinal))
+                return new HttpResponseMessage((HttpStatusCode)RejectNodeApiWith) { Content = new StringContent("blocked by the gateway") };
             if (request.RequestUri!.AbsolutePath.EndsWith("/edge/v1/events", StringComparison.Ordinal))
             {
                 if (RejectEventsWith != 0)
@@ -534,6 +538,29 @@ public sealed class EdgeAgentTests : IDisposable
         Assert.Equal(0, box.Stats().Depth);
         Assert.Equal(3, rig.EngineEventLines().Length);
         Assert.False((await OnlyNodeAsync(rig)).GetProperty("status").TryGetProperty("delivery_blocked", out _)); // 풀리면 표지도 걷힌다
+    }
+
+    [Fact]
+    public async Task AGatewayThatRefusesEveryNodeRequest_BlocksTheCycle_WithoutThrowing_AndTheQueueSurvives()
+    {
+        // 앞단의 차단은 대개 경로 전체에 걸린다 — 사건 요청보다 먼저 가는 구성 폴링부터 거절된다. 사이클이 예외로 끝나면 호스트 프로세스가 죽는다.
+        using var rig = new Rig();
+        using var box = AgentOutbox.Open(Dir("a10/outbox"));
+        var agent = await rig.RegisteredAgentAsync(Dir("a10/state"), box);
+        box.EnqueueEvent("demo", "count_changed", DateTimeOffset.UtcNow);
+
+        rig.Net.RejectNodeApiWith = 403;
+        var blocked = await agent.RunOnceAsync(CancellationToken.None);    // 던지지 않는다
+        Assert.Contains("403", blocked.Blocked);
+        Assert.False(blocked.Revoked);                                     // 자격이 회수된 것(401)과 다르다 — 멈추지 않고 물러난다
+        Assert.Equal(1, box.Stats().Depth);
+        Assert.Equal(0, box.Stats().Parked);
+        Assert.True((await agent.RunOnceAsync(CancellationToken.None)).NextDelay > blocked.NextDelay);
+
+        rig.Net.RejectNodeApiWith = 0;
+        var delivered = await agent.RunOnceAsync(CancellationToken.None);
+        Assert.Equal(1, delivered.Sent);
+        Assert.Null(delivered.Blocked);
     }
 
     [Fact]
