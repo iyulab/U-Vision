@@ -110,15 +110,9 @@ export default function App() {
     setActiveId(id)
   }
 
-  if (showAdmin) {
-    return (
-      <Console
-        onClose={() => setShowAdmin(false)}
-        onChanged={() => void scenarioList.reload()}
-        activeScenarioId={activeScenarioId}
-      />
-    )
-  }
+  // 관리 · 오늘 이력 · 사진 확인은 운영 화면 «위에» 덮는다 — 운영 화면을 내리면 카메라가 끊기고, 판정을 기다리던 차단 게이트와 판정 결과가 사라진다.
+  // 덮여 있는 동안은 자동 촬영만 멈춘다.
+  const overlaid = showAdmin || showTodayList || showQuestions
 
   return (
     <div className="flex h-screen w-full flex-col bg-black">
@@ -137,6 +131,7 @@ export default function App() {
           reactionClasses={activeReactionClasses}
           labels={labelsOf(active)}
           nameOf={classNameOf(active)}
+          paused={overlaid}
           onOpenResult={(entry) => {
             setOpenImageId(entry.imageId)
             setShowTodayList(true)
@@ -249,6 +244,16 @@ export default function App() {
               openImageId={openImageId}
             />
           </main>
+        </div>
+      )}
+
+      {showAdmin && (
+        <div className="fixed inset-0 z-40 overflow-y-auto bg-slate-900">
+          <Console
+            onClose={() => setShowAdmin(false)}
+            onChanged={() => void scenarioList.reload()}
+            activeScenarioId={activeScenarioId}
+          />
         </div>
       )}
       </div>

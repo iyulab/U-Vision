@@ -38,6 +38,8 @@ interface CameraViewProps {
   nameOf?: (value: string) => string
   /** 장부 항목의 «결과 조회에서 열기» — 서버에 레코드가 있는 항목만 부른다. 없으면 그 단추를 그리지 않는다. */
   onOpenResult?: (entry: LedgerEntry) => void
+  /** 운영 화면 위에 다른 화면(관리 · 오늘 이력 · 사진 확인)이 덮여 있다 — 자동 촬영을 멈춘다(보이지 않는 화면 뒤에서 찍지 않게). 카메라 · 판정 상태는 그대로 산다. */
+  paused?: boolean
 }
 
 /**
@@ -56,13 +58,14 @@ export function CameraView({
   labels = [],
   nameOf = (value) => value,
   onOpenResult,
+  paused = false,
 }: CameraViewProps) {
   const { videoRef, ready, error } = useCamera()
   const inspection = useInspection(videoRef, scenarioId, roi, minSharpness, expectedPart, classes, reactionClasses)
   const auto = captureMode === 'auto'
   // 자동 모드만 모션 감지 worker 가동. 수동은 셔터로 trigger.
   const motion = useMotionDetection(videoRef, motionConfig, ready && auto)
-  useContinuousCapture(motion, inspection.phase, inspection.trigger, ready && auto)
+  useContinuousCapture(motion, inspection.phase, inspection.trigger, ready && auto && !paused)
   useWakeLock(ready)
 
   const [sheetOpen, setSheetOpen] = useState(false)

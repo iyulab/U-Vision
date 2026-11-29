@@ -53,6 +53,7 @@ Changes to the `UVision.Hosting` and `UVision.Client` NuGet packages. Versions 0
 - A device that lost its connection after the engine had written the record, then retried with the same `Idempotency-Key`, created a second record: the ledger, metrics, event and replay writes that follow the record were cancelled with the request. They now finish once the record exists.
 - Concurrent scenario edits (two admin screens, or an NG-label description saved while the scenario was being edited) could lose one of the changes, and the same explicit id could be created twice. Scenario changes are now serialized.
 - A JSONL file (metrics, rejudge log, vector cache, edge events, tuning and retention history) whose last write was cut off without a newline swallowed the next good line. The cut-off tail is now closed before the next line is appended.
+- Opening the management screen used to take the operating screen down: the camera stopped, and a capture waiting on its verdict, the block before the next shot and the device-side ledger of unchecked captures went with it. The management, today's-history and photo-check screens now cover the operating screen instead, which keeps running behind them; automatic shooting pauses while one is open, so a still item is not photographed behind a screen nobody is looking at.
 
 ## [0.9.0] - 2026-11-28
 

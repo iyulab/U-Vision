@@ -1,14 +1,20 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { InspectionState } from '../hooks/useInspection'
 import { CameraView } from './CameraView'
 
 // 화면의 배선만 본다 — 카메라 · 감지 · 판정 상태머신은 바꿔 끼운다.
-const h = vi.hoisted(() => ({ inspection: null as unknown as InspectionState }))
-vi.mock('../hooks/useCamera', () => ({ useCamera: () => ({ videoRef: { current: null }, ready: false, error: 'NotFoundError' }) }))
+const h = vi.hoisted(() => ({
+  inspection: null as unknown as InspectionState,
+  cameraReady: false,
+  continuous: undefined as unknown as (...args: unknown[]) => void,
+}))
+vi.mock('../hooks/useCamera', () => ({
+  useCamera: () => ({ videoRef: { current: null }, ready: h.cameraReady, error: h.cameraReady ? null : 'NotFoundError' }),
+}))
 vi.mock('../hooks/useMotionDetection', () => ({ useMotionDetection: () => null }))
-vi.mock('../hooks/useContinuousCapture', () => ({ useContinuousCapture: () => undefined }))
+vi.mock('../hooks/useContinuousCapture', () => ({ useContinuousCapture: (...args: unknown[]) => h.continuous(...args) }))
 vi.mock('../hooks/useWakeLock', () => ({ useWakeLock: () => undefined }))
 vi.mock('../hooks/useInspection', () => ({ useInspection: () => h.inspection }))
 
@@ -44,7 +50,14 @@ const props = {
 }
 
 // vitest 전역을 켜지 않아 RTL 의 자동 정리가 걸리지 않는다.
-afterEach(cleanup)
+afterEach(() => {
+  cleanup()
+  h.cameraReady = false
+})
+
+beforeEach(() => {
+  h.continuous = vi.fn()
+})
 
 describe('CameraView 사진 파일 판정', () => {
   it('카메라가 없어도 사진 파일을 골라 판정할 수 있다 — JPEG · PNG 만 받는다', () => {
@@ -74,6 +87,23 @@ describe('CameraView 사진 파일 판정', () => {
     expect(screen.getByText('⚠️ 판정 불가 — 사람 확인 필요')).toBeTruthy()
     expect(screen.getByTestId('unavailable-reason').textContent).toContain('연결하지 못했')
     expect(screen.queryByText(/신뢰도/)).toBeNull()
+  })
+})
+
+describe('CameraView 덮개', () => {
+  const enabledArg = () => vi.mocked(h.continuous).mock.calls.at(-1)?.[3]
+
+  it('다른 화면이 위에 덮여 있으면 자동 촬영이 꺼진다 — 정지한 품목을 보이지 않는 화면 뒤에서 찍지 않는다', () => {
+    h.cameraReady = true
+    h.inspection = state()
+    const { rerender } = render(<CameraView {...props} captureMode="auto" />)
+    expect(enabledArg()).toBe(true)
+
+    rerender(<CameraView {...props} captureMode="auto" paused />)
+    expect(enabledArg()).toBe(false)
+
+    rerender(<CameraView {...props} captureMode="auto" />)
+    expect(enabledArg()).toBe(true)
   })
 })
 
