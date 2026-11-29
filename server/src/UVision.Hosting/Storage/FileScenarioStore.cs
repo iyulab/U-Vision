@@ -15,7 +15,19 @@ public sealed partial class FileScenarioStore : IScenarioStore
 
     private readonly StoragePaths _paths;
 
+    // 변경(만들기 · 고치기 · 지우기 · NG 유형 설명)은 한 번에 하나 — 읽고-고치고-쓰기가 겹치면 먼저 쓴 변경이 말없이 사라지고,
+    // 같은 id 를 두 번 만들 수 있다. 관리 변경은 드물어 전역 하나로 충분하고, 읽기는 atomic 쓰기 덕에 잠금이 필요 없다.
+    // 프로세스 안 전제 — 다른 프로세스는 데이터 폴더 잠금(DataFolderLock)이 막는다.
+    private readonly SemaphoreSlim _mutation = new(1, 1);
+
     public FileScenarioStore(StoragePaths paths) => _paths = paths;
+
+    private async Task<T> MutateAsync<T>(Func<Task<T>> body, CancellationToken cancellationToken)
+    {
+        await _mutation.WaitAsync(cancellationToken);
+        try { return await body(); }
+        finally { _mutation.Release(); }
+    }
 
     public async Task<Scenario?> GetAsync(
         string scenarioId, CancellationToken cancellationToken = default)
@@ -52,8 +64,11 @@ public sealed partial class FileScenarioStore : IScenarioStore
         return results;
     }
 
-    public async Task<Scenario?> CreateAsync(
-        ScenarioInput input, CancellationToken cancellationToken = default)
+    public Task<Scenario?> CreateAsync(
+        ScenarioInput input, CancellationToken cancellationToken = default) =>
+        MutateAsync(() => CreateCoreAsync(input, cancellationToken), cancellationToken);
+
+    private async Task<Scenario?> CreateCoreAsync(ScenarioInput input, CancellationToken cancellationToken)
     {
         string scenarioId;
         if (input.ScenarioId is { } requested)
@@ -72,8 +87,11 @@ public sealed partial class FileScenarioStore : IScenarioStore
         return scenario;
     }
 
-    public async Task<Scenario?> UpdateAsync(
-        string scenarioId, ScenarioInput input, CancellationToken cancellationToken = default)
+    public Task<Scenario?> UpdateAsync(
+        string scenarioId, ScenarioInput input, CancellationToken cancellationToken = default) =>
+        MutateAsync(() => UpdateCoreAsync(scenarioId, input, cancellationToken), cancellationToken);
+
+    private async Task<Scenario?> UpdateCoreAsync(string scenarioId, ScenarioInput input, CancellationToken cancellationToken)
     {
         var path = _paths.ScenarioJson(scenarioId); // 형식 위반이면 ArgumentException(→400)
         if (!File.Exists(path))
@@ -141,7 +159,7 @@ public sealed partial class FileScenarioStore : IScenarioStore
             }, LineJson);
             var logPath = _paths.TuningJsonl(scenarioId);
             // BOM 없이 — 줄 단위로 읽는 도구가 첫 줄에서 깨지지 않게(`Encoding.UTF8` 는 새 파일 맨 앞에 BOM 을 쓴다).
-            await File.AppendAllTextAsync(logPath, line + "\n", new System.Text.UTF8Encoding(false), cancellationToken);
+            await StoragePaths.AppendJsonlAsync(logPath, new System.Text.UTF8Encoding(false).GetBytes(line + "\n"), cancellationToken);
         }
         catch (IOException)
         {
@@ -152,16 +170,26 @@ public sealed partial class FileScenarioStore : IScenarioStore
     public Task<bool> DeleteAsync(string scenarioId, CancellationToken cancellationToken = default)
     {
         var dir = _paths.ScenarioDir(scenarioId); // 형식 위반이면 ArgumentException(→400)
-        if (!Directory.Exists(dir))
-            return Task.FromResult(false);
+        return MutateAsync(() =>
+        {
+            if (!Directory.Exists(dir))
+                return Task.FromResult(false);
 
-        // 시나리오 + 하위 전체(기준이미지·검사 결과) 제거.
-        Directory.Delete(dir, recursive: true);
-        return Task.FromResult(true);
+            // 시나리오 + 하위 전체(기준이미지·검사 결과) 제거.
+            Directory.Delete(dir, recursive: true);
+            return Task.FromResult(true);
+        }, cancellationToken);
     }
 
-    public async Task SetNgLabelAsync(
-        string scenarioId, string refId, string? label, CancellationToken cancellationToken = default)
+    public Task SetNgLabelAsync(
+        string scenarioId, string refId, string? label, CancellationToken cancellationToken = default) =>
+        MutateAsync(async () =>
+        {
+            await SetNgLabelCoreAsync(scenarioId, refId, label, cancellationToken);
+            return true;
+        }, cancellationToken);
+
+    private async Task SetNgLabelCoreAsync(string scenarioId, string refId, string? label, CancellationToken cancellationToken)
     {
         var scenario = await GetAsync(scenarioId, cancellationToken);
         if (scenario is null)

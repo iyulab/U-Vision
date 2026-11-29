@@ -10,6 +10,7 @@ using UVision.Api;
 using UVision.Api.Auth;
 using UVision.Api.Models;
 using UVision.Api.Services.Ml;
+using UVision.Api.Storage;
 using UVision.Api.Services.Oracle;
 using Xunit;
 
@@ -185,6 +186,7 @@ public class RejudgeTests
 
         string[] Snapshot() => Directory.GetFiles(factory.DataPath, "*", SearchOption.AllDirectories)
             .Where(f => !f.Contains($"{Path.DirectorySeparatorChar}rejudge{Path.DirectorySeparatorChar}"))
+            .Where(f => Path.GetFileName(f) != DataFolderLock.FileName) // 엔진이 쥐고 있는 단일 프로세스 잠금 파일 — 읽을 수 없고 데이터도 아니다
             .OrderBy(f => f, StringComparer.Ordinal)
             .Select(f => f + "|" + File.ReadAllText(f).GetHashCode())
             .ToArray();

@@ -18,6 +18,9 @@ public static class UVisionServiceExtensions
             ?? new UVisionOptions();
         services.AddSingleton(options);
 
+        // 데이터 폴더는 한 프로세스만 — 호스티드 서비스는 등록 순서대로 시작하므로 다른 저장소 일꾼보다 먼저 잠근다.
+        services.AddHostedService<DataFolderLock>();
+
         // VLM provider — singleton(ironhive hive 1회 빌드). 등록할 때 만든다: 잘못된 provider · 빠진 Endpoint 는 첫 판정
         // 요청이 아니라 기동에서 멈춘다.
         services.AddSingleton(options.Vlm);

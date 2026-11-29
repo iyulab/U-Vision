@@ -72,6 +72,9 @@ public class UVisionApiFactory : WebApplicationFactory<Program>
         Directory.CreateDirectory(DataPath);
         builder.UseSetting(
             $"{UVisionOptions.SectionName}:{StorageOptions.SectionName}:DataPath", DataPath);
+        // 시험은 한 데이터 폴더에 파생 호스트를 겹쳐 띄운다(WithWebHostBuilder) — 단일 프로세스 잠금은 DataFolderLock 시험이 따로 본다.
+        builder.UseSetting(
+            $"{UVisionOptions.SectionName}:{StorageOptions.SectionName}:SingleProcessLock", "false");
 
         if (MlProvider is not null)
             builder.UseSetting($"{UVisionOptions.SectionName}:Ml:Provider", MlProvider);

@@ -35,4 +35,11 @@ public sealed class StorageOptions
     /// 메트릭)은 이 옵션이 지우지 않는다 — 그건 <c>POST /scenarios/{id}/retention/purge</c> 가 설치자의 명시 행위로만 지운다.
     /// </summary>
     public int DatasetExportKeep { get; set; }
+
+    /// <summary>
+    /// 데이터 폴더를 한 엔진 프로세스만 열게 한다(기본 켜짐) — 시작할 때 폴더의 잠금 파일(<c>.u-vision.lock</c>)을 독점으로 열고,
+    /// 다른 프로세스가 쥐고 있으면 잠깐(배포 전환) 기다린 뒤 기동을 멈춘다. 저장소의 직렬화가 모두 프로세스 안 전제라 같은 폴더를 둘이
+    /// 열면 데이터가 조용히 어긋난다. 독점 열기를 지원하지 않는 파일 시스템에서 엔진이 뜨지 않으면 끄되, 한 폴더는 한 엔진만 여는 것은 설치자가 지킨다.
+    /// </summary>
+    public bool SingleProcessLock { get; set; } = true;
 }
