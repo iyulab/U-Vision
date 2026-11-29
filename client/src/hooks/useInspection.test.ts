@@ -78,6 +78,54 @@ beforeEach(() => {
   h.ledger = Promise.resolve(createMemoryLedger())
 })
 
+describe('useInspection — 시나리오 전환', () => {
+  const renderSwitchable = async () => {
+    const hook = renderHook(({ id }) => useInspection(video, id, roi, 0), { initialProps: { id: 's' } })
+    await act(async () => {
+      await h.sender
+      await new Promise((r) => setTimeout(r, 0))
+    })
+    return hook
+  }
+
+  it('시나리오를 바꾸면 앞 시나리오의 판정 · 이력이 걷힌다', async () => {
+    await useRealQueue()
+    h.send.mockResolvedValue(result('NG'))
+    const hook = await renderSwitchable()
+
+    act(() => hook.result.current.trigger())
+    await waitFor(() => expect(hook.result.current.phase).toBe('done'))
+    expect(hook.result.current.latest?.verdict).toBe('NG')
+
+    hook.rerender({ id: 't' })
+
+    expect(hook.result.current.phase).toBe('idle')
+    expect(hook.result.current.latest).toBeNull()
+    expect(hook.result.current.history).toHaveLength(0)
+  })
+
+  it('답을 기다리는 사이 시나리오를 바꾸면 그 답은 새 화면에 나오지 않고, 확인할 것이면 장부로 간다', async () => {
+    await useRealQueue()
+    let finish!: (r: InspectResult) => void
+    h.send.mockImplementation(() => new Promise<InspectResult>((resolve) => { finish = resolve }))
+    const hook = await renderSwitchable()
+
+    act(() => hook.result.current.trigger())
+    await waitFor(() => expect(hook.result.current.phase).toBe('uploading'))
+    hook.rerender({ id: 't' })
+
+    await act(async () => {
+      finish(result('NG'))
+      await new Promise((r) => setTimeout(r, 50))
+    })
+
+    expect(hook.result.current.latest).toBeNull() // 앞 시나리오의 NG 가 새 시나리오 화면의 판정으로 읽히지 않는다
+    expect(hook.result.current.phase).toBe('idle')
+    await waitFor(() => expect(hook.result.current.ledger).toHaveLength(1)) // 사람이 볼 것은 칩으로
+    expect(hook.result.current.ledger[0].kind).toBe('ng')
+  })
+})
+
 describe('useInspection', () => {
   it('보낸 캡처의 판정을 화면에 내고 큐를 비운다', async () => {
     const queue = await useRealQueue()

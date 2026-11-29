@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { ApiError, demoteAuthority, getAdminStatus, getAnomalyMap, listAuditSample, putAudit, questionImageUrl, setupAdmin } from './api'
+import { ApiError, INSPECT_TIMEOUT_MS, NetworkError, inspectImageV2, demoteAuthority, getAdminStatus, getAnomalyMap, listAuditSample, putAudit, questionImageUrl, setupAdmin } from './api'
 
 function mockFetch(status: number, body: unknown) {
   return vi.fn().mockResolvedValue({
@@ -13,6 +13,31 @@ function mockFetch(status: number, body: unknown) {
 
 afterEach(() => {
   vi.restoreAllMocks()
+})
+
+describe('inspect api', () => {
+  it('서버가 매달려 응답이 없으면 한도 뒤에 NetworkError — 캡처는 큐에 남아 다시 간다', async () => {
+    vi.useFakeTimers()
+    try {
+      // 취소 신호가 와야만 끝나는 fetch — 응답이 영영 오지 않는 서버.
+      vi.stubGlobal('fetch', vi.fn((_url: string, init: RequestInit) => new Promise((_, reject) => {
+        init.signal?.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError')))
+      })))
+      const pending = inspectImageV2(new Blob(['x']), 's', 'dev', '', {}, undefined, 'cap-1')
+      const settled = pending.then(() => null, (e: unknown) => e)
+
+      await vi.advanceTimersByTimeAsync(INSPECT_TIMEOUT_MS - 1)
+      let early = true
+      void settled.then(() => { early = false })
+      await Promise.resolve()
+      expect(early).toBe(true) // 한도 전에는 기다린다
+
+      await vi.advanceTimersByTimeAsync(2)
+      expect(await settled).toBeInstanceOf(NetworkError)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
 })
 
 describe('audit api', () => {

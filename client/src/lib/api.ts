@@ -41,11 +41,21 @@ export class NetworkError extends Error {
   }
 }
 
-async function post(url: string, body: FormData, headers?: HeadersInit): Promise<Response> {
+/**
+ * 판정 요청이 답을 기다리는 한도 — 서버가 매달려 응답이 안 오면 «검사 중…» 이 영영 풀리지 않는다. 한도를 넘기면 서버에 닿지 못한 것과 같이
+ * 다룬다(캡처는 큐에 남아 같은 멱등 키로 다시 간다 — 서버가 이미 판정했다면 처음 응답을 돌려받는다). 서버의 VLM 한도(기본 30초)보다 넉넉하다.
+ */
+export const INSPECT_TIMEOUT_MS = 90_000
+
+async function post(url: string, body: FormData, headers?: HeadersInit, timeoutMs = INSPECT_TIMEOUT_MS): Promise<Response> {
+  const abort = new AbortController()
+  const timer = setTimeout(() => abort.abort(), timeoutMs)
   try {
-    return await fetch(url, { method: 'POST', body, headers })
+    return await fetch(url, { method: 'POST', body, headers, signal: abort.signal })
   } catch (e) {
     throw new NetworkError(e)
+  } finally {
+    clearTimeout(timer)
   }
 }
 

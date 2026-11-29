@@ -98,7 +98,25 @@ export function useInspection(
   const [retryInfo, setRetryInfo] = useState<RetryInfo | null>(null)
   const [stuckCount, setStuckCount] = useState(0)
   const [draining, setDraining] = useState(false)
+  // 시나리오를 바꾸면 앞 시나리오의 판정 · 이력 · 오류를 걷는다 — 새 시나리오의 이름 아래 앞 판정이 남아 있으면 지금 품목의 결과로 읽힌다.
+  // (렌더 중에 자기 상태를 맞추는 React 의 정석 — effect 안에서 setState 하지 않는다.)
+  const [seenScenario, setSeenScenario] = useState(scenarioId)
+  if (seenScenario !== scenarioId) {
+    setSeenScenario(scenarioId)
+    setPhase('idle')
+    setLatest(null)
+    setHistory([])
+    setError(null)
+    setUnavailable(null)
+  }
   const inFlight = useRef(false)
+  /** 지금 화면의 시나리오 — 앞 시나리오에서 보낸 요청의 답이 새 시나리오 화면에 나오지 않게 한다. */
+  const scenarioRef = useRef(scenarioId)
+  useEffect(() => {
+    scenarioRef.current = scenarioId
+    // 앞 시나리오에서 기다리던 캡처는 «화면이 기다리는 캡처» 가 아니다 — 늦게 판정되면 장부로 간다(확인할 것이 있으면 칩에 오른다).
+    currentId.current = null
+  }, [scenarioId])
   /** 지금 화면이 기다리는 캡처 — 큐 비우기가 먼저 보내도 이 캡처면 화면 판정으로 낸다. */
   const currentId = useRef<string | null>(null)
   /** 재시도 타이머가 지금 대기 건수를 읽는다(타이머를 다시 걸지 않고). */
@@ -180,8 +198,10 @@ export function useInspection(
         showFailure(o.error)
       } else if (o.kind === 'sent') {
         // 늦은 결과는 이력에만 — 확인할 것이 있으면 `settle` 이 이미 장부에 올렸다(큐에서 빼기 전).
-        const late = { ...o.result, late: true, captured_at: o.item.capturedAt }
-        setHistory((h) => [late, ...h].slice(0, HISTORY_LIMIT))
+        if (o.item.scenarioId === scenarioRef.current) {
+          const late = { ...o.result, late: true, captured_at: o.item.capturedAt }
+          setHistory((h) => [late, ...h].slice(0, HISTORY_LIMIT))
+        }
       }
     },
     [showResult, showFailure],
@@ -231,6 +251,8 @@ export function useInspection(
     (source: () => Promise<{ blob: Blob; sharpness: number | null }>) => {
       if (inFlight.current) return
       inFlight.current = true
+      const startedIn = scenarioId
+      const live = () => scenarioRef.current === startedIn // 그 사이 시나리오가 바뀌었으면 답을 화면에 내지 않는다(장부 · 큐가 맡는다)
 
       void (async () => {
         setError(null)
@@ -271,18 +293,19 @@ export function useInspection(
           const queued = sender ? await sender.add(item).then(() => true, () => false) : false
           if (!sender || !queued) {
             // 큐를 쓸 수 없는 환경 — 바로 보낸다(실패는 그대로 보인다).
-            showResult(await sendCapture(item))
+            const direct = await sendCapture(item)
+            if (live()) showResult(direct)
             return
           }
           currentId.current = item.id
           const outcome = await sender.sendOne(item.id, settle)
           if (outcome.kind === 'sent') {
             currentId.current = null
-            showResult(outcome.result)
+            if (live()) showResult(outcome.result)
           } else if (outcome.kind === 'failed') {
             currentId.current = null
-            showFailure(outcome.error)
-          } else if (outcome.kind === 'offline' || outcome.kind === 'retry') {
+            if (live()) showFailure(outcome.error)
+          } else if (live() && (outcome.kind === 'offline' || outcome.kind === 'retry')) {
             // 화면은 다음 캡처로 넘어간다 — 이 캡처의 판정은 나중에 이력으로만(차단 게이트를 걸지 않는다).
             // retry(서버가 저장 못 함)도 같다: 큐에 남아 다시 보낸다 — 다만 «연결 없음» 이 아니라 «서버가 받지 못함» 으로 보인다.
             currentId.current = null
@@ -292,7 +315,7 @@ export function useInspection(
           // 'gone' — 큐 비우기가 먼저 보냈고 onDrained 가 이미 화면에 냈다.
           await refreshPending()
         } catch (e) {
-          showFailure(e)
+          if (live()) showFailure(e)
         } finally {
           inFlight.current = false
         }
