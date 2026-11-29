@@ -1,4 +1,5 @@
 using UVision.Api.Models;
+using UVision.Api.Services.Scenarios;
 
 namespace UVision.Api.Services.Authority;
 
@@ -17,6 +18,17 @@ public static class AuthorityPromotionGuard
     /// 정한다)로 올릴 때는 근거가 걸리지 않는다.
     /// </summary>
     public static bool GivesMlAuthority(AuthorityStage target) => target >= AuthorityStage.CoPrimary;
+
+    /// <summary>
+    /// ML 이 판정 권한을 받는 단계로 올릴 수 없는 이유 — 그 단을 맡을 ML 판정원이 없을 때. 올릴 수 있으면 null.
+    /// 엔진에 ML 판정원이 꺼져 있거나, 시나리오의 판정 단에 ML 이 없으면(오투입 확인 · 계수) 판정에서 ML 은 답하지 않는다.
+    /// </summary>
+    public static string? MissingMlJudge(EffectiveScenario scenario, bool mlEnabled) =>
+        !mlEnabled
+            ? "이 엔진에는 ML 판정원이 켜져 있지 않습니다(UVision:Ml:Provider = none) — ML 판정원 없이는 ML 이 판정 권한을 받는 단계로 올릴 수 없습니다."
+            : !scenario.Tiers.Contains(ScenarioVocabulary.MlTier)
+                ? $"이 시나리오({scenario.Type})의 판정 단에는 ML 판정원이 없습니다 — ML 판정원 없이는 ML 이 판정 권한을 받는 단계로 올릴 수 없습니다."
+                : null;
 
     /// <summary>확인을 요구하는 이유들 — 비어 있으면 확인 없이 격상된다. <paramref name="eligible"/> 은 메트릭의 <c>promotion_eligible</c>.</summary>
     public static IReadOnlyList<string> UnverifiedBasis(AuthorityStage current, AuthorityStage target, bool? eligible)

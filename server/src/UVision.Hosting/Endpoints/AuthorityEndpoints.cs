@@ -4,6 +4,7 @@ using UVision.Api.Models;
 using UVision.Api.Services.Authority;
 using UVision.Api.Services.Memory;
 using UVision.Api.Services.Metrics;
+using UVision.Api.Services.Ml;
 using UVision.Api.Services.Scenarios;
 using UVision.Api.Storage;
 
@@ -55,7 +56,8 @@ public static class AuthorityEndpoints
 
     private static async Task<IResult> PromoteAsync(
         string id, PromoteAuthorityInput input, IAuthorityStore store, IScenarioStore scenarioStore,
-        IMetricsStore metricsStore, ILabelStore labelStore, AuthorityOptions authorityOptions, CancellationToken ct)
+        IMetricsStore metricsStore, ILabelStore labelStore, AuthorityOptions authorityOptions, IMlClassifier classifier,
+        CancellationToken ct)
     {
         if (await PhotoSurface.RejectMissingOrMonitoringAsync(scenarioStore, id, "권한 사다리", ct) is { } rejected)
             return rejected;
@@ -65,6 +67,12 @@ public static class AuthorityEndpoints
             if ((int)input.Stage <= (int)current)
                 return Results.Problem(statusCode: 400,
                     detail: $"격상은 단조 상향만 — 현재 {current}, 요청 {input.Stage}");
+            // 판정 권한을 받을 판정원이 있어야 한다 — ML 단이 없는 시나리오를 ML 주판정으로 올리면 그 뒤의 모든 판정이 «ML 없음» 으로
+            // 닫힌다(라인이 선다). 근거가 아니라 전제라서 명시 확인으로도 넘지 못한다.
+            if (AuthorityPromotionGuard.GivesMlAuthority(input.Stage)
+                && await scenarioStore.GetAsync(id, ct) is { } scenario
+                && AuthorityPromotionGuard.MissingMlJudge(EffectiveScenario.Resolve(scenario, classifier.IsEnabled), classifier.IsEnabled) is { } missing)
+                return Results.Problem(statusCode: 409, detail: missing);
             // 근거 없는 격상(D-116) — 신호가 «적격» 이 아닌데 ML 이 판정 권한을 받거나 단계를 건너뛰면 명시 확인이 있어야 한다.
             // 신호는 콘솔 «격상 근거» 와 같은 창 집계를 서버가 직접 읽는다(클라이언트가 준 값을 믿지 않는다). 읽는 일은 ML 이 판정 권한을
             // 받는 격상에만 한다 — 건너뛰기 판정은 신호가 필요 없다.

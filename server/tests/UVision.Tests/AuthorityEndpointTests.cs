@@ -9,10 +9,11 @@ using Xunit;
 
 namespace UVision.Tests;
 
-public sealed class AuthorityEndpointTests : IClassFixture<PinFactory>
+public sealed class AuthorityEndpointTests : IClassFixture<MlPinFactory>
 {
-    private readonly PinFactory _factory;
-    public AuthorityEndpointTests(PinFactory factory) => _factory = factory;
+    // ML 이 켜진 엔진 — ML 이 판정 권한을 받는 단계로의 격상은 그 단을 맡을 판정원이 있어야 한다(AuthorityJudgePresenceTests).
+    private readonly MlPinFactory _factory;
+    public AuthorityEndpointTests(MlPinFactory factory) => _factory = factory;
 
     private HttpClient PinClient()
     {
