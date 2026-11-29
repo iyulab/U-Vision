@@ -54,11 +54,6 @@ export function stuckNotice(count: number): string | null {
   return count > 0 ? `서버가 캡처 ${count}건을 계속 받지 못하고 있습니다 — 기기에 남겨 두고 간격을 늘려 다시 보냅니다. 오래 가면 관리자에게 알려 주세요.` : null
 }
 
-/** `stuckNotice` 로 만든 문구인가 — 더는 막힌 항목이 없을 때 그 문구만 걷어 낸다. */
-export function isStuckNotice(text: string | null): boolean {
-  return text !== null && text.startsWith('서버가 캡처 ') && text.includes('계속 받지 못하고 있습니다')
-}
-
 /**
  * 큐에서 꺼내 보내는 단일 통로 — 모든 보내기를 한 줄로 세워(동시에 하나) 같은 항목이 두 번 가지 않게 한다.
  * 방금 찍은 캡처는 `sendOne` 으로 바로, 쌓인 캡처는 `drain` 으로 먼저 찍은 것부터 보낸다.

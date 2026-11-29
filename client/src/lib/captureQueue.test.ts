@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest'
 
 import { ApiError, DetectionUnavailableError, NetworkError } from './api'
 import { openCaptureQueue, type QueuedCapture } from './captureQueue'
-import { createQueueSender, isStuckNotice, retryDelayMs, type SendOutcome, STUCK_AFTER_FAILURES, stuckNotice } from './queueSender'
+import { createQueueSender, retryDelayMs, type SendOutcome, STUCK_AFTER_FAILURES, stuckNotice } from './queueSender'
 
 let dbSeq = 0
 const freshQueue = () => openCaptureQueue(`test-queue-${++dbSeq}`)
@@ -234,13 +234,9 @@ describe('queueSender 재시도 간격', () => {
     expect(sender.stuckCount()).toBe(0)
   })
 
-  it('알림 문구는 막힌 항목이 있을 때만 있고, 그 문구만 알아본다', () => {
+  it('알림 문구는 막힌 항목이 있을 때만 있다', () => {
     expect(stuckNotice(0)).toBeNull()
-    const text = stuckNotice(2)
-    expect(text).toContain('2건')
-    expect(isStuckNotice(text)).toBe(true)
-    expect(isStuckNotice('대기했던 캡처(09:00) 판정 실패 — 잘못된 요청')).toBe(false)
-    expect(isStuckNotice(null)).toBe(false)
+    expect(stuckNotice(2)).toContain('2건')
   })
 })
 

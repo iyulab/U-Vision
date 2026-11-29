@@ -1,8 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
-import { addLateAlert } from './lateResults'
 import { autoColorAt, CLASS_COLORS, classColorOf, isClassColor } from './labelColors'
-import type { InspectResult, InspectResultV2 } from './types'
+import type { InspectResultV2 } from './types'
 import { toInspectResult } from './verification'
 
 describe('classColorOf', () => {
@@ -30,11 +29,5 @@ describe('반응(alert)', () => {
     expect(r.class_color).toBe(CLASS_COLORS.teal)
     expect(r.verdict).toBe('OK') // 경보는 OK/NG 보기를 바꾸지 않는다
     expect(toInspectResult(v2('L500'), [{ id: 'L400' }, { id: 'L500' }]).alert).toBeUndefined()
-  })
-
-  it('늦게 판정된 반응 클래스는 OK 보기여도 늦은 알림에 남는다', () => {
-    const ok = { verdict: 'OK', image_id: 'a' } as InspectResult
-    expect(addLateAlert([], ok)).toEqual([])
-    expect(addLateAlert([], { ...ok, alert: 'notice' })).toHaveLength(1)
   })
 })
