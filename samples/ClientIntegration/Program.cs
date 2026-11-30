@@ -35,6 +35,13 @@ if (args.Length > 3)
 try
 {
     var result = await engine.V2.Inspect.PostAsync(form);
+    if (result?.Abstained == true)
+    {
+        // The engine answered "cannot tell" (a 200, not a failure): the photo is kept and waits for a person, so there is no class.
+        // Do not treat it as a pass - the record is a fail-closed NG for readers that only know OK/NG.
+        Console.WriteLine($"abstained ({result.Reason}) - a person decides; nothing is settled");
+        return 3;
+    }
     Console.WriteLine($"class: {result?.Class} (settled by {result?.SettledBy?.Tier}, confidence {result?.Confidence})");
     if (result?.RequiresReview == true)
         Console.WriteLine("held for review" + (result.Posture == "review_block" ? " - confirm before the next item" : ""));

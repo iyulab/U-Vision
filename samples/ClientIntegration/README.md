@@ -27,6 +27,6 @@ U-Vision runs as its own server. Another application (an MES, a line controller,
 
 - `UVisionClient.Create(httpClient, engineAddress)` — the address the engine is reached at, including any reverse-proxy prefix. The API base path defaults to `/api/u-vision`.
 - `/v2/inspect` with a multipart form (`MultipartBody`, part names as in the API contract) and the result: the class, the tier that settled it, and whether it is held for review (`requires_review`, with `posture: review_block` when the next item should wait for a person).
-- The two documented failures: `DetectionUnavailableResponse` (503 — no decision was made and nothing was recorded) and `ProblemDetails` (the request was rejected).
+- The three documented outcomes besides a settled class: an **abstention** (200 with `abstained: true` and no class — the engine answered "cannot tell", kept the photo and waits for a person; the sample exits with 3), `DetectionUnavailableResponse` (503 — no decision was made and nothing was recorded) and `ProblemDetails` (the request was rejected).
 
 Licensing: `UVision.Client` is MIT. An application that calls the engine over the network is not covered by the engine's AGPL license.
