@@ -234,7 +234,7 @@ public sealed record EffectiveScenario(
                 return $"classes[].alert 는 {string.Join(", ", ScenarioVocabulary.Alerts)} 중 하나: {badAlert.Id}";
             // 설명은 VLM 에 «이 클래스가 무엇인가» 를 알리는 글 — 프롬프트가 클래스를 싣는 유형(선별 · 검사)만 받는다. 오투입 확인의
             // 클래스는 같다/다르다로 고정이고, 계수 · 감시는 VLM 이 클래스를 고르지 않는다.
-            if (type is not (ScenarioVocabulary.Classification or ScenarioVocabulary.Inspection) && classes.Any(c => c.Description is not null))
+            if (!ScenarioTypes.Of(type).DescribesClasses && classes.Any(c => c.Description is not null))
                 return $"classes[].description 은 type 이 classification · inspection 일 때만 줄 수 있다: {type}";
             if (classes.FirstOrDefault(c => c.Description is { } d && !ClassDescription.IsMatch(d)) is { } badDescription)
                 return $"classes[].description 은 앞뒤 공백 없이 1~{MaxClassDescription}자(제어문자 · 줄바꿈 제외): {badDescription.Id}";
@@ -279,7 +279,7 @@ public sealed record EffectiveScenario(
             if (judges.Select(j => j.Tier).Distinct(StringComparer.Ordinal).Count() != judges.Count)
                 return "judges[].tier 가 겹친다";
             // 꼭대기는 VLM — 아래 단이 모두 기권해도 답할 단이 있어야 하고, 지금 교사는 VLM 이다. 계수는 검출기 한 단이 꼭대기다.
-            var top = type == ScenarioVocabulary.Counting ? ScenarioVocabulary.DetectorTier : ScenarioVocabulary.VlmTier;
+            var top = ScenarioTypes.Of(type).TopTier ?? ScenarioVocabulary.VlmTier;
             if (judges[^1].Tier != top)
                 return $"judges 의 마지막(꼭대기)은 {top} 이어야 한다";
         }
@@ -307,7 +307,7 @@ public sealed record EffectiveScenario(
         {
             if (!double.IsFinite(memoryDistance) || memoryDistance < 0 || memoryDistance > 2)
                 return "memory_max_distance 는 0 초과 2 이하의 코사인 거리(0 은 지움)";
-            if (memoryDistance > 0 && type is not (ScenarioVocabulary.Inspection or ScenarioVocabulary.Classification))
+            if (memoryDistance > 0 && !ScenarioTypes.Of(type).ImageDecidedClasses)
                 return $"memory_max_distance 는 type 이 inspection 또는 classification 일 때만 줄 수 있다: {type}";
         }
 

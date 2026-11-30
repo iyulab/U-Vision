@@ -42,9 +42,9 @@ public sealed class TrainingService(
 
         var scenario = await scenarios.GetAsync(scenarioId, ct)
             ?? throw new TrainingRefusedException(404, $"시나리오 없음: {scenarioId}");
-        if (scenario.Type == ScenarioVocabulary.Monitoring)
+        if (!ScenarioTypes.Of(scenario.Type).TakesPhotos)
             throw new TrainingRefusedException(409, PhotoSurface.MonitoringDetail("학습"));
-        if (scenario.Type == ScenarioVocabulary.Counting)
+        if (!ScenarioTypes.Of(scenario.Type).Trainable)
             throw new TrainingRefusedException(409,
                 "계수 시나리오는 분류 학습을 하지 않는다(검출 학습은 사람이 확정한 상자 주석을 모으는 길이 없다)");
 

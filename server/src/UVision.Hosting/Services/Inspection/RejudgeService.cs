@@ -1,5 +1,6 @@
 using System.Globalization;
 using UVision.Api.Models;
+using UVision.Api.Services.Scenarios;
 using UVision.Api.Services.Oracle;
 using UVision.Api.Storage;
 
@@ -42,7 +43,7 @@ public sealed class RejudgeService(
         var scenario = await scenarios.GetAsync(request.ScenarioId, cancellationToken);
         if (scenario is null)
             return new RejudgeOutcome.NotFound("시나리오 없음");
-        if (scenario.Type == ScenarioVocabulary.Counting)
+        if (ScenarioTypes.Of(scenario.Type).JudgedByDetector)
             return new RejudgeOutcome.Rejected("계수 시나리오는 검출기가 판정한다 — 재판정을 지원하지 않는다");
         if (request.Tiers.Contains(OracleTier))
         {

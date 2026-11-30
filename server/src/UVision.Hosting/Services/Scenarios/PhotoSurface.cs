@@ -16,7 +16,7 @@ public static class PhotoSurface
 
     /// <summary>이미 읽은 시나리오가 monitoring 이면 409, 아니면 null.</summary>
     public static IResult? RejectMonitoring(Scenario? scenario, string what) =>
-        scenario?.Type == ScenarioVocabulary.Monitoring ? Results.Problem(statusCode: 409, detail: MonitoringDetail(what)) : null;
+        scenario is not null && !ScenarioTypes.Of(scenario.Type).TakesPhotos ? Results.Problem(statusCode: 409, detail: MonitoringDetail(what)) : null;
 
     /// <summary>
     /// 시나리오 폴더에 상태를 쓰는 관리 쓰기(권한 단계 · 모델 버전)의 문턱: 없는 시나리오는 404, monitoring 은 409, 통과하면 null.

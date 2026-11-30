@@ -97,7 +97,7 @@ public static class DatasetEndpoints
 
             if (PhotoSurface.RejectMonitoring(scenario, "분류 학습 데이터셋") is { } monitoring)
                 return monitoring;
-            if (scenario.Type == ScenarioVocabulary.Counting)
+            if (!ScenarioTypes.Of(scenario.Type).Trainable)
                 return Results.Problem(statusCode: 409, detail: NotTrainable);
 
             var exportId = NewExportId();
@@ -134,7 +134,7 @@ public static class DatasetEndpoints
 
             if (PhotoSurface.RejectMonitoring(scenario, "분류 학습 데이터셋") is { } monitoring)
                 return monitoring;
-            if (scenario.Type == ScenarioVocabulary.Counting)
+            if (!ScenarioTypes.Of(scenario.Type).Trainable)
                 return Results.Problem(statusCode: 409, detail: NotTrainable);
 
             var effective = EffectiveScenario.Resolve(scenario, mlEnabled: false);
