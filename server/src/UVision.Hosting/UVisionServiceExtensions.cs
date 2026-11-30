@@ -112,6 +112,7 @@ public static class UVisionServiceExtensions
         services.AddSingleton<Services.Edge.EdgeEventReader>();
         services.AddSingleton<Services.Edge.EdgeConfigBuilder>();
         services.AddSingleton<Services.Inspection.RejudgeService>();
+        services.AddSingleton<Services.Health.JudgeHealthTracker>(sp => new(sp.GetRequiredService<TimeProvider>()));
         services.AddSingleton<Services.Inspection.InspectionPipeline>();
         services.AddSingleton(options.Storage);
         services.AddSingleton<Services.Inspection.InspectionReplays>();

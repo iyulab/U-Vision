@@ -104,6 +104,46 @@
         }
       }
     },
+    "/api/u-vision/admin/judges": {
+      "get": {
+        "tags": [
+          "U-Vision"
+        ],
+        "operationId": "GetJudgesStatus",
+        "responses": {
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JudgesStatusResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/u-vision/health": {
       "get": {
         "tags": [
@@ -5897,6 +5937,62 @@
             "items": {
               "$ref": "#/components/schemas/JudgeAnswer"
             }
+          }
+        }
+      },
+      "JudgesStatusResponse": {
+        "required": [
+          "judges"
+        ],
+        "type": "object",
+        "properties": {
+          "judges": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/JudgeStatus"
+            }
+          }
+        }
+      },
+      "JudgeStatus": {
+        "required": [
+          "role",
+          "provider",
+          "enabled",
+          "simulated",
+          "consecutive_failures"
+        ],
+        "type": "object",
+        "properties": {
+          "role": {
+            "type": "string"
+          },
+          "provider": {
+            "type": "string"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "simulated": {
+            "type": "boolean"
+          },
+          "endpoint": {
+            "type": "string"
+          },
+          "last_success_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "last_error_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "last_error": {
+            "type": "string"
+          },
+          "consecutive_failures": {
+            "type": "integer",
+            "format": "int32"
           }
         }
       },

@@ -93,6 +93,8 @@ export interface Contract {
   JsonElement?: JsonElement
   JudgeAnswer?: JudgeAnswer
   JudgeSources?: JudgeSources
+  JudgesStatusResponse?: JudgesStatusResponse
+  JudgeStatus?: JudgeStatus
   LabelAudit?: LabelAudit
   LabelEvent?: LabelEvent
   LabelInput?: LabelInput
@@ -1020,6 +1022,28 @@ export interface JudgeSources {
   image_id: string
   operative?: string
   judges: JudgeAnswer[]
+}
+/**
+ * This interface was referenced by `Contract`'s JSON-Schema
+ * via the `definition` "JudgesStatusResponse".
+ */
+export interface JudgesStatusResponse {
+  judges: JudgeStatus[]
+}
+/**
+ * This interface was referenced by `Contract`'s JSON-Schema
+ * via the `definition` "JudgeStatus".
+ */
+export interface JudgeStatus {
+  role: string
+  provider: string
+  enabled: boolean
+  simulated: boolean
+  endpoint?: string
+  last_success_at?: string
+  last_error_at?: string
+  last_error?: string
+  consecutive_failures: number
 }
 /**
  * This interface was referenced by `Contract`'s JSON-Schema

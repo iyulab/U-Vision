@@ -47,7 +47,8 @@ public sealed partial class InspectionPipeline(
     MlOptions mlOptions,
     DetectionOptions detectionOptions,
     AuthorityOptions authorityOptions,
-    ILogger<InspectionPipeline> logger)
+    ILogger<InspectionPipeline> logger,
+    Health.JudgeHealthTracker? health = null)
 {
     /// <summary>
     /// 시나리오를 찾는다. 형식 위반 id 는 <see cref="ArgumentException"/>(호출부가 400 으로),
@@ -832,13 +833,16 @@ public sealed partial class InspectionPipeline(
         limit?.CancelAfter(TimeSpan.FromSeconds(vlmOptions.TimeoutSeconds));
         try
         {
-            return await provider.InspectAsync(image, context, limit?.Token ?? cancellationToken);
+            var inspected = await provider.InspectAsync(image, context, limit?.Token ?? cancellationToken);
+            health?.Succeeded(Health.JudgeRoles.Vlm);
+            return inspected;
         }
         catch (OperationCanceledException) when (limit is { IsCancellationRequested: true } && !cancellationToken.IsCancellationRequested)
         {
             logger.LogWarning(
                 "VLM 판정 시간 한도 {TimeoutSeconds}초 초과 — fail-closed(판정 불가) (provider={Provider}, scenario={ScenarioId})",
                 vlmOptions.TimeoutSeconds, provider.Name, context.ScenarioId);
+            health?.Failed(Health.JudgeRoles.Vlm, $"판정 시간 한도 {vlmOptions.TimeoutSeconds}초 초과");
             return null;
         }
         catch (Exception ex)
@@ -846,6 +850,7 @@ public sealed partial class InspectionPipeline(
             logger.LogWarning(ex,
                 "VLM 판정 실패 — fail-closed(판정 불가) (provider={Provider}, scenario={ScenarioId})",
                 provider.Name, context.ScenarioId);
+            health?.Failed(Health.JudgeRoles.Vlm, ex.Message);
             return null;
         }
     }
@@ -896,6 +901,7 @@ public sealed partial class InspectionPipeline(
         try
         {
             var c = await classifier.ClassifyAsync(image, scenarioId, cancellationToken);
+            health?.Succeeded(Health.JudgeRoles.Ml);
             return MlOutcome.Success(c);
         }
         catch (Exception ex)
@@ -903,6 +909,7 @@ public sealed partial class InspectionPipeline(
             logger.LogWarning(ex,
                 "ML 분류 실패 — 2중체크 없이 VLM 단독 진행(degrade) (provider={Provider}, scenario={ScenarioId})",
                 classifier.Name, scenarioId);
+            health?.Failed(Health.JudgeRoles.Ml, ex.Message);
             return MlOutcome.Failure(ex.Message);
         }
     }

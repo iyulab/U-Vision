@@ -7,6 +7,7 @@ public static class UVisionEndpoints
     {
         var group = app.MapGroup(apiBasePath).WithTags("U-Vision");
         group.MapAdminEndpoints();
+        group.MapJudgeStatusEndpoints();
         group.MapInspectEndpoints();
         group.MapScenarioEndpoints();
         group.MapReferenceEndpoints();

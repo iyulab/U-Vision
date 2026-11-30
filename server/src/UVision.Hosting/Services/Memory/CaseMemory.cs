@@ -103,7 +103,8 @@ public sealed class CaseMemory(
     ILabelStore labels,
     StoragePaths paths,
     MemoryOptions options,
-    ILogger<CaseMemory> logger)
+    ILogger<CaseMemory> logger,
+    Health.JudgeHealthTracker? health = null)
 {
     private sealed record Snapshot(
         string EncoderKey, IReadOnlyList<MemoryCase> Cases, DateTimeOffset BuiltAt, PatchBank? Bank = null);
@@ -179,9 +180,11 @@ public sealed class CaseMemory(
         catch (Exception ex) when (ex is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
         {
             logger.LogWarning(ex, "기억 단 임베딩 실패 — 기권 (scenario={ScenarioId})", scenario.ScenarioId);
+            health?.Failed(Health.JudgeRoles.Memory, ex.Message);
             return new(null, null, "embed unavailable: " + ex.Message);
         }
 
+        health?.Succeeded(Health.JudgeRoles.Memory);
         var embedMs = clock.ElapsedMilliseconds;
         var key = embedded.Encoder.Key;
         _encoderKeys[scenario.ScenarioId] = key;

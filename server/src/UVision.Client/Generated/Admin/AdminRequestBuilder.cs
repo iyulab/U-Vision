@@ -6,6 +6,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Threading.Tasks;
 using System;
+using UVision.Client.Admin.Judges;
 using UVision.Client.Admin.Setup;
 using UVision.Client.Admin.Status;
 namespace UVision.Client.Admin
@@ -16,6 +17,11 @@ namespace UVision.Client.Admin
     [global::System.CodeDom.Compiler.GeneratedCode("Kiota", "1.0.0")]
     public partial class AdminRequestBuilder : BaseRequestBuilder
     {
+        /// <summary>The judges property</summary>
+        public global::UVision.Client.Admin.Judges.JudgesRequestBuilder Judges
+        {
+            get => new global::UVision.Client.Admin.Judges.JudgesRequestBuilder(PathParameters, RequestAdapter);
+        }
         /// <summary>The setup property</summary>
         public global::UVision.Client.Admin.Setup.SetupRequestBuilder Setup
         {

@@ -25,6 +25,52 @@ public sealed record HealthResponse
     public IReadOnlyList<string>? Simulated { get; init; }
 }
 
+/// <summary>
+/// 판정원 연결 상태(<c>GET /admin/judges</c>) — 판정원마다 «지금 무엇이 켜져 있고 왜 안 되는가». 켜고 끄는 것은 설치자의 설정이고
+/// 이 응답은 읽기뿐이다. 마지막 성공 · 오류는 프로세스 안 기억이라 재시작하면 «아직 호출 없음»(두 칸이 모두 비는 것)이다.
+/// </summary>
+public sealed record JudgesStatusResponse
+{
+    [JsonPropertyName("judges")] public required IReadOnlyList<JudgeStatus> Judges { get; init; }
+}
+
+/// <summary>판정원 하나의 상태.</summary>
+public sealed record JudgeStatus
+{
+    /// <summary><c>vlm</c> · <c>ml</c> · <c>memory</c> · <c>training</c>.</summary>
+    [JsonPropertyName("role")] public required string Role { get; init; }
+
+    /// <summary>설정된 방식 이름(<c>mock</c> · <c>mloop</c> · <c>none</c> …).</summary>
+    [JsonPropertyName("provider")] public required string Provider { get; init; }
+
+    /// <summary>켜져 있는가 — <c>none</c> 은 꺼짐(오류가 아니다).</summary>
+    [JsonPropertyName("enabled")] public required bool Enabled { get; init; }
+
+    /// <summary>모의 구현인가 — 모의의 답은 실제 검사가 아니다.</summary>
+    [JsonPropertyName("simulated")] public required bool Simulated { get; init; }
+
+    /// <summary>설정된 끝점의 <c>scheme://host:port</c> — 경로 · 자격 · 쿼리는 싣지 않는다. 없으면 생략.</summary>
+    [JsonPropertyName("endpoint")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Endpoint { get; init; }
+
+    [JsonPropertyName("last_success_at")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public DateTimeOffset? LastSuccessAt { get; init; }
+
+    [JsonPropertyName("last_error_at")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public DateTimeOffset? LastErrorAt { get; init; }
+
+    /// <summary>마지막 오류 문구(길이 상한 있음).</summary>
+    [JsonPropertyName("last_error")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? LastError { get; init; }
+
+    /// <summary>마지막 성공 뒤의 연속 실패 수 — 0 이면 마지막 호출이 성공이거나 호출이 없었다.</summary>
+    [JsonPropertyName("consecutive_failures")] public required int ConsecutiveFailures { get; init; }
+}
+
 /// <summary>데이터 루트가 놓인 볼륨의 여유(<c>GET /health</c>).</summary>
 public sealed record DataVolumeStatus
 {

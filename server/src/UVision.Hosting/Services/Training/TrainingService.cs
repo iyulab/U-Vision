@@ -23,7 +23,8 @@ public sealed class TrainingRefusedException(int statusCode, string detail) : Ex
 /// </summary>
 public sealed class TrainingService(
     IModelTrainer trainer, ITrainingRunStore runs, IScenarioStore scenarios, IDatasetExporter exporter,
-    DatasetExportTrimmer trimmer, IModelRegistry registry, StoragePaths paths, ILogger<TrainingService> logger)
+    DatasetExportTrimmer trimmer, IModelRegistry registry, StoragePaths paths, ILogger<TrainingService> logger,
+    Health.JudgeHealthTracker? health = null)
 {
     // 시작 · 상태 갱신 · 등록의 원자성 — 단일 호스트 단일 프로세스 전제(레지스트리와 같다).
     private readonly SemaphoreSlim _lock = new(1, 1);
@@ -202,10 +203,12 @@ public sealed class TrainingService(
             try
             {
                 progress = await trainer.GetAsync(run.JobId ?? "", ct);
+                health?.Succeeded(Health.JudgeRoles.Training);
             }
             catch (Exception ex) when (ex is InvalidOperationException or HttpRequestException or TaskCanceledException && !ct.IsCancellationRequested)
             {
                 logger.LogWarning(ex, "학습 상태를 읽지 못했다 — 기록을 그대로 둔다 (scenario={ScenarioId}, run={RunId})", run.ScenarioId, run.RunId);
+                health?.Failed(Health.JudgeRoles.Training, ex.Message);
                 return run;
             }
         }

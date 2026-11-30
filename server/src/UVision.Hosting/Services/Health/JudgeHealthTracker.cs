@@ -1,0 +1,71 @@
+using System.Collections.Concurrent;
+
+namespace UVision.Api.Services.Health;
+
+/// <summary>판정원 역할 이름 — 상태 조회와 기록이 같은 말을 쓴다(<c>GET /health</c> 의 <c>simulated</c> 와 같은 어휘).</summary>
+public static class JudgeRoles
+{
+    public const string Vlm = "vlm";
+    public const string Ml = "ml";
+    public const string Memory = "memory";
+    public const string Training = "training";
+
+    public static readonly IReadOnlyList<string> All = [Vlm, Ml, Memory, Training];
+}
+
+/// <summary>한 판정원의 마지막 호출 결과 — 성공과 실패를 따로 기억한다(한쪽이 다른 쪽을 지우지 않는다).</summary>
+public sealed record JudgeHealthSnapshot(
+    DateTimeOffset? LastSuccessAt, DateTimeOffset? LastErrorAt, string? LastError, int ConsecutiveFailures);
+
+/// <summary>
+/// 판정원(VLM · ML · 기억 · 학습기) 호출의 마지막 성공 · 마지막 오류 · 연속 실패 수. 콘솔의 «연결 상태» 가 «왜 안 되는가» 를 보이는 근거다 —
+/// 판정원 실패는 판정을 막지 않고(degrade) 로그로만 남아 설치자가 알 길이 없었다. 프로세스 안 메모리뿐이고(재시작하면 «아직 호출 없음»),
+/// 판정 · 기록의 경로는 이 추적기의 실패와 무관하다(기록은 예외를 던지지 않는다).
+/// </summary>
+public sealed class JudgeHealthTracker(TimeProvider clock)
+{
+    /// <summary>오류 문구의 길이 상한 — 응답 본문 전체가 실려 화면과 응답을 부풀리지 않게.</summary>
+    public const int MaxMessageLength = 300;
+
+    private sealed class Cell
+    {
+        public readonly object Gate = new();
+        public DateTimeOffset? LastSuccessAt, LastErrorAt;
+        public string? LastError;
+        public int ConsecutiveFailures;
+    }
+
+    private readonly ConcurrentDictionary<string, Cell> _cells = new(StringComparer.Ordinal);
+
+    public void Succeeded(string role)
+    {
+        var cell = _cells.GetOrAdd(role, _ => new Cell());
+        lock (cell.Gate)
+        {
+            cell.LastSuccessAt = clock.GetUtcNow();
+            cell.ConsecutiveFailures = 0;
+        }
+    }
+
+    public void Failed(string role, string? message)
+    {
+        var cell = _cells.GetOrAdd(role, _ => new Cell());
+        var text = string.IsNullOrWhiteSpace(message) ? "알 수 없는 오류" : Truncate(message.Trim());
+        lock (cell.Gate)
+        {
+            cell.LastErrorAt = clock.GetUtcNow();
+            cell.LastError = text;
+            cell.ConsecutiveFailures++;
+        }
+    }
+
+    public JudgeHealthSnapshot Read(string role)
+    {
+        if (!_cells.TryGetValue(role, out var cell)) return new(null, null, null, 0);
+        lock (cell.Gate)
+            return new(cell.LastSuccessAt, cell.LastErrorAt, cell.LastError, cell.ConsecutiveFailures);
+    }
+
+    private static string Truncate(string message) =>
+        message.Length <= MaxMessageLength ? message : message[..MaxMessageLength] + "…";
+}
