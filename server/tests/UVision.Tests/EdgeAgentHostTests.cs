@@ -181,7 +181,7 @@ public sealed class EdgeAgentHostTests : IDisposable
             seed.EnqueueEvent("demo", "count_changed", DateTimeOffset.UtcNow, JsonSerializer.SerializeToElement(new { count = 1 }));
 
         using var cts = new CancellationTokenSource();
-        var log = new StringWriter();
+        var log = new LockedLog();
         var run = AgentHost.RunAsync(options, engine.Factory.CreateDefaultClient(), log, cts.Token);
 
         // 배정이 없으면 엔진은 사건을 거절(parked)한다 — 먼저 노드를 찾아 배정한다.
@@ -245,7 +245,7 @@ public sealed class EdgeAgentHostTests : IDisposable
     {
         using var engine = new Engine();
         var options = Under(engine.Options("h3", "0000000000000000.wrong-wrong-wrong-wrong-wrong"), "h3");
-        var log = new StringWriter();
+        var log = new LockedLog();
 
         var code = await AgentHost.RunAsync(options, engine.Factory.CreateDefaultClient(), log, CancellationToken.None);
 
@@ -269,7 +269,7 @@ public sealed class EdgeAgentHostTests : IDisposable
         }
 
         // 다시 띄움 — 토큰은 이미 썼다. 그래도 자격이 디스크에 있어 등록하지 않고 돈다.
-        var log = new StringWriter();
+        var log = new LockedLog();
         using var second = new CancellationTokenSource();
         var again = AgentHost.RunAsync(options, engine.Factory.CreateDefaultClient(), log, second.Token);
         await Task.Delay(300);
@@ -320,7 +320,7 @@ public sealed class EdgeAgentHostTests : IDisposable
         using var engine = new Engine();
         var options = Under(engine.Options("h6", await engine.IssueTokenAsync()), "h6");
         var flaky = new FlakyRegister(failures: 3);
-        var log = new StringWriter();
+        var log = new LockedLog();
         using var cts = new CancellationTokenSource();
 
         var run = AgentHost.RunAsync(options, engine.Factory.CreateDefaultClient(flaky), log, cts.Token, new InstantDelays());
@@ -441,7 +441,7 @@ public sealed class EdgeAgentHostTests : IDisposable
         var socketPath = Path.Combine(socketDir, "w.sock");
         var options = Under(engine.Options("hw", await engine.IssueTokenAsync()), "hw") with { WorkerSocket = socketPath };
         using var cts = new CancellationTokenSource();
-        var log = new StringWriter();
+        var log = new LockedLog();
         var run = AgentHost.RunAsync(options, engine.Factory.CreateDefaultClient(), log, cts.Token);
         try
         {
@@ -509,11 +509,26 @@ public sealed class EdgeAgentHostTests : IDisposable
         Directory.CreateDirectory(_root);
         await File.WriteAllTextAsync(blocker, "x");   // 소켓 디렉터리 자리에 파일이 있다 → 바인딩 전에 디렉터리를 못 만든다
         var options = Under(engine.Options("hx", await engine.IssueTokenAsync()), "hx") with { WorkerSocket = Path.Combine(blocker, "w.sock") };
-        var log = new StringWriter();
+        var log = new LockedLog();
 
         var code = await AgentHost.RunAsync(options, engine.Factory.CreateDefaultClient(), log, CancellationToken.None);
 
         Assert.Equal(ExitCodes.Config, code);
         Assert.Contains("워커 소켓을 열지 못했습니다", log.ToString());
+    }
+
+    /// <summary>
+    /// 에이전트가 다른 스레드에서 쓰는 로그를 시험이 기다리며 읽는다 — <see cref="StringWriter"/> 는 스레드 안전이 아니라 쓰는 도중의
+    /// <c>ToString()</c> 이 가끔 <see cref="ArgumentOutOfRangeException"/> 으로 터졌다(전체 스위트 부하에서만). 쓰기와 읽기를 한 문으로 묶는다.
+    /// </summary>
+    private sealed class LockedLog : StringWriter
+    {
+        public override void Write(char value) { lock (this) base.Write(value); }
+        public override void Write(string? value) { lock (this) base.Write(value); }
+        public override void Write(char[] buffer, int index, int count) { lock (this) base.Write(buffer, index, count); }
+        public override void Write(ReadOnlySpan<char> buffer) { lock (this) base.Write(buffer); }
+        public override void WriteLine(string? value) { lock (this) base.WriteLine(value); }
+        public override void WriteLine() { lock (this) base.WriteLine(); }
+        public override string ToString() { lock (this) return base.ToString(); }
     }
 }
