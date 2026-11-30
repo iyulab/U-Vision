@@ -423,7 +423,7 @@ public sealed partial class StoragePaths
             {
                 try
                 {
-                    File.Move(tmp, path, overwrite: true);
+                    lock (GateOf(path)) File.Move(tmp, path, overwrite: true);
                     break;
                 }
                 catch (Exception e) when (e is IOException or UnauthorizedAccessException && !BudgetSpent(started))
@@ -465,6 +465,17 @@ public sealed partial class StoragePaths
     /// </summary>
     public static readonly TimeSpan ReplaceBudget = TimeSpan.FromSeconds(2);
 
+    private static readonly object[] ReplaceGates = Enumerable.Range(0, 64).Select(_ => new object()).ToArray();
+
+    /// <summary>
+    /// 같은 경로의 «열기» 와 «교체 이동» 을 프로세스 안에서 서로 막는 문 — Windows 는 다른 쪽이 열어 둔 파일 위로 이름을 옮기는 순간에
+    /// 그 이름의 조회가 «파일 없음» 으로 답할 수 있어(존재하는 파일을 못 찾는다) 재시도로는 «정말 없음» 과 가를 수 없다. 데이터 폴더는
+    /// 단일 프로세스가 쓰므로(<c>Storage:SingleProcessLock</c>) 프로세스 안의 문으로 틈이 없어진다. 문은 열기 · 이동 한 번만 감싸고
+    /// 읽는 동안은 잡지 않는다(읽기는 <c>FileShare.Delete</c> 라 이동을 막지 않는다).
+    /// </summary>
+    private static object GateOf(string path) =>
+        ReplaceGates[(StringComparer.OrdinalIgnoreCase.GetHashCode(Path.GetFullPath(path)) & 0x7fffffff) % ReplaceGates.Length];
+
     private static bool BudgetSpent(long startedTimestamp) => Stopwatch.GetElapsedTime(startedTimestamp) >= ReplaceBudget;
 
     /// <summary>
@@ -478,7 +489,7 @@ public sealed partial class StoragePaths
         {
             try
             {
-                return new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+                lock (GateOf(path)) return new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
             }
             catch (Exception e) when (e is IOException and not FileNotFoundException and not DirectoryNotFoundException
                                           || e is UnauthorizedAccessException)
@@ -497,7 +508,7 @@ public sealed partial class StoragePaths
         {
             try
             {
-                return new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+                lock (GateOf(path)) return new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
             }
             catch (Exception e) when (e is IOException and not FileNotFoundException and not DirectoryNotFoundException
                                           || e is UnauthorizedAccessException)
