@@ -119,6 +119,25 @@ public sealed record MetricsRow
     [JsonPropertyName("abstained")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public bool Abstained { get; init; }
+
+    /// <summary>
+    /// VLM 호출이 걸린 시간(밀리초) — 판정원에 요청을 보내고 답(또는 실패 · 시간 한도 초과)이 돌아오기까지. 이미지 다운스케일 ·
+    /// 기준 이미지 읽기는 들지 않는다. <b>실패한 호출도 «실패하기까지 걸린 시간» 으로 남는다</b>(fail-closed 행 · 기권 행 포함) —
+    /// 현장에서 가장 쓸모 있는 값이다. 이 필드가 생기기 전의 옛 행은 생략되어 byte 가 그대로다.
+    /// </summary>
+    [JsonPropertyName("vlm_ms")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public long? VlmMs { get; init; }
+
+    /// <summary>전용 ML 분류 호출이 걸린 시간(밀리초, 실패 포함). ML 을 묻지 않은 판정은 생략.</summary>
+    [JsonPropertyName("ml_ms")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public long? MlMs { get; init; }
+
+    /// <summary>확정 사례 기억(임베딩 + 이웃 검색) 조회가 걸린 시간(밀리초, 실패 포함). 기억을 묻지 않은 판정은 생략.</summary>
+    [JsonPropertyName("memory_ms")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public long? MemoryMs { get; init; }
 }
 
 /// <summary>
@@ -396,6 +415,14 @@ public sealed record MetricsSummary
     public CountingMetrics? Counting { get; init; }
 
     /// <summary>
+    /// 판정원 호출 소요 시간의 분포 — 그 날짜의 행이 <c>vlm_ms</c> · <c>ml_ms</c> · <c>memory_ms</c> 를 싣고 있을 때만 나온다(옛 날짜 응답은
+    /// byte 동일). 실패한 호출의 «실패까지 걸린 시간» 도 센다. 판정원마다 따로이고, 그 판정원을 묻지 않았으면 그 칸은 없다.
+    /// </summary>
+    [JsonPropertyName("latency")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public MetricsLatency? Latency { get; init; }
+
+    /// <summary>
     /// 선별 판정의 클래스별 관측 — 그 날짜에 선별 행(<see cref="MetricsRow.Class"/>)이 있을 때만 나온다(다른 시나리오 응답은 byte 동일).
     /// 위 재현율 · 오경보 · 격상 신호는 클래스의 OK/NG 보기(꼭 잡을 클래스 = NG)로 그대로 계산되고, 이 블록은 클래스 단위의 그림이다.
     /// </summary>
@@ -495,4 +522,41 @@ public sealed record PromotionBasis
 
     /// <summary>그 판이 점수를 매긴 사람 라벨 정상 건수 — <c>MinOkSamples</c> 와 견준다.</summary>
     [JsonPropertyName("ok_scored")] public required int OkScored { get; init; }
+}
+
+/// <summary>판정원별 호출 소요 시간 분포(<see cref="MetricsSummary.Latency"/>) — 묻지 않은 판정원은 생략.</summary>
+public sealed record MetricsLatency
+{
+    [JsonPropertyName("vlm")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public JudgeLatencySummary? Vlm { get; init; }
+
+    [JsonPropertyName("ml")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public JudgeLatencySummary? Ml { get; init; }
+
+    [JsonPropertyName("memory")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public JudgeLatencySummary? Memory { get; init; }
+}
+
+/// <summary>
+/// 한 판정원의 호출 소요 분포(밀리초) — 건수 · 중앙값 · 95 백분위 · 최댓값. 백분위는 올림 순위(nearest-rank)라 실제로 관측된 값이다
+/// (표본이 적을 때 보간한 값으로 꾸미지 않는다 — 정직성). 표본이 적으면 p95 는 최댓값과 같다.
+/// </summary>
+public sealed record JudgeLatencySummary
+{
+    [JsonPropertyName("n")] public required int N { get; init; }
+    [JsonPropertyName("p50_ms")] public required long P50Ms { get; init; }
+    [JsonPropertyName("p95_ms")] public required long P95Ms { get; init; }
+    [JsonPropertyName("max_ms")] public required long MaxMs { get; init; }
+
+    /// <summary>밀리초 값들의 분포. 값이 없으면 null(«0 건» 을 만들지 않는다).</summary>
+    public static JudgeLatencySummary? Of(IReadOnlyCollection<long> values)
+    {
+        if (values.Count == 0) return null;
+        var sorted = values.Order().ToArray();
+        long At(double q) => sorted[Math.Max(1, (int)Math.Ceiling(q * sorted.Length)) - 1];
+        return new JudgeLatencySummary { N = sorted.Length, P50Ms = At(0.5), P95Ms = At(0.95), MaxMs = sorted[^1] };
+    }
 }

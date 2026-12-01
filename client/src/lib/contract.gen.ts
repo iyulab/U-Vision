@@ -95,6 +95,7 @@ export interface Contract {
   InspectResultV2?: InspectResultV2
   JsonElement?: JsonElement
   JudgeAnswer?: JudgeAnswer
+  JudgeLatencySummary?: JudgeLatencySummary
   JudgeSources?: JudgeSources
   JudgesStatusResponse?: JudgesStatusResponse
   JudgeStatus?: JudgeStatus
@@ -106,6 +107,7 @@ export interface Contract {
   MemoryRecommendation?: MemoryRecommendation
   MemoryReplayRow?: MemoryReplayRow
   MemoryReport?: MemoryReport
+  MetricsLatency?: MetricsLatency
   MetricsSummary?: MetricsSummary
   MlResult?: MlResult
   ModelListResponse?: ModelListResponse
@@ -1047,6 +1049,16 @@ export interface JudgeAnswer {
 }
 /**
  * This interface was referenced by `Contract`'s JSON-Schema
+ * via the `definition` "JudgeLatencySummary".
+ */
+export interface JudgeLatencySummary {
+  n: number
+  p50_ms: number
+  p95_ms: number
+  max_ms: number
+}
+/**
+ * This interface was referenced by `Contract`'s JSON-Schema
  * via the `definition` "JudgeSources".
  */
 export interface JudgeSources {
@@ -1181,6 +1193,15 @@ export interface MemoryReport {
 }
 /**
  * This interface was referenced by `Contract`'s JSON-Schema
+ * via the `definition` "MetricsLatency".
+ */
+export interface MetricsLatency {
+  vlm?: JudgeLatencySummary
+  ml?: JudgeLatencySummary
+  memory?: JudgeLatencySummary
+}
+/**
+ * This interface was referenced by `Contract`'s JSON-Schema
  * via the `definition` "MetricsSummary".
  */
 export interface MetricsSummary {
@@ -1239,6 +1260,7 @@ export interface MetricsSummary {
   promotion_basis?: PromotionBasis
   window_days?: number
   counting?: CountingMetrics
+  latency?: MetricsLatency
   classification?: ClassificationMetrics
 }
 /**

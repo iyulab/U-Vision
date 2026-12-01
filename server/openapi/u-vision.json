@@ -6114,6 +6114,33 @@
           }
         }
       },
+      "JudgeLatencySummary": {
+        "required": [
+          "n",
+          "p50_ms",
+          "p95_ms",
+          "max_ms"
+        ],
+        "type": "object",
+        "properties": {
+          "n": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "p50_ms": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "p95_ms": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "max_ms": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
       "JudgeSources": {
         "required": [
           "image_id",
@@ -6505,6 +6532,20 @@
           }
         }
       },
+      "MetricsLatency": {
+        "type": "object",
+        "properties": {
+          "vlm": {
+            "$ref": "#/components/schemas/JudgeLatencySummary"
+          },
+          "ml": {
+            "$ref": "#/components/schemas/JudgeLatencySummary"
+          },
+          "memory": {
+            "$ref": "#/components/schemas/JudgeLatencySummary"
+          }
+        }
+      },
       "MetricsSummary": {
         "required": [
           "scenario_id",
@@ -6808,6 +6849,9 @@
           },
           "counting": {
             "$ref": "#/components/schemas/CountingMetrics"
+          },
+          "latency": {
+            "$ref": "#/components/schemas/MetricsLatency"
           },
           "classification": {
             "$ref": "#/components/schemas/ClassificationMetrics"

@@ -42,7 +42,12 @@ public partial class InspectGoldenTests
 
     // 들여쓰기 저장 JSON 의 줄바꿈은 플랫폼 기본값을 따른다(Windows CRLF) — 비교는 LF 로.
     private static string Normalize(string s) =>
-        TimestampPattern().Replace(ImageIdPattern().Replace(s, "img_ID"), "TS").ReplaceLineEndings("\n");
+        DurationPattern().Replace(
+            TimestampPattern().Replace(ImageIdPattern().Replace(s, "img_ID"), "TS"), "\"$1_ms\":MS").ReplaceLineEndings("\n");
+
+    // 판정원 호출 소요 시간(메트릭 행의 vlm_ms · ml_ms · memory_ms)은 실행마다 다른 값이라 값만 가리고 «필드가 있다» 는 것은 고정한다.
+    [GeneratedRegex("\"(vlm|ml|memory)_ms\":\\d+")]
+    private static partial Regex DurationPattern();
 
     private static string Today => DateTime.UtcNow.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
 
@@ -164,15 +169,15 @@ public partial class InspectGoldenTests
         }
         """.ReplaceLineEndings("\n");
     private static readonly string ExpectedVlmOnlyMetrics = """
-        {"image_id":"img_ID","timestamp":"TS","verdict":"NG","vlm_confidence":0.79,"ml_label":null,"ml_confidence":null,"agreement":null,"requires_review":null,"ml_degraded":false,"vlm_only":true}
+        {"image_id":"img_ID","timestamp":"TS","verdict":"NG","vlm_confidence":0.79,"ml_label":null,"ml_confidence":null,"agreement":null,"requires_review":null,"ml_degraded":false,"vlm_only":true,"vlm_ms":MS}
         """.ReplaceLineEndings("\n") + "\n";
     private static readonly string ExpectedMlMetrics = """
-        {"image_id":"img_ID","timestamp":"TS","verdict":"NG","vlm_confidence":0.79,"ml_label":"ng","ml_confidence":0.6922,"ml_ng_score":0.6922,"agreement":true,"requires_review":false,"ml_degraded":false}
+        {"image_id":"img_ID","timestamp":"TS","verdict":"NG","vlm_confidence":0.79,"ml_label":"ng","ml_confidence":0.6922,"ml_ng_score":0.6922,"agreement":true,"requires_review":false,"ml_degraded":false,"vlm_ms":MS,"ml_ms":MS}
         """.ReplaceLineEndings("\n") + "\n";
     private static readonly string ExpectedFailClosedBody = """
         {"detection_unavailable":true,"reason":"vlm_unavailable","ml_hint":{"label":"ng","confidence":0.6922}}
         """.ReplaceLineEndings("\n");
     private static readonly string ExpectedFailClosedMetrics = """
-        {"image_id":"img_ID","timestamp":"TS","verdict":null,"vlm_confidence":null,"ml_label":"ng","ml_confidence":0.6922,"ml_ng_score":0.6922,"agreement":null,"requires_review":null,"ml_degraded":false,"posture":"fail_closed"}
+        {"image_id":"img_ID","timestamp":"TS","verdict":null,"vlm_confidence":null,"ml_label":"ng","ml_confidence":0.6922,"ml_ng_score":0.6922,"agreement":null,"requires_review":null,"ml_degraded":false,"posture":"fail_closed","vlm_ms":MS,"ml_ms":MS}
         """.ReplaceLineEndings("\n") + "\n";
 }

@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Globalization;
 using UVision.Api.Configuration;
 using UVision.Api.Imaging;
@@ -93,7 +94,7 @@ public sealed partial class InspectionPipeline(
             var failedAt = DateTime.UtcNow.ToString("o", CultureInfo.InvariantCulture);
             await WriteFailClosedMetricSafelyAsync(
                 scenario.ScenarioId, ml, failedAt, vlmOnly: !mlActive, MatchOf(effective, capture.Context), capture.Origin?.Kind,
-                cancellationToken, mlNgScore: ml?.NgScore(effective.NgLabelRule));
+                cancellationToken, mlNgScore: ml?.NgScore(effective.NgLabelRule), timings: evidence.Timings);
             var failedSubject = new LedgerSubject(
                 $"dec_{Guid.NewGuid():N}", effective, failedAt, result, evidence.Ml, capture.Context, evidence.Memory, capture.Origin,
                 evidence.TeacherEdition);
@@ -228,7 +229,8 @@ public sealed partial class InspectionPipeline(
             scenario.ScenarioId, imageId, timestamp, verdict, confidence, evidence.Ml, dual,
             posture, vlmOnly: !mlActive, MatchOf(effective, capture.Context), contested: contests.Count > 0,
             capture.Origin?.Kind, cancellationToken, decidedClass: effective.IsClassification ? decidedClass : null,
-            mlNgScore: dual is null ? null : evidence.Ml?.Result?.NgScore(effective.NgLabelRule));
+            mlNgScore: dual is null ? null : evidence.Ml?.Result?.NgScore(effective.NgLabelRule),
+            timings: evidence.Timings);
 
         if (mlActive
             && (stage == AuthorityStage.CoPrimary || stage == AuthorityStage.MlPrimary))
@@ -370,6 +372,7 @@ public sealed partial class InspectionPipeline(
             Match = MatchOf(effective, capture.Context),
             Origin = capture.Origin?.Kind,
             Abstained = true,
+            VlmMs = evidence.Timings?.VlmMs, MlMs = evidence.Timings?.MlMs, MemoryMs = evidence.Timings?.MemoryMs,
         };
         try { await metricsStore.AppendAsync(scenario.ScenarioId, row, cancellationToken); }
         catch (Exception ex)
@@ -654,27 +657,46 @@ public sealed partial class InspectionPipeline(
         var (vlmImage, context, loadedReferences) = await PrepareVlmInputAsync(scenario, effective, image, capture.Context, cancellationToken);
 
         // ML 은 원본으로 분류한다(MLoop 자체 전처리; VLM 다운스케일 사본 아님).
-        var vlmTask = InspectSafelyAsync(vlmImage, context, cancellationToken);
-        Task<MlOutcome>? classifyTask = mlActive
-            ? ClassifySafelyAsync(image, scenario.ScenarioId, cancellationToken)
+        // 판정원마다 호출이 걸린 시간을 잰다 — 실패 · 시간 한도 초과도 «실패까지 걸린 시간» 으로 남는다(안전 래퍼 바깥에서 잰다).
+        var vlmTask = TimedAsync(() => InspectSafelyAsync(vlmImage, context, cancellationToken));
+        Task<Timed<MlOutcome>>? classifyTask = mlActive
+            ? TimedAsync(() => ClassifySafelyAsync(image, scenario.ScenarioId, cancellationToken))
             : null;
         // 기억도 원본으로 — 기억에 든 확정 사례도 원본에서 임베딩했다.
-        Task<MemoryOutcome>? recallTask = memoryActive
-            ? memory.RecallAsync(effective, image, cancellationToken)
+        Task<Timed<MemoryOutcome>>? recallTask = memoryActive
+            ? TimedAsync(() => memory.RecallAsync(effective, image, cancellationToken))
             : null;
         await Task.WhenAll(
             [vlmTask, .. (classifyTask is not null ? [classifyTask] : Array.Empty<Task>()),
                 .. (recallTask is not null ? [recallTask] : Array.Empty<Task>())]);
 
-        var vlm = AcceptVlm(await vlmTask, effective);
+        var vlmTimed = await vlmTask;
+        var mlTimed = classifyTask is not null ? await classifyTask : (Timed<MlOutcome>?)null;
+        var memoryTimed = recallTask is not null ? await recallTask : (Timed<MemoryOutcome>?)null;
+        var vlm = AcceptVlm(vlmTimed.Value, effective);
         return new JudgeEvidence(
             vlm.Answer,
-            classifyTask is not null ? AcceptMl(await classifyTask, effective) : null,
-            recallTask is not null ? await recallTask : null,
+            mlTimed is { } ml ? AcceptMl(ml.Value, effective) : null,
+            memoryTimed?.Value,
             TeacherEdition.Of(
                 $"{provider.Name}:{vlmOptions.Model}", vlmOptions, context, scenario.MaxImageDimension, loadedReferences),
-            vlm.Abstain, vlm.AbstainFindings);
+            vlm.Abstain, vlm.AbstainFindings,
+            new JudgeTimings(vlmTimed.Ms, mlTimed?.Ms, memoryTimed?.Ms));
     }
+
+    /// <summary>한 판정원 호출의 결과와 걸린 시간(밀리초).</summary>
+    private readonly record struct Timed<T>(T Value, long Ms);
+
+    /// <summary>호출을 단조 시계로 잰다 — 호출이 던지지 않는 안전 래퍼를 감싸므로 실패 · 시간 초과의 소요도 같이 잰다.</summary>
+    private static async Task<Timed<T>> TimedAsync<T>(Func<Task<T>> call)
+    {
+        var started = Stopwatch.GetTimestamp();
+        var value = await call();
+        return new Timed<T>(value, (long)Stopwatch.GetElapsedTime(started).TotalMilliseconds);
+    }
+
+    /// <summary>이 판정에서 판정원 호출이 걸린 시간 — 묻지 않은 판정원은 null(메트릭 행에서 생략).</summary>
+    private sealed record JudgeTimings(long? VlmMs, long? MlMs, long? MemoryMs);
 
     /// <summary>
     /// VLM 에 보낼 입력을 만든다 — few-shot 기준 이미지 로드(실패는 zero-shot 으로 degrade) · 다운스케일 레버 · 시나리오 맥락.
@@ -920,10 +942,11 @@ public sealed partial class InspectionPipeline(
     /// </summary>
     private async Task WriteFailClosedMetricSafelyAsync(
         string scenarioId, MlClassification? ml, string timestamp, bool vlmOnly, string? match, string? origin,
-        CancellationToken cancellationToken, double? mlNgScore = null)
+        CancellationToken cancellationToken, double? mlNgScore = null, JudgeTimings? timings = null)
     {
         var row = new MetricsRow
         {
+            VlmMs = timings?.VlmMs, MlMs = timings?.MlMs, MemoryMs = timings?.MemoryMs,
             ImageId = $"img_{Guid.NewGuid():N}",
             Timestamp = timestamp,
             Verdict = null,
@@ -966,11 +989,12 @@ public sealed partial class InspectionPipeline(
         string scenarioId, string imageId, string timestamp,
         Verdict verdict, double confidence, MlOutcome? outcome, DualCheckResult? dual,
         string? posture, bool vlmOnly, string? match, bool contested, string? origin, CancellationToken cancellationToken,
-        string? decidedClass = null, double? mlNgScore = null)
+        string? decidedClass = null, double? mlNgScore = null, JudgeTimings? timings = null)
     {
         var degraded = outcome?.Failed ?? false;
         var row = new MetricsRow
         {
+            VlmMs = timings?.VlmMs, MlMs = timings?.MlMs, MemoryMs = timings?.MemoryMs,
             ImageId = imageId,
             Timestamp = timestamp,
             Verdict = verdict,
@@ -1059,7 +1083,7 @@ public sealed partial class InspectionPipeline(
     /// </summary>
     private sealed record JudgeEvidence(
         InspectionResult? Vlm, MlOutcome? Ml, MemoryOutcome? Memory, string TeacherEdition,
-        string? VlmAbstain = null, string? VlmAbstainFindings = null);
+        string? VlmAbstain = null, string? VlmAbstainFindings = null, JudgeTimings? Timings = null);
 }
 
 /// <summary>판정할 캡처 한 장 — 업로드 검증을 통과한 바이트와 그 출처.</summary>

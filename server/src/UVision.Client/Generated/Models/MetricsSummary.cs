@@ -86,6 +86,14 @@ namespace UVision.Client.Models
         public int? LabeledOk { get; set; }
         /// <summary>The labeled_undeclared property</summary>
         public int? LabeledUndeclared { get; set; }
+        /// <summary>The latency property</summary>
+#if NETSTANDARD2_1_OR_GREATER || NETCOREAPP3_1_OR_GREATER
+#nullable enable
+        public global::UVision.Client.Models.MetricsLatency? Latency { get; set; }
+#nullable restore
+#else
+        public global::UVision.Client.Models.MetricsLatency Latency { get; set; }
+#endif
         /// <summary>The match_abstained property</summary>
         public int? MatchAbstained { get; set; }
         /// <summary>The match_mismatches property</summary>
@@ -208,6 +216,7 @@ namespace UVision.Client.Models
                 { "labeled_ng", n => { LabeledNg = n.GetIntValue(); } },
                 { "labeled_ok", n => { LabeledOk = n.GetIntValue(); } },
                 { "labeled_undeclared", n => { LabeledUndeclared = n.GetIntValue(); } },
+                { "latency", n => { Latency = n.GetObjectValue<global::UVision.Client.Models.MetricsLatency>(global::UVision.Client.Models.MetricsLatency.CreateFromDiscriminatorValue); } },
                 { "match_abstained", n => { MatchAbstained = n.GetIntValue(); } },
                 { "match_mismatches", n => { MatchMismatches = n.GetIntValue(); } },
                 { "ml_auroc", n => { MlAuroc = n.GetDoubleValue(); } },
@@ -273,6 +282,7 @@ namespace UVision.Client.Models
             writer.WriteIntValue("labeled_ng", LabeledNg);
             writer.WriteIntValue("labeled_ok", LabeledOk);
             writer.WriteIntValue("labeled_undeclared", LabeledUndeclared);
+            writer.WriteObjectValue<global::UVision.Client.Models.MetricsLatency>("latency", Latency);
             writer.WriteIntValue("match_abstained", MatchAbstained);
             writer.WriteIntValue("match_mismatches", MatchMismatches);
             writer.WriteDoubleValue("ml_auroc", MlAuroc);

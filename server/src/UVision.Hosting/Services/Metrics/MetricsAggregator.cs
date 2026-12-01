@@ -316,7 +316,20 @@ public static class MetricsAggregator
             WindowDays = windowDays,
             Counting = counting.ToMetrics(),
             Classification = classification.ToMetrics(),
+            Latency = LatencyOf(rows),
         };
+    }
+
+    /// <summary>
+    /// 판정원 호출 소요 시간의 분포 — 실패 · 기권한 호출도 행에 시간이 있으면 센다(fail-closed 행도 건너뛰지 않는다: 그 시간이 현장에서
+    /// 가장 쓸모 있는 값이다). 어느 판정원도 시간을 싣지 않은 날(옛 행뿐)은 null — 응답에서 생략되어 byte 가 그대로다.
+    /// </summary>
+    private static MetricsLatency? LatencyOf(IReadOnlyList<MetricsRow> rows)
+    {
+        var vlm = JudgeLatencySummary.Of(rows.Where(r => r.VlmMs.HasValue).Select(r => r.VlmMs!.Value).ToList());
+        var ml = JudgeLatencySummary.Of(rows.Where(r => r.MlMs.HasValue).Select(r => r.MlMs!.Value).ToList());
+        var memory = JudgeLatencySummary.Of(rows.Where(r => r.MemoryMs.HasValue).Select(r => r.MemoryMs!.Value).ToList());
+        return vlm is null && ml is null && memory is null ? null : new MetricsLatency { Vlm = vlm, Ml = ml, Memory = memory };
     }
 
     /// <summary>
