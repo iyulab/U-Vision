@@ -18,7 +18,7 @@ export type SendOutcome<R> =
   /** 서버가 답했지만 실패(검증 400 · 판정 불가 503 …) — 서버의 결정이므로 다시 보내지 않고 큐에서 뺀다. */
   | { kind: 'failed'; item: QueuedCapture; error: unknown }
   /**
-   * 서버가 답했지만 아무것도 결정하지 못했다(저장 실패 500 · 게이트웨이 502/503/504) — 항목은 큐에 남아 다시 보낸다.
+   * 서버가 답했지만 아무것도 결정하지 못했다(저장 실패 500 · 게이트웨이 502/503/504 · 앞단의 거절 401/403/407/408/429) — 항목은 큐에 남아 다시 보낸다.
    * 연결이 끊긴 것이 아니라서 `drain` 은 멈추지 않고 다음 항목으로 넘어간다(한 항목이 줄을 막지 않게).
    */
   | { kind: 'retry'; item: QueuedCapture; error: unknown }
@@ -31,10 +31,17 @@ export type SendOutcome<R> =
  * 서버가 요청을 받았지만 판정 · 기록을 하지 못한 응답인가 — 같은 캡처를 다시 보내도 안전하다(`Idempotency-Key` 가 중복을 막고
  * 서버는 200 응답만 키별로 저장한다). 판정 불가(503 + `detection_unavailable`)는 `DetectionUnavailableError` 로 따로 오므로
  * 여기 속하지 않는다 — 그것은 서버의 결정(fail-closed)이라 다시 보내지 않는다.
+ *
+ * 앞단(프록시 · 게이트웨이)의 거절도 «아무것도 결정하지 못한» 쪽이다: 401(세션 만료) · 403(허용 목록 · 정책) · 407 · 408 · 429(한도).
+ * 엔진은 판정 경로에 이 응답을 내지 않는다 — PIN 은 관리 경로에만 걸리고 판정 · 결과 · 라벨은 무인증이라, 이 경로의 401 · 403 은 엔진이
+ * 이 캡처가 틀렸다고 답한 것이 아니다. 지우면 앞단의 일시 거절 한 번이 큐에 쌓인 캡처 원본을 모두 잃게 한다. 엔진이 요청이 틀렸다고
+ * 답한 것(400 · 404 · 409 · 422)만 다시 보내지 않는다.
  */
 function isRetryable(error: unknown): boolean {
-  return error instanceof ApiError && [500, 502, 503, 504].includes(error.status)
+  return error instanceof ApiError && RETRYABLE_STATUSES.includes(error.status)
 }
+
+const RETRYABLE_STATUSES = [401, 403, 407, 408, 429, 500, 502, 503, 504]
 
 /** 같은 항목이 서버에서 이만큼 연달아 받아들여지지 않으면 «계속 받지 못하는» 캡처로 센다. */
 export const STUCK_AFTER_FAILURES = 5

@@ -58,6 +58,7 @@ Changes to the `UVision.Hosting` and `UVision.Client` NuGet packages. Versions 0
 - Switching the active scenario on the operating screen left the previous scenario's verdict, history and error on screen under the new scenario's name, and an answer still on its way for the old scenario appeared as the new one's verdict. The screen is cleared on a switch; a late answer for a capture the screen no longer waits for goes to the device-side ledger when someone has to check it.
 - Automatic shooting gave up on an item after one rejected frame: a blurred first frame taken as the item settled left it unphotographed until the operator pressed the shutter. While the item stays still, the screen now shoots again two seconds after a rejected or failed shot, up to three times per item.
 - A camera stream that dropped mid-shift (a cable pulled, another app taking the camera) left the operating screen frozen on its last frame, still saying "움직임 감지 중". It now reports the loss as a camera error and reconnects every three seconds until the camera is back.
+- The operating screen keeps a queued capture and retries it when a reverse proxy or gateway in front of the engine refuses it with 401, 403, 407, 408 or 429 (a session expired, a client address outside an allow list, a rate limit). Before, such a refusal removed the original photo from the device queue and left only a "not judged" entry. The engine itself answers 400, 404, 409 or 422 for a request it rejects; those are still not resent.
 
 ## [0.9.0] - 2026-11-28
 

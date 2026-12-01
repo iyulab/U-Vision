@@ -375,6 +375,49 @@ describe('useInspection', () => {
     expect(hook.current.history[0]).toMatchObject({ image_id: late.image_id, late: true })
   })
 
+  it.each([401, 403, 407, 408, 429])(
+    '앞단(프록시 · 게이트웨이)이 %i 로 거절해도 캡처를 버리지 않고 queued 로 두었다가 풀리면 보낸다 — 엔진은 판정 경로에 이 응답을 내지 않는다',
+    async (status) => {
+      const queue = await useRealQueue()
+      h.send.mockRejectedValue(new ApiError(status, `판정 요청 실패 (${status})`))
+      const { result: hook } = await mounted()
+
+      act(() => hook.current.trigger())
+      await waitFor(() => expect(hook.current.phase).toBe('queued'))
+      expect(hook.current.error).toBeNull()
+      expect(hook.current.queueCause).toBe('server')
+      expect(await queue.count()).toBe(1)
+      expect(hook.current.ledger).toEqual([])
+
+      const late = result('OK')
+      h.send.mockResolvedValue(late)
+      await act(async () => {
+        window.dispatchEvent(new Event('online'))
+      })
+
+      await waitFor(() => expect(hook.current.pending).toBe(0))
+      expect(await queue.count()).toBe(0)
+      expect(hook.current.history[0]).toMatchObject({ image_id: late.image_id, late: true })
+    },
+  )
+
+  it('엔진이 요청이 틀렸다고 답한 것(400 · 404 · 409 · 422)은 다시 보내지 않고 «판정 못함» 으로 남긴다', async () => {
+    const queue = await useRealQueue()
+    h.send.mockRejectedValue(new NetworkError(new TypeError('fetch failed')))
+    const { result: hook } = await mounted()
+    act(() => hook.current.trigger())
+    await waitFor(() => expect(hook.current.pending).toBe(1))
+
+    h.send.mockRejectedValue(new ApiError(422, '판정 요청 실패 (422) 같은 키에 다른 요청'))
+    await act(async () => {
+      window.dispatchEvent(new Event('online'))
+    })
+
+    await waitFor(() => expect(hook.current.ledger).toHaveLength(1))
+    expect(hook.current.ledger[0]).toMatchObject({ kind: 'unjudged' })
+    expect(await queue.count()).toBe(0)
+  })
+
   it('서버가 계속 받아들이지 않는 캡처는 알리고, 풀리면 그 알림을 걷는다', async () => {
     const queue = await useRealQueue()
     h.send.mockRejectedValue(new ApiError(500, '판정 요청 실패 (500) 검사 결과 저장 실패'))

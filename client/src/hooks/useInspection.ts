@@ -41,7 +41,7 @@ export interface InspectionState {
   arrival: { entry: LedgerEntry; seq: number } | null
   /** 장부 항목을 «확인함» 으로 바꾼다. */
   acknowledgeLedger: (ids: string[]) => void
-  /** 큐에 캡처가 남은 이유 — 서버에 닿지 못함(offline)과 서버가 받지 못함(server: 500 · 502 · 503 · 504)을 가른다. */
+  /** 큐에 캡처가 남은 이유 — 서버에 닿지 못함(offline)과 서버가 받지 못함(server: 500 · 502 · 503 · 504 와 앞단의 거절 401 · 403 · 407 · 408 · 429)을 가른다. */
   queueCause: 'offline' | 'server' | null
   /** 서버가 받지 못한 항목의 다음 시도 정보 — 시도 횟수 · 시각. */
   retryInfo: RetryInfo | null
