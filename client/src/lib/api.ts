@@ -141,7 +141,7 @@ export async function listMetricsDates(scenarioId: string): Promise<string[]> {
   return (await res.json()) as string[]
 }
 
-/** 시나리오·날짜의 검사 결과 레코드(image_id 순). */
+/** 시나리오·날짜의 검사 결과 레코드(최신 먼저). */
 export async function listResults(scenarioId: string, date: string): Promise<StoredResult[]> {
   const res = await fetch(
     `${API_BASE}/results?scenario_id=${encodeURIComponent(scenarioId)}&date=${encodeURIComponent(date)}`,

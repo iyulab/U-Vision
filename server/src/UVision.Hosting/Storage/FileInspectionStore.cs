@@ -48,8 +48,21 @@ public sealed class FileInspectionStore : IInspectionStore
                 results.Add(result);
         }
 
+        // image_id 는 시각을 담지 않는 무작위 id 라 파일 이름순은 시간순이 아니다 — 쪽 조회와 같은 «최신 먼저, 같은 시각이면 이름순».
+        results.Sort(NewestFirst);
         return results;
     }
+
+    private static readonly Comparison<StoredResult> NewestFirst = (a, b) =>
+    {
+        var byTime = TimeOf(b).CompareTo(TimeOf(a));
+        return byTime != 0 ? byTime : string.CompareOrdinal(a.ImageId, b.ImageId);
+    };
+
+    private static DateTimeOffset TimeOf(StoredResult r) =>
+        DateTimeOffset.TryParse(r.Timestamp, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out var t)
+            ? t
+            : DateTimeOffset.MinValue;
 
     public async Task<ResultPage> ListPageAsync(
         string scenarioId, string date, int limit, string? cursor, CancellationToken cancellationToken = default)

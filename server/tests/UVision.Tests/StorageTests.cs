@@ -89,6 +89,30 @@ public class StorageTests : IDisposable
     }
 
     [Fact]
+    public async Task InspectionStore_List_IsNewestFirst_NotImageIdOrder()
+    {
+        // image_id 는 시각을 담지 않는 무작위 id 라 이름순 ≠ 시간순이다 — 목록은 기록 시각 내림차순(쪽 조회와 같은 기준).
+        var store = new FileInspectionStore(Paths);
+        var stamps = new (string Id, string At)[]
+        {
+            ("img_c", "2026-06-07T10:30:02.0000000Z"),
+            ("img_a", "2026-06-07T10:30:00.0000000Z"),
+            ("img_b", "2026-06-07T10:30:01.0000000Z"),
+            ("img_d", "2026-06-07T10:30:01.0000000Z"), // 같은 시각이면 이름순
+        };
+        foreach (var (id, at) in stamps)
+            await store.SaveAsync(new byte[] { 0xFF, 0xD8 }, ".jpg", new StoredResult
+            {
+                ScenarioId = "demo", ImageId = id, Verdict = Verdict.OK, Findings = "", Confidence = 0.9,
+                Timestamp = at, ImageFile = id + ".jpg",
+            });
+
+        var listed = await store.ListAsync("demo", "2026-06-07");
+
+        Assert.Equal(new[] { "img_c", "img_b", "img_d", "img_a" }, listed.Select(r => r.ImageId).ToArray());
+    }
+
+    [Fact]
     public async Task InspectionStore_List_ReturnsEmpty_ForUnknownDate()
     {
         var store = new FileInspectionStore(Paths);
