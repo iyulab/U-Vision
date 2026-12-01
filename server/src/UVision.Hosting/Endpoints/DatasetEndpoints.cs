@@ -27,6 +27,16 @@ public static class DatasetEndpoints
             .WithName("ListDatasetExports")
             .Produces<IReadOnlyList<string>>()
             .ProducesProblem(400);
+        group.MapGet("/summary", SummaryAsync)
+            .WithName("GetDatasetSummary")
+            .Produces<DatasetSummaryResponse>()
+            .ProducesProblem(400);
+        group.MapDelete("/{exportId}", DeleteAsync).RequireAdminPin()
+            .WithName("DeleteDatasetExport")
+            .Produces(204)
+            .ProducesProblem(400)
+            .ProducesProblem(404)
+            .ProducesProblem(409);
         group.MapGet("/{exportId}/manifest", ManifestAsync)
             .WithName("GetDatasetManifest")
             .Produces<DatasetExportManifest>()
@@ -58,6 +68,59 @@ public static class DatasetEndpoints
         catch (ArgumentException)
         {
             return Results.Problem(statusCode: 400, detail: "유효하지 않은 scenario_id");
+        }
+    }
+
+    private static async Task<IResult> SummaryAsync(
+        [FromQuery(Name = "scenario_id")] string scenarioId,
+        DatasetCatalog catalog,
+        CancellationToken ct)
+    {
+        try
+        {
+            var entries = await catalog.ListAsync(scenarioId, ct);
+            return Results.Ok(new DatasetSummaryResponse
+            {
+                Datasets = entries.Select(e => new DatasetSummary
+                {
+                    ExportId = e.Manifest.ExportId,
+                    CreatedAt = e.Manifest.CreatedAt,
+                    Total = e.Manifest.Total,
+                    Classes = e.Manifest.Classes,
+                    Warnings = e.Manifest.Warnings,
+                    UsedBy = e.UsedBy.Select(u => new DatasetUseResponse { Version = u.Version, Role = u.Role }).ToList(),
+                    Deletable = e.Deletable,
+                }).ToList(),
+            });
+        }
+        catch (ArgumentException)
+        {
+            return Results.Problem(statusCode: 400, detail: "유효하지 않은 scenario_id");
+        }
+    }
+
+    /// <summary>서빙 · 되돌리기 대상 · 후보 판이 배운 데이터셋은 지우지 않는다(409) — 그 판이 무엇으로 배웠는지 되돌아가 재현할 수 있어야 한다.</summary>
+    private static async Task<IResult> DeleteAsync(
+        string exportId,
+        [FromQuery(Name = "scenario_id")] string scenarioId,
+        DatasetCatalog catalog,
+        CancellationToken ct)
+    {
+        try
+        {
+            var result = await catalog.DeleteAsync(scenarioId, exportId, ct);
+            return result.Outcome switch
+            {
+                DatasetDeleteOutcome.Deleted => Results.NoContent(),
+                DatasetDeleteOutcome.NotFound => Results.Problem(statusCode: 404, detail: "export 없음"),
+                _ => Results.Problem(statusCode: 409, detail:
+                    "이 데이터셋으로 배운 모델 판이 쓰이고 있어 지울 수 없다: "
+                    + string.Join(", ", result.UsedBy.Where(u => u.Role != DatasetUsage.Past).Select(u => $"{u.Version}({u.Role})"))),
+            };
+        }
+        catch (ArgumentException)
+        {
+            return Results.Problem(statusCode: 400, detail: "유효하지 않은 scenario_id 또는 export_id");
         }
     }
 

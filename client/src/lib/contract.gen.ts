@@ -57,6 +57,9 @@ export interface Contract {
   DatasetExportManifest?: DatasetExportManifest
   DatasetItem?: DatasetItem
   DatasetSelection?: DatasetSelection
+  DatasetSummary?: DatasetSummary
+  DatasetSummaryResponse?: DatasetSummaryResponse
+  DatasetUseResponse?: DatasetUseResponse
   DataVolumeStatus?: DataVolumeStatus
   DecisionEvidence?: DecisionEvidence
   DemoteAuthorityInput?: DemoteAuthorityInput
@@ -415,6 +418,34 @@ export interface DatasetSelection {
   dropped_conflicted: number
   dropped_ok_over_cap: number
   dropped_undeclared?: number
+}
+/**
+ * This interface was referenced by `Contract`'s JSON-Schema
+ * via the `definition` "DatasetSummary".
+ */
+export interface DatasetSummary {
+  export_id: string
+  created_at: string
+  total: number
+  classes: DatasetClassCount[]
+  warnings: string[]
+  used_by: DatasetUseResponse[]
+  deletable: boolean
+}
+/**
+ * This interface was referenced by `Contract`'s JSON-Schema
+ * via the `definition` "DatasetUseResponse".
+ */
+export interface DatasetUseResponse {
+  version: string
+  role: string
+}
+/**
+ * This interface was referenced by `Contract`'s JSON-Schema
+ * via the `definition` "DatasetSummaryResponse".
+ */
+export interface DatasetSummaryResponse {
+  datasets: DatasetSummary[]
 }
 /**
  * This interface was referenced by `Contract`'s JSON-Schema

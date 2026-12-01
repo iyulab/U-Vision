@@ -11,6 +11,7 @@ using System;
 using UVision.Client.Datasets.Export;
 using UVision.Client.Datasets.Item;
 using UVision.Client.Datasets.Readiness;
+using UVision.Client.Datasets.Summary;
 using UVision.Client.Models;
 namespace UVision.Client.Datasets
 {
@@ -29,6 +30,11 @@ namespace UVision.Client.Datasets
         public global::UVision.Client.Datasets.Readiness.ReadinessRequestBuilder Readiness
         {
             get => new global::UVision.Client.Datasets.Readiness.ReadinessRequestBuilder(PathParameters, RequestAdapter);
+        }
+        /// <summary>The summary property</summary>
+        public global::UVision.Client.Datasets.Summary.SummaryRequestBuilder Summary
+        {
+            get => new global::UVision.Client.Datasets.Summary.SummaryRequestBuilder(PathParameters, RequestAdapter);
         }
         /// <summary>Gets an item from the UVision.Client.datasets.item collection</summary>
         /// <param name="position">Unique identifier of the item</param>

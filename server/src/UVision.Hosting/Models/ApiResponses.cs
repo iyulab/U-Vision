@@ -34,6 +34,41 @@ public sealed record JudgesStatusResponse
     [JsonPropertyName("judges")] public required IReadOnlyList<JudgeStatus> Judges { get; init; }
 }
 
+/// <summary>
+/// 데이터셋 목록(<c>GET /datasets/summary</c>) — 최신 먼저. 데이터셋마다 «어느 모델 판이 이것으로 배웠나» 와 지울 수 있는가를 함께 준다.
+/// </summary>
+public sealed record DatasetSummaryResponse
+{
+    [JsonPropertyName("datasets")] public required IReadOnlyList<DatasetSummary> Datasets { get; init; }
+}
+
+/// <summary>데이터셋 한 건 — manifest 의 요약 + 모델 판과의 관계.</summary>
+public sealed record DatasetSummary
+{
+    [JsonPropertyName("export_id")] public required string ExportId { get; init; }
+    [JsonPropertyName("created_at")] public required string CreatedAt { get; init; }
+    [JsonPropertyName("total")] public required int Total { get; init; }
+    [JsonPropertyName("classes")] public required IReadOnlyList<DatasetClassCount> Classes { get; init; }
+
+    /// <summary>학습 적합성 경고(manifest 와 같다). 비어 있으면 양호.</summary>
+    [JsonPropertyName("warnings")] public required IReadOnlyList<string> Warnings { get; init; }
+
+    /// <summary>이 데이터셋으로 배운 모델 판들(없으면 빈 목록).</summary>
+    [JsonPropertyName("used_by")] public required IReadOnlyList<DatasetUseResponse> UsedBy { get; init; }
+
+    /// <summary>서빙 · 되돌리기 대상 · 후보 판이 배운 것이 아니면 <c>true</c> — 그렇지 않은 것은 <c>DELETE</c> 가 409 로 거절한다.</summary>
+    [JsonPropertyName("deletable")] public required bool Deletable { get; init; }
+}
+
+/// <summary>모델 판 하나가 데이터셋을 쓰는 자격.</summary>
+public sealed record DatasetUseResponse
+{
+    [JsonPropertyName("version")] public required string Version { get; init; }
+
+    /// <summary><c>serving</c> · <c>previous</c>(되돌리기 대상) · <c>candidate</c>(승격 전) · <c>past</c>(지난 판).</summary>
+    [JsonPropertyName("role")] public required string Role { get; init; }
+}
+
 /// <summary>판정원 하나의 상태.</summary>
 public sealed record JudgeStatus
 {

@@ -133,6 +133,7 @@ public static class UVisionServiceExtensions
         // 데이터셋 export(신뢰성 플라이휠 ② — 전용 ML 빌드 데이터 준비).
         services.AddSingleton<Services.Dataset.IDatasetExporter, Services.Dataset.FileDatasetExporter>();
         services.AddSingleton<Services.Dataset.DatasetExportTrimmer>();
+        services.AddSingleton<Services.Dataset.DatasetCatalog>();
 
         // 라벨 감사(C1) 옵션.
         services.Configure<LabelAuditOptions>(configuration.GetSection("UVision:LabelAudit"));
