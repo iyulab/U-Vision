@@ -5,6 +5,8 @@ using System.Text.Json;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using UVision.Api.Models;
+using UVision.Api.Services.Health;
+using UVision.Api.Services.Ml;
 using UVision.Api.Services.Vlm;
 using Xunit;
 
@@ -133,5 +135,80 @@ public class FailClosedEndpointTests
         var json = await resp.Content.ReadFromJsonAsync<JsonElement>();
         Assert.Equal("vlm_unavailable", json.GetProperty("reason").GetString());
         Assert.InRange(sw.Elapsed, TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(30));
+    }
+
+    /// <summary>호출이 시작됐음을 알리고 취소될 때까지 기다린다 — 끝났음도 알린다(취소가 닿은 뒤 파이프라인이 반응할 시간을 재려고).</summary>
+    private sealed class SignallingHangingVlmProvider(TaskCompletionSource started, TaskCompletionSource finished) : IVlmProvider
+    {
+        public string Name => "signalling-vlm";
+        public async Task<InspectionResult> InspectAsync(
+            ReadOnlyMemory<byte> image, ScenarioContext scenario, CancellationToken ct = default)
+        {
+            started.TrySetResult();
+            try { await Task.Delay(Timeout.Infinite, ct); }
+            finally { finished.TrySetResult(); }
+            throw new InvalidOperationException("unreachable");
+        }
+    }
+
+    [Fact]
+    public async Task ClientAbortMidVlmCall_IsNotCountedAsVlmFailure()
+    {
+        var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var finished = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        using var root = new UVisionApiFactory();
+        using var factory = root.WithWebHostBuilder(b => b.ConfigureTestServices(s =>
+            s.AddSingleton<IVlmProvider>(new SignallingHangingVlmProvider(started, finished))));
+        var client = factory.CreateClient();
+        using var abort = new CancellationTokenSource();
+
+        var post = client.PostAsync("/api/u-vision/inspect", Form("demo"), abort.Token);
+        await started.Task.WaitAsync(TimeSpan.FromSeconds(10));
+        await abort.CancelAsync();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => post);
+        await finished.Task.WaitAsync(TimeSpan.FromSeconds(10));
+        await Task.Delay(500); // 취소가 닿은 뒤 파이프라인이 반응하는 시간 — 반응이 «실패로 센다» 면 아래가 깨진다
+
+        // 요청이 없어진 것이지 VLM 이 못 답한 것이 아니다 — 연결 상태의 연속 실패에 세지 않는다.
+        var vlm = factory.Services.GetRequiredService<JudgeHealthTracker>().Read(JudgeRoles.Vlm);
+        Assert.Equal(0, vlm.ConsecutiveFailures);
+        Assert.Null(vlm.LastError);
+    }
+
+    private sealed class HangingMlClassifier(TaskCompletionSource started, TaskCompletionSource finished) : IMlClassifier
+    {
+        public string Name => "hanging-ml";
+        public bool IsEnabled => true;
+        public async Task<MlClassification> ClassifyAsync(
+            ReadOnlyMemory<byte> image, string scenarioId, CancellationToken cancellationToken = default)
+        {
+            started.TrySetResult();
+            try { await Task.Delay(Timeout.Infinite, cancellationToken); }
+            finally { finished.TrySetResult(); }
+            throw new InvalidOperationException("unreachable");
+        }
+    }
+
+    [Fact]
+    public async Task ClientAbortMidMlCall_IsNotCountedAsMlFailure()
+    {
+        var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var finished = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        using var root = new MlEnabledFactory();
+        using var factory = root.WithWebHostBuilder(b => b.ConfigureTestServices(s =>
+            s.AddSingleton<IMlClassifier>(new HangingMlClassifier(started, finished))));
+        var client = factory.CreateClient();
+        using var abort = new CancellationTokenSource();
+
+        var post = client.PostAsync("/api/u-vision/inspect", Form("demo"), abort.Token);
+        await started.Task.WaitAsync(TimeSpan.FromSeconds(10));
+        await abort.CancelAsync();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => post);
+        await finished.Task.WaitAsync(TimeSpan.FromSeconds(10));
+        await Task.Delay(500);
+
+        var ml = factory.Services.GetRequiredService<JudgeHealthTracker>().Read(JudgeRoles.Ml);
+        Assert.Equal(0, ml.ConsecutiveFailures);
+        Assert.Null(ml.LastError);
     }
 }

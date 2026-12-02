@@ -867,6 +867,12 @@ public sealed partial class InspectionPipeline(
             health?.Failed(Health.JudgeRoles.Vlm, $"판정 시간 한도 {vlmOptions.TimeoutSeconds}초 초과");
             return null;
         }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            // 호출자가 끊었다(태블릿이 닫힘 · 요청 취소) — VLM 이 못 답한 것이 아니라 요청이 없어진 것이다. 실패로 세지 않고
+            // 접는다: 판정 불가 경고 · 연결 상태의 연속 실패 · fail-closed 지표에 오르지 않는다(검출기 경로와 같은 구분).
+            throw;
+        }
         catch (Exception ex)
         {
             logger.LogWarning(ex,
@@ -925,6 +931,10 @@ public sealed partial class InspectionPipeline(
             var c = await classifier.ClassifyAsync(image, scenarioId, cancellationToken);
             health?.Succeeded(Health.JudgeRoles.Ml);
             return MlOutcome.Success(c);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw; // 호출자가 끊었다 — ML 이 못 답한 것이 아니다(VLM · 검출기 · 기억 경로와 같은 구분)
         }
         catch (Exception ex)
         {
