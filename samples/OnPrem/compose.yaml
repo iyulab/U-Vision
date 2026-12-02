@@ -5,10 +5,12 @@
 #   → https://<host-name>/u-vision/          operator and admin screens
 # The engine has no accounts of its own: who may reach it is decided here — by the network, the proxy's
 # allowlist and the engine port staying on loopback. Set HTTPS_PORT when 443 is taken.
+# Both services use `restart: always`, not `unless-stopped`: Docker Desktop stops running containers when it quits or
+# restarts and records that as a manual stop, so `unless-stopped` stays down after the daemon comes back; `always` returns.
 services:
   engine:
     image: ${UVISION_IMAGE:-ghcr.io/iyulab/u-vision:0.9.0}
-    restart: unless-stopped
+    restart: always
     environment:
       ADMIN_PIN: ${ADMIN_PIN:-}
       VLM_PROVIDER: ${VLM_PROVIDER:-mock}
@@ -24,7 +26,7 @@ services:
 
   proxy:
     image: nginx:1.27-alpine
-    restart: unless-stopped
+    restart: always
     ports:
       - "${HTTPS_PORT:-443}:443"
     volumes:

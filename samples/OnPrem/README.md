@@ -13,7 +13,7 @@ The step-by-step procedure (what should be visible after every step, what to do 
 
 | File | What it is |
 |---|---|
-| `compose.yaml` | engine + proxy, `restart: unless-stopped`, one data volume |
+| `compose.yaml` | engine + proxy, `restart: always`, one data volume |
 | `nginx.conf` | TLS termination; forwards only `/u-vision/` and `/api/u-vision/` |
 | `allowlist.conf` | the client addresses that may call (everything else gets 403) |
 | `make-certs.sh` | private CA + server certificate, using a throwaway container (no host openssl) |
