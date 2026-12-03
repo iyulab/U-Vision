@@ -60,6 +60,7 @@ Changes to the `UVision.Hosting` and `UVision.Client` NuGet packages. Versions 0
 - Automatic shooting gave up on an item after one rejected frame: a blurred first frame taken as the item settled left it unphotographed until the operator pressed the shutter. While the item stays still, the screen now shoots again two seconds after a rejected or failed shot, up to three times per item.
 - A camera stream that dropped mid-shift (a cable pulled, another app taking the camera) left the operating screen frozen on its last frame, still saying "움직임 감지 중". It now reports the loss as a camera error and reconnects every three seconds until the camera is back.
 - The operating screen keeps a queued capture and retries it when a reverse proxy or gateway in front of the engine refuses it with 401, 403, 407, 408 or 429 (a session expired, a client address outside an allow list, a rate limit). Before, such a refusal removed the original photo from the device queue and left only a "not judged" entry. The engine itself answers 400, 404, 409 or 422 for a request it rejects; those are still not resent.
+- Reloading the console reaches the server again behind a login proxy: the service worker answered every page load from its precache, so a proxy that redirects a signed-out browser to its login page could never do so. Page loads now go to the server first, and the precached app opens only when the server cannot answer (offline, a `5xx`, or nothing within 4 seconds)
 
 ## [0.9.0] - 2026-11-28
 
