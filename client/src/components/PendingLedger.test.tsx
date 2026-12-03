@@ -123,6 +123,10 @@ describe('PendingPill · StuckChip', () => {
     expect(text).toContain('서버가 받지 못함')
     expect(text).toContain('2번째 시도')
     expect(text).not.toContain('연결 없음')
+    rerender(<PendingPill pending={2} cause="refused" retry={{ attempts: 1, nextAt: Date.now() + 15_000 }} storageDurable />)
+    const refused = screen.getByTestId('pending-pill').textContent ?? ''
+    expect(refused).toContain('접속 거절 — 새로고침해 다시 로그인')
+    expect(refused).toContain('1번째 시도')
   })
 
   it('대기가 0이면 그리지 않는다', () => {

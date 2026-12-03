@@ -385,7 +385,8 @@ describe('useInspection', () => {
       act(() => hook.current.trigger())
       await waitFor(() => expect(hook.current.phase).toBe('queued'))
       expect(hook.current.error).toBeNull()
-      expect(hook.current.queueCause).toBe('server')
+      // 401 · 403 · 407 은 접속 거절이라 할 일(새로고침해 다시 로그인)이 다르다 — 408 · 429 는 기다리면 풀린다.
+      expect(hook.current.queueCause).toBe([401, 403, 407].includes(status) ? 'refused' : 'server')
       expect(await queue.count()).toBe(1)
       expect(hook.current.ledger).toEqual([])
 

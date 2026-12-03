@@ -43,6 +43,20 @@ function isRetryable(error: unknown): boolean {
 
 const RETRYABLE_STATUSES = [401, 403, 407, 408, 429, 500, 502, 503, 504]
 
+/**
+ * 캡처가 큐에 남은 이유 — 작업자가 할 일이 달라 화면 문구를 가른다. offline: 서버에 닿지 못함(연결을 기다린다) · server: 서버가 받았지만
+ * 결정하지 못함(기다리면 다시 보낸다) · refused: 앞단이 접속을 거절함(401 · 403 · 407 — 로그인 만료나 접속 권한이라 기다려도 풀리지
+ * 않을 수 있다, 새로고침하면 앞단의 로그인 화면이 열린다).
+ */
+export type QueueCause = 'offline' | 'server' | 'refused'
+
+const REFUSED_STATUSES = [401, 403, 407]
+
+/** 다시 보낼 실패(`retry`)의 이유. */
+export function retryCause(error: unknown): Exclude<QueueCause, 'offline'> {
+  return error instanceof ApiError && REFUSED_STATUSES.includes(error.status) ? 'refused' : 'server'
+}
+
 /** 같은 항목이 서버에서 이만큼 연달아 받아들여지지 않으면 «계속 받지 못하는» 캡처로 센다. */
 export const STUCK_AFTER_FAILURES = 5
 const RETRY_BASE_MS = 15_000

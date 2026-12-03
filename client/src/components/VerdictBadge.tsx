@@ -1,4 +1,5 @@
 import type { InspectionPhase } from '../hooks/useInspection'
+import type { QueueCause } from '../lib/queueSender'
 import type { InspectResult } from '../lib/types'
 import { badgeSourceLine } from '../lib/judgeSources'
 import { verdictLabel } from '../lib/verification'
@@ -43,8 +44,8 @@ export function VerdictBadge({
 }: {
   result: InspectResult | null
   phase: InspectionPhase
-  /** 캡처가 큐에 남은 이유 — 서버에 닿지 못함(offline)과 서버가 받지 못함(server)은 작업자가 할 일이 달라 문구를 가른다. */
-  queueCause?: 'offline' | 'server' | null
+  /** 캡처가 큐에 남은 이유 — 작업자가 할 일이 달라 문구를 가른다(`QueueCause`). */
+  queueCause?: QueueCause | null
 }) {
   const busy = phase === 'capturing' || phase === 'uploading'
 
@@ -62,17 +63,22 @@ export function VerdictBadge({
 
   if (phase === 'queued') {
     const server = queueCause === 'server'
+    const refused = queueCause === 'refused'
     return (
       <div className="flex w-full justify-center">
         <div
           data-testid="queued-badge"
-          className={`flex flex-col items-center rounded-2xl px-8 py-4 text-center text-white backdrop-blur ${server ? 'bg-amber-800/95' : 'bg-slate-700/90'}`}
+          className={`flex flex-col items-center rounded-2xl px-8 py-4 text-center text-white backdrop-blur ${server || refused ? 'bg-amber-800/95' : 'bg-slate-700/90'}`}
         >
-          <span className="text-lg font-semibold">{server ? '서버가 받지 못했습니다 — 캡처 저장됨' : '오프라인 — 캡처 저장됨'}</span>
+          <span className="text-lg font-semibold">
+            {refused ? '접속이 거절됐습니다 — 캡처 저장됨' : server ? '서버가 받지 못했습니다 — 캡처 저장됨' : '오프라인 — 캡처 저장됨'}
+          </span>
           <span className="mt-1 text-sm text-white/80">
-            {server
-              ? '서버에는 닿지만 판정 · 저장을 하지 못했습니다. 기기에 남겨 두고 다시 보냅니다. 다음 품목을 계속하세요.'
-              : '연결되면 자동으로 판정합니다. 다음 품목을 계속하세요.'}
+            {refused
+              ? '로그인이 끝났거나 접속 권한이 없습니다. 화면을 새로고침하면 로그인 화면이 열립니다 — 캡처는 기기에 남아 다시 보냅니다.'
+              : server
+                ? '서버에는 닿지만 판정 · 저장을 하지 못했습니다. 기기에 남겨 두고 다시 보냅니다. 다음 품목을 계속하세요.'
+                : '연결되면 자동으로 판정합니다. 다음 품목을 계속하세요.'}
           </span>
         </div>
       </div>

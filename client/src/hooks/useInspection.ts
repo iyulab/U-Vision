@@ -10,7 +10,8 @@ import { getDeviceId, getDeviceLabel } from '../lib/deviceIdentity'
 import { classifyTriggerError } from '../lib/inspectionError'
 import { getPendingLedger } from '../lib/ledgerStore'
 import { arrivalAlertKind, entryFromFailure, entryFromResult, type LedgerEntry } from '../lib/pendingLedger'
-import type { RetryInfo, SendOutcome, SettledOutcome } from '../lib/queueSender'
+import type { QueueCause, RetryInfo, SendOutcome, SettledOutcome } from '../lib/queueSender'
+import { retryCause } from '../lib/queueSender'
 import { makeThumbnail } from '../lib/thumbnail'
 import type { Roi } from '../lib/roi'
 import type { InspectResult, MlResult, ScenarioClass } from '../lib/types'
@@ -42,7 +43,7 @@ export interface InspectionState {
   /** 장부 항목을 «확인함» 으로 바꾼다. */
   acknowledgeLedger: (ids: string[]) => void
   /** 큐에 캡처가 남은 이유 — 서버에 닿지 못함(offline)과 서버가 받지 못함(server: 500 · 502 · 503 · 504 와 앞단의 거절 401 · 403 · 407 · 408 · 429)을 가른다. */
-  queueCause: 'offline' | 'server' | null
+  queueCause: QueueCause | null
   /** 서버가 받지 못한 항목의 다음 시도 정보 — 시도 횟수 · 시각. */
   retryInfo: RetryInfo | null
   /** 서버가 계속(연달아 5번 이상) 받지 못한 항목 수. */
@@ -94,7 +95,7 @@ export function useInspection(
   const [ledgerAll, setLedgerAll] = useState<LedgerEntry[]>([])
   const [ledgerDurable, setLedgerDurable] = useState(true)
   const [arrival, setArrival] = useState<{ entry: LedgerEntry; seq: number } | null>(null)
-  const [queueCause, setQueueCause] = useState<'offline' | 'server' | null>(null)
+  const [queueCause, setQueueCause] = useState<QueueCause | null>(null)
   const [retryInfo, setRetryInfo] = useState<RetryInfo | null>(null)
   const [stuckCount, setStuckCount] = useState(0)
   const [draining, setDraining] = useState(false)
@@ -187,7 +188,7 @@ export function useInspection(
   const onDrained = useCallback(
     (o: SendOutcome<InspectResult>) => {
       if (o.kind === 'retry') {
-        setQueueCause('server')
+        setQueueCause(retryCause(o.error))
         return
       }
       if (o.kind === 'sent' && o.item.id === currentId.current) {
@@ -309,7 +310,7 @@ export function useInspection(
             // 화면은 다음 캡처로 넘어간다 — 이 캡처의 판정은 나중에 이력으로만(차단 게이트를 걸지 않는다).
             // retry(서버가 저장 못 함)도 같다: 큐에 남아 다시 보낸다 — 다만 «연결 없음» 이 아니라 «서버가 받지 못함» 으로 보인다.
             currentId.current = null
-            setQueueCause(outcome.kind === 'offline' ? 'offline' : 'server')
+            setQueueCause(outcome.kind === 'offline' ? 'offline' : retryCause(outcome.error))
             setPhase('queued')
           }
           // 'gone' — 큐 비우기가 먼저 보냈고 onDrained 가 이미 화면에 냈다.

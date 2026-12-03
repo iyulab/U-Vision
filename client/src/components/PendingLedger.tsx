@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 
 import { buildLedgerRows, ledgerSummary, LEDGER_KIND_NAME, type LedgerEntry, type LedgerKind } from '../lib/pendingLedger'
-import { stuckNotice, type RetryInfo } from '../lib/queueSender'
+import { stuckNotice, type QueueCause, type RetryInfo } from '../lib/queueSender'
 
 /**
  * 미결 캡처 장부의 화면(시안 `pending-captures-ledger.html`, 원장 D-148) — 칩 · 도착 토스트 · 시트.
@@ -75,13 +75,13 @@ export function PendingPill({
   storageDurable,
 }: {
   pending: number
-  cause: 'offline' | 'server' | null
+  cause: QueueCause | null
   retry: RetryInfo | null
   storageDurable: boolean | null
 }) {
-  const now = useNow(cause === 'server' && retry !== null)
+  const server = cause === 'server' || cause === 'refused'
+  const now = useNow(server && retry !== null)
   if (pending === 0) return null
-  const server = cause === 'server'
   const seconds = retry ? Math.max(0, Math.ceil((retry.nextAt - now) / 1000)) : 0
   return (
     <div
@@ -90,7 +90,7 @@ export function PendingPill({
     >
       판정 대기 {pending}건
       {cause === 'offline' && ' · 연결 없음'}
-      {server && ` · 서버가 받지 못함${retry ? ` (${retry.attempts}번째 시도 · ${seconds > 0 ? `다음 ${seconds}초 뒤` : '곧 다시 보냅니다'})` : ''}`}
+      {server && ` · ${cause === 'refused' ? '접속 거절 — 새로고침해 다시 로그인' : '서버가 받지 못함'}${retry ? ` (${retry.attempts}번째 시도 · ${seconds > 0 ? `다음 ${seconds}초 뒤` : '곧 다시 보냅니다'})` : ''}`}
       {storageDurable === false && <span className="ml-2 text-amber-300">· 기기 보관 보장 안 됨 — 연결을 복구하세요</span>}
     </div>
   )

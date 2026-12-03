@@ -152,6 +152,15 @@ describe('CameraView 미결 캡처 장부', () => {
     expect(screen.queryByText('오프라인 — 캡처 저장됨')).toBeNull()
   })
 
+  it('앞단이 접속을 거절해 큐에 남으면 새로고침해 다시 로그인하라고 말한다', () => {
+    h.inspection = state({ phase: 'queued', queueCause: 'refused', pending: 1 })
+    render(<CameraView {...props} />)
+    const text = screen.getByTestId('queued-badge').textContent ?? ''
+    expect(text).toContain('접속이 거절됐습니다')
+    expect(text).toContain('새로고침하면 로그인 화면이 열립니다')
+    expect(text).not.toContain('서버가 받지 못했습니다')
+  })
+
   it('연결이 없어 큐에 남으면 «오프라인» 으로 보인다', () => {
     h.inspection = state({ phase: 'queued', queueCause: 'offline', pending: 1 })
     render(<CameraView {...props} />)
