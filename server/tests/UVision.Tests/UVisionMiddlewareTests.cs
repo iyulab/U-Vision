@@ -107,18 +107,43 @@ public class UVisionMiddlewareTests
             "index.html must be served with Cache-Control: no-cache");
     }
 
-    [Theory]
-    [InlineData("/u-vision/assets/index.js", "text/javascript")]
-    [InlineData("/u-vision/assets/zxing_reader.wasm", "application/wasm")]
-    public async Task Embedded_Asset_Is_Served_With_ContentType(string path, string mediaType)
+    [Fact]
+    public async Task Embedded_Assets_Are_Served_With_ContentType()
     {
         using var host = BuildHost();
         await host.StartAsync();
         var client = host.GetTestServer().CreateClient();
 
-        var res = await client.GetAsync(path);
-        Assert.Equal(HttpStatusCode.OK, res.StatusCode);
-        Assert.Equal(mediaType, res.Content.Headers.ContentType?.MediaType);
-        Assert.True((await res.Content.ReadAsByteArrayAsync()).Length > 0);
+        var precache = await PrecacheAsync(client);
+        foreach (var (extension, mediaType) in new[] { (".js", "text/javascript"), (".css", "text/css"), (".wasm", "application/wasm") })
+        {
+            var path = precache.First(e => e.Url.StartsWith("assets/", StringComparison.Ordinal) && e.Url.EndsWith(extension, StringComparison.Ordinal)).Url;
+            var res = await client.GetAsync("/u-vision/" + path);
+            Assert.Equal(HttpStatusCode.OK, res.StatusCode);
+            Assert.Equal(mediaType, res.Content.Headers.ContentType?.MediaType);
+            Assert.True((await res.Content.ReadAsByteArrayAsync()).Length > 0);
+        }
+    }
+
+    // 선캐시는 판(revision)이 없는 항목을 «주소가 곧 판» 으로 보고 다시 받지 않는다 — 그런 항목의 이름에 내용 해시가
+    // 없으면, 이미 화면을 받은 브라우저는 판을 올려도 이전 판의 파일을 계속 쓴다.
+    [Fact]
+    public async Task Precached_Entries_Without_A_Revision_Have_A_Content_Hash_In_Their_Name()
+    {
+        using var host = BuildHost();
+        await host.StartAsync();
+
+        var unversioned = (await PrecacheAsync(host.GetTestServer().CreateClient())).Where(e => e.Revision is null).ToList();
+
+        Assert.NotEmpty(unversioned);
+        Assert.All(unversioned, e => Assert.Matches(@"-[A-Za-z0-9_-]{8}\.[a-z0-9]+$", e.Url));
+    }
+
+    private static async Task<List<(string Url, string? Revision)>> PrecacheAsync(HttpClient client)
+    {
+        var worker = await client.GetStringAsync("/u-vision/sw.js");
+        return System.Text.RegularExpressions.Regex.Matches(worker, """\{url:"([^"]+)",revision:(null|"[0-9a-f]+")\}""")
+            .Select(m => (m.Groups[1].Value, m.Groups[2].Value == "null" ? null : (string?)m.Groups[2].Value))
+            .ToList();
     }
 }

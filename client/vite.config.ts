@@ -36,6 +36,8 @@ export default defineConfig({
           { src: 'icon.svg', sizes: 'any', type: 'image/svg+xml', purpose: 'maskable' },
         ],
       },
+      // `assets/*` 는 기본값대로 파일명에 내용 해시를 둔다 — 선캐시는 `assets/` 를 «이름이 곧 판» 으로 보고 다시 받지
+      // 않으므로, 고정 이름을 주면 이미 화면을 받은 브라우저가 새 판의 JS · CSS 를 영영 받지 못한다.
       includeAssets: ['icon.svg'],
       workbox: {
         // 이동 요청은 네트워크가 먼저다(`navigationShell`) — 미리 받아 둔 셸이 앞단의 로그인 리다이렉트를 가리지 않게
@@ -48,15 +50,6 @@ export default defineConfig({
       devOptions: { enabled: false },
     }),
   ],
-  build: {
-    rollupOptions: {
-      output: {
-        entryFileNames: 'assets/[name].js',
-        chunkFileNames: 'assets/[name].js',
-        assetFileNames: 'assets/[name][extname]',
-      },
-    },
-  },
   server: {
     host: true,
   },
