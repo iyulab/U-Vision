@@ -8,6 +8,11 @@ export interface Resource<T> {
   loading: boolean
   /** 같은 키로 다시 읽는다. 그 읽기가 끝나면(성공 · 실패 · 키 전환) 풀린다. */
   reload: () => Promise<void>
+  /**
+   * 지금 키의 다시 읽기가 실패했을 때, 그 키로 마지막으로 읽은 값과 그 시각 — 화면이 오류와 함께 흐리게 보일 수 있다(서버가 잠깐 끊겨도
+   * 값이 사라지지 않게). 실패가 아니거나 이 키로 한 번도 읽지 못했으면 null. 다른 키의 값은 내주지 않는다.
+   */
+  stale: { data: T; at: Date } | null
 }
 
 type Settled<T> = { key: string; ok: true; data: T } | { key: string; ok: false; error: string }
@@ -19,6 +24,7 @@ type Settled<T> = { key: string; ok: true; data: T } | { key: string; ok: false;
  */
 export function useResource<T>(key: string | null, load: () => Promise<T>, failMessage: string): Resource<T> {
   const [settled, setSettled] = useState<Settled<T> | null>(null)
+  const [lastOk, setLastOk] = useState<{ key: string; data: T; at: Date } | null>(null)
   const [nonce, setNonce] = useState(0)
   const waiters = useRef<(() => void)[]>([])
   const run = useEffectEvent(load)
@@ -30,7 +36,9 @@ export function useResource<T>(key: string | null, load: () => Promise<T>, failM
     run()
       .then(
         (data) => {
-          if (!cancelled) setSettled({ key, ok: true, data })
+          if (cancelled) return
+          setSettled({ key, ok: true, data })
+          setLastOk({ key, data, at: new Date() })
         },
         (e: unknown) => {
           if (!cancelled) setSettled({ key, ok: false, error: e instanceof Error ? e.message : failMessage })
@@ -56,5 +64,6 @@ export function useResource<T>(key: string | null, load: () => Promise<T>, failM
     error: current !== null && !current.ok ? current.error : null,
     loading: key !== null && current === null,
     reload,
+    stale: current !== null && !current.ok && lastOk !== null && lastOk.key === key ? { data: lastOk.data, at: lastOk.at } : null,
   }
 }

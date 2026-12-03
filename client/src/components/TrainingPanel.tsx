@@ -7,6 +7,7 @@ import { tryPromote } from '../lib/models'
 import { trainingLine, trainingPulse } from '../lib/training'
 import type { DatasetSummary, TrainingList } from '../lib/types'
 import { ModelAcknowledgeBox } from './ModelAcknowledgeBox'
+import { StaleNote } from './StaleNote'
 
 const POLL_MS = 5000
 
@@ -51,7 +52,9 @@ export function TrainingPanel({
   const [exportId, setExportId] = useState('')
   const chosen = datasets?.find((d) => d.export_id === exportId)
 
-  const data = training.data
+  // 다시 읽기가 실패하면 마지막으로 읽은 기록을 흐리게 — 그 위에서는 시작 · 승격 · 멈춤 처리를 하지 않는다.
+  const stale = training.stale
+  const data = training.data ?? stale?.data
   const line = data?.enabled ? trainingLine(data.runs) : null
   const active = line?.active === true
   const latest = data?.enabled ? data.runs[0] : undefined
@@ -76,6 +79,7 @@ export function TrainingPanel({
   }, [active])
 
   if (!data?.enabled) return null
+  const frozen = busy || stale !== null
 
   /** `action` 이 `false` 를 돌려주면 바뀐 것이 없다는 뜻이다(서버가 확인을 요구해 멈춤) — 다시 읽지 않는다. */
   async function mutate(action: (pin: string) => Promise<void | boolean>) {
@@ -104,7 +108,7 @@ export function TrainingPanel({
     line?.tone === 'failed' ? 'bg-red-500/15 text-red-300' : line?.tone === 'done' ? 'bg-slate-800/60 text-slate-300' : 'bg-slate-800/60 text-slate-400'
 
   return (
-    <section aria-label="전용 모델 학습" className={`space-y-2 rounded-lg px-4 py-3 text-sm ${tone}`}>
+    <section aria-label="전용 모델 학습" className={`space-y-2 rounded-lg px-4 py-3 text-sm ${tone} ${stale ? 'opacity-60' : ''}`}>
       <p>
         학습 · {line ? line.text : '아직 학습한 적이 없습니다'}
         {pulse && (
@@ -156,7 +160,7 @@ export function TrainingPanel({
         <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
-            disabled={busy || active}
+            disabled={frozen || active}
             onClick={() => void mutate(async (pin) => void (await startTraining(scenarioId, pin, undefined, chosen?.export_id)))}
             className="rounded-lg bg-sky-600 px-3 py-1.5 font-semibold text-white disabled:opacity-50"
           >
@@ -166,7 +170,7 @@ export function TrainingPanel({
             <>
               <button
                 type="button"
-                disabled={busy}
+                disabled={frozen}
                 onClick={() => void reload()}
                 className="rounded-lg bg-slate-700 px-3 py-1.5 font-semibold text-slate-200 disabled:opacity-50"
               >
@@ -174,7 +178,7 @@ export function TrainingPanel({
               </button>
               <button
                 type="button"
-                disabled={busy}
+                disabled={frozen}
                 onClick={() => setAbandoning(latest.run_id)}
                 className="rounded-lg border border-red-400 px-3 py-1.5 font-semibold text-red-300 disabled:opacity-50"
               >
@@ -185,7 +189,7 @@ export function TrainingPanel({
           {candidate && (
             <button
               type="button"
-              disabled={busy}
+              disabled={frozen}
               onClick={() =>
                 void mutate(async (pin) => {
                   if ((await tryPromote(scenarioId, candidate, pin)) === 'done') return
@@ -222,7 +226,7 @@ export function TrainingPanel({
           <div className="flex gap-2">
             <button
               type="button"
-              disabled={busy}
+              disabled={frozen}
               onClick={() => {
                 const target = abandoning
                 setAbandoning(null)
@@ -241,7 +245,8 @@ export function TrainingPanel({
       {belowRecommended && !active && (
         <p className="text-xs text-amber-300">권장 라벨 수에 못 미친 데이터로 학습합니다 — 아래 «학습 준비» 줄을 보세요.</p>
       )}
-      {(actionError ?? training.error) && <p className="text-red-300">{actionError ?? training.error}</p>}
+      {training.error && stale && <StaleNote error={training.error} at={stale.at} onRetry={() => void reload()} />}
+      {(actionError ?? (stale ? null : training.error)) && <p className="text-red-300">{actionError ?? training.error}</p>}
     </section>
   )
 }

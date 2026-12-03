@@ -65,6 +65,30 @@ describe('useResource', () => {
     expect(result.current.data).toBe(2)
   })
 
+  it('다시 읽기가 실패하면 그 키로 마지막에 읽은 값을 stale 로 남긴다 — 다른 키의 값은 아니다', async () => {
+    let fail = false
+    const { result, rerender } = renderHook(({ k }) => useResource(k, () => (fail ? Promise.reject(new Error('끊김')) : Promise.resolve(`v-${k}`)), '실패'), {
+      initialProps: { k: 'a' },
+    })
+    await waitFor(() => expect(result.current.data).toBe('v-a'))
+    expect(result.current.stale).toBeNull()
+
+    fail = true
+    let reloaded!: Promise<void>
+    act(() => {
+      reloaded = result.current.reload()
+    })
+    await act(async () => reloaded)
+    expect(result.current.error).toBe('끊김')
+    expect(result.current.data).toBeUndefined()
+    expect(result.current.stale?.data).toBe('v-a')
+    expect(result.current.stale?.at).toBeInstanceOf(Date)
+
+    rerender({ k: 'b' }) // 다른 키가 실패해도 a 의 값을 b 의 것으로 내주지 않는다
+    await waitFor(() => expect(result.current.error).toBe('끊김'))
+    expect(result.current.stale).toBeNull()
+  })
+
   it('load 를 렌더마다 새로 만들어도 다시 읽지 않는다', async () => {
     const calls = vi.fn()
     const { result, rerender } = renderHook(() =>

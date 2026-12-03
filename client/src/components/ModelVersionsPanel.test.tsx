@@ -108,7 +108,7 @@ describe('ModelVersionsPanel', () => {
   })
 
   it('되돌리기는 승격과 같은 동작이고, 서버가 확인을 요구하면 확인 상자를 거쳐 «알고 승격» 으로 다시 보낸다', async () => {
-    listModels.mockResolvedValue(LIST)
+    listModels.mockResolvedValue({ ...LIST, judgments: { v2: 40, v3: 1204, v4: 0 } })
     getAuthority.mockResolvedValue(stage('co_primary'))
     promoteModel.mockRejectedValueOnce(new ApiError(409, '확인 필요')).mockResolvedValueOnce(undefined)
 
@@ -117,6 +117,8 @@ describe('ModelVersionsPanel', () => {
     expect((await screen.findByTestId('model-authority-banner')).textContent).toContain('확인이 한 번 더')
     fireEvent.click(screen.getByRole('button', { name: '이 판으로 되돌리기' }))
     await screen.findByTestId('model-acknowledge-box')
+    // 바꾸면 무엇을 버리는지 — 서빙 중 판이 낸 판정 수(시안 ⑧)
+    expect(screen.getByTestId('model-acknowledge-serving').textContent).toBe('이 판은 서빙 중 v3 의 판정 1,204건 기준과 다릅니다 — 알고 바꿉니다.')
     expect(promoteModel).toHaveBeenCalledWith('s1', 'v2', '1234')
     fireEvent.click(screen.getByRole('button', { name: '알고 승격' }))
 

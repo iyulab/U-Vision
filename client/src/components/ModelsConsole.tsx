@@ -2,7 +2,8 @@ import { useState } from 'react'
 
 import type { RunWithPin } from '../hooks/usePin'
 import { useResource } from '../hooks/useResource'
-import { getAuthority, getDatasetSummary, getMemory, getTraining, getTrainingReadiness, listModels, listScenarioTypes } from '../lib/api'
+import { getAuthority, getDatasetSummary, getMemory, getMetrics, getTraining, getTrainingReadiness, listModels, listScenarioTypes } from '../lib/api'
+import { evidenceSummary } from '../lib/authority'
 import { classNameOf } from '../lib/labels'
 import { overview, type OverviewTarget } from '../lib/overview'
 import { typeOf } from '../lib/scenarioTypes'
@@ -54,12 +55,24 @@ export function ModelsConsole({
   const training = useResource(scenarioId && trainable ? `training|${scenarioId}` : null, () => getTraining(scenarioId), '학습 상태 조회 실패')
   const authority = useResource(scenarioId && trainable ? `authority|${scenarioId}` : null, () => getAuthority(scenarioId), '권한 단계 조회 실패')
   const refresh = () => void Promise.all([readiness.reload(), datasets.reload(), models.reload(), training.reload(), authority.reload()])
+  // 격상 신호 — 권한 탭의 근거와 같은 창(서버가 준 일수)의 집계. 개요의 권한 칩만 쓴다.
+  const windowDays = authority.data?.evidence?.window_days ?? null
+  const evidence = useResource(
+    scenarioId && trainable && windowDays !== null ? `evidence|${scenarioId}|${windowDays}` : null,
+    () => getMetrics(scenarioId, new Date().toISOString().slice(0, 10), windowDays ?? 1),
+    '격상 근거 조회 실패',
+  )
+  // 다시 읽기가 실패한 칸은 마지막으로 읽은 값으로 — 개요 전체를 흐리게 하고 그 사실을 말한다.
+  const latest = <T,>(r: { data: T | undefined; stale: { data: T } | null }) => r.data ?? r.stale?.data
+  const anyStale = [readiness, datasets, models, training, authority].some((r) => r.stale !== null)
   const summary = overview({
-    readiness: readiness.data,
-    datasets: datasets.data,
-    training: training.data,
-    models: models.data,
-    authority: authority.data,
+    readiness: latest(readiness),
+    datasets: latest(datasets),
+    training: latest(training),
+    models: latest(models),
+    authority: latest(authority),
+    signal: evidence.data ? evidenceSummary(evidence.data).signal : undefined,
+    nameOf: classNameOf(scenario),
   })
   const go = (target: OverviewTarget) => {
     if (target === 'authority') return onOpenAuthority?.(scenarioId)
@@ -87,7 +100,7 @@ export function ModelsConsole({
         ))}
       </select>
 
-      {scenarioId && trainable && <OverviewPanel cells={summary.cells} next={summary.next} onGo={go} />}
+      {scenarioId && trainable && <OverviewPanel cells={summary.cells} next={summary.next} onGo={go} stale={anyStale} />}
 
       {runWithPin && (
         <JudgesPanel

@@ -38,8 +38,9 @@ public sealed class ModelJudgmentCounter(IMetricsStore metrics, StoragePaths pat
         if (_days.TryGetValue((scenarioId, date), out var cached) && cached.Length == length)
             return cached.Counts;
 
+        // fail-closed 행(판정 없음 · 레코드 없음)은 판정이 아니다 — ML 이 답했어도 세지 않는다.
         var counts = (await metrics.ReadAsync(scenarioId, date, ct))
-            .Where(r => r.MlVersion is not null)
+            .Where(r => r.MlVersion is not null && r.Posture != UVision.Api.Models.MetricsRow.PostureFailClosed)
             .GroupBy(r => r.MlVersion!, StringComparer.Ordinal)
             .ToDictionary(g => g.Key, g => g.Count(), StringComparer.Ordinal);
         // 읽는 사이에 줄이 붙었으면 그 길이로 기억하지 않는다 — 다음 읽기가 다시 센다(적게 세지 않는다).

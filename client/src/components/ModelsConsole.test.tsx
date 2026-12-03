@@ -8,7 +8,7 @@ const getJudges = vi.fn<() => Promise<JudgesStatus>>()
 vi.mock('../lib/api', () => ({
   getTrainingReadiness: () =>
     Promise.resolve({ scenario_id: 's1', classes: [{ id: 'OK', count: 3 }, { id: 'NG', count: 1 }], min_per_class: 20, build_ready: false, rebuild_min_new_labels: 50 }),
-  getTraining: () => Promise.reject(new Error('학습 호출 없음')),
+  getTraining: () => Promise.resolve({ enabled: false, provider: 'none', runs: [], checked_at: null }),
   listScenarioTypes: () => Promise.resolve(SCENARIO_TYPES),
   getMemory: () => Promise.reject(new Error('기억 꺼짐')),
   getJudges: () => getJudges(),
@@ -61,7 +61,7 @@ describe('ModelsConsole', () => {
 
     render(<ModelsConsole scenarios={inspection} initialScenarioId="s1" onOpenAuthority={onOpenAuthority} />)
 
-    expect((await screen.findByTestId('overview-next')).textContent).toContain('라벨이 더 필요합니다 — 클래스마다 20장')
+    expect((await screen.findByTestId('overview-next')).textContent).toContain('라벨이 더 필요합니다 — 클래스마다 20장(지금 OK 3 · NG 1)')
     expect(screen.getByTestId('overview-labels').textContent).toContain('부족')
     fireEvent.click(await screen.findByRole('button', { name: /권한.*의견/ }))
     expect(onOpenAuthority).toHaveBeenCalledWith('s1')

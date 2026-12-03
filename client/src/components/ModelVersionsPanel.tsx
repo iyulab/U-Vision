@@ -9,6 +9,7 @@ import { shortTime } from '../lib/judges'
 import { accuracyText, actionText, roleText, tryPromote, versionRows } from '../lib/models'
 import type { DatasetSummary, ModelList } from '../lib/types'
 import { ModelAcknowledgeBox } from './ModelAcknowledgeBox'
+import { StaleNote } from './StaleNote'
 
 /** 이보다 많으면 지난 판을 접는다 — 서빙 · 되돌리기 대상 · 후보는 늘 보인다(시안 ⑧). */
 const FOLDED = 8
@@ -67,7 +68,10 @@ export function ModelVersionsPanel({
     }
   }
 
-  const list = models.data
+  // 다시 읽기가 실패하면 마지막으로 읽은 목록을 흐리게 — 그 위에서는 바꾸지 않는다(지금 서버의 판이 아닐 수 있다).
+  const stale = models.stale
+  const frozen = busy || stale !== null
+  const list = models.data ?? stale?.data
   const rows = list ? versionRows(list) : null
   const shown = rows && !showAll ? rows.filter((r, i) => r.role !== 'past' || i < FOLDED) : rows
   const folded = rows && shown ? rows.length - shown.length : 0
@@ -84,7 +88,7 @@ export function ModelVersionsPanel({
         {runWithPin && (
           <button
             type="button"
-            disabled={busy || registering}
+            disabled={frozen || registering}
             onClick={() => setRegistering(true)}
             className="rounded-lg bg-slate-700 px-3 py-1.5 text-sm font-semibold text-slate-200 disabled:opacity-50"
           >
@@ -107,7 +111,7 @@ export function ModelVersionsPanel({
       {registering && runWithPin && (
         <RegisterForm
           datasets={datasets ?? []}
-          busy={busy}
+          busy={frozen}
           onCancel={() => setRegistering(false)}
           onSubmit={(input) =>
             void mutate(async (pin) => {
@@ -121,6 +125,11 @@ export function ModelVersionsPanel({
       {confirming && runWithPin && (
         <ModelAcknowledgeBox
           version={confirming}
+          serving={
+            list?.active_version && list.judgments
+              ? { version: list.active_version, judgments: list.judgments[list.active_version] ?? 0 }
+              : undefined
+          }
           busy={busy}
           onConfirm={() => {
             const target = confirming
@@ -133,7 +142,9 @@ export function ModelVersionsPanel({
 
       {actionError && <p className="text-sm text-red-300">{actionError}</p>}
 
-      {models.error ? (
+      {models.error && stale && <StaleNote error={models.error} at={stale.at} onRetry={() => void models.reload()} />}
+
+      {models.error && !stale ? (
         <div className="flex items-center gap-3 text-sm text-red-300">
           {models.error}
           <button type="button" onClick={() => void models.reload()} className="rounded-lg bg-slate-700 px-3 py-1 text-slate-200">
@@ -145,7 +156,7 @@ export function ModelVersionsPanel({
       ) : rows.length === 0 ? (
         <p className="text-sm text-slate-400">아직 등록된 판이 없습니다 — 학습이 끝나면 후보 판이 여기에 올라옵니다(학습기가 없으면 «후보 등록»).</p>
       ) : (
-        <div className="overflow-x-auto">
+        <div className={`overflow-x-auto ${stale ? 'opacity-50' : ''}`}>
           <table className="w-full min-w-[680px] text-left text-sm">
             <thead className="text-xs text-slate-400">
               <tr>
@@ -201,7 +212,7 @@ export function ModelVersionsPanel({
                         action && (
                           <button
                             type="button"
-                            disabled={busy}
+                            disabled={frozen}
                             onClick={() =>
                               void mutate(async (pin) => {
                                 if ((await tryPromote(scenarioId, v.version, pin)) === 'done') return

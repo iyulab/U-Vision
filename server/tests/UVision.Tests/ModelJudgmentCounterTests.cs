@@ -31,8 +31,9 @@ public sealed class ModelJudgmentCounterTests : IDisposable
         if (Directory.Exists(_root)) Directory.Delete(_root, recursive: true);
     }
 
-    private Task AppendAsync(string date, string? version) => _store.AppendAsync(Scenario, new MetricsRow
+    private Task AppendAsync(string date, string? version, string? posture = null) => _store.AppendAsync(Scenario, new MetricsRow
     {
+        Posture = posture,
         ImageId = "img_" + Guid.NewGuid().ToString("N"),
         Timestamp = $"{date}T12:00:00.0000000+00:00",
         Verdict = Verdict.OK,
@@ -47,6 +48,7 @@ public sealed class ModelJudgmentCounterTests : IDisposable
         await AppendAsync("2026-12-01", "v1");
         await AppendAsync("2026-12-01", "v1");
         await AppendAsync("2026-12-01", null); // ML 이 답하지 않은 판정
+        await AppendAsync("2026-12-01", "v1", MetricsRow.PostureFailClosed); // 판정 없음(검출기 불능) — 판정이 아니다
         await AppendAsync("2026-12-02", "v2");
         var counter = new ModelJudgmentCounter(_store, _paths);
 
@@ -107,5 +109,34 @@ public sealed class ModelJudgmentCounterTests : IDisposable
 
         Assert.Equal(3, judgments.GetProperty("v1").GetInt32());
         Assert.Equal(0, judgments.GetProperty("v2").GetInt32()); // 모든 판이 키로 있다
+    }
+
+    /// <summary>메트릭을 읽지 못하는 저장소 — 판정 수는 관측이라 목록을 막지 않아야 한다.</summary>
+    private sealed class BrokenMetrics : IMetricsStore
+    {
+        public Task AppendAsync(string scenarioId, MetricsRow row, CancellationToken ct = default) => Task.CompletedTask;
+        public Task<IReadOnlyList<MetricsRow>> ReadAsync(string scenarioId, string date, CancellationToken ct = default) => throw new IOException("디스크 오류");
+        public Task<IReadOnlyList<string>> ListDatesAsync(string scenarioId, CancellationToken ct = default) => throw new IOException("디스크 오류");
+    }
+
+    [Fact]
+    public async Task ModelList_StillAnswers_WhenMetricsCannotBeRead_WithoutJudgments()
+    {
+        using var baseFactory = new UVisionApiFactory();
+        using var factory = baseFactory.WithWebHostBuilder(b => b.ConfigureTestServices(s =>
+        {
+            s.AddSingleton(new AdminPinOptions { Pin = PinFactory.Pin });
+            s.AddSingleton<IMetricsStore, BrokenMetrics>();
+        }));
+        var pin = factory.CreateClient();
+        pin.DefaultRequestHeaders.Add("X-Admin-Pin", PinFactory.Pin);
+        Assert.True((await pin.PostAsJsonAsync("/api/u-vision/scenarios/demo/models", new { model_name = "m1" })).IsSuccessStatusCode);
+
+        var resp = await factory.CreateClient().GetAsync("/api/u-vision/scenarios/demo/models");
+
+        resp.EnsureSuccessStatusCode();
+        var list = JsonDocument.Parse(await resp.Content.ReadAsStringAsync()).RootElement;
+        Assert.Equal("v1", list.GetProperty("versions")[0].GetProperty("version").GetString());
+        Assert.False(list.TryGetProperty("judgments", out _));
     }
 }

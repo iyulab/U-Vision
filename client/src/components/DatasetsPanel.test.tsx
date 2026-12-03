@@ -131,6 +131,22 @@ describe('DatasetsPanel', () => {
     expect(await screen.findByText(/e-1 를 만들었습니다/)).toBeTruthy()
   })
 
+  it('다시 읽기가 실패하면 마지막 목록을 흐리게 남기고, 그 위에서는 지우지 않는다', async () => {
+    getDatasetSummary.mockResolvedValueOnce(LIST).mockRejectedValueOnce(new Error('서버에 닿지 못함'))
+    deleteDataset.mockResolvedValue()
+    render(<Harness readiness={null} runWithPin={runWithPin} />)
+
+    const row = await screen.findByTestId('dataset-e-new')
+    fireEvent.click([...row.querySelectorAll('button')].find((b) => b.textContent === '지우기')!)
+    const box = await screen.findByTestId('dataset-delete-box')
+    fireEvent.click([...box.querySelectorAll('button')].find((b) => b.textContent === '지우기')!) // 지운 뒤 목록 다시 읽기가 실패한다
+
+    expect((await screen.findByTestId('stale-note')).textContent).toContain('서버에 닿지 못함 — 마지막으로 읽은 값(')
+    const stillShown = screen.getByTestId('dataset-e-new') // 사라지지 않고 흐리게 남는다
+    const del = [...stillShown.querySelectorAll('button')].find((b) => b.textContent === '지우기') as HTMLButtonElement
+    expect(del.disabled).toBe(true)
+  })
+
   it('목록을 못 읽으면 오류와 다시 읽기를 보인다', async () => {
     getDatasetSummary.mockRejectedValue(new Error('망 오류'))
 

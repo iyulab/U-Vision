@@ -75,6 +75,13 @@ describe('개요 — 다섯 칸', () => {
     expect(cell.detail).toContain('ML 판정원이 켜져 있지 않습니다')
   })
 
+  it('권한 칩은 다음 단계로 가는 격상 신호의 상태 — 신호를 못 읽었으면 단계 이름', () => {
+    const base = { readiness: undefined, datasets: undefined, training: undefined, models: undefined, authority: authority() }
+    expect(overview({ ...base, signal: 'insufficient' }).cells[4].chip).toBe('표본 부족')
+    expect(overview({ ...base, signal: 'eligible' }).cells[4].chip).toBe('격상 신호 충족')
+    expect(overview(base).cells[4].chip).toBe('의견(현재 기본)')
+  })
+
   it('읽지 못한 칸은 «읽는 중» — 값을 지어내지 않는다', () => {
     const { cells, next } = overview({ readiness: undefined, datasets: undefined, training: undefined, models: undefined, authority: undefined })
     expect(cells.every((c) => c.chip === '—')).toBe(true)
@@ -83,6 +90,19 @@ describe('개요 — 다섯 칸', () => {
 })
 
 describe('개요 — 다음 걸음 하나', () => {
+  it('학습 준비 · 학습 기록 · 모델 판 가운데 하나라도 못 읽었으면 다음 걸음을 말하지 않는다', () => {
+    const all = { readiness: readiness({ build_ready: true }), datasets: undefined, training: training([], false), models: models(), authority: undefined }
+    expect(overview(all).next).not.toBeNull()
+    expect(overview({ ...all, training: undefined }).next).toBeNull() // «학습기가 꺼진 설치» 를 지어내지 않는다
+    expect(overview({ ...all, models: undefined }).next).toBeNull() // 기다리는 후보를 못 본 채 «학습 시작» 을 말하지 않는다
+    expect(overview({ ...all, readiness: undefined }).next).toBeNull()
+  })
+
+  it('첫 모델을 권할 때 기준과 클래스별 수를 근거로 보인다', () => {
+    const { next } = overview({ readiness: readiness({ build_ready: true, classes: [{ id: 'OK', count: 31 }, { id: 'NG', count: 22 }] }), datasets: undefined, training: training([]), models: models(), authority: undefined })
+    expect(next?.text).toBe('클래스마다 확정 라벨이 기준(20장)을 넘었습니다(OK 31 · NG 22) — 학습을 시작할 수 있습니다.')
+  })
+
   it('후보가 있으면 근거(정확도 · 서빙 판 · 데이터셋)와 함께 «모델 판 보기»', () => {
     const { next } = overview({
       readiness: readiness({ active_version: 'v3' }),
@@ -140,7 +160,7 @@ describe('개요 — 다음 걸음 하나', () => {
 
   it('라벨이 모자라면 갈 곳 없이 필요한 수를, 할 일이 없으면 그렇다고 말한다', () => {
     expect(overview({ readiness: readiness(), datasets: undefined, training: training([]), models: models(), authority: undefined }).next).toEqual({
-      text: '라벨이 더 필요합니다 — 클래스마다 20장. 라벨은 작업자의 확인 질문 답과 결과 조회의 확정으로 쌓입니다.',
+      text: '라벨이 더 필요합니다 — 클래스마다 20장(지금 OK 30 · NG 12). 라벨은 작업자의 확인 질문 답과 결과 조회의 확정으로 쌓입니다.',
       action: null,
     })
     const idle = overview({

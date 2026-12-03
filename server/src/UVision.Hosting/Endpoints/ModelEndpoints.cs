@@ -44,13 +44,19 @@ public static class ModelEndpoints
     }
 
     private static async Task<IResult> ListAsync(
-        string id, IModelRegistry registry, ModelJudgmentCounter judgments, CancellationToken ct)
+        string id, IModelRegistry registry, ModelJudgmentCounter judgments, ILogger<ModelJudgmentCounter> logger, CancellationToken ct)
     {
         try
         {
             var versions = await registry.ListVersionsAsync(id, ct);
             var pointer = await registry.ReadPointerAsync(id, ct);
-            var counted = await judgments.CountAsync(id, ct);
+            // 판정 수는 관측(메트릭)이다 — 읽지 못해도 목록은 준다(칸이 없으면 화면은 «—»).
+            IReadOnlyDictionary<string, int>? counted = null;
+            try { counted = await judgments.CountAsync(id, ct); }
+            catch (Exception ex) when (ex is not OperationCanceledException and not ArgumentException)
+            {
+                logger.LogWarning(ex, "모델 판별 판정 수를 세지 못했다 — 목록은 그 칸 없이 (scenario={ScenarioId})", id);
+            }
             return Results.Ok(new ModelListResponse
             {
                 ActiveVersion = pointer?.ActiveVersion,
@@ -58,7 +64,7 @@ public static class ModelEndpoints
                 AcknowledgedUnverified = pointer?.AcknowledgedUnverified,
                 Versions = versions,
                 Roles = versions.ToDictionary(v => v.Version, v => DatasetUsage.RoleOf(v.Version, pointer)),
-                Judgments = versions.ToDictionary(v => v.Version, v => counted.GetValueOrDefault(v.Version)),
+                Judgments = counted is null ? null : versions.ToDictionary(v => v.Version, v => counted.GetValueOrDefault(v.Version)),
             });
         }
         catch (ArgumentException)

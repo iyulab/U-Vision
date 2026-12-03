@@ -11,9 +11,21 @@ const CHIP: Record<OverviewTone, string> = {
  * 학습 · 모델 탭 맨 위(시안 ①) — 다음 걸음 하나와 다섯 칸. 칸을 누르면 그 칸으로 간다(권한은 권한 탭). 막힌 칸은 이유와 설치자 설정의 이름을
  * 보이고 켜는 단추는 없다 — 판정원 · 학습기를 켜고 끄는 것은 설치자의 설정 파일이다.
  */
-export function OverviewPanel({ cells, next, onGo }: { cells: OverviewCell[]; next: OverviewNext | null; onGo: (target: OverviewTarget) => void }) {
+export function OverviewPanel({
+  cells,
+  next,
+  onGo,
+  stale = false,
+}: {
+  cells: OverviewCell[]
+  next: OverviewNext | null
+  onGo: (target: OverviewTarget) => void
+  /** 어느 칸의 다시 읽기가 실패해 마지막으로 읽은 값으로 그렸는가 — 흐리게 하고 알린다(시안 상태 «오류»). */
+  stale?: boolean
+}) {
   return (
-    <section aria-label="개요" className="space-y-3">
+    <section aria-label="개요" className={`space-y-3 ${stale ? 'opacity-60' : ''}`}>
+      {stale && <p className="text-xs text-red-300">서버에 닿지 못한 칸이 있어 마지막으로 읽은 개요를 흐리게 보입니다 — 아래 칸의 «다시 읽기».</p>}
       {next && (
         <div data-testid="overview-next" className="flex flex-wrap items-center gap-3 rounded-2xl border border-sky-500/50 bg-sky-950/30 p-4 text-sm">
           <p className="min-w-0 flex-1 text-sky-100">

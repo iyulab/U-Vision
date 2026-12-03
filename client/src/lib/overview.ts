@@ -32,12 +32,16 @@ export interface OverviewInput {
   training: TrainingList | undefined
   models: ModelList | undefined
   authority: AuthorityState | undefined
+  /** 격상 신호(권한 탭의 근거와 같은 창 집계) — 읽지 못했으면 undefined. */
+  signal?: 'eligible' | 'unmet' | 'insufficient'
+  /** 클래스 id → 이름(없으면 id 그대로). */
+  nameOf?: (id: string) => string
 }
 
 const TRAINER_OFF = '학습기 꺼짐 — 설치자 설정(UVision:Training:Provider) · 따로 학습한 모델은 «후보 등록» 으로 들입니다.'
 
 export function overview(i: OverviewInput): { cells: OverviewCell[]; next: OverviewNext | null } {
-  const cells: OverviewCell[] = [labelsCell(i.readiness), datasetsCell(i.datasets), trainingCell(i.training), modelsCell(i.models), authorityCell(i.authority)]
+  const cells: OverviewCell[] = [labelsCell(i.readiness), datasetsCell(i.datasets), trainingCell(i.training), modelsCell(i.models), authorityCell(i.authority, i.signal)]
   return { cells, next: nextStep(i) }
 }
 
@@ -89,23 +93,35 @@ function modelsCell(m: ModelList | undefined): OverviewCell {
   return { ...base, detail, chip: m.active_version ? '서빙 중' : '없음', tone: m.active_version ? 'ok' : 'wait' }
 }
 
-function authorityCell(a: AuthorityState | undefined): OverviewCell {
+const SIGNAL_CHIP: Record<NonNullable<OverviewInput['signal']>, { chip: string; tone: OverviewTone }> = {
+  eligible: { chip: '격상 신호 충족', tone: 'ok' },
+  unmet: { chip: '신호 미충족', tone: 'wait' },
+  insufficient: { chip: '표본 부족', tone: 'wait' },
+}
+
+function authorityCell(a: AuthorityState | undefined, signal: OverviewInput['signal']): OverviewCell {
   const base = { key: 'authority' as const, title: '권한', target: 'authority' as const }
   if (!a) return { ...base, detail: '읽는 중', chip: '—', tone: 'wait' }
   const next = nextStageUp(a.stage)
   const detail = next ? `${stageLabel(a.stage)} → ${stageLabel(next)}` : stageLabel(a.stage)
   // 다음 단계가 ML 에 권한을 주는데 서버가 막으면(ML 판정원 없음) 그 이유가 칸의 내용이다.
   if (next && givesMlAuthority(next) && a.ml_authority_blocked) return { ...base, detail: `${detail} — ${a.ml_authority_blocked}`, chip: '막힘', tone: 'off' }
+  // 칩은 다음 단계로 가는 신호의 상태(권한 탭의 격상 근거와 같은 값) — 맨 위 단계이거나 신호를 못 읽었으면 단계 이름.
+  if (next && signal) return { ...base, detail, ...SIGNAL_CHIP[signal] }
   return { ...base, detail, chip: stageLabel(a.stage), tone: 'ok' }
 }
 
-/** 다음 걸음 하나 — 위에서부터 처음 맞는 것. 읽지 못한 값이 있으면 그 값에 기대는 걸음은 건너뛴다(지어내지 않는다). */
-function nextStep({ readiness: r, training: t, models: m }: OverviewInput): OverviewNext | null {
-  const latest = t?.enabled ? t.runs[0] : undefined
+/**
+ * 다음 걸음 하나 — 위에서부터 처음 맞는 것. 학습 준비 · 학습 기록 · 모델 판 셋을 다 읽기 전에는 말하지 않는다: 하나라도 비면 «학습기가
+ * 꺼졌다» · «할 일 없음» 같은 말을 읽지 않은 값으로 지어내게 된다(그 사이 후보가 기다리고 있을 수 있다).
+ */
+function nextStep({ readiness: r, training: t, models: m, nameOf = (id) => id }: OverviewInput): OverviewNext | null {
+  if (!r || !t || !m) return null
+  const latest = t.enabled ? t.runs[0] : undefined
   if (latest && latest.state !== 'completed' && latest.state !== 'failed')
     return { text: '학습 중입니다 — 끝나면 후보 판이 «모델 판» 목록에 올라오고, 서빙에는 아직 쓰이지 않습니다.', action: { target: 'training', label: '학습 보기' } }
 
-  if (m) {
+  {
     const candidate = candidatesOf(m).sort((a, b) => versionNumber(b) - versionNumber(a))[0]
     if (candidate) {
       const c = m.versions.find((v) => v.version === candidate)
@@ -125,18 +141,21 @@ function nextStep({ readiness: r, training: t, models: m }: OverviewInput): Over
   if (latest?.state === 'failed')
     return { text: `최근 학습이 실패했습니다${latest.message ? ` — ${latest.message}` : ''}. 학습기 연결 상태를 확인하세요.`, action: { target: 'judges', label: '연결 상태 보기' } }
 
-  if (!r) return null
+  const perClass = r.classes.map((c) => `${nameOf(c.id)} ${c.count}`).join(' · ')
   const wantsModel = r.active_version === undefined ? r.build_ready === true : r.rebuild_suggested === true
   if (wantsModel) {
     const why =
       r.active_version === undefined
-        ? '클래스마다 확정 라벨이 모였습니다'
+        ? `클래스마다 확정 라벨이 기준(${r.min_per_class}장)을 넘었습니다(${perClass})`
         : `${r.active_version} 이후 새 라벨 ${r.new_labels_since_model ?? 0}장이 재학습 기준(${r.rebuild_min_new_labels}장)을 넘었습니다`
-    if (t?.enabled) return { text: `${why} — 학습을 시작할 수 있습니다.`, action: { target: 'training', label: '학습 시작으로' } }
+    if (t.enabled) return { text: `${why} — 학습을 시작할 수 있습니다.`, action: { target: 'training', label: '학습 시작으로' } }
     return { text: `${why} — 학습기가 꺼진 설치입니다: 데이터셋을 만들어 받은 뒤 따로 학습한 모델을 «후보 등록» 으로 들입니다.`, action: { target: 'datasets', label: '데이터셋 보기' } }
   }
   if (r.active_version === undefined)
-    return { text: `라벨이 더 필요합니다 — 클래스마다 ${r.min_per_class}장. 라벨은 작업자의 확인 질문 답과 결과 조회의 확정으로 쌓입니다.`, action: null }
+    return {
+      text: `라벨이 더 필요합니다 — 클래스마다 ${r.min_per_class}장(지금 ${perClass || '없음'}). 라벨은 작업자의 확인 질문 답과 결과 조회의 확정으로 쌓입니다.`,
+      action: null,
+    }
   return {
     text: `할 일 없음 — 서빙 ${r.active_version}. 새 라벨이 ${r.rebuild_min_new_labels}장 쌓이면 재학습을 권합니다(지금 ${r.new_labels_since_model ?? '—'}장).`,
     action: null,

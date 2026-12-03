@@ -7,6 +7,7 @@ import { formatBytes } from '../lib/dataVolume'
 import { bulkDeleteText, deleteBlockedReason, selectionPreview, unusedDatasets, usedByText } from '../lib/datasets'
 import { shortTime } from '../lib/judges'
 import type { DatasetSummaryList, TrainingReadiness } from '../lib/types'
+import { StaleNote } from './StaleNote'
 
 /** 이보다 많으면 목록을 접는다(시안 ⑧ 대량) — 최신이 위라 접힌 것은 오래된 것이다. */
 const FOLDED = 5
@@ -62,7 +63,10 @@ export function DatasetsPanel({
     }
   }
 
-  const all = list.data?.datasets ?? null
+  // 다시 읽기가 실패하면 마지막으로 읽은 목록을 흐리게 — 그 위에서는 지우지 않는다(이미 다른 판의 근거가 됐을 수 있다).
+  const stale = list.stale
+  const frozen = busy || stale !== null
+  const all = (list.data ?? stale?.data)?.datasets ?? null
   const unused = all ? unusedDatasets(all) : []
   const datasets = all && unusedOnly ? unused : all
   const shown = datasets && !showAll ? datasets.slice(0, FOLDED) : datasets
@@ -78,7 +82,7 @@ export function DatasetsPanel({
         {runWithPin && (
           <button
             type="button"
-            disabled={busy || creating}
+            disabled={frozen || creating}
             onClick={() => setCreating(true)}
             className="rounded-lg bg-sky-600 px-3 py-1.5 text-sm font-semibold text-white disabled:opacity-50"
           >
@@ -102,7 +106,7 @@ export function DatasetsPanel({
           <div className="flex gap-2">
             <button
               type="button"
-              disabled={busy || preview?.empty === true}
+              disabled={frozen || preview?.empty === true}
               onClick={() =>
                 void guarded(async (pin) => {
                   const m = await exportDataset(scenarioId, pin)
@@ -133,7 +137,7 @@ export function DatasetsPanel({
           {unusedOnly && (
             <button
               type="button"
-              disabled={busy}
+              disabled={frozen}
               onClick={() => setBulkDeleting(true)}
               className="rounded-lg border border-red-400 px-2 py-1 text-xs font-semibold text-red-300 disabled:opacity-40"
             >
@@ -149,7 +153,7 @@ export function DatasetsPanel({
           <div className="flex gap-2">
             <button
               type="button"
-              disabled={busy}
+              disabled={frozen}
               onClick={() => {
                 const targets = unused.map((d) => d.export_id)
                 setBulkDeleting(false)
@@ -180,7 +184,9 @@ export function DatasetsPanel({
         </div>
       )}
 
-      {list.error ? (
+      {list.error && stale && <StaleNote error={list.error} at={stale.at} onRetry={() => void list.reload()} />}
+
+      {list.error && !stale ? (
         <div className="flex items-center gap-3 text-sm text-red-300">
           {list.error}
           <button type="button" onClick={() => void list.reload()} className="rounded-lg bg-slate-700 px-3 py-1 text-slate-200">
@@ -192,7 +198,7 @@ export function DatasetsPanel({
       ) : datasets.length === 0 ? (
         <p className="text-sm text-slate-400">아직 데이터셋이 없습니다 — 학습을 시작하거나 «데이터셋 만들기» 로 만듭니다.</p>
       ) : (
-        <div className="overflow-x-auto">
+        <div className={`overflow-x-auto ${stale ? 'opacity-50' : ''}`}>
           <table className="w-full min-w-[560px] text-left text-sm">
             <thead className="text-xs text-slate-400">
               <tr>
@@ -225,7 +231,7 @@ export function DatasetsPanel({
                           <div className="flex flex-wrap gap-2">
                             <button
                               type="button"
-                              disabled={busy}
+                              disabled={frozen}
                               onClick={() =>
                                 void guarded(async (pin) => {
                                   const { blob, fileName } = await downloadDataset(scenarioId, d.export_id, pin)
@@ -238,7 +244,7 @@ export function DatasetsPanel({
                             </button>
                             <button
                               type="button"
-                              disabled={busy || blocked !== null}
+                              disabled={frozen || blocked !== null}
                               title={blocked ?? undefined}
                               onClick={() => setDeleting(d.export_id)}
                               className="rounded-lg border border-red-400 px-2 py-1 text-xs font-semibold text-red-300 disabled:opacity-40"
@@ -282,7 +288,7 @@ export function DatasetsPanel({
           <div className="flex gap-2">
             <button
               type="button"
-              disabled={busy}
+              disabled={frozen}
               onClick={() => {
                 const target = deleting
                 setDeleting(null)

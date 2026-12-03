@@ -4,11 +4,14 @@
  */
 export function ModelAcknowledgeBox({
   version,
+  serving,
   busy,
   onConfirm,
   onCancel,
 }: {
   version: string
+  /** 지금 서빙 중인 판과 그 판이 낸 판정 수(시안 ⑧ — 바꾸면 무엇을 버리는지) — 모르면 생략. */
+  serving?: { version: string; judgments: number }
   busy: boolean
   onConfirm: () => void
   onCancel: () => void
@@ -19,6 +22,11 @@ export function ModelAcknowledgeBox({
         이 시나리오는 지금 전용 모델이 판정 권한을 갖고 있습니다. 판 {version} 으로 바꾸면 운영 기록이 없는 판이 다음 판정부터 판정하고, 알고 바꿨다는
         사실이 기록에 남습니다. 바꾸시겠습니까?
       </p>
+      {serving && serving.version !== version && (
+        <p data-testid="model-acknowledge-serving" className="text-amber-100">
+          이 판은 서빙 중 {serving.version} 의 판정 {serving.judgments.toLocaleString('ko-KR')}건 기준과 다릅니다 — 알고 바꿉니다.
+        </p>
+      )}
       <div className="flex gap-2">
         <button
           type="button"
