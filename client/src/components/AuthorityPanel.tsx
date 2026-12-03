@@ -1,10 +1,11 @@
 import { useState } from 'react'
 
-import { demoteAuthority, getAuthority, getMetrics, promoteAuthority } from '../lib/api'
+import { demoteAuthority, getAuthority, getMetrics, listScenarioTypes, promoteAuthority } from '../lib/api'
 import type { PinRunResult } from '../hooks/usePin'
 import { useResource } from '../hooks/useResource'
-import { criteriaLine, evidenceSummary, needsAcknowledgement, nextStageUp, stageLabel, unverifiedMark } from '../lib/authority'
+import { criteriaLine, evidenceSummary, givesMlAuthority, needsAcknowledgement, nextStageUp, stageLabel, unverifiedMark } from '../lib/authority'
 import type { AuthorityStage } from '../lib/authority'
+import { typeOf } from '../lib/scenarioTypes'
 import type { Scenario } from '../lib/types'
 
 /**
@@ -21,9 +22,12 @@ export function AuthorityPanel({
   runWithPin: (action: (pin: string) => Promise<void>) => Promise<PinRunResult>
 }) {
   const [scenarioId, setScenarioId] = useState(initialScenarioId ?? scenarios[0]?.scenario_id ?? '')
-  // 스트림 감시(monitoring)는 사진을 판정하지 않아 권한 사다리가 없다 — 서버도 409 로 닫는다. 쓸 수 없는 단추를 보이지 않는다.
-  const streamOnly = scenarios.find((s) => s.scenario_id === scenarioId)?.type === 'monitoring'
-  const authority = useResource(scenarioId && !streamOnly ? scenarioId : null, () => getAuthority(scenarioId), '권한 단계 로드 실패')
+  // 유형이 하는 일은 서버의 유형 선언에서 읽는다(유형 이름으로 분기하지 않는다). 사진을 판정하지 않는 유형(스트림 감시)은 권한
+  // 사다리가 없고, ML 이 판정 단에 들지 않는 유형(오투입 확인)은 ML 에 판정 권한을 주는 격상이 없다 — 서버도 409 로 닫는다.
+  const types = useResource('scenario-types', listScenarioTypes, '시나리오 유형 조회 실패')
+  const kind = typeOf(types.data, scenarios.find((s) => s.scenario_id === scenarioId))
+  const streamOnly = kind?.takes_photos === false
+  const authority = useResource(scenarioId && kind?.takes_photos ? scenarioId : null, () => getAuthority(scenarioId), '권한 단계 로드 실패')
   const auth = authority.data ?? null
   // 격상 근거 — 서버의 창 집계(최근 N일 — N 은 서버가 준 설치 설정값)를 읽기 전용으로 보인다. 격상을 막지는 않는다(확정은 사람).
   const windowDays = auth?.evidence?.window_days ?? null
@@ -35,7 +39,7 @@ export function AuthorityPanel({
   const ev = evidence.data ? evidenceSummary(evidence.data) : null
   // 변경 실패는 조회 실패와 따로 둔다 — 다시 읽기가 성공해도 방금 거절된 이유가 지워지지 않게.
   const [actionError, setActionError] = useState<string | null>(null)
-  const error = actionError ?? authority.error
+  const error = actionError ?? authority.error ?? types.error
   const [busy, setBusy] = useState(false)
   // 근거 없는 격상은 «알고 하는가» 를 한 번 더 묻는다 — 서버도 확인 없이는 409 로 거절한다.
   const [confirming, setConfirming] = useState<AuthorityStage | null>(null)
@@ -54,7 +58,10 @@ export function AuthorityPanel({
     }
   }
 
-  const up = auth ? nextStageUp(auth.stage) : null
+  const next = auth ? nextStageUp(auth.stage) : null
+  // ML 이 판정 단에 없으면 ML 에 판정 권한을 주는 단계로는 올릴 수 없다(서버 409) — 단추 대신 이유를 보인다.
+  const mlBlocked = next !== null && givesMlAuthority(next) && kind?.ml_can_judge === false
+  const up = mlBlocked ? null : next
 
   return (
     <div className="max-w-xl space-y-4">
@@ -117,6 +124,13 @@ export function AuthorityPanel({
               </button>
             )}
           </div>
+
+          {mlBlocked && (
+            <p data-testid="no-ml-judge" className="text-sm text-slate-400">
+              이 유형({kind?.type})은 전용 ML 이 판정 단에 들지 않아 ML 에 판정 권한을 주는 격상이 없습니다 — 판정은 {kind?.tiers.join(' → ')} 단이
+              합니다.
+            </p>
+          )}
 
           {confirming && (
             <div data-testid="acknowledge-box" className="space-y-3 rounded-xl border border-amber-500/60 bg-amber-950/40 p-4 text-sm">

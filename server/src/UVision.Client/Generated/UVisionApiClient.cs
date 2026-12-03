@@ -21,6 +21,7 @@ using UVision.Client.Memory;
 using UVision.Client.Metrics;
 using UVision.Client.Questions;
 using UVision.Client.Results;
+using UVision.Client.ScenarioTypes;
 using UVision.Client.Scenarios;
 using UVision.Client.V2;
 namespace UVision.Client
@@ -90,6 +91,11 @@ namespace UVision.Client
         public global::UVision.Client.Scenarios.ScenariosRequestBuilder Scenarios
         {
             get => new global::UVision.Client.Scenarios.ScenariosRequestBuilder(PathParameters, RequestAdapter);
+        }
+        /// <summary>The scenarioTypes property</summary>
+        public global::UVision.Client.ScenarioTypes.ScenarioTypesRequestBuilder ScenarioTypes
+        {
+            get => new global::UVision.Client.ScenarioTypes.ScenarioTypesRequestBuilder(PathParameters, RequestAdapter);
         }
         /// <summary>The v2 property</summary>
         public global::UVision.Client.V2.V2RequestBuilder V2

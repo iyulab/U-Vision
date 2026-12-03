@@ -13,6 +13,18 @@ public static class ScenarioEndpoints
 {
     public static void MapScenarioEndpoints(this RouteGroupBuilder parent)
     {
+        // 유형마다 엔진이 하는 일 — 운영 화면 · 콘솔이 유형 이름으로 분기하지 않게(유형 선언이 정본, 읽기라 무인증).
+        parent.MapGet("/scenario-types", () => Results.Ok(ScenarioTypes.All
+                .Select(c => new ScenarioTypeInfo
+                {
+                    Type = c.Type, TakesPhotos = c.TakesPhotos, Trainable = c.Trainable,
+                    NotTrainableBecause = c.NotTrainableBecause, MlCanJudge = c.MlCanJudge,
+                    Tiers = [.. c.Tiers.Order(StringComparer.Ordinal)],
+                })
+                .ToList()))
+            .WithName("ListScenarioTypes")
+            .Produces<IReadOnlyList<ScenarioTypeInfo>>();
+
         var group = parent.MapGroup("/scenarios");
 
         group.MapGet("", async (IScenarioStore store, CancellationToken ct) =>

@@ -1031,6 +1031,29 @@
         }
       }
     },
+    "/api/u-vision/scenario-types": {
+      "get": {
+        "tags": [
+          "U-Vision"
+        ],
+        "operationId": "ListScenarioTypes",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ScenarioTypeInfo"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/u-vision/results/label": {
       "put": {
         "tags": [
@@ -8605,6 +8628,39 @@
           },
           "training": {
             "$ref": "#/components/schemas/ScenarioTraining"
+          }
+        }
+      },
+      "ScenarioTypeInfo": {
+        "required": [
+          "type",
+          "takes_photos",
+          "trainable",
+          "ml_can_judge",
+          "tiers"
+        ],
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string"
+          },
+          "takes_photos": {
+            "type": "boolean"
+          },
+          "trainable": {
+            "type": "boolean"
+          },
+          "not_trainable_because": {
+            "type": "string"
+          },
+          "ml_can_judge": {
+            "type": "boolean"
+          },
+          "tiers": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           }
         }
       },

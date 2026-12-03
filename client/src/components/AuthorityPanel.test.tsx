@@ -12,8 +12,10 @@ vi.mock('../lib/api', () => ({
   getMetrics: (id: string, date: string, days: number) => getMetrics(id, date, days),
   promoteAuthority: (...args: unknown[]) => promoteAuthority(...args),
   demoteAuthority: vi.fn(),
+  listScenarioTypes: () => Promise.resolve(SCENARIO_TYPES),
 }))
 
+import { SCENARIO_TYPES } from '../lib/scenarioTypes.fixture'
 import { AuthorityPanel } from './AuthorityPanel'
 
 afterEach(() => {
@@ -32,6 +34,7 @@ const EVIDENCE = {
 const scenarios = [
   { scenario_id: 'photo', name: '1라인 외관' },
   { scenario_id: 'watch', name: '창고 감시', type: 'monitoring' },
+  { scenario_id: 'verify', name: '오투입', type: 'verification' },
 ] as unknown as Scenario[]
 
 describe('AuthorityPanel', () => {
@@ -41,6 +44,16 @@ describe('AuthorityPanel', () => {
     expect(await screen.findByTestId('stream-only')).toBeTruthy()
     expect(screen.queryByText('한 단계 격하')).toBeNull()
     expect(getAuthority).not.toHaveBeenCalled()
+  })
+
+  it('ML 이 판정 단에 들지 않는 유형은 ML 에 판정 권한을 주는 격상 단추 대신 이유를 보인다', async () => {
+    getAuthority.mockResolvedValue({ stage: 'advisory', history: [], evidence: EVIDENCE })
+    getMetrics.mockResolvedValue({})
+    render(<AuthorityPanel scenarios={scenarios} initialScenarioId="verify" runWithPin={vi.fn()} />)
+
+    expect((await screen.findByTestId('no-ml-judge')).textContent).toContain('match → vlm')
+    expect(screen.queryByText(/로 격상$/)).toBeNull()
+    expect(screen.getByText('한 단계 격하')).toBeTruthy()
   })
 
   it('사진 판정 시나리오는 그대로 단계를 읽는다', async () => {

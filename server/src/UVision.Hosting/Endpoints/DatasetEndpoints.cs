@@ -160,8 +160,8 @@ public static class DatasetEndpoints
 
             if (PhotoSurface.RejectMonitoring(scenario, "분류 학습 데이터셋") is { } monitoring)
                 return monitoring;
-            if (!ScenarioTypes.Of(scenario.Type).Trainable)
-                return Results.Problem(statusCode: 409, detail: NotTrainable);
+            if (ScenarioTypes.Of(scenario.Type).NotTrainableBecause is { } notTrainable)
+                return Results.Problem(statusCode: 409, detail: notTrainable);
 
             var exportId = NewExportId();
             var scope = TrainingScope.Of(EffectiveScenario.Resolve(scenario, mlEnabled: false));
@@ -197,8 +197,8 @@ public static class DatasetEndpoints
 
             if (PhotoSurface.RejectMonitoring(scenario, "분류 학습 데이터셋") is { } monitoring)
                 return monitoring;
-            if (!ScenarioTypes.Of(scenario.Type).Trainable)
-                return Results.Problem(statusCode: 409, detail: NotTrainable);
+            if (ScenarioTypes.Of(scenario.Type).NotTrainableBecause is { } notTrainable)
+                return Results.Problem(statusCode: 409, detail: notTrainable);
 
             var effective = EffectiveScenario.Resolve(scenario, mlEnabled: false);
             var candidates = await new TrainingCandidateSource(inspections, labels).LoadAsync(scenarioId, ct);
@@ -229,10 +229,6 @@ public static class DatasetEndpoints
             return Results.Problem(statusCode: 400, detail: "유효하지 않은 scenario_id");
         }
     }
-
-    // 계수의 OK/NG 는 «개수가 맞는가» 이지 사진의 불량이 아니다 — 이미지 분류 학습 입력으로 내보내면 엉뚱한 분류기를 가르친다.
-    private const string NotTrainable =
-        "계수 시나리오는 분류 학습 데이터셋을 만들지 않는다(OK/NG 는 개수가 허용 범위 안이냐이지 사진의 불량이 아니다)";
 
     /// <summary>타임스탬프 기반 export id(정렬 가능 + 충돌 방지 짧은 suffix). Id() 허용 문자만.</summary>
     private static string NewExportId() =>

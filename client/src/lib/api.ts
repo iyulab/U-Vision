@@ -1,4 +1,4 @@
-import type { AdminStatus, Ambiguity, AnomalyMap, AuthorityState, DecisionEvidence, EdgeNode, EdgeNodeEvents, EdgeTokenInput, EdgeTokenIssued, RejudgeResponse, EventsStatus, FlywheelReport, HealthStatus, InspectResultV2, JudgeSources, MemoryReport, MetricsSummary, MlResult, Question, QuestionAnswer, Reference, RetentionPurgeInput, RetentionPurgeResponse, Scenario, SolverTrust, ScenarioInput, StoredLabel, StoredResult, TrainingList, TrainingReadiness, TrainingRun } from './types'
+import type { AdminStatus, Ambiguity, AnomalyMap, AuthorityState, DecisionEvidence, EdgeNode, EdgeNodeEvents, EdgeTokenInput, EdgeTokenIssued, RejudgeResponse, EventsStatus, FlywheelReport, HealthStatus, InspectResultV2, JudgeSources, MemoryReport, MetricsSummary, MlResult, Question, QuestionAnswer, Reference, RetentionPurgeInput, RetentionPurgeResponse, Scenario, ScenarioTypeInfo, SolverTrust, ScenarioInput, StoredLabel, StoredResult, TrainingList, TrainingReadiness, TrainingRun } from './types'
 import type { QuestionAnswerInput } from './contract.gen'
 import type { AuthorityStage } from './authority'
 import { resolveApiBase } from './runtimeConfig'
@@ -362,6 +362,13 @@ export async function getTrainingReadiness(scenarioId: string): Promise<Training
  * 전용 ML 학습 호출의 켜짐 여부와 학습 기록(무인증 읽기). 진행 중인 기록은 읽을 때 서버가 학습기에서 상태를 당겨 오고,
  * 완료하면 후보 판을 등록한다 — 그래서 열려 있는 동안 다시 읽는 것이 곧 «완료 확인» 이다.
  */
+/** 유형마다 엔진이 하는 일(학습 · ML 판정 단 · 사진 판정) — 콘솔이 유형 이름 대신 이것으로 단추를 감춘다. 무인증. */
+export async function listScenarioTypes(): Promise<ScenarioTypeInfo[]> {
+  const res = await fetch(`${API_BASE}/scenario-types`)
+  await ensureOk(res, '시나리오 유형 조회')
+  return (await res.json()) as ScenarioTypeInfo[]
+}
+
 export async function getTraining(scenarioId: string): Promise<TrainingList> {
   const res = await fetch(`${API_BASE}/scenarios/${encodeURIComponent(scenarioId)}/training`)
   await ensureOk(res, '학습 상태 조회')

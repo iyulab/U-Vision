@@ -2,7 +2,8 @@ import { useState } from 'react'
 
 import { useResource } from '../hooks/useResource'
 
-import { getAmbiguity, getFlywheel, getMemory, getMetrics, getSolverTrust, getTrainingReadiness, listMetricsDates } from '../lib/api'
+import { getAmbiguity, getFlywheel, getMemory, getMetrics, getSolverTrust, getTrainingReadiness, listMetricsDates, listScenarioTypes } from '../lib/api'
+import { typeOf } from '../lib/scenarioTypes'
 import { classNameOf } from '../lib/labels'
 import { canApplyRecommendation, formatDistance, hasMiss, MEMORY_WINDOWS, memoryStatusLine, neighborCurveView, recommendationView } from '../lib/memory'
 import { auditAgreementLine, datasetNotice, emptyMetricsNotice, falseAlarmLead, formatPercent, fraction, hasNoMetricData, hasVlmMlMetrics, recallLead } from '../lib/metrics'
@@ -55,10 +56,13 @@ export function MetricsDashboard({
   )
   const summary = metrics.data ?? null
   // 학습 준비는 날짜와 무관하다(시나리오의 라벨 전체) — 실패해도 대시보드는 그대로 보인다.
-  // 개수 세기의 OK/NG 는 개수가 맞는지라 분류 학습 입력이 아니다 — 서버가 409 로 거절하므로 묻지 않는다.
+  // 학습하는 유형인지는 서버의 유형 선언에서 읽는다(계수 · 오투입 확인은 학습하지 않는다 — 서버가 409 로 거절하므로 묻지 않는다).
   const counting = scenarios.find((s) => s.scenario_id === scenarioId)?.type === 'counting'
+  const types = useResource('scenario-types', listScenarioTypes, '시나리오 유형 조회 실패')
+  const kind = typeOf(types.data, scenarios.find((s) => s.scenario_id === scenarioId))
+  const trainable = kind?.trainable === true
   const readiness = useResource(
-    scenarioId && !counting ? scenarioId : null,
+    scenarioId && trainable ? scenarioId : null,
     () => getTrainingReadiness(scenarioId),
     '학습 준비 조회 실패',
   )
@@ -133,7 +137,13 @@ export function MetricsDashboard({
 
       {error && <div className="rounded-lg bg-red-600/90 px-4 py-2 text-sm">{error}</div>}
 
-      {scenarioId && !counting && (
+      {scenarioId && kind && !trainable && kind.not_trainable_because && (
+        <p data-testid="not-trainable" className="rounded-2xl border border-slate-700 bg-slate-800/50 p-4 text-sm text-slate-400">
+          학습 없음 — {kind.not_trainable_because}
+        </p>
+      )}
+
+      {scenarioId && trainable && (
         <TrainingPanel
           scenarioId={scenarioId}
           activeVersion={readiness.data?.active_version}

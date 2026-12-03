@@ -31,7 +31,7 @@ public class ScenarioTypeCapabilitiesTests
     [Theory]
     [InlineData(ScenarioVocabulary.Inspection, true, true, ScenarioVocabulary.VlmTier, true, true, false, false, false)]
     [InlineData(ScenarioVocabulary.Classification, true, true, ScenarioVocabulary.VlmTier, true, true, false, true, false)]
-    [InlineData(ScenarioVocabulary.Verification, true, true, ScenarioVocabulary.VlmTier, false, false, true, false, false)]
+    [InlineData(ScenarioVocabulary.Verification, true, false, ScenarioVocabulary.VlmTier, false, false, true, false, false)]
     [InlineData(ScenarioVocabulary.Counting, true, false, ScenarioVocabulary.DetectorTier, false, false, false, false, true)]
     [InlineData(ScenarioVocabulary.Monitoring, false, false, null, false, false, false, false, false)]
     public void Declaration_MatchesWhatTheCodeDidBefore(
@@ -47,6 +47,17 @@ public class ScenarioTypeCapabilitiesTests
         Assert.Equal(needsExpectedPart, c.NeedsExpectedPart);
         Assert.Equal(v2Only, c.V2Only);
         Assert.Equal(detector, c.JudgedByDetector);
+    }
+
+    [Fact]
+    public void A_Type_Trains_Only_When_The_Ml_Tier_Can_Judge_It_And_Says_Why_Otherwise()
+    {
+        // 학습한 모델을 물을 단이 없으면 학습은 쓰이지 않는 모델을 만든다(오투입 확인이 그랬다 — D-166).
+        foreach (var c in ScenarioTypes.All)
+        {
+            if (c.Trainable) Assert.True(c.MlCanJudge, c.Type);
+            else Assert.False(string.IsNullOrWhiteSpace(c.NotTrainableBecause), c.Type);
+        }
     }
 
     [Fact]

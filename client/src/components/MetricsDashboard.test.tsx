@@ -18,8 +18,10 @@ vi.mock('../lib/api', () => ({
   getTraining: () => Promise.reject(new Error('학습 호출 없음')),
   getSolverTrust: () => Promise.reject(new Error('심은 문제 없음')),
   getAmbiguity: () => Promise.reject(new Error('닫힌 문제 없음')),
+  listScenarioTypes: () => Promise.resolve(SCENARIO_TYPES),
 }))
 
+import { SCENARIO_TYPES } from '../lib/scenarioTypes.fixture'
 import { MetricsDashboard } from './MetricsDashboard'
 
 const scenarios = [{ scenario_id: 's1', name: '계수', type: 'counting' }] as unknown as Scenario[]
@@ -62,6 +64,16 @@ describe('MetricsDashboard', () => {
     await waitFor(() => expect(getMetrics).toHaveBeenCalledWith('s1', '2026-10-30'))
     expect(await screen.findByText('6/6 판정 못 함')).toBeTruthy()
     expect(listMetricsDates).toHaveBeenCalledWith('s1')
+  })
+
+  it('학습하지 않는 유형은 학습 칸 대신 서버가 준 이유를 보인다', async () => {
+    listMetricsDates.mockResolvedValue([])
+    const verification = [{ scenario_id: 's1', name: '오투입', type: 'verification' }] as unknown as Scenario[]
+
+    render(<MetricsDashboard scenarios={verification} initialScenarioId="s1" />)
+
+    expect((await screen.findByTestId('not-trainable')).textContent).toContain('기대 품번에 상대적')
+    expect(screen.queryByText(/학습 시작/)).toBeNull()
   })
 
   it('메트릭이 있는 날이 없으면 날짜 선택이 꺼지고 메트릭을 묻지 않는다', async () => {

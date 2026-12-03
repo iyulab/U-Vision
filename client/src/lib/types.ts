@@ -22,6 +22,7 @@ export type StoredLabel = Wire.StoredLabel
 export type TrainingReadiness = Wire.TrainingReadinessResponse
 export type TrainingRun = Wire.TrainingRun
 export type TrainingList = Wire.TrainingListResponse
+export type ScenarioTypeInfo = Wire.ScenarioTypeInfo
 export type MemoryReport = Wire.MemoryReport
 export type AnomalyMap = Wire.AnomalyMap
 export type DecisionEvidence = Wire.DecisionEvidence

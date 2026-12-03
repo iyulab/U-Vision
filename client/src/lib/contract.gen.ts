@@ -149,6 +149,7 @@ export interface Contract {
   ScenarioTargets?: ScenarioTargets
   ScenarioTraining?: ScenarioTraining
   ScenarioTrust?: ScenarioTrust
+  ScenarioTypeInfo?: ScenarioTypeInfo
   ScenarioZone?: ScenarioZone
   SeqRange?: SeqRange
   SettledBy?: SettledBy
@@ -1605,6 +1606,18 @@ export interface ScenarioInput {
   sources?: null | ScenarioSource[]
   rules?: null | ScenarioRule[]
   outputs?: null | ScenarioOutput[]
+}
+/**
+ * This interface was referenced by `Contract`'s JSON-Schema
+ * via the `definition` "ScenarioTypeInfo".
+ */
+export interface ScenarioTypeInfo {
+  type: string
+  takes_photos: boolean
+  trainable: boolean
+  not_trainable_because?: string
+  ml_can_judge: boolean
+  tiers: string[]
 }
 /**
  * This interface was referenced by `Contract`'s JSON-Schema

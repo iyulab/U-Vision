@@ -51,8 +51,12 @@ export function needsAcknowledgement(
   signal: 'eligible' | 'unmet' | 'insufficient' | null,
 ): boolean {
   const skips = AUTHORITY_STAGES.indexOf(target) - AUTHORITY_STAGES.indexOf(current) > 1
-  const givesMlAuthority = AUTHORITY_STAGES.indexOf(target) >= AUTHORITY_STAGES.indexOf('co_primary')
-  return skips || (givesMlAuthority && signal !== 'eligible')
+  return skips || (givesMlAuthority(target) && signal !== 'eligible')
+}
+
+/** 이 단계에서 ML 이 판정 권한을 받는가(co_primary 이상) — 서버 `AuthorityPromotionGuard.GivesMlAuthority` 와 같다. */
+export function givesMlAuthority(stage: AuthorityStage): boolean {
+  return AUTHORITY_STAGES.indexOf(stage) >= AUTHORITY_STAGES.indexOf('co_primary')
 }
 
 const BASIS_LABEL: Record<string, string> = {
