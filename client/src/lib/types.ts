@@ -106,3 +106,5 @@ export type JudgesStatus = Wire.JudgesStatusResponse
 export type DatasetSummary = Wire.DatasetSummary
 export type DatasetSummaryList = Wire.DatasetSummaryResponse
 export type DatasetExportManifest = Wire.DatasetExportManifest
+export type ModelList = Wire.ModelListResponse
+export type ModelVersion = Wire.ModelVersionManifest

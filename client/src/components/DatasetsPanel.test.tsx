@@ -8,13 +8,20 @@ const deleteDataset = vi.fn<(id: string, exportId: string, pin: string) => Promi
 const exportDataset = vi.fn()
 
 vi.mock('../lib/api', () => ({
-  getDatasetSummary: (id: string) => getDatasetSummary(id),
   deleteDataset: (id: string, exportId: string, pin: string) => deleteDataset(id, exportId, pin),
   exportDataset: (...a: unknown[]) => exportDataset(...a),
   downloadDataset: vi.fn(),
 }))
 
+import { useResource } from '../hooks/useResource'
+import type { TrainingReadiness } from '../lib/types'
 import { DatasetsPanel } from './DatasetsPanel'
+
+/** 탭이 하는 것처럼 목록을 읽어 넘긴다. */
+function Harness(props: { readiness: TrainingReadiness | null; runWithPin?: typeof runWithPin }) {
+  const list = useResource('datasets|s1', () => getDatasetSummary('s1'), '데이터셋 목록 조회 실패')
+  return <DatasetsPanel scenarioId="s1" list={list} nameOf={(id) => id} onChanged={() => void list.reload()} {...props} />
+}
 
 const runWithPin = vi.fn(async (action: (pin: string) => Promise<void>) => {
   await action('1234')
@@ -40,7 +47,7 @@ describe('DatasetsPanel', () => {
   it('서빙 판의 학습 근거는 지우기가 꺼지고 이유가 보인다', async () => {
     getDatasetSummary.mockResolvedValue(LIST)
 
-    render(<DatasetsPanel scenarioId="s1" readiness={null} nameOf={(id) => id} runWithPin={runWithPin} />)
+    render(<Harness readiness={null} runWithPin={runWithPin} />)
 
     const serving = await screen.findByTestId('dataset-e-serving')
     expect(serving.textContent).toContain('v2 (서빙)')
@@ -54,7 +61,7 @@ describe('DatasetsPanel', () => {
     getDatasetSummary.mockResolvedValueOnce(LIST).mockResolvedValueOnce({ datasets: [LIST.datasets[1]] })
     deleteDataset.mockResolvedValue()
 
-    render(<DatasetsPanel scenarioId="s1" readiness={null} nameOf={(id) => id} runWithPin={runWithPin} />)
+    render(<Harness readiness={null} runWithPin={runWithPin} />)
 
     const row = await screen.findByTestId('dataset-e-new')
     fireEvent.click([...row.querySelectorAll('button')].find((b) => b.textContent === '지우기')!)
@@ -71,10 +78,8 @@ describe('DatasetsPanel', () => {
     exportDataset.mockResolvedValue({ export_id: 'e-1', total: 12 })
 
     render(
-      <DatasetsPanel
-        scenarioId="s1"
+      <Harness
         readiness={{ scenario_id: 's1', classes: [{ id: 'OK', count: 8 }, { id: 'NG', count: 4 }], min_per_class: 5, rebuild_min_new_labels: 50, selection: { ok_ratio_cap: 2, hard_negatives: 0, dropped_conflicted: 1, dropped_ok_over_cap: 0 } }}
-        nameOf={(id) => id}
         runWithPin={runWithPin}
       />,
     )
@@ -93,7 +98,7 @@ describe('DatasetsPanel', () => {
   it('목록을 못 읽으면 오류와 다시 읽기를 보인다', async () => {
     getDatasetSummary.mockRejectedValue(new Error('망 오류'))
 
-    render(<DatasetsPanel scenarioId="s1" readiness={null} nameOf={(id) => id} />)
+    render(<Harness readiness={null} />)
 
     expect(await screen.findByRole('button', { name: '다시 읽기' })).toBeTruthy()
   })

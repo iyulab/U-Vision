@@ -2,13 +2,14 @@ import { useState } from 'react'
 
 import type { RunWithPin } from '../hooks/usePin'
 import { useResource } from '../hooks/useResource'
-import { getMemory, getTrainingReadiness, listScenarioTypes } from '../lib/api'
+import { getDatasetSummary, getMemory, getTrainingReadiness, listModels, listScenarioTypes } from '../lib/api'
 import { classNameOf } from '../lib/labels'
 import { typeOf } from '../lib/scenarioTypes'
 import { readinessLine } from '../lib/training'
 import type { Scenario } from '../lib/types'
 import { DatasetsPanel } from './DatasetsPanel'
 import { JudgesPanel } from './JudgesPanel'
+import { ModelVersionsPanel } from './ModelVersionsPanel'
 import { TrainingPanel } from './TrainingPanel'
 
 /**
@@ -37,6 +38,14 @@ export function ModelsConsole({
     () => getTrainingReadiness(scenarioId),
     '학습 준비 조회 실패',
   )
+  // 데이터셋 · 모델 판은 서로를 가리킨다(판의 학습 근거 ↔ 데이터셋의 «쓰인 모델») — 한 곳이 바꾸면 셋을 함께 다시 읽는다.
+  const datasets = useResource(
+    scenarioId && trainable ? `datasets|${scenarioId}` : null,
+    () => getDatasetSummary(scenarioId),
+    '데이터셋 목록 조회 실패',
+  )
+  const models = useResource(scenarioId && trainable ? `models|${scenarioId}` : null, () => listModels(scenarioId), '모델 판 목록 조회 실패')
+  const refresh = () => void Promise.all([readiness.reload(), datasets.reload(), models.reload()])
   // 기억은 이 시나리오의 것 — 사례 수 · 인코더 · 지은 때만 쓴다(날짜는 재생 칸의 것이라 오늘 아무 날이어도 같다).
   const memory = useResource(
     scenarioId ? `${scenarioId}|memory` : null,
@@ -80,10 +89,11 @@ export function ModelsConsole({
       {scenarioId && trainable && (
         <DatasetsPanel
           scenarioId={scenarioId}
+          list={datasets}
           readiness={readiness.data ?? null}
           nameOf={classNameOf(scenario)}
           runWithPin={runWithPin}
-          onChanged={() => void readiness.reload()}
+          onChanged={refresh}
         />
       )}
 
@@ -93,11 +103,21 @@ export function ModelsConsole({
           activeVersion={readiness.data?.active_version}
           belowRecommended={readiness.data?.build_ready === false}
           runWithPin={runWithPin}
-          onChanged={() => void readiness.reload()}
+          onChanged={refresh}
         />
       )}
 
       {readiness.data && <ReadinessLine line={readinessLine(readiness.data, classNameOf(scenario))} />}
+
+      {scenarioId && trainable && (
+        <ModelVersionsPanel
+          scenarioId={scenarioId}
+          models={models}
+          datasets={datasets.data?.datasets}
+          runWithPin={runWithPin}
+          onChanged={refresh}
+        />
+      )}
     </div>
   )
 }

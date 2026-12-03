@@ -1,4 +1,4 @@
-import type { AdminStatus, Ambiguity, AnomalyMap, AuthorityState, DatasetExportManifest, DatasetSummaryList, DecisionEvidence, EdgeNode, EdgeNodeEvents, EdgeTokenInput, EdgeTokenIssued, RejudgeResponse, EventsStatus, FlywheelReport, HealthStatus, InspectResultV2, JudgeSources, JudgesStatus, MemoryReport, MetricsSummary, MlResult, Question, QuestionAnswer, Reference, RetentionPurgeInput, RetentionPurgeResponse, Scenario, ScenarioTypeInfo, SolverTrust, ScenarioInput, StoredLabel, StoredResult, TrainingList, TrainingReadiness, TrainingRun } from './types'
+import type { AdminStatus, Ambiguity, AnomalyMap, AuthorityState, DatasetExportManifest, DatasetSummaryList, DecisionEvidence, EdgeNode, EdgeNodeEvents, EdgeTokenInput, EdgeTokenIssued, RejudgeResponse, EventsStatus, FlywheelReport, HealthStatus, InspectResultV2, JudgeSources, JudgesStatus, ModelList, MemoryReport, MetricsSummary, MlResult, Question, QuestionAnswer, Reference, RetentionPurgeInput, RetentionPurgeResponse, Scenario, ScenarioTypeInfo, SolverTrust, ScenarioInput, StoredLabel, StoredResult, TrainingList, TrainingReadiness, TrainingRun } from './types'
 import type { QuestionAnswerInput } from './contract.gen'
 import type { AuthorityStage } from './authority'
 import { resolveApiBase } from './runtimeConfig'
@@ -419,6 +419,31 @@ export async function promoteModel(
     { method: 'POST', headers: { [PIN_HEADER]: pin } },
   )
   await ensureOk(res, '모델 판 승격')
+}
+
+/** 모델 판 목록(무인증) — 등록한 판 · 서빙 포인터 · 판마다 자격(`roles`). */
+export async function listModels(scenarioId: string): Promise<ModelList> {
+  const res = await fetch(`${API_BASE}/scenarios/${encodeURIComponent(scenarioId)}/models`)
+  await ensureOk(res, '모델 판 목록 조회')
+  return (await res.json()) as ModelList
+}
+
+/**
+ * 후보 판 등록(PIN) — 엔진 밖에서 학습한 모델을 이름으로 올린다. 모델 자체는 ML 서빙 쪽(MLoop)이 갖고 엔진은 참조 · 이력만 갖는다.
+ * 등록은 서빙을 바꾸지 않는다(승격은 따로).
+ */
+export async function registerModel(
+  scenarioId: string,
+  input: { model_name: string; export_id?: string; experiment?: string; metrics?: Record<string, number>; note?: string },
+  pin: string,
+): Promise<string> {
+  const res = await fetch(`${API_BASE}/scenarios/${encodeURIComponent(scenarioId)}/models`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', [PIN_HEADER]: pin },
+    body: JSON.stringify(input),
+  })
+  await ensureOk(res, '후보 판 등록')
+  return ((await res.json()) as { version: string }).version
 }
 
 /**

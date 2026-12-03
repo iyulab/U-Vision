@@ -2,8 +2,10 @@ import { useEffect, useState } from 'react'
 
 import type { RunWithPin } from '../hooks/usePin'
 import { useResource } from '../hooks/useResource'
-import { abandonTraining, ApiError, getTraining, promoteModel, startTraining } from '../lib/api'
+import { abandonTraining, getTraining, promoteModel, startTraining } from '../lib/api'
+import { tryPromote } from '../lib/models'
 import { trainingLine, trainingPulse } from '../lib/training'
+import { ModelAcknowledgeBox } from './ModelAcknowledgeBox'
 
 const POLL_MS = 5000
 
@@ -132,14 +134,9 @@ export function TrainingPanel({
               disabled={busy}
               onClick={() =>
                 void mutate(async (pin) => {
-                  try {
-                    await promoteModel(scenarioId, candidate, pin)
-                  } catch (e) {
-                    // 409 = 확인이 필요하다는 서버의 답 — 오류로 띄우지 않고 확인 상자를 연다.
-                    if (!(e instanceof ApiError && e.status === 409)) throw e
-                    setConfirming(candidate)
-                    return false // 아직 아무것도 바뀌지 않았다 — 다시 읽느라 확인 단추를 묶어 두지 않는다
-                  }
+                  if ((await tryPromote(scenarioId, candidate, pin)) === 'done') return
+                  setConfirming(candidate)
+                  return false // 아직 아무것도 바뀌지 않았다 — 다시 읽느라 확인 단추를 묶어 두지 않는다
                 })
               }
               className="rounded-lg border border-emerald-500 px-3 py-1.5 font-semibold text-emerald-300 disabled:opacity-50"
@@ -150,29 +147,16 @@ export function TrainingPanel({
         </div>
       )}
       {confirming && runWithPin && (
-        <div data-testid="model-acknowledge-box" className="space-y-2 rounded-lg border border-amber-500/60 bg-amber-950/40 p-3">
-          <p className="text-amber-200">
-            이 시나리오는 지금 전용 모델이 판정 권한을 갖고 있습니다. 판 {confirming} 으로 바꾸면 운영 기록이 없는 판이 다음 판정부터 판정하고, 알고
-            바꿨다는 사실이 기록에 남습니다. 바꾸시겠습니까?
-          </p>
-          <div className="flex gap-2">
-            <button
-              type="button"
-              disabled={busy}
-              onClick={() => {
-                const target = confirming
-                setConfirming(null)
-                void mutate((pin) => promoteModel(scenarioId, target, pin, undefined, true))
-              }}
-              className="rounded-lg bg-amber-500 px-3 py-1.5 font-semibold text-slate-950 disabled:opacity-50"
-            >
-              알고 승격
-            </button>
-            <button type="button" onClick={() => setConfirming(null)} className="rounded-lg bg-slate-700 px-3 py-1.5 font-semibold text-slate-200">
-              취소
-            </button>
-          </div>
-        </div>
+        <ModelAcknowledgeBox
+          version={confirming}
+          busy={busy}
+          onConfirm={() => {
+            const target = confirming
+            setConfirming(null)
+            void mutate((pin) => promoteModel(scenarioId, target, pin, undefined, true))
+          }}
+          onCancel={() => setConfirming(null)}
+        />
       )}
       {active && runWithPin && <p className="text-xs text-slate-500">학습 중에는 새 학습을 시작할 수 없습니다 — 끝나거나 멈춘 것으로 처리한 뒤에 시작합니다.</p>}
       {abandoning && runWithPin && (

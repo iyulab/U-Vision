@@ -1,12 +1,12 @@
 import { useState } from 'react'
 
 import type { RunWithPin } from '../hooks/usePin'
-import { useResource } from '../hooks/useResource'
-import { deleteDataset, downloadDataset, exportDataset, getDatasetSummary } from '../lib/api'
+import type { Resource } from '../hooks/useResource'
+import { deleteDataset, downloadDataset, exportDataset } from '../lib/api'
 import { formatBytes } from '../lib/dataVolume'
 import { deleteBlockedReason, selectionPreview, usedByText } from '../lib/datasets'
 import { shortTime } from '../lib/judges'
-import type { TrainingReadiness } from '../lib/types'
+import type { DatasetSummaryList, TrainingReadiness } from '../lib/types'
 
 /** 이보다 많으면 목록을 접는다(시안 ⑧ 대량) — 최신이 위라 접힌 것은 오래된 것이다. */
 const FOLDED = 5
@@ -18,20 +18,22 @@ const FOLDED = 5
  */
 export function DatasetsPanel({
   scenarioId,
+  list,
   readiness,
   nameOf,
   runWithPin,
   onChanged,
 }: {
   scenarioId: string
+  /** 데이터셋 목록 — 모델 판 칸과 함께 쓰므로 탭이 읽어 넘긴다(판을 등록하면 «쓰인 모델» 이 바뀐다). */
+  list: Resource<DatasetSummaryList>
   /** 만들기 전 미리보기의 근거 — 없으면 미리보기 없이 만든다. */
   readiness: TrainingReadiness | null
   nameOf: (id: string) => string
   runWithPin?: RunWithPin
-  /** 만들기 · 지우기 뒤 — 학습 준비 같은 이웃 읽기를 다시 읽게 한다. */
+  /** 만들기 · 지우기 뒤 — 목록 · 학습 준비를 다시 읽게 한다. */
   onChanged?: () => void
 }) {
-  const list = useResource(`datasets|${scenarioId}`, () => getDatasetSummary(scenarioId), '데이터셋 목록 조회 실패')
   const [creating, setCreating] = useState(false)
   const [deleting, setDeleting] = useState<string | null>(null)
   const [showAll, setShowAll] = useState(false)
@@ -47,10 +49,7 @@ export function DatasetsPanel({
     try {
       const result = await runWithPin(action)
       if (result === 'unauthorized') setActionError('PIN 이 올바르지 않습니다.')
-      if (result === 'ok' && changes) {
-        await list.reload()
-        onChanged?.()
-      }
+      if (result === 'ok' && changes) onChanged?.()
       return result === 'ok'
     } catch (e) {
       setActionError(e instanceof Error ? e.message : '요청 실패')

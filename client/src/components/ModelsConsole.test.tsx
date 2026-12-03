@@ -12,6 +12,8 @@ vi.mock('../lib/api', () => ({
   getMemory: () => Promise.reject(new Error('기억 꺼짐')),
   getJudges: () => getJudges(),
   getDatasetSummary: () => Promise.resolve({ datasets: [] }),
+  listModels: () => Promise.resolve({ active_version: null, previous_version: null, versions: [] }),
+  getAuthority: () => Promise.reject(new Error('권한 없음')),
 }))
 
 import { SCENARIO_TYPES } from '../lib/scenarioTypes.fixture'
