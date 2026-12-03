@@ -162,4 +162,12 @@ public sealed record ModelListResponse
     public bool? AcknowledgedUnverified { get; init; }
 
     [JsonPropertyName("versions")] public required IReadOnlyList<ModelVersionManifest> Versions { get; init; }
+
+    /// <summary>
+    /// 판마다 자격 — <c>serving</c> · <c>previous</c> · <c>candidate</c> · <c>past</c>(데이터셋 목록의 <c>used_by[].role</c> 과 같은 규칙).
+    /// 화면이 포인터와 판 번호로 다시 계산하지 않게 서버가 한 번 말한다.
+    /// </summary>
+    [JsonPropertyName("roles")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyDictionary<string, string>? Roles { get; init; }
 }

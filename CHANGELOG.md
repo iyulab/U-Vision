@@ -6,6 +6,7 @@ Changes to the `UVision.Hosting` and `UVision.Client` NuGet packages. Versions 0
 
 ### Added
 - `GET /datasets/{exportId}/archive?scenario_id=` (admin PIN) returns the dataset folder as it is on disk, `manifest.json` and `images/{class}/`, as a zip. An installation that trains outside the engine takes its training input from here.
+- `GET /scenarios/{id}/models` gains `roles`: each version's role (serving, previous, candidate, past) by the same rule as a dataset's `used_by`.
 - `GET /datasets/summary` gains `size_bytes` for each dataset: the space it takes on disk, which is what deleting it frees.
 - `GET /datasets/readiness` gains `selection`: what the next dataset export would include and leave out (the same record the export's manifest keeps), so a dataset can be previewed before it is made.
 - The console's «학습 · 모델» tab shows the judges' connection state from `GET /admin/judges` after the admin asks for it with the PIN: for VLM, ML, memory and the trainer, the provider, the endpoint host, the last success and the last error with the run of failures, and a chip that tells apart off (not an error), mock (its answers did not look at the photo) and failing. It names the setting that turns each one on; the screen does not change it. The ML cell adds the model version the scenario serves and the memory cell the scenario's memorized cases.

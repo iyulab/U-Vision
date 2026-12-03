@@ -76,6 +76,29 @@ public sealed class ModelEndpointTests : IClassFixture<PinFactory>
     }
 
     [Fact]
+    public async Task List_SaysEachVersionsRole_ByTheSameRuleAsDatasetUse()
+    {
+        var scenarioId = $"roles_{Guid.NewGuid():N}"[..12];
+        _factory.SeedScenario(new UVision.Api.Models.Scenario { ScenarioId = scenarioId, Name = "roles", Criteria = "test" });
+        var client = PinClient();
+        var baseUrl = $"/api/u-vision/scenarios/{scenarioId}/models";
+        for (var i = 0; i < 4; i++)
+            Assert.Equal(HttpStatusCode.Created, (await client.PostAsJsonAsync(baseUrl, new { model_name = $"m{i}" })).StatusCode);
+
+        var before = JsonDocument.Parse(await _factory.CreateClient().GetStringAsync(baseUrl)).RootElement.GetProperty("roles");
+        Assert.Equal("candidate", before.GetProperty("v1").GetString()); // 쓰는 판이 없으면 전부 승격 전
+
+        await client.PostAsync($"{baseUrl}/v1/promote", null);
+        await client.PostAsync($"{baseUrl}/v2/promote", null);
+        var roles = JsonDocument.Parse(await _factory.CreateClient().GetStringAsync(baseUrl)).RootElement.GetProperty("roles");
+
+        Assert.Equal("previous", roles.GetProperty("v1").GetString());
+        Assert.Equal("serving", roles.GetProperty("v2").GetString());
+        Assert.Equal("candidate", roles.GetProperty("v3").GetString());
+        Assert.Equal("candidate", roles.GetProperty("v4").GetString());
+    }
+
+    [Fact]
     public async Task Promote_UnknownVersion_404()
     {
         var resp = await PinClient().PostAsync($"{Base}/v9/promote", null);

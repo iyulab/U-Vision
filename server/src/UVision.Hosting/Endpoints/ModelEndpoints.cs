@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Mvc;
 using UVision.Api.Auth;
 using UVision.Api.Models;
 using UVision.Api.Services.Authority;
+using UVision.Api.Services.Dataset;
 using UVision.Api.Services.Scenarios;
 using UVision.Api.Storage;
 
@@ -54,6 +55,7 @@ public static class ModelEndpoints
                 PreviousVersion = pointer?.PreviousVersion,
                 AcknowledgedUnverified = pointer?.AcknowledgedUnverified,
                 Versions = versions,
+                Roles = versions.ToDictionary(v => v.Version, v => DatasetUsage.RoleOf(v.Version, pointer)),
             });
         }
         catch (ArgumentException)

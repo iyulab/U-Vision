@@ -1316,6 +1316,9 @@ export interface ModelListResponse {
   previous_version: null | string
   acknowledged_unverified?: boolean
   versions: ModelVersionManifest[]
+  roles?: {
+    [k: string]: string
+  }
 }
 /**
  * This interface was referenced by `Contract`'s JSON-Schema

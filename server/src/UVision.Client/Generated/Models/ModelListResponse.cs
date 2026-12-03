@@ -32,6 +32,14 @@ namespace UVision.Client.Models
 #else
         public string PreviousVersion { get; set; }
 #endif
+        /// <summary>The roles property</summary>
+#if NETSTANDARD2_1_OR_GREATER || NETCOREAPP3_1_OR_GREATER
+#nullable enable
+        public global::UVision.Client.Models.ModelListResponse_roles? Roles { get; set; }
+#nullable restore
+#else
+        public global::UVision.Client.Models.ModelListResponse_roles Roles { get; set; }
+#endif
         /// <summary>The versions property</summary>
 #if NETSTANDARD2_1_OR_GREATER || NETCOREAPP3_1_OR_GREATER
 #nullable enable
@@ -68,6 +76,7 @@ namespace UVision.Client.Models
                 { "acknowledged_unverified", n => { AcknowledgedUnverified = n.GetBoolValue(); } },
                 { "active_version", n => { ActiveVersion = n.GetStringValue(); } },
                 { "previous_version", n => { PreviousVersion = n.GetStringValue(); } },
+                { "roles", n => { Roles = n.GetObjectValue<global::UVision.Client.Models.ModelListResponse_roles>(global::UVision.Client.Models.ModelListResponse_roles.CreateFromDiscriminatorValue); } },
                 { "versions", n => { Versions = n.GetCollectionOfObjectValues<global::UVision.Client.Models.ModelVersionManifest>(global::UVision.Client.Models.ModelVersionManifest.CreateFromDiscriminatorValue)?.AsList(); } },
             };
         }
@@ -81,6 +90,7 @@ namespace UVision.Client.Models
             writer.WriteBoolValue("acknowledged_unverified", AcknowledgedUnverified);
             writer.WriteStringValue("active_version", ActiveVersion);
             writer.WriteStringValue("previous_version", PreviousVersion);
+            writer.WriteObjectValue<global::UVision.Client.Models.ModelListResponse_roles>("roles", Roles);
             writer.WriteCollectionOfObjectValues<global::UVision.Client.Models.ModelVersionManifest>("versions", Versions);
             writer.WriteAdditionalData(AdditionalData);
         }

@@ -30,6 +30,10 @@ public static class DatasetUsage
     /// <summary>지난 판만 쓰는 데이터셋이거나 아무도 안 쓰면 지울 수 있다.</summary>
     public static bool KeepsBasis(IReadOnlyList<DatasetUse> use) => use.Any(u => u.Role != Past);
 
+    /// <summary>판 하나의 자격 — 모델 판 목록이 판마다 싣는다.</summary>
+    public static string RoleOf(string version, ModelPointer? pointer) =>
+        RoleOf(version, pointer, pointer is null ? null : NumberOf(pointer.ActiveVersion));
+
     private static string RoleOf(string version, ModelPointer? pointer, int? activeNumber)
     {
         if (pointer is null) return Candidate; // active 가 없으면 등록된 판은 전부 승격 전이다

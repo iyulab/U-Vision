@@ -7487,6 +7487,12 @@
             "items": {
               "$ref": "#/components/schemas/ModelVersionManifest"
             }
+          },
+          "roles": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            }
           }
         }
       },
