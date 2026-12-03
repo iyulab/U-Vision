@@ -24,6 +24,14 @@ namespace UVision.Client.Models
 #endif
         /// <summary>Stores additional data not described in the OpenAPI description found when deserializing. Can be used for serialization as well.</summary>
         public IDictionary<string, object> AdditionalData { get; set; }
+        /// <summary>The judgments property</summary>
+#if NETSTANDARD2_1_OR_GREATER || NETCOREAPP3_1_OR_GREATER
+#nullable enable
+        public global::UVision.Client.Models.ModelListResponse_judgments? Judgments { get; set; }
+#nullable restore
+#else
+        public global::UVision.Client.Models.ModelListResponse_judgments Judgments { get; set; }
+#endif
         /// <summary>The previous_version property</summary>
 #if NETSTANDARD2_1_OR_GREATER || NETCOREAPP3_1_OR_GREATER
 #nullable enable
@@ -75,6 +83,7 @@ namespace UVision.Client.Models
             {
                 { "acknowledged_unverified", n => { AcknowledgedUnverified = n.GetBoolValue(); } },
                 { "active_version", n => { ActiveVersion = n.GetStringValue(); } },
+                { "judgments", n => { Judgments = n.GetObjectValue<global::UVision.Client.Models.ModelListResponse_judgments>(global::UVision.Client.Models.ModelListResponse_judgments.CreateFromDiscriminatorValue); } },
                 { "previous_version", n => { PreviousVersion = n.GetStringValue(); } },
                 { "roles", n => { Roles = n.GetObjectValue<global::UVision.Client.Models.ModelListResponse_roles>(global::UVision.Client.Models.ModelListResponse_roles.CreateFromDiscriminatorValue); } },
                 { "versions", n => { Versions = n.GetCollectionOfObjectValues<global::UVision.Client.Models.ModelVersionManifest>(global::UVision.Client.Models.ModelVersionManifest.CreateFromDiscriminatorValue)?.AsList(); } },
@@ -89,6 +98,7 @@ namespace UVision.Client.Models
             if(ReferenceEquals(writer, null)) throw new ArgumentNullException(nameof(writer));
             writer.WriteBoolValue("acknowledged_unverified", AcknowledgedUnverified);
             writer.WriteStringValue("active_version", ActiveVersion);
+            writer.WriteObjectValue<global::UVision.Client.Models.ModelListResponse_judgments>("judgments", Judgments);
             writer.WriteStringValue("previous_version", PreviousVersion);
             writer.WriteObjectValue<global::UVision.Client.Models.ModelListResponse_roles>("roles", Roles);
             writer.WriteCollectionOfObjectValues<global::UVision.Client.Models.ModelVersionManifest>("versions", Versions);

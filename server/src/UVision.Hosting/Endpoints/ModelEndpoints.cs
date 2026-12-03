@@ -3,6 +3,7 @@ using UVision.Api.Auth;
 using UVision.Api.Models;
 using UVision.Api.Services.Authority;
 using UVision.Api.Services.Dataset;
+using UVision.Api.Services.Metrics;
 using UVision.Api.Services.Scenarios;
 using UVision.Api.Storage;
 
@@ -43,12 +44,13 @@ public static class ModelEndpoints
     }
 
     private static async Task<IResult> ListAsync(
-        string id, IModelRegistry registry, CancellationToken ct)
+        string id, IModelRegistry registry, ModelJudgmentCounter judgments, CancellationToken ct)
     {
         try
         {
             var versions = await registry.ListVersionsAsync(id, ct);
             var pointer = await registry.ReadPointerAsync(id, ct);
+            var counted = await judgments.CountAsync(id, ct);
             return Results.Ok(new ModelListResponse
             {
                 ActiveVersion = pointer?.ActiveVersion,
@@ -56,6 +58,7 @@ public static class ModelEndpoints
                 AcknowledgedUnverified = pointer?.AcknowledgedUnverified,
                 Versions = versions,
                 Roles = versions.ToDictionary(v => v.Version, v => DatasetUsage.RoleOf(v.Version, pointer)),
+                Judgments = versions.ToDictionary(v => v.Version, v => counted.GetValueOrDefault(v.Version)),
             });
         }
         catch (ArgumentException)

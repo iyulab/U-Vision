@@ -56,6 +56,15 @@ public sealed record MetricsRow
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? MlModel { get; init; }
 
+    /// <summary>
+    /// 이 사진에 ML 이 답할 때 엔진 레지스트리가 서빙으로 가리킨 판(<c>v3</c>) — 모델 판 목록의 «서빙 중 판정 수» 가 판별로 센다.
+    /// <see cref="MlModel"/> 은 서빙 쪽 파일 해시가 먼저라 레지스트리 판과 바로 맞지 않는다. ML 이 답하지 않았거나(꺼짐 · 실패 ·
+    /// mock) 이 필드가 생기기 전의 옛 행이면 null(생략 — 옛 행은 byte 그대로).
+    /// </summary>
+    [JsonPropertyName("ml_version")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? MlVersion { get; init; }
+
     /// <summary>VLM·ML 일치 여부. degrade 시 null.</summary>
     [JsonPropertyName("agreement")] public bool? Agreement { get; init; }
 

@@ -1320,6 +1320,9 @@ export interface ModelListResponse {
   roles?: {
     [k: string]: string
   }
+  judgments?: {
+    [k: string]: number
+  }
 }
 /**
  * This interface was referenced by `Contract`'s JSON-Schema

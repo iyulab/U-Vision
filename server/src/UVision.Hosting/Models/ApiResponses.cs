@@ -170,4 +170,12 @@ public sealed record ModelListResponse
     [JsonPropertyName("roles")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public IReadOnlyDictionary<string, string>? Roles { get; init; }
+
+    /// <summary>
+    /// 판마다 «서빙 중 판정 수» — ML 이 그 판으로 답한 판정의 수(메트릭 행의 <c>ml_version</c>). 모든 판이 키로 있고 없으면 0.
+    /// 관측이다: 보존 삭제로 지운 날과 이 기록이 생기기 전의 판정은 세지 않는다.
+    /// </summary>
+    [JsonPropertyName("judgments")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyDictionary<string, int>? Judgments { get; init; }
 }

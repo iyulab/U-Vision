@@ -7496,6 +7496,13 @@
             "additionalProperties": {
               "type": "string"
             }
+          },
+          "judgments": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "integer",
+              "format": "int32"
+            }
           }
         }
       },
