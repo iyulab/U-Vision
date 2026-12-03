@@ -294,6 +294,7 @@ export interface AuthorityState {
   reason: null | string
   history: AuthorityTransition[]
   evidence?: AuthorityEvidenceCriteria
+  ml_authority_blocked?: string
 }
 /**
  * This interface was referenced by `Contract`'s JSON-Schema

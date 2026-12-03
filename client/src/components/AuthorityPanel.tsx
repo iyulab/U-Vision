@@ -23,7 +23,7 @@ export function AuthorityPanel({
 }) {
   const [scenarioId, setScenarioId] = useState(initialScenarioId ?? scenarios[0]?.scenario_id ?? '')
   // 유형이 하는 일은 서버의 유형 선언에서 읽는다(유형 이름으로 분기하지 않는다). 사진을 판정하지 않는 유형(스트림 감시)은 권한
-  // 사다리가 없고, ML 이 판정 단에 들지 않는 유형(오투입 확인)은 ML 에 판정 권한을 주는 격상이 없다 — 서버도 409 로 닫는다.
+  // 사다리가 없다. ML 에 판정 권한을 주는 격상이 되는지는 아래 `ml_authority_blocked`(서버의 판정)를 따른다.
   const types = useResource('scenario-types', listScenarioTypes, '시나리오 유형 조회 실패')
   const kind = typeOf(types.data, scenarios.find((s) => s.scenario_id === scenarioId))
   const streamOnly = kind?.takes_photos === false
@@ -59,8 +59,9 @@ export function AuthorityPanel({
   }
 
   const next = auth ? nextStageUp(auth.stage) : null
-  // ML 이 판정 단에 없으면 ML 에 판정 권한을 주는 단계로는 올릴 수 없다(서버 409) — 단추 대신 이유를 보인다.
-  const mlBlocked = next !== null && givesMlAuthority(next) && kind?.ml_can_judge === false
+  // 판정 권한을 받을 ML 판정원이 없으면(엔진에 ML 이 꺼졌거나 시나리오의 판정 단에 ML 이 없다) 그 단계로는 올릴 수 없다 — 서버가 격상
+  // 요청을 409 로 거절하는 것과 같은 판정을 응답에 싣는다(`ml_authority_blocked`). 유형 선언만 보면 ML 이 꺼진 설치를 놓친다.
+  const mlBlocked = next !== null && givesMlAuthority(next) ? (auth?.ml_authority_blocked ?? null) : null
   const up = mlBlocked ? null : next
 
   return (
@@ -127,8 +128,7 @@ export function AuthorityPanel({
 
           {mlBlocked && (
             <p data-testid="no-ml-judge" className="text-sm text-slate-400">
-              이 유형({kind?.type})은 전용 ML 이 판정 단에 들지 않아 ML 에 판정 권한을 주는 격상이 없습니다 — 판정은 {kind?.tiers.join(' → ')} 단이
-              합니다.
+              {stageLabel(next!)}로 올릴 수 없습니다 — {mlBlocked}
             </p>
           )}
 

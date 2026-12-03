@@ -96,6 +96,15 @@ public sealed record AuthorityState
     [JsonPropertyName("evidence")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public AuthorityEvidenceCriteria? Evidence { get; init; }
+
+    /// <summary>
+    /// ML 이 판정 권한을 받는 단계(<c>co_primary</c> 이상)로 올릴 수 없는 이유 — 엔진에 ML 판정원이 꺼져 있거나 시나리오의 판정 단에 ML 이
+    /// 없을 때. 올릴 수 있으면 칸이 없다. 격상 요청이 409 로 거절하는 것과 같은 판정이라 콘솔은 이 값으로 격상 단추를 감춘다.
+    /// <c>GET /authority</c> 응답에만 실린다(저장 파일에는 없다).
+    /// </summary>
+    [JsonPropertyName("ml_authority_blocked")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? MlAuthorityBlocked { get; init; }
 }
 
 /// <summary>

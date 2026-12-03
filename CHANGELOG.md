@@ -6,6 +6,7 @@ Changes to the `UVision.Hosting` and `UVision.Client` NuGet packages. Versions 0
 
 ### Added
 - `GET /datasets/{exportId}/archive?scenario_id=` (admin PIN) returns the dataset folder as it is on disk, `manifest.json` and `images/{class}/`, as a zip. An installation that trains outside the engine takes its training input from here.
+- `GET /scenarios/{id}/authority` gains `ml_authority_blocked`: why the scenario cannot be promoted to a stage that gives ML authority (no ML judge in the engine, or none among the scenario's tiers), the same check and sentence the promote request answers 409 with. Absent when promotion is possible.
 - `GET /scenarios/{id}/models` gains `roles`: each version's role (serving, previous, candidate, past) by the same rule as a dataset's `used_by`.
 - `GET /datasets/summary` gains `size_bytes` for each dataset: the space it takes on disk, which is what deleting it frees.
 - `GET /datasets/readiness` gains `selection`: what the next dataset export would include and leave out (the same record the export's manifest keeps), so a dataset can be previewed before it is made.
@@ -25,6 +26,8 @@ Changes to the `UVision.Hosting` and `UVision.Client` NuGet packages. Versions 0
 - `GET /scenarios/{id}/authority` gains `evidence`: the window and criteria the promotion signal and the automatic downgrade read, as configured. The console shows them instead of its own fixed 30 days.
 
 ### Fixed
+
+- The console's authority tab no longer shows a promote button to a stage that gives ML authority when the engine has no ML judge. It hid the button only for scenario types without an ML tier; it now follows the server's own check, which also covers an engine with ML turned off and a scenario whose tiers leave ML out.
 - Behind a login proxy the browser now fetches the web app manifest with the session cookie, so adding the console to the home screen gets its name, icon and full-screen display instead of the proxy's sign-in page. Without a proxy nothing changes.
 - A capture that a proxy in front of the engine refused with 401, 403 or 407 is now shown as a refused connection that asks the operator to reload the page and sign in again, instead of the message for a server that could not store the judgment. The capture stays queued and is sent again as before.
 

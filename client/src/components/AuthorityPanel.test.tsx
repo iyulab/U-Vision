@@ -46,14 +46,29 @@ describe('AuthorityPanel', () => {
     expect(getAuthority).not.toHaveBeenCalled()
   })
 
-  it('ML 이 판정 단에 들지 않는 유형은 ML 에 판정 권한을 주는 격상 단추 대신 이유를 보인다', async () => {
-    getAuthority.mockResolvedValue({ stage: 'advisory', history: [], evidence: EVIDENCE })
+  // 유형만이 아니라 설치(ML 이 꺼짐)와 시나리오도 본다 — 서버가 격상 요청의 409 와 같은 판정을 응답에 싣는다.
+  it('서버가 ML 에 판정 권한을 줄 수 없다고 하면 격상 단추 대신 그 이유를 보인다 — 사진 판정 유형이어도(ML 이 꺼진 설치)', async () => {
+    getAuthority.mockResolvedValue({
+      stage: 'advisory',
+      history: [],
+      evidence: EVIDENCE,
+      ml_authority_blocked: '이 엔진에는 ML 판정원이 켜져 있지 않습니다(UVision:Ml:Provider = none)',
+    })
     getMetrics.mockResolvedValue({})
-    render(<AuthorityPanel scenarios={scenarios} initialScenarioId="verify" runWithPin={vi.fn()} />)
+    render(<AuthorityPanel scenarios={scenarios} initialScenarioId="photo" runWithPin={vi.fn()} />)
 
-    expect((await screen.findByTestId('no-ml-judge')).textContent).toContain('match → vlm')
+    expect((await screen.findByTestId('no-ml-judge')).textContent).toContain('ML 판정원이 켜져 있지 않습니다')
     expect(screen.queryByText(/로 격상$/)).toBeNull()
     expect(screen.getByText('한 단계 격하')).toBeTruthy()
+  })
+
+  it('shadow 에서 advisory 로 올리는 것은 ML 판정원이 없어도 된다(판정 권한을 주지 않는 단계)', async () => {
+    getAuthority.mockResolvedValue({ stage: 'shadow', history: [], evidence: EVIDENCE, ml_authority_blocked: 'ML 없음' })
+    getMetrics.mockResolvedValue({})
+    render(<AuthorityPanel scenarios={scenarios} initialScenarioId="photo" runWithPin={vi.fn()} />)
+
+    expect(await screen.findByText(/로 격상/)).toBeTruthy()
+    expect(screen.queryByTestId('no-ml-judge')).toBeNull()
   })
 
   it('사진 판정 시나리오는 그대로 단계를 읽는다', async () => {

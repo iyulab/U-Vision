@@ -37,17 +37,27 @@ public static class AuthorityEndpoints
             .ProducesProblem(409);
     }
 
-    private static async Task<IResult> GetAsync(string id, IAuthorityStore store, AuthorityOptions authorityOptions, CancellationToken ct)
+    private static async Task<IResult> GetAsync(
+        string id, IAuthorityStore store, IScenarioStore scenarioStore, IMlClassifier classifier, AuthorityOptions authorityOptions,
+        CancellationToken ct)
     {
         try
         {
             var state = await store.ReadAsync(id, ct);
+            // 격상 요청의 409 와 같은 판정 — 콘솔이 쓸 수 없는 격상 단추를 보이지 않게(시나리오가 없으면 판정할 것도 없다).
+            var blocked = await scenarioStore.GetAsync(id, ct) is { } scenario
+                ? AuthorityPromotionGuard.MissingMlJudge(EffectiveScenario.Resolve(scenario, classifier.IsEnabled), classifier.IsEnabled)
+                : null;
             // 부재 = advisory(기본) — 합성 상태로 응답(정직: history 빈 배열).
             // 근거 창 · 기준은 설치의 설정값 — 콘솔이 숫자를 따로 적지 않고 이 값을 그대로 보인다(저장 파일에는 싣지 않는다).
             return Results.Ok((state ?? new AuthorityState
             {
                 Stage = AuthorityStage.Advisory, UpdatedAt = "", UpdatedBy = "",
-            }) with { Evidence = AuthorityEvidenceCriteria.From(authorityOptions, MetricsWindow.EvidenceDays(authorityOptions)) });
+            }) with
+            {
+                Evidence = AuthorityEvidenceCriteria.From(authorityOptions, MetricsWindow.EvidenceDays(authorityOptions)),
+                MlAuthorityBlocked = blocked,
+            });
         }
         catch (ArgumentException)
         {

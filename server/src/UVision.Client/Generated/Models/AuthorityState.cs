@@ -30,6 +30,14 @@ namespace UVision.Client.Models
 #else
         public List<global::UVision.Client.Models.AuthorityTransition> History { get; set; }
 #endif
+        /// <summary>The ml_authority_blocked property</summary>
+#if NETSTANDARD2_1_OR_GREATER || NETCOREAPP3_1_OR_GREATER
+#nullable enable
+        public string? MlAuthorityBlocked { get; set; }
+#nullable restore
+#else
+        public string MlAuthorityBlocked { get; set; }
+#endif
         /// <summary>The previous_stage property</summary>
         public global::UVision.Client.Models.AuthorityStage? PreviousStage { get; set; }
         /// <summary>The reason property</summary>
@@ -85,6 +93,7 @@ namespace UVision.Client.Models
             {
                 { "evidence", n => { Evidence = n.GetObjectValue<global::UVision.Client.Models.AuthorityEvidenceCriteria>(global::UVision.Client.Models.AuthorityEvidenceCriteria.CreateFromDiscriminatorValue); } },
                 { "history", n => { History = n.GetCollectionOfObjectValues<global::UVision.Client.Models.AuthorityTransition>(global::UVision.Client.Models.AuthorityTransition.CreateFromDiscriminatorValue)?.AsList(); } },
+                { "ml_authority_blocked", n => { MlAuthorityBlocked = n.GetStringValue(); } },
                 { "previous_stage", n => { PreviousStage = n.GetEnumValue<global::UVision.Client.Models.AuthorityStage>(); } },
                 { "reason", n => { Reason = n.GetStringValue(); } },
                 { "stage", n => { Stage = n.GetEnumValue<global::UVision.Client.Models.AuthorityStage>(); } },
@@ -101,6 +110,7 @@ namespace UVision.Client.Models
             if(ReferenceEquals(writer, null)) throw new ArgumentNullException(nameof(writer));
             writer.WriteObjectValue<global::UVision.Client.Models.AuthorityEvidenceCriteria>("evidence", Evidence);
             writer.WriteCollectionOfObjectValues<global::UVision.Client.Models.AuthorityTransition>("history", History);
+            writer.WriteStringValue("ml_authority_blocked", MlAuthorityBlocked);
             writer.WriteEnumValue<global::UVision.Client.Models.AuthorityStage>("previous_stage", PreviousStage);
             writer.WriteStringValue("reason", Reason);
             writer.WriteEnumValue<global::UVision.Client.Models.AuthorityStage>("stage", Stage);

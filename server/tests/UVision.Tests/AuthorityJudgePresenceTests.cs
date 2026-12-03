@@ -32,6 +32,8 @@ public sealed class AuthorityJudgePresenceTests
         var state = JsonDocument.Parse(await factory.CreateClient().GetStringAsync(Url(sid))).RootElement;
         Assert.Equal("advisory", state.GetProperty("stage").GetString());
         Assert.Equal(0, state.GetProperty("history").GetArrayLength());
+        // 콘솔이 격상 단추를 감추는 근거 — 거절과 같은 판정 · 같은 문장(정본 하나).
+        Assert.Equal(detail, state.GetProperty("ml_authority_blocked").GetString());
     }
 
     public sealed class WithoutMl(PinFactory factory) : IClassFixture<PinFactory>
@@ -74,6 +76,9 @@ public sealed class AuthorityJudgePresenceTests
         {
             var sid = $"nj_{Guid.NewGuid():N}"[..12];
             factory.SeedScenario(new Scenario { ScenarioId = sid, Name = "a", Criteria = "c" });
+            var before = JsonDocument.Parse(await factory.CreateClient().GetStringAsync(Url(sid))).RootElement;
+            Assert.False(before.TryGetProperty("ml_authority_blocked", out _)); // 올릴 수 있으면 칸이 없다
+
             var resp = await PinClient(factory).PostAsJsonAsync($"{Url(sid)}/promote",
                 new { stage = "co_primary", acknowledge_unverified = true });
             Assert.Equal(HttpStatusCode.OK, resp.StatusCode);

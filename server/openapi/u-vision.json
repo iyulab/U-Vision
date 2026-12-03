@@ -4959,6 +4959,9 @@
           },
           "evidence": {
             "$ref": "#/components/schemas/AuthorityEvidenceCriteria"
+          },
+          "ml_authority_blocked": {
+            "type": "string"
           }
         }
       },
