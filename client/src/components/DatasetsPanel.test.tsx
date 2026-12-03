@@ -54,7 +54,7 @@ describe('DatasetsPanel', () => {
     expect(serving.textContent).toContain('1 KB')
     const del = [...serving.querySelectorAll('button')].find((b) => b.textContent === '지우기') as HTMLButtonElement
     expect(del.disabled).toBe(true)
-    expect(serving.textContent).toContain('학습 근거라 지울 수 없습니다')
+    expect(screen.getByTestId('dataset-e-serving-notes').textContent).toContain('학습 근거라 지울 수 없습니다')
   })
 
   it('지우기는 확인 상자를 거쳐 PIN 으로 지우고 목록을 다시 읽는다', async () => {

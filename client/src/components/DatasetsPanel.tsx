@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { Fragment, useState } from 'react'
 
 import type { RunWithPin } from '../hooks/usePin'
 import type { Resource } from '../hooks/useResource'
@@ -136,56 +136,70 @@ export function DatasetsPanel({
             <thead className="text-xs text-slate-400">
               <tr>
                 <th className="py-1 pr-3 font-normal">id</th>
-                <th className="py-1 pr-3 font-normal">만든 때</th>
+                <th className="whitespace-nowrap py-1 pr-3 font-normal">만든 때</th>
                 <th className="py-1 pr-3 font-normal">장수</th>
                 <th className="py-1 pr-3 font-normal">쓰인 모델</th>
-                <th className="py-1 pr-3 font-normal">크기</th>
+                <th className="whitespace-nowrap py-1 pr-3 font-normal">크기</th>
                 <th className="py-1 font-normal" />
               </tr>
             </thead>
             <tbody>
               {shown!.map((d) => {
                 const blocked = deleteBlockedReason(d)
+                // 경고 · 지울 수 없는 이유는 긴 문장이라 행 아래 한 줄로 — 칸 사이에 끼우면 짧은 칸(크기 · 때)이 한 글자씩 접힌다.
+                const notes = [
+                  ...d.warnings.map((w) => ({ tone: 'text-amber-300', text: w })),
+                  ...(blocked ? [{ tone: 'text-slate-500', text: blocked }] : []),
+                ]
                 return (
-                  <tr key={d.export_id} data-testid={`dataset-${d.export_id}`} className="border-t border-slate-700 align-top">
-                    <td className="py-2 pr-3 font-mono text-xs">{d.export_id}</td>
-                    <td className="py-2 pr-3">{shortTime(d.created_at)}</td>
-                    <td className="py-2 pr-3">
-                      {d.total}
-                      {d.warnings.length > 0 && <span className="block text-xs text-amber-300">{d.warnings.join(' · ')}</span>}
-                    </td>
-                    <td className="py-2 pr-3">{usedByText(d)}</td>
-                    <td className="py-2 pr-3">{d.size_bytes === undefined ? '—' : formatBytes(d.size_bytes)}</td>
-                    <td className="py-2">
-                      {runWithPin && (
-                        <div className="flex flex-wrap gap-2">
-                          <button
-                            type="button"
-                            disabled={busy}
-                            onClick={() =>
-                              void guarded(async (pin) => {
-                                const { blob, fileName } = await downloadDataset(scenarioId, d.export_id, pin)
-                                saveBlob(blob, fileName)
-                              }, false)
-                            }
-                            className="rounded-lg bg-slate-700 px-2 py-1 text-xs font-semibold text-slate-200 disabled:opacity-50"
-                          >
-                            받기
-                          </button>
-                          <button
-                            type="button"
-                            disabled={busy || blocked !== null}
-                            title={blocked ?? undefined}
-                            onClick={() => setDeleting(d.export_id)}
-                            className="rounded-lg border border-red-400 px-2 py-1 text-xs font-semibold text-red-300 disabled:opacity-40"
-                          >
-                            지우기
-                          </button>
-                        </div>
-                      )}
-                      {blocked && <span className="mt-1 block max-w-xs text-xs text-slate-500">{blocked}</span>}
-                    </td>
-                  </tr>
+                  <Fragment key={d.export_id}>
+                    <tr data-testid={`dataset-${d.export_id}`} className="border-t border-slate-700 align-top">
+                      <td className="py-2 pr-3 font-mono text-xs">{d.export_id}</td>
+                      <td className="whitespace-nowrap py-2 pr-3">{shortTime(d.created_at)}</td>
+                      <td className="py-2 pr-3">{d.total}</td>
+                      <td className="py-2 pr-3">{usedByText(d)}</td>
+                      <td className="whitespace-nowrap py-2 pr-3">{d.size_bytes === undefined ? '—' : formatBytes(d.size_bytes)}</td>
+                      <td className="py-2">
+                        {runWithPin && (
+                          <div className="flex flex-wrap gap-2">
+                            <button
+                              type="button"
+                              disabled={busy}
+                              onClick={() =>
+                                void guarded(async (pin) => {
+                                  const { blob, fileName } = await downloadDataset(scenarioId, d.export_id, pin)
+                                  saveBlob(blob, fileName)
+                                }, false)
+                              }
+                              className="rounded-lg bg-slate-700 px-2 py-1 text-xs font-semibold text-slate-200 disabled:opacity-50"
+                            >
+                              받기
+                            </button>
+                            <button
+                              type="button"
+                              disabled={busy || blocked !== null}
+                              title={blocked ?? undefined}
+                              onClick={() => setDeleting(d.export_id)}
+                              className="rounded-lg border border-red-400 px-2 py-1 text-xs font-semibold text-red-300 disabled:opacity-40"
+                            >
+                              지우기
+                            </button>
+                          </div>
+                        )}
+                      </td>
+                    </tr>
+                    {notes.length > 0 && (
+                      <tr data-testid={`dataset-${d.export_id}-notes`}>
+                        <td colSpan={6} className="pb-2 text-xs">
+                          {notes.map((n) => (
+                            <span key={n.text} className={`block ${n.tone}`}>
+                              {n.text}
+                            </span>
+                          ))}
+                        </td>
+                      </tr>
+                    )}
+                  </Fragment>
                 )
               })}
             </tbody>
