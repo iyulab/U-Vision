@@ -51,7 +51,12 @@ function run(over: Partial<TrainingRun> = {}): TrainingRun {
   }
 }
 
-const list = (enabled: boolean, runs: TrainingRun[] = []): TrainingList => ({ enabled, provider: enabled ? 'mloop' : 'none', runs })
+const list = (enabled: boolean, runs: TrainingRun[] = [], checkedAt = new Date().toISOString()): TrainingList => ({
+  enabled,
+  provider: enabled ? 'mloop' : 'none',
+  runs,
+  checked_at: checkedAt,
+})
 
 // PIN 을 이미 쥔 러너 — 단추가 액션에 PIN 을 넘기는지만 본다.
 const runWithPin: RunWithPin = async (action) => {
@@ -111,6 +116,20 @@ describe('TrainingPanel', () => {
 
     fireEvent.click(screen.getAllByRole('button', { name: '멈춘 것으로 처리' }).at(-1)!)
     await waitFor(() => expect(abandonTraining).toHaveBeenCalledWith('s1', 'r1', '1234'))
+  })
+
+  it('경과 · 응답 없음은 기기 시계가 아니라 서버가 읽은 시각에 견준다', async () => {
+    // 기기 시계는 지금이지만 서버 시각은 학습기 응답 3분 뒤다 — 3분 전이라고 말하고 배너는 없다.
+    getTraining.mockResolvedValue(
+      list(
+        true,
+        [run({ state: 'running', started_at: '2026-01-01T00:00:00Z', learner_seen_at: '2026-01-01T00:00:00Z', experiment: undefined, registered_version: undefined, metrics: undefined })],
+        '2026-01-01T00:03:00Z',
+      ),
+    )
+    render(<TrainingPanel scenarioId="s1" activeVersion={undefined} runWithPin={runWithPin} />)
+    expect(await screen.findByText(/학습기 마지막 응답 3분 전/)).toBeTruthy()
+    expect(screen.queryByTestId('training-stalled')).toBeNull()
   })
 
   it('학습기가 최근에 답했으면 진행 중이어도 배너가 없다', async () => {

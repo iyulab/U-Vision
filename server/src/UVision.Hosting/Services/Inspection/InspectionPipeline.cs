@@ -1061,14 +1061,15 @@ public sealed partial class InspectionPipeline(
                 return;
 
             var days = MetricsWindow.EvidenceDays(authorityOptions);
+            var since = AutoDemoteEvaluator.StageEnteredAt(await authorityStore.ReadAsync(scenarioId, cancellationToken));
             var summary = await MetricsWindow.SummarizeAsync(
                 scenarioId, dateBucket, days, metricsStore, labelStore, scenarioStore, authorityOptions, cancellationToken,
-                AutoDemoteEvaluator.CurrentModelRows);
+                rows => AutoDemoteEvaluator.WindowRows(rows, since));
             if (AutoDemoteEvaluator.Evaluate(stage, summary, authorityOptions) is { } target)
             {
                 await authorityStore.SetStageAsync(
                     scenarioId, target, "system", "demote-auto",
-                    AutoDemoteEvaluator.Reason(summary, authorityOptions, days), cancellationToken);
+                    AutoDemoteEvaluator.Reason(summary, authorityOptions, days, since), cancellationToken);
                 logger.LogWarning(
                     "자동격하 — ML 열화 감지 (scenario={ScenarioId}, {From}→{To})", scenarioId, stage, target);
             }

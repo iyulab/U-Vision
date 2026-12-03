@@ -115,4 +115,9 @@ public sealed record TrainingListResponse
 
     /// <summary>최근 학습 먼저.</summary>
     [JsonPropertyName("runs")] public required IReadOnlyList<TrainingRun> Runs { get; init; }
+
+    /// <summary>
+    /// 서버가 이 목록을 읽은 시각 — 경과 · «학습기 마지막 응답» 을 이 시각에 견주면 기기 시계가 틀려도 같은 값이 나온다.
+    /// </summary>
+    [JsonPropertyName("checked_at")] public string? CheckedAt { get; init; }
 }

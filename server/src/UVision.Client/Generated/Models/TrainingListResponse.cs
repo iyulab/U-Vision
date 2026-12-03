@@ -14,6 +14,14 @@ namespace UVision.Client.Models
     {
         /// <summary>Stores additional data not described in the OpenAPI description found when deserializing. Can be used for serialization as well.</summary>
         public IDictionary<string, object> AdditionalData { get; set; }
+        /// <summary>The checked_at property</summary>
+#if NETSTANDARD2_1_OR_GREATER || NETCOREAPP3_1_OR_GREATER
+#nullable enable
+        public string? CheckedAt { get; set; }
+#nullable restore
+#else
+        public string CheckedAt { get; set; }
+#endif
         /// <summary>The enabled property</summary>
         public bool? Enabled { get; set; }
         /// <summary>The provider property</summary>
@@ -57,6 +65,7 @@ namespace UVision.Client.Models
         {
             return new Dictionary<string, Action<IParseNode>>
             {
+                { "checked_at", n => { CheckedAt = n.GetStringValue(); } },
                 { "enabled", n => { Enabled = n.GetBoolValue(); } },
                 { "provider", n => { Provider = n.GetStringValue(); } },
                 { "runs", n => { Runs = n.GetCollectionOfObjectValues<global::UVision.Client.Models.TrainingRun>(global::UVision.Client.Models.TrainingRun.CreateFromDiscriminatorValue)?.AsList(); } },
@@ -69,6 +78,7 @@ namespace UVision.Client.Models
         public virtual void Serialize(ISerializationWriter writer)
         {
             if(ReferenceEquals(writer, null)) throw new ArgumentNullException(nameof(writer));
+            writer.WriteStringValue("checked_at", CheckedAt);
             writer.WriteBoolValue("enabled", Enabled);
             writer.WriteStringValue("provider", Provider);
             writer.WriteCollectionOfObjectValues<global::UVision.Client.Models.TrainingRun>("runs", Runs);

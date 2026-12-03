@@ -28,11 +28,36 @@ public static class AutoDemoteEvaluator
     }
 
     /// <summary>
+    /// 지금 단계에 들어온 시각 — 이력에서 지금 단계로 온 마지막 전이의 시각. 이력이 없거나(파일 없음 · 손으로 쓴 파일) 읽을 수 없으면 null.
+    /// </summary>
+    public static DateTimeOffset? StageEnteredAt(AuthorityState? state)
+    {
+        if (state is null) return null;
+        var wire = AuthorityStageJsonConverter.ToWire(state.Stage);
+        var entered = state.History.LastOrDefault(t => t.To == wire)?.At;
+        return DateTimeOffset.TryParse(entered, System.Globalization.CultureInfo.InvariantCulture,
+            System.Globalization.DateTimeStyles.RoundtripKind, out var at) ? at : null;
+    }
+
+    /// <summary>
+    /// 자동 격하가 읽을 창의 행 — 지금 단계에 들어온 뒤의 판정만(<paramref name="since"/> 가 null 이면 창 전체), 그 가운데 현 모델 판의 것
+    /// (<see cref="CurrentModelRows"/>). 격상은 사람이 그때의 근거를 보고(근거가 약하면 알고 확인하고) 정한 것이라, 그 앞의 근거로 곧바로
+    /// 되돌리지 않는다 — 격하는 새 단계에서 쌓인 증거로 한다(원장 D-165). 시각을 읽을 수 없는 행은 남긴다(안전쪽).
+    /// </summary>
+    public static IReadOnlyList<MetricsRow> WindowRows(IReadOnlyList<MetricsRow> rows, DateTimeOffset? since)
+    {
+        if (since is { } floor)
+            rows = rows.Where(r => !DateTimeOffset.TryParse(r.Timestamp, System.Globalization.CultureInfo.InvariantCulture,
+                System.Globalization.DateTimeStyles.RoundtripKind, out var at) || at >= floor).ToList();
+        return CurrentModelRows(rows);
+    }
+
+    /// <summary>
     /// 자동 격하 이력의 사유 한 줄 — 창 · 두 재현율 · 바닥 · 표본. 사람이 이력만 보고 «왜 내려갔나» 를 읽게 한다.
     /// </summary>
-    public static string Reason(MetricsSummary summary, AuthorityOptions options, int windowDays) =>
+    public static string Reason(MetricsSummary summary, AuthorityOptions options, int windowDays, DateTimeOffset? since = null) =>
         string.Create(System.Globalization.CultureInfo.InvariantCulture,
-            $"최근 {windowDays}일 창: ML 불량 재현율 {summary.MlNgRecall:0.###} — VLM {summary.VlmNgRecall:0.###} 이나 바닥 {options.RecallFloor:0.###} 보다 낮음 (ML 을 물은 판정 {summary.MlChecked}건)");
+            $"최근 {windowDays}일 창{(since is { } s ? $"(이 단계에 들어온 {s.UtcDateTime:yyyy-MM-dd HH:mm}Z 뒤)" : "")}: ML 불량 재현율 {summary.MlNgRecall:0.###} — VLM {summary.VlmNgRecall:0.###} 이나 바닥 {options.RecallFloor:0.###} 보다 낮음 (ML 을 물은 판정 {summary.MlChecked}건)");
 
     /// <returns>격하 목표 단계(현재의 1단계 아래) 또는 null(유지).</returns>
     public static AuthorityStage? Evaluate(

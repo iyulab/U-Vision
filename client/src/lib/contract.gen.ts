@@ -1697,6 +1697,7 @@ export interface TrainingListResponse {
   enabled: boolean
   provider: string
   runs: TrainingRun[]
+  checked_at: null | string
 }
 /**
  * This interface was referenced by `Contract`'s JSON-Schema

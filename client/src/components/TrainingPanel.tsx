@@ -36,22 +36,19 @@ export function TrainingPanel({
   const [confirming, setConfirming] = useState<string | null>(null)
   // «멈춘 것으로 처리» 확인 상자를 연 학습.
   const [abandoning, setAbandoning] = useState<string | null>(null)
-  // 경과 · 응답 없음을 재는 시계 — 다시 읽기와 같은 박자로 움직인다.
-  const [now, setNow] = useState(() => Date.now())
 
   const data = training.data
   const line = data?.enabled ? trainingLine(data.runs) : null
   const active = line?.active === true
   const latest = data?.enabled ? data.runs[0] : undefined
-  const pulse = latest ? trainingPulse(latest, now) : null
+  // 경과 · 응답 없음은 서버가 목록을 읽은 시각에 견준다(기기 시계가 틀려도 같다) — 진행 중이면 5초마다 다시 읽는다.
+  const serverNow = data?.checked_at ? Date.parse(data.checked_at) : null
+  const pulse = latest && serverNow !== null ? trainingPulse(latest, serverNow) : null
   const { reload } = training
 
   useEffect(() => {
     if (!active) return
-    const timer = setInterval(() => {
-      setNow(Date.now())
-      void reload()
-    }, POLL_MS)
+    const timer = setInterval(() => void reload(), POLL_MS)
     return () => clearInterval(timer)
   }, [active, reload])
 
@@ -114,10 +111,7 @@ export function TrainingPanel({
               <button
                 type="button"
                 disabled={busy}
-                onClick={() => {
-                  setNow(Date.now())
-                  void reload()
-                }}
+                onClick={() => void reload()}
                 className="rounded-lg bg-slate-700 px-3 py-1.5 font-semibold text-slate-200 disabled:opacity-50"
               >
                 다시 묻기

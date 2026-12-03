@@ -8905,7 +8905,8 @@
         "required": [
           "enabled",
           "provider",
-          "runs"
+          "runs",
+          "checked_at"
         ],
         "type": "object",
         "properties": {
@@ -8920,6 +8921,12 @@
             "items": {
               "$ref": "#/components/schemas/TrainingRun"
             }
+          },
+          "checked_at": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },

@@ -63,37 +63,92 @@ public sealed class AuthorityAutoDemoteInspectTests : IClassFixture<AuthorityAut
         Assert.Contains(state.History, t => t.Mode == "demote-auto");
     }
 
+    /// <summary>지금 단계(co_primary)에 <paramref name="daysAgo"/> 일 전에 들어온 권한 파일을 쓴다 — 창 안의 지난 날짜가 «이 단계 뒤» 가 되게.</summary>
+    private void PromotedDaysAgo(string scenarioId, int daysAgo)
+    {
+        var at = DateTime.UtcNow.AddDays(-daysAgo).ToString("o", CultureInfo.InvariantCulture);
+        var state = new AuthorityState
+        {
+            Stage = AuthorityStage.CoPrimary, PreviousStage = AuthorityStage.Advisory, UpdatedAt = at, UpdatedBy = "test",
+            History = [new AuthorityTransition { From = "advisory", To = "co_primary", At = at, By = "test", Mode = "promote" }],
+        };
+        var paths = _factory.Services.GetRequiredService<StoragePaths>();
+        File.WriteAllText(paths.AuthorityFile(scenarioId), System.Text.Json.JsonSerializer.Serialize(state, StoragePaths.Json));
+    }
+
+    /// <summary>불량으로 라벨된 판정 하나 — <paramref name="daysAgo"/> 일 전, 모델 판 <paramref name="model"/>.</summary>
+    private async Task SeedNgAsync(string scenarioId, string id, int daysAgo, string? model, Verdict vlm, string mlLabel)
+    {
+        var when = DateTime.UtcNow.AddDays(-daysAgo);
+        await _factory.Services.GetRequiredService<IMetricsStore>().AppendAsync(scenarioId, new MetricsRow
+        {
+            ImageId = id, Timestamp = when.ToString("o", CultureInfo.InvariantCulture),
+            Verdict = vlm, VlmConfidence = 0.9, MlLabel = mlLabel, MlConfidence = 0.9, MlModel = model,
+            Agreement = vlm.ToString() == mlLabel, RequiresReview = vlm.ToString() != mlLabel, MlDegraded = false,
+        });
+        await _factory.Services.GetRequiredService<ILabelStore>()
+            .AppendLabelAsync(scenarioId, when.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), id, "NG", "test");
+    }
+
+    private async Task<AuthorityState> InspectOnceAsync(string scenarioId)
+    {
+        (await _factory.CreateClient().PostAsync("/api/u-vision/inspect", InspectForm(scenarioId))).EnsureSuccessStatusCode();
+        return (await _factory.Services.GetRequiredService<IAuthorityStore>().ReadAsync(scenarioId, default))!;
+    }
+
     [Fact]
     public async Task EvidenceFromEarlierDaysInTheWindow_DemotesEvenWithNoLabelsToday()
     {
         var scenarioId = $"demwin_{Guid.NewGuid():N}"[..12];
         _factory.SeedScenario(new Scenario { ScenarioId = scenarioId, Name = "d", Criteria = "c" });
-        var authority = _factory.Services.GetRequiredService<IAuthorityStore>();
-        await authority.SetStageAsync(scenarioId, AuthorityStage.CoPrimary, "test", "promote", null, default);
+        PromotedDaysAgo(scenarioId, 5);
 
-        // 사흘 전에 라벨된 불량 2건 — ML 이 놓치고 VLM 이 잡았다. 오늘은 라벨이 하나도 없다.
-        var metrics = _factory.Services.GetRequiredService<IMetricsStore>();
-        var labels = _factory.Services.GetRequiredService<ILabelStore>();
-        var earlier = DateTime.UtcNow.AddDays(-3);
-        var earlierDate = earlier.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
-        foreach (var id in new[] { "w1", "w2" })
-        {
-            await metrics.AppendAsync(scenarioId, new MetricsRow
-            {
-                ImageId = id, Timestamp = earlier.ToString("o", CultureInfo.InvariantCulture),
-                Verdict = Verdict.NG, VlmConfidence = 0.9, MlLabel = "OK", MlConfidence = 0.9,
-                Agreement = false, RequiresReview = true, MlDegraded = false,
-            });
-            await labels.AppendLabelAsync(scenarioId, earlierDate, id, "NG", "test");
-        }
+        // 사흘 전(이 단계에 들어온 뒤)에 라벨된 불량 2건 — ML 이 놓치고 VLM 이 잡았다. 오늘은 라벨이 하나도 없다.
+        foreach (var id in new[] { "w1", "w2" }) await SeedNgAsync(scenarioId, id, 3, null, Verdict.NG, "OK");
 
-        var resp = await _factory.CreateClient().PostAsync("/api/u-vision/inspect", InspectForm(scenarioId));
-        resp.EnsureSuccessStatusCode();
+        var state = await InspectOnceAsync(scenarioId);
 
-        var state = await authority.ReadAsync(scenarioId, default);
-        Assert.Equal(AuthorityStage.Advisory, state!.Stage);
+        Assert.Equal(AuthorityStage.Advisory, state.Stage);
         var demotion = Assert.Single(state.History, t => t.Mode == "demote-auto");
         Assert.Contains("최근 30일 창", demotion.Reason);
+    }
+
+    [Fact]
+    public async Task EvidenceFromBeforeThePromotion_DoesNotUndoIt()
+    {
+        var scenarioId = $"dempre_{Guid.NewGuid():N}"[..12];
+        _factory.SeedScenario(new Scenario { ScenarioId = scenarioId, Name = "d", Criteria = "c" });
+
+        // 나쁜 근거가 쌓인 뒤 사람이 (알고) 격상했다 — 그 근거로 곧바로 되돌리지 않는다.
+        foreach (var id in new[] { "p1", "p2" }) await SeedNgAsync(scenarioId, id, 3, null, Verdict.NG, "OK");
+        await _factory.Services.GetRequiredService<IAuthorityStore>()
+            .SetStageAsync(scenarioId, AuthorityStage.CoPrimary, "test", "promote", null, default, ["signal_unmet"]);
+
+        Assert.Equal(AuthorityStage.CoPrimary, (await InspectOnceAsync(scenarioId)).Stage);
+
+        // 격상 뒤에 같은 놓침이 쌓이면 내린다.
+        foreach (var id in new[] { "a1", "a2" }) await SeedNgAsync(scenarioId, id, 0, null, Verdict.NG, "OK");
+        Assert.Equal(AuthorityStage.Advisory, (await InspectOnceAsync(scenarioId)).Stage);
+    }
+
+    [Fact]
+    public async Task AcrossDays_ABadNewModelDemotes_AndAGoodNewModelHolds()
+    {
+        // 사흘 전 옛 판은 잘했고 오늘 새 판이 놓친다 → 내린다.
+        var bad = $"demnb_{Guid.NewGuid():N}"[..12];
+        _factory.SeedScenario(new Scenario { ScenarioId = bad, Name = "d", Criteria = "c" });
+        PromotedDaysAgo(bad, 5);
+        for (var i = 0; i < 20; i++) await SeedNgAsync(bad, $"o{i}", 3, "sha-old", Verdict.OK, "NG");
+        foreach (var id in new[] { "n1", "n2" }) await SeedNgAsync(bad, id, 0, "sha-new", Verdict.NG, "OK");
+        Assert.Equal(AuthorityStage.Advisory, (await InspectOnceAsync(bad)).Stage);
+
+        // 사흘 전 옛 판은 놓쳤고 오늘 새 판이 잡는다 → 그대로 둔다.
+        var good = $"demng_{Guid.NewGuid():N}"[..12];
+        _factory.SeedScenario(new Scenario { ScenarioId = good, Name = "d", Criteria = "c" });
+        PromotedDaysAgo(good, 5);
+        for (var i = 0; i < 20; i++) await SeedNgAsync(good, $"o{i}", 3, "sha-old", Verdict.NG, "OK");
+        foreach (var id in new[] { "n1", "n2" }) await SeedNgAsync(good, id, 0, "sha-new", Verdict.NG, "NG");
+        Assert.Equal(AuthorityStage.CoPrimary, (await InspectOnceAsync(good)).Stage);
     }
 
     [Fact]

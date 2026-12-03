@@ -76,6 +76,7 @@ public static class TrainingEndpoints
                 Enabled = training.Enabled,
                 Provider = training.Provider,
                 Runs = training.Enabled ? await training.ListAsync(id, ct) : [],
+                CheckedAt = DateTime.UtcNow.ToString("o", System.Globalization.CultureInfo.InvariantCulture),
             });
         }
         catch (ArgumentException)
