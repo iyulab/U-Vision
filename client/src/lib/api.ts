@@ -369,6 +369,19 @@ export async function getTraining(scenarioId: string): Promise<TrainingList> {
 }
 
 /** 전용 ML 학습 시작(PIN) — 서버가 지금의 사람 라벨로 데이터셋을 만들어 학습기에 시킨다. 202 + 학습 기록. */
+/**
+ * 진행 중인 학습을 «멈춘 것으로 처리»(PIN) — 엔진이 더 따라가지 않고 새 학습을 받는다. 학습기 쪽 작업은 멈추지 않는다(학습기에 취소가 없다).
+ * 404=기록 없음 · 409=이미 끝난 학습.
+ */
+export async function abandonTraining(scenarioId: string, runId: string, pin: string, by?: string): Promise<TrainingRun> {
+  const res = await fetch(
+    `${API_BASE}/scenarios/${encodeURIComponent(scenarioId)}/training/${encodeURIComponent(runId)}/abandon`,
+    { method: 'POST', headers: { 'Content-Type': 'application/json', [PIN_HEADER]: pin }, body: JSON.stringify({ by }) },
+  )
+  await ensureOk(res, '학습 멈춤 처리')
+  return (await res.json()) as TrainingRun
+}
+
 export async function startTraining(scenarioId: string, pin: string, by?: string): Promise<TrainingRun> {
   const res = await fetch(`${API_BASE}/scenarios/${encodeURIComponent(scenarioId)}/training`, {
     method: 'POST',

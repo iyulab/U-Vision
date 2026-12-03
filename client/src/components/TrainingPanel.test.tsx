@@ -6,6 +6,7 @@ import type { TrainingList, TrainingRun } from '../lib/types'
 
 const getTraining = vi.fn<(id: string) => Promise<TrainingList>>()
 const startTraining = vi.fn<(id: string, pin: string, by?: string) => Promise<TrainingRun>>()
+const abandonTraining = vi.fn<(id: string, runId: string, pin: string) => Promise<TrainingRun>>()
 const promoteModel = vi.fn<(id: string, version: string, pin: string, by?: string, acknowledge?: boolean) => Promise<void>>()
 
 // 서버가 답한 실패 — 패널은 상태 코드로 «확인이 필요하다»(409)와 다른 실패를 가른다. (vi.mock 이 파일 맨 위로 올라가므로 hoisted 로 만든다.)
@@ -23,6 +24,7 @@ const { ApiError } = vi.hoisted(() => ({
 vi.mock('../lib/api', () => ({
   ApiError,
   getTraining: (id: string) => getTraining(id),
+  abandonTraining: (id: string, runId: string, pin: string) => abandonTraining(id, runId, pin),
   startTraining: (id: string, pin: string, by?: string) => startTraining(id, pin, by),
   // 확인 없이 부르면 인자 셋 그대로 — 알고 올릴 때만 뒤 인자가 붙는다.
   promoteModel: (id: string, version: string, pin: string, by?: string, acknowledge?: boolean) =>
@@ -61,6 +63,7 @@ beforeEach(() => {
   getTraining.mockReset()
   startTraining.mockReset()
   promoteModel.mockReset()
+  abandonTraining.mockReset()
 })
 afterEach(cleanup)
 
@@ -87,8 +90,44 @@ describe('TrainingPanel', () => {
   it('진행 중인 학습이 있으면 새 학습을 시작할 수 없다', async () => {
     getTraining.mockResolvedValue(list(true, [run({ state: 'running', experiment: undefined, registered_version: undefined, metrics: undefined })]))
     render(<TrainingPanel scenarioId="s1" activeVersion={undefined} runWithPin={runWithPin} />)
-    expect(await screen.findByText(/학습 중/)).toBeTruthy()
+    expect(await screen.findByText(/학습 중…/)).toBeTruthy()
     expect((screen.getByRole('button', { name: '학습 시작' }) as HTMLButtonElement).disabled).toBe(true)
+    expect(screen.getByText(/학습 중에는 새 학습을 시작할 수 없습니다/)).toBeTruthy() // 막은 이유를 보인다
+  })
+
+  it('학습기가 10분 넘게 답하지 않으면 배너를 띄우고, 확인 상자를 거쳐 멈춘 것으로 처리한다', async () => {
+    const quiet = new Date(Date.now() - 11 * 60 * 1000).toISOString()
+    getTraining.mockResolvedValue(
+      list(true, [run({ state: 'running', started_at: quiet, learner_seen_at: quiet, experiment: undefined, registered_version: undefined, metrics: undefined })]),
+    )
+    abandonTraining.mockResolvedValue(run({ state: 'failed', abandoned_by: '' }))
+    render(<TrainingPanel scenarioId="s1" activeVersion={undefined} runWithPin={runWithPin} />)
+
+    expect(await screen.findByTestId('training-stalled')).toBeTruthy()
+    expect(screen.getByText(/학습기 마지막 응답 11분 전/)).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: '멈춘 것으로 처리' }))
+    expect(screen.getByTestId('training-abandon-box').textContent).toContain('끝날 때까지 돌 수 있습니다')
+    expect(abandonTraining).not.toHaveBeenCalled()
+
+    fireEvent.click(screen.getAllByRole('button', { name: '멈춘 것으로 처리' }).at(-1)!)
+    await waitFor(() => expect(abandonTraining).toHaveBeenCalledWith('s1', 'r1', '1234'))
+  })
+
+  it('학습기가 최근에 답했으면 진행 중이어도 배너가 없다', async () => {
+    const recent = new Date(Date.now() - 2 * 60 * 1000).toISOString()
+    getTraining.mockResolvedValue(
+      list(true, [run({ state: 'running', started_at: recent, learner_seen_at: recent, experiment: undefined, registered_version: undefined, metrics: undefined })]),
+    )
+    render(<TrainingPanel scenarioId="s1" activeVersion={undefined} runWithPin={runWithPin} />)
+    expect(await screen.findByText(/학습기 마지막 응답 2분 전/)).toBeTruthy()
+    expect(screen.queryByTestId('training-stalled')).toBeNull()
+  })
+
+  it('멈춘 것으로 처리한 학습은 실패가 아니라 그 사실을 보인다', async () => {
+    getTraining.mockResolvedValue(list(true, [run({ state: 'failed', abandoned_by: 'kim', message: '…', experiment: undefined, registered_version: undefined })]))
+    render(<TrainingPanel scenarioId="s1" activeVersion={undefined} runWithPin={runWithPin} />)
+    expect(await screen.findByText(/멈춘 것으로 처리했습니다 \(kim\)/)).toBeTruthy()
+    expect((screen.getByRole('button', { name: '학습 시작' }) as HTMLButtonElement).disabled).toBe(false)
   })
 
   it('완료한 학습은 후보 판 · 실험 · 지표를 보이고, 승격은 사람이 단추로 한다', async () => {

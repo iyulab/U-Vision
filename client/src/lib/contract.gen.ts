@@ -34,6 +34,7 @@ export type ReferenceLabel = 0 | 1
 export type Stream = string
 
 export interface Contract {
+  AbandonTrainingInput?: AbandonTrainingInput
   AdminPinChangeInput?: AdminPinChangeInput
   AdminSetupInput?: AdminSetupInput
   AdminSetupRequiredResponse?: AdminSetupRequiredResponse
@@ -162,6 +163,13 @@ export interface Contract {
   TrainingRun?: TrainingRun
   Verdict?: Verdict
   WebhookStatus?: WebhookStatus
+}
+/**
+ * This interface was referenced by `Contract`'s JSON-Schema
+ * via the `definition` "AbandonTrainingInput".
+ */
+export interface AbandonTrainingInput {
+  by?: null | string
 }
 /**
  * This interface was referenced by `Contract`'s JSON-Schema
@@ -1693,6 +1701,8 @@ export interface TrainingRun {
   message?: string
   registered_version?: string
   data_upload?: string
+  learner_seen_at?: string
+  abandoned_by?: string
   started_by: string
   started_at: string
   updated_at: string

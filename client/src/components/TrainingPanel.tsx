@@ -2,8 +2,8 @@ import { useEffect, useState } from 'react'
 
 import type { RunWithPin } from '../hooks/usePin'
 import { useResource } from '../hooks/useResource'
-import { ApiError, getTraining, promoteModel, startTraining } from '../lib/api'
-import { trainingLine } from '../lib/training'
+import { abandonTraining, ApiError, getTraining, promoteModel, startTraining } from '../lib/api'
+import { trainingLine, trainingPulse } from '../lib/training'
 
 const POLL_MS = 5000
 
@@ -34,15 +34,24 @@ export function TrainingPanel({
   const [busy, setBusy] = useState(false)
   // 서버가 «ML 이 판정 권한을 가진 단계» 라 확인을 요구한 승격의 판 — 확인하면 알고 올린다는 표시를 붙여 다시 보낸다.
   const [confirming, setConfirming] = useState<string | null>(null)
+  // «멈춘 것으로 처리» 확인 상자를 연 학습.
+  const [abandoning, setAbandoning] = useState<string | null>(null)
+  // 경과 · 응답 없음을 재는 시계 — 다시 읽기와 같은 박자로 움직인다.
+  const [now, setNow] = useState(() => Date.now())
 
   const data = training.data
   const line = data?.enabled ? trainingLine(data.runs) : null
   const active = line?.active === true
+  const latest = data?.enabled ? data.runs[0] : undefined
+  const pulse = latest ? trainingPulse(latest, now) : null
   const { reload } = training
 
   useEffect(() => {
     if (!active) return
-    const timer = setInterval(() => void reload(), POLL_MS)
+    const timer = setInterval(() => {
+      setNow(Date.now())
+      void reload()
+    }, POLL_MS)
     return () => clearInterval(timer)
   }, [active, reload])
 
@@ -76,7 +85,20 @@ export function TrainingPanel({
 
   return (
     <section aria-label="전용 모델 학습" className={`space-y-2 rounded-lg px-4 py-3 text-sm ${tone}`}>
-      <p>학습 · {line ? line.text : '아직 학습한 적이 없습니다'}</p>
+      <p>
+        학습 · {line ? line.text : '아직 학습한 적이 없습니다'}
+        {pulse && (
+          <span className="text-slate-500">
+            {' '}
+            · 경과 {pulse.elapsedMin}분 · 학습기 마지막 응답 {pulse.seenAgoMin === null ? '아직 없음' : `${pulse.seenAgoMin}분 전`}
+          </span>
+        )}
+      </p>
+      {pulse?.stalled && (
+        <div data-testid="training-stalled" className="rounded-lg border border-amber-500/60 bg-amber-950/40 p-3 text-amber-200">
+          학습기가 10분 넘게 답하지 않습니다. 학습기가 꺼졌거나 연결이 끊겼을 수 있습니다 — 연결 상태는 «메트릭» 의 판정원 칸에서 봅니다.
+        </div>
+      )}
       {runWithPin && (
         <div className="flex flex-wrap items-center gap-2">
           <button
@@ -87,6 +109,29 @@ export function TrainingPanel({
           >
             학습 시작
           </button>
+          {active && latest && (
+            <>
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => {
+                  setNow(Date.now())
+                  void reload()
+                }}
+                className="rounded-lg bg-slate-700 px-3 py-1.5 font-semibold text-slate-200 disabled:opacity-50"
+              >
+                다시 묻기
+              </button>
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => setAbandoning(latest.run_id)}
+                className="rounded-lg border border-red-400 px-3 py-1.5 font-semibold text-red-300 disabled:opacity-50"
+              >
+                멈춘 것으로 처리
+              </button>
+            </>
+          )}
           {candidate && (
             <button
               type="button"
@@ -130,6 +175,32 @@ export function TrainingPanel({
               알고 승격
             </button>
             <button type="button" onClick={() => setConfirming(null)} className="rounded-lg bg-slate-700 px-3 py-1.5 font-semibold text-slate-200">
+              취소
+            </button>
+          </div>
+        </div>
+      )}
+      {active && runWithPin && <p className="text-xs text-slate-500">학습 중에는 새 학습을 시작할 수 없습니다 — 끝나거나 멈춘 것으로 처리한 뒤에 시작합니다.</p>}
+      {abandoning && runWithPin && (
+        <div data-testid="training-abandon-box" className="space-y-2 rounded-lg border border-red-500/60 bg-red-950/40 p-3">
+          <p className="text-red-200">
+            이 학습을 멈춘 것으로 처리할까요? 엔진은 이 학습을 더 따라가지 않고 실패로 남기며, 새 학습을 시작할 수 있게 됩니다. 학습기 쪽 작업은 학습기에
+            취소 기능이 없어 끝날 때까지 돌 수 있습니다.
+          </p>
+          <div className="flex gap-2">
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => {
+                const target = abandoning
+                setAbandoning(null)
+                void mutate(async (pin) => void (await abandonTraining(scenarioId, target, pin)))
+              }}
+              className="rounded-lg bg-red-500 px-3 py-1.5 font-semibold text-white disabled:opacity-50"
+            >
+              멈춘 것으로 처리
+            </button>
+            <button type="button" onClick={() => setAbandoning(null)} className="rounded-lg bg-slate-700 px-3 py-1.5 font-semibold text-slate-200">
               취소
             </button>
           </div>

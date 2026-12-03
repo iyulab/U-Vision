@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { metricsText, readinessLine, trainingLine } from './training'
+import { metricsText, readinessLine, trainingLine, trainingPulse } from './training'
 import type { TrainingReadiness } from './types'
 
 const base: TrainingReadiness = {
@@ -75,5 +75,25 @@ describe('metricsText', () => {
     expect(metricsText(undefined)).toBe('')
     expect(metricsText({ other: 1 })).toBe('')
     expect(metricsText({ macro_accuracy: 1, log_loss: 0.02256444 })).toBe('정확도 1.000 · log_loss 0.0226')
+  })
+})
+
+describe('trainingPulse', () => {
+  const base = { run_id: 'r', scenario_id: 's', export_id: 'e', job_id: 'j', model_name: 'm', started_by: '', updated_at: '2026-12-03T10:00:00Z' }
+  const t0 = Date.parse('2026-12-03T10:00:00Z')
+
+  it('끝난 학습은 null', () => {
+    expect(trainingPulse({ ...base, state: 'completed', started_at: '2026-12-03T10:00:00Z' }, t0)).toBeNull()
+  })
+
+  it('학습기가 한 번도 답하지 않았으면 시작부터 잰다', () => {
+    const run = { ...base, state: 'queued', started_at: '2026-12-03T10:00:00Z' } as const
+    expect(trainingPulse(run, t0 + 9 * 60000)).toEqual({ elapsedMin: 9, seenAgoMin: null, stalled: false })
+    expect(trainingPulse(run, t0 + 11 * 60000)?.stalled).toBe(true)
+  })
+
+  it('마지막 응답이 10분 안이면 오래 돌아도 멈춤이 아니다', () => {
+    const run = { ...base, state: 'running', started_at: '2026-12-03T10:00:00Z', learner_seen_at: '2026-12-03T11:55:00Z' } as const
+    expect(trainingPulse(run, t0 + 120 * 60000)).toEqual({ elapsedMin: 120, seenAgoMin: 5, stalled: false })
   })
 })

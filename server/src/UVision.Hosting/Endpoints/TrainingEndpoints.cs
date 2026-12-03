@@ -40,6 +40,31 @@ public static class TrainingEndpoints
             .ProducesProblem(404)
             .ProducesProblem(409)
             .ProducesProblem(502);
+        group.MapPost("/{runId}/abandon", AbandonAsync).RequireAdminPin()
+            .WithName("AbandonTrainingRun")
+            .Produces<TrainingRun>()
+            .ProducesProblem(400)
+            .ProducesProblem(404)
+            .ProducesProblem(409);
+    }
+
+    private static async Task<IResult> AbandonAsync(
+        string id, string runId, TrainingService training, CancellationToken ct,
+        [FromBody(EmptyBodyBehavior = EmptyBodyBehavior.Allow)] AbandonTrainingInput? input = null)
+    {
+        try
+        {
+            var run = await training.AbandonAsync(id, runId, input?.By, ct);
+            return run is null ? Results.Problem(statusCode: 404, detail: $"학습 기록 없음: {runId}") : Results.Ok(run);
+        }
+        catch (TrainingRefusedException ex)
+        {
+            return Results.Problem(statusCode: ex.StatusCode, detail: ex.Message);
+        }
+        catch (ArgumentException)
+        {
+            return Results.Problem(statusCode: 400, detail: "유효하지 않은 시나리오 id 또는 run id");
+        }
     }
 
     private static async Task<IResult> ListAsync(string id, TrainingService training, CancellationToken ct)

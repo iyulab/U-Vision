@@ -6,6 +6,7 @@ Changes to the `UVision.Hosting` and `UVision.Client` NuGet packages. Versions 0
 
 ### Added
 - `PUT /admin/pin` changes the admin PIN with the current PIN and a new one (`current_pin`, `new_pin`); the new PIN is used at once and survives a restart, and the old one is refused. A PIN set by configuration (`UVision:AdminPin` / `ADMIN_PIN`) is not changed from the screen (`409`). `GET /admin/status` gains `pin_changeable`. The console has a PIN tab to change it; the device that changed it keeps working with the new PIN, and other devices are asked again at their next admin action.
+- `POST /scenarios/{id}/training/{runId}/abandon` marks a training run that the learner stopped answering as stopped: the run becomes `failed` with `abandoned_by`, the engine no longer follows it, and the scenario takes a new run. The learner's own job is not stopped, because `mloop serve` has no way to cancel one. Training runs gain `learner_seen_at`, the last time the learner answered about the run.
 
 ### Changed
 - `MloopModelTrainer` no longer takes a `TrainingOptions` argument; it never read it. Hosts that construct it directly drop that argument.

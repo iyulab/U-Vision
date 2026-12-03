@@ -12,6 +12,14 @@ namespace UVision.Client.Models
     public partial class TrainingRun : IAdditionalDataHolder, IParsable
     #pragma warning restore CS1591
     {
+        /// <summary>The abandoned_by property</summary>
+#if NETSTANDARD2_1_OR_GREATER || NETCOREAPP3_1_OR_GREATER
+#nullable enable
+        public string? AbandonedBy { get; set; }
+#nullable restore
+#else
+        public string AbandonedBy { get; set; }
+#endif
         /// <summary>Stores additional data not described in the OpenAPI description found when deserializing. Can be used for serialization as well.</summary>
         public IDictionary<string, object> AdditionalData { get; set; }
         /// <summary>The completed_at property</summary>
@@ -53,6 +61,14 @@ namespace UVision.Client.Models
 #nullable restore
 #else
         public string JobId { get; set; }
+#endif
+        /// <summary>The learner_seen_at property</summary>
+#if NETSTANDARD2_1_OR_GREATER || NETCOREAPP3_1_OR_GREATER
+#nullable enable
+        public string? LearnerSeenAt { get; set; }
+#nullable restore
+#else
+        public string LearnerSeenAt { get; set; }
 #endif
         /// <summary>The message property</summary>
 #if NETSTANDARD2_1_OR_GREATER || NETCOREAPP3_1_OR_GREATER
@@ -159,11 +175,13 @@ namespace UVision.Client.Models
         {
             return new Dictionary<string, Action<IParseNode>>
             {
+                { "abandoned_by", n => { AbandonedBy = n.GetStringValue(); } },
                 { "completed_at", n => { CompletedAt = n.GetStringValue(); } },
                 { "data_upload", n => { DataUpload = n.GetStringValue(); } },
                 { "experiment", n => { Experiment = n.GetStringValue(); } },
                 { "export_id", n => { ExportId = n.GetStringValue(); } },
                 { "job_id", n => { JobId = n.GetStringValue(); } },
+                { "learner_seen_at", n => { LearnerSeenAt = n.GetStringValue(); } },
                 { "message", n => { Message = n.GetStringValue(); } },
                 { "metrics", n => { Metrics = n.GetObjectValue<global::UVision.Client.Models.TrainingRun_metrics>(global::UVision.Client.Models.TrainingRun_metrics.CreateFromDiscriminatorValue); } },
                 { "model_name", n => { ModelName = n.GetStringValue(); } },
@@ -183,11 +201,13 @@ namespace UVision.Client.Models
         public virtual void Serialize(ISerializationWriter writer)
         {
             if(ReferenceEquals(writer, null)) throw new ArgumentNullException(nameof(writer));
+            writer.WriteStringValue("abandoned_by", AbandonedBy);
             writer.WriteStringValue("completed_at", CompletedAt);
             writer.WriteStringValue("data_upload", DataUpload);
             writer.WriteStringValue("experiment", Experiment);
             writer.WriteStringValue("export_id", ExportId);
             writer.WriteStringValue("job_id", JobId);
+            writer.WriteStringValue("learner_seen_at", LearnerSeenAt);
             writer.WriteStringValue("message", Message);
             writer.WriteObjectValue<global::UVision.Client.Models.TrainingRun_metrics>("metrics", Metrics);
             writer.WriteStringValue("model_name", ModelName);

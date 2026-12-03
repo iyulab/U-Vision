@@ -155,6 +155,42 @@ public sealed class TrainingService(
         }
     }
 
+    /// <summary>
+    /// 사람이 진행 중인 학습을 «멈춘 것으로 처리» 한다 — 기록을 실패로 접고 학습기에 더 묻지 않는다. 학습기 쪽 잡은 멈추지 않는다:
+    /// <c>mloop serve</c> 에 잡 취소가 없다. 올린 학습 데이터는 지워 보되, 잡이 아직 쥐고 있어 거절되면 남겨 다음 조회에서 다시 지운다.
+    /// 없는 기록은 null, 이미 끝난 학습은 409.
+    /// </summary>
+    // TODO(upstream): mloop serve 에 잡 취소가 생기면 여기서 학습기의 잡도 멈춘다 — 그때까지 «처리» 는 엔진의 기록만 접는다.
+    public async Task<TrainingRun?> AbandonAsync(string scenarioId, string runId, string? by, CancellationToken ct)
+    {
+        await _lock.WaitAsync(ct);
+        try
+        {
+            var run = await runs.ReadAsync(scenarioId, runId, ct);
+            if (run is null) return null;
+            if (TrainingStates.IsTerminal(run.State))
+                throw new TrainingRefusedException(409, $"이미 끝난 학습이다({run.State}) — 멈출 것이 없다");
+
+            var now = Now();
+            var abandoned = run with
+            {
+                State = TrainingStates.Failed,
+                Message = "관리자가 멈춘 것으로 처리했다 — 엔진은 이 학습을 더 따라가지 않는다(학습기 쪽 잡은 끝날 때까지 돌 수 있다)",
+                AbandonedBy = by ?? "",
+                UpdatedAt = now,
+                CompletedAt = now,
+            };
+            if (abandoned.DataUpload is { } upload && await TryReleaseAsync(upload, scenarioId, ct))
+                abandoned = abandoned with { DataUpload = null };
+            await runs.WriteAsync(abandoned, ct);
+            return abandoned;
+        }
+        finally
+        {
+            _lock.Release();
+        }
+    }
+
     private static bool NeedsRefresh(TrainingRun run) =>
         !TrainingStates.IsTerminal(run.State) || (run.State == TrainingStates.Completed && run.RegisteredVersion is null) || run.DataUpload is not null;
 
@@ -194,15 +230,18 @@ public sealed class TrainingService(
         }
 
         TrainingProgress progress;
+        string? seenAt;
         if (run.State == TrainingStates.Completed)
         {
             progress = new TrainingProgress(TrainingStates.Completed, run.Message, run.Experiment, run.Metrics); // 등록만 남았다
+            seenAt = run.LearnerSeenAt;
         }
         else
         {
             try
             {
                 progress = await trainer.GetAsync(run.JobId ?? "", ct);
+                seenAt = Now();
                 health?.Succeeded(Health.JudgeRoles.Training);
             }
             catch (Exception ex) when (ex is InvalidOperationException or HttpRequestException or TaskCanceledException && !ct.IsCancellationRequested)
@@ -220,6 +259,7 @@ public sealed class TrainingService(
             Message = progress.Message,
             Experiment = progress.Experiment ?? run.Experiment,
             Metrics = progress.Metrics ?? run.Metrics,
+            LearnerSeenAt = seenAt,
             UpdatedAt = now,
             CompletedAt = TrainingStates.IsTerminal(progress.State) ? run.CompletedAt ?? now : null,
         };

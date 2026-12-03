@@ -528,6 +528,82 @@ public class TrainingTests
         Assert.Contains("진행 중", await second.Content.ReadAsStringAsync());
     }
 
+    private sealed class HoldingTrainer : IModelTrainer
+    {
+        public int Gets;
+        public List<string> Released { get; } = [];
+        public bool RefuseRelease = true; // 잡이 데이터를 쥐고 있는 동안 학습기는 지우기를 거절한다
+        public string Name => "scripted";
+        public bool IsEnabled => true;
+        public Task<StagedData> StageAsync(string classFoldersRoot, string folderName, CancellationToken cancellationToken = default) =>
+            Task.FromResult(new StagedData("datasets/" + folderName, "upload-1"));
+        public Task ReleaseAsync(string uploadId, CancellationToken cancellationToken = default)
+        {
+            if (RefuseRelease) throw new InvalidOperationException("dataset in use");
+            Released.Add(uploadId);
+            return Task.CompletedTask;
+        }
+        public Task<string> StartAsync(string modelSlot, string dataLocation, CancellationToken cancellationToken = default) => Task.FromResult("job-1");
+        public Task<TrainingProgress> GetAsync(string jobId, CancellationToken cancellationToken = default)
+        {
+            Interlocked.Increment(ref Gets);
+            return Task.FromResult(new TrainingProgress(TrainingStates.Running));
+        }
+    }
+
+    [Fact]
+    public async Task Abandon_FoldsARunningRunIntoFailed_StopsAskingTheLearner_AndFreesTheScenarioForANewRun()
+    {
+        using var factory = new PinFactory();
+        var trainer = new HoldingTrainer();
+        var client = Pin(factory.WithWebHostBuilder(b => b
+            .UseSetting("UVision:Training:Provider", "mock")
+            .ConfigureTestServices(s => s.AddSingleton<IModelTrainer>(trainer))).CreateClient());
+        await LabelOneAsync(client, "OK");
+        await LabelOneAsync(client, "NG");
+        var runId = (await (await client.PostAsync("/api/u-vision/scenarios/demo/training", null)).Content.ReadFromJsonAsync<JsonElement>())
+            .GetProperty("run_id").GetString()!;
+
+        // 진행 중인 학습을 읽으면 학습기가 답한 시각이 남는다.
+        var running = await (await client.GetAsync($"/api/u-vision/scenarios/demo/training/{runId}")).Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal("running", running.GetProperty("state").GetString());
+        Assert.True(running.TryGetProperty("learner_seen_at", out _));
+
+        var abandon = await client.PostAsJsonAsync($"/api/u-vision/scenarios/demo/training/{runId}/abandon", new { by = "kim" });
+        Assert.Equal(HttpStatusCode.OK, abandon.StatusCode);
+        var run = await abandon.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal("failed", run.GetProperty("state").GetString());
+        Assert.Equal("kim", run.GetProperty("abandoned_by").GetString());
+        Assert.Equal("upload-1", run.GetProperty("data_upload").GetString()); // 잡이 쥐고 있어 아직 못 지웠다
+
+        // 더 묻지 않는다 — 다음 조회는 데이터 지우기만 다시 해 본다.
+        var asked = trainer.Gets;
+        trainer.RefuseRelease = false;
+        var after = await (await client.GetAsync($"/api/u-vision/scenarios/demo/training/{runId}")).Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal(asked, trainer.Gets);
+        Assert.Equal("failed", after.GetProperty("state").GetString());
+        Assert.False(after.TryGetProperty("data_upload", out _));
+        Assert.Equal(["upload-1"], trainer.Released);
+
+        // 이미 끝난 학습은 멈출 것이 없다. 시나리오는 새 학습을 받는다.
+        Assert.Equal(HttpStatusCode.Conflict,
+            (await client.PostAsync($"/api/u-vision/scenarios/demo/training/{runId}/abandon", null)).StatusCode);
+        Assert.Equal(HttpStatusCode.Accepted, (await client.PostAsync("/api/u-vision/scenarios/demo/training", null)).StatusCode);
+    }
+
+    [Fact]
+    public async Task Abandon_RequiresThePin_AndAnUnknownRunIs404()
+    {
+        using var factory = new PinFactory();
+        var anon = factory.WithWebHostBuilder(b => b.UseSetting("UVision:Training:Provider", "mock")).CreateClient();
+        Assert.Equal(HttpStatusCode.Unauthorized,
+            (await anon.PostAsync("/api/u-vision/scenarios/demo/training/20260101-000000-aaaaaa/abandon", null)).StatusCode);
+
+        var client = MockProviderClient(factory);
+        Assert.Equal(HttpStatusCode.NotFound,
+            (await client.PostAsync("/api/u-vision/scenarios/demo/training/20260101-000000-aaaaaa/abandon", null)).StatusCode);
+    }
+
     [Fact]
     public async Task Start_ForACountingScenario_Is409()
     {

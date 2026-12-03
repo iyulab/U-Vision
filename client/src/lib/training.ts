@@ -44,6 +44,28 @@ export function metricsText(metrics: TrainingRun['metrics']): string {
   return parts.join(' · ')
 }
 
+/** 학습기가 이만큼 답하지 않으면 콘솔이 «멈춤» 으로 본다(시안 ⑦ — 응답 없음 10분). */
+export const STALL_MS = 10 * 60 * 1000
+
+/**
+ * 진행 중인 학습의 경과와 학습기의 마지막 응답 — `stalled` 는 학습기가 {@link STALL_MS} 넘게 답하지 않았다는 뜻이다(한 번도 답하지 않았으면
+ * 시작 시각부터 잰다). 끝난 학습이면 `null`.
+ */
+export function trainingPulse(
+  run: TrainingRun,
+  now: number,
+): { elapsedMin: number; seenAgoMin: number | null; stalled: boolean } | null {
+  if (run.state !== 'queued' && run.state !== 'running') return null
+  const started = Date.parse(run.started_at)
+  const seen = run.learner_seen_at ? Date.parse(run.learner_seen_at) : null
+  const quietSince = seen ?? started
+  return {
+    elapsedMin: Math.max(0, Math.floor((now - started) / 60000)),
+    seenAgoMin: seen === null ? null : Math.max(0, Math.floor((now - seen) / 60000)),
+    stalled: now - quietSince > STALL_MS,
+  }
+}
+
 /**
  * 최근 학습의 한 줄 — `active` 는 학습기가 아직 일하는 중이라는 뜻이고(콘솔이 다시 읽는다 · 새 학습을 막는다), `candidate` 는 완료해
  * 등록된 후보 판이다(승격은 사람이 한다). 기록이 없으면 `null`.
@@ -55,6 +77,13 @@ export function trainingLine(
   if (!latest) return null
   if (latest.state === 'queued' || latest.state === 'running')
     return { tone: 'active', text: latest.state === 'queued' ? '학습 대기 중…' : '학습 중…', active: true, candidate: null }
+  if (latest.state === 'failed' && latest.abandoned_by !== undefined)
+    return {
+      tone: 'failed',
+      text: `최근 학습을 멈춘 것으로 처리했습니다${latest.abandoned_by ? ` (${latest.abandoned_by})` : ''} — 학습기 쪽 작업은 끝날 때까지 돌 수 있습니다`,
+      active: false,
+      candidate: null,
+    }
   if (latest.state === 'failed')
     return { tone: 'failed', text: `최근 학습 실패${latest.message ? ` — ${latest.message}` : ''}`, active: false, candidate: null }
   const detail = [latest.registered_version && `후보 판 ${latest.registered_version}`, latest.experiment && `실험 ${latest.experiment}`, metricsText(latest.metrics)]
