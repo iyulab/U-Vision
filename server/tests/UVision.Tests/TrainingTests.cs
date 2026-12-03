@@ -36,8 +36,7 @@ public class TrainingTests
     }
 
     private static MloopModelTrainer Trainer(ScriptedHandler handler) =>
-        new(MloopClient.Create("http://mloop.test", 30, "jwt-admin", handler),
-            new TrainingOptions { Provider = "mloop", Endpoint = "http://mloop.test" });
+        new(MloopClient.Create("http://mloop.test", 30, "jwt-admin", handler));
 
     [Fact]
     public async Task Mloop_Start_SendsAFolderTrainRequest_WithoutPromotion_AndTheScenarioSlot()

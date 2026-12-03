@@ -55,7 +55,7 @@ public sealed class MockModelTrainer : IModelTrainer
 /// 올린 데이터는 학습이 끝나면 엔진이 지운다(<see cref="ReleaseAsync"/>).
 /// </para>
 /// </summary>
-public sealed partial class MloopModelTrainer(IMLoopClient client, TrainingOptions options, IMLoopClient? uploadClient = null) : IModelTrainer
+public sealed partial class MloopModelTrainer(IMLoopClient client, IMLoopClient? uploadClient = null) : IModelTrainer
 {
     private const string ImageClassification = "image-classification";
 
@@ -184,7 +184,7 @@ public static class ModelTrainerFactory
                 if (options.UploadTimeoutSeconds is < 1 or > 3600)
                     throw new ArgumentException("UVision:Training:UploadTimeoutSeconds 는 1~3600 이어야 합니다");
                 // 업로드만 긴 시간 제한의 클라이언트로 — 시작 · 상태 조회가 오래 매달리지 않게 둘을 나눈다.
-                return new MloopModelTrainer(MloopClient.Create(endpoint, options.TimeoutSeconds, token), options,
+                return new MloopModelTrainer(MloopClient.Create(endpoint, options.TimeoutSeconds, token),
                     MloopClient.Create(endpoint, options.UploadTimeoutSeconds, token));
 
             default:

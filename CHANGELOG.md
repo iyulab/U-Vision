@@ -8,6 +8,7 @@ Changes to the `UVision.Hosting` and `UVision.Client` NuGet packages. Versions 0
 - `PUT /admin/pin` changes the admin PIN with the current PIN and a new one (`current_pin`, `new_pin`); the new PIN is used at once and survives a restart, and the old one is refused. A PIN set by configuration (`UVision:AdminPin` / `ADMIN_PIN`) is not changed from the screen (`409`). `GET /admin/status` gains `pin_changeable`. The console has a PIN tab to change it; the device that changed it keeps working with the new PIN, and other devices are asked again at their next admin action.
 
 ### Changed
+- `MloopModelTrainer` no longer takes a `TrainingOptions` argument; it never read it. Hosts that construct it directly drop that argument.
 - **Behaviour change: wrong admin PINs lock PIN checks for a while.** After three wrong PINs in a row, every route that takes `X-Admin-Pin`, and `PUT /admin/pin`, answers `429` with `Retry-After` for one minute, even for the right PIN; repeated lockouts double up to 15 minutes, and a right PIN clears the count; a request without a PIN is refused but not counted. The count is shared by the whole engine, because behind a proxy every device has the same address. Inspection and the operating screen do not use the PIN and are not affected.
 
 ### Fixed
