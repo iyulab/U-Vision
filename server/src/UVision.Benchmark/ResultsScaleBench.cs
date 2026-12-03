@@ -87,7 +87,7 @@ internal static class ResultsScaleBench
         for (var i = 0; i < count; i++)
         {
             var id = $"img_{i:D6}";
-            await store.SaveAsync(image, "jpg", new StoredResult
+            await store.SaveAsync(image, ".jpg", new StoredResult
             {
                 ScenarioId = scenario,
                 ImageId = id,

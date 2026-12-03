@@ -27,6 +27,7 @@ Changes to the `UVision.Hosting` and `UVision.Client` NuGet packages. Versions 0
 
 ### Fixed
 
+- Training readiness no longer counts a labelled judgment whose photo is gone. The export already skipped it, so the readiness count, the OK cap and the selection preview could promise more images than the dataset then held. Such a label is now counted with the other orphans. `IInspectionStore` gains `ListImageIdsAsync(scenarioId, date)` for this; a custom store must implement it.
 - The console's authority tab no longer shows a promote button to a stage that gives ML authority when the engine has no ML judge. It hid the button only for scenario types without an ML tier; it now follows the server's own check, which also covers an engine with ML turned off and a scenario whose tiers leave ML out.
 - Behind a login proxy the browser now fetches the web app manifest with the session cookie, so adding the console to the home screen gets its name, icon and full-screen display instead of the proxy's sign-in page. Without a proxy nothing changes.
 - A capture that a proxy in front of the engine refused with 401, 403 or 407 is now shown as a refused connection that asks the operator to reload the page and sign in again, instead of the message for a server that could not store the judgment. The capture stays queued and is sent again as before.

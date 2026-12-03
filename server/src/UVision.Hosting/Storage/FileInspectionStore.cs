@@ -145,6 +145,22 @@ public sealed class FileInspectionStore : IInspectionStore
         return new InspectionImage(data, ContentTypeOf(file));
     }
 
+    public Task<IReadOnlySet<string>> ListImageIdsAsync(
+        string scenarioId, string date, CancellationToken cancellationToken = default)
+    {
+        var dir = _paths.DateDir(scenarioId, date); // 형식 위반이면 ArgumentException(→400)
+        if (!Directory.Exists(dir))
+            return Task.FromResult<IReadOnlySet<string>>(new HashSet<string>(StringComparer.Ordinal));
+        // ReadImageAsync 와 같은 규칙 — stem 이 id, json(레코드 · 라벨 사이드카)은 사진이 아니다. 임시 파일(.tmp)도 사진이 아니다.
+        var ids = Directory.EnumerateFiles(dir)
+            .Where(f => !Path.GetExtension(f).Equals(".json", StringComparison.OrdinalIgnoreCase)
+                && !Path.GetExtension(f).Equals(".tmp", StringComparison.OrdinalIgnoreCase))
+            .Select(Path.GetFileNameWithoutExtension)
+            .OfType<string>()
+            .ToHashSet(StringComparer.Ordinal);
+        return Task.FromResult<IReadOnlySet<string>>(ids);
+    }
+
     public Task<IReadOnlyList<string>> ListDatesAsync(
         string scenarioId, CancellationToken cancellationToken = default)
     {

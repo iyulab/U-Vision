@@ -283,7 +283,7 @@ public class AbstainInspectTests
             var inspections = new FileInspectionStore(paths);
             var labels = new FileLabelStore(paths);
             foreach (var id in new[] { "img_labelled", "img_unlabelled" })
-                await inspections.SaveAsync(new byte[] { 1, 2, 3 }, "jpg", new StoredResult
+                await inspections.SaveAsync(new byte[] { 1, 2, 3 }, ".jpg", new StoredResult
                 {
                     ScenarioId = "demo", ImageId = id, Verdict = Verdict.NG, Findings = "가려짐", Confidence = 0,
                     Timestamp = "2026-11-28T10:00:00.0000000Z", ImageFile = id + ".jpg",

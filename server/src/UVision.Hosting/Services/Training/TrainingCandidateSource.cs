@@ -5,8 +5,9 @@ using UVision.Api.Storage;
 namespace UVision.Api.Services.Training;
 
 /// <summary>
-/// 학습 후보를 읽는다 — 사람 라벨 사이드카와 같은 날의 판정 레코드를 image_id 로 잇는다. 레코드가 없는 라벨(짝 이미지가
-/// 사라진 orphan — 수만 센다)과 사람 확정 라벨이 없는 사이드카(오라클 소견뿐)는 후보가 아니다. 읽기 전용.
+/// 학습 후보를 읽는다 — 사람 라벨 사이드카와 같은 날의 판정 레코드를 image_id 로 잇는다. 레코드나 사진이 없는 라벨(orphan —
+/// 학습할 수 없으니 수만 센다)과 사람 확정 라벨이 없는 사이드카(오라클 소견뿐)는 후보가 아니다. 사진이 없는 건을 후보에서 빼야
+/// 학습 준비의 «지금 만들면 N장» 과 OK 상한이 export 가 실제로 담는 것과 같다. 읽기 전용.
 /// </summary>
 public sealed class TrainingCandidateSource(IInspectionStore inspections, ILabelStore labels)
 {
@@ -25,6 +26,7 @@ public sealed class TrainingCandidateSource(IInspectionStore inspections, ILabel
                 .Where(l => l.OperativeLabel is not null)
                 .OrderBy(l => l.ImageId, StringComparer.Ordinal)
                 .ToList();
+            var photos = await inspections.ListImageIdsAsync(scenarioId, date, cancellationToken);
             var results = new StoredResult?[confirmed.Count];
             await Parallel.ForEachAsync(
                 Enumerable.Range(0, confirmed.Count),
@@ -34,7 +36,7 @@ public sealed class TrainingCandidateSource(IInspectionStore inspections, ILabel
             for (var i = 0; i < confirmed.Count; i++)
             {
                 var label = confirmed[i];
-                if (results[i] is not { } result)
+                if (results[i] is not { } result || !photos.Contains(label.ImageId))
                 {
                     orphans++;
                     continue;
@@ -53,5 +55,5 @@ public sealed class TrainingCandidateSource(IInspectionStore inspections, ILabel
     }
 }
 
-/// <summary>읽은 후보와, 판정 레코드가 없어 후보가 되지 못한 라벨 수.</summary>
+/// <summary>읽은 후보와, 판정 레코드나 사진이 없어 후보가 되지 못한 라벨 수.</summary>
 public sealed record TrainingCandidates(IReadOnlyList<TrainingCandidate> Items, int Orphans);

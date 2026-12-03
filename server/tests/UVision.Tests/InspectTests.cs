@@ -389,5 +389,9 @@ public class InspectTests : IClassFixture<UVisionApiFactory>
         public Task<IReadOnlyList<string>> ListDatesAsync(
             string scenarioId, CancellationToken cancellationToken = default) =>
             Task.FromResult<IReadOnlyList<string>>([]);
+
+        public Task<IReadOnlySet<string>> ListImageIdsAsync(
+            string scenarioId, string date, CancellationToken cancellationToken = default) =>
+            Task.FromResult<IReadOnlySet<string>>(new HashSet<string>());
     }
 }

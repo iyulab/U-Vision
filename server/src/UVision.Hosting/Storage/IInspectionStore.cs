@@ -57,4 +57,11 @@ public interface IInspectionStore
     /// </summary>
     Task<IReadOnlyList<string>> ListDatesAsync(
         string scenarioId, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// 그 날 사진이 남아 있는 판정의 이미지 id — 사진을 읽지 않고 이름만 본다(폴더를 한 번 연다). 학습 후보처럼 «사진이 있어야 쓸 수 있는»
+    /// 읽기가 건마다 사진을 열지 않고 거른다. 날짜 폴더가 없으면 빈 집합.
+    /// </summary>
+    Task<IReadOnlySet<string>> ListImageIdsAsync(
+        string scenarioId, string date, CancellationToken cancellationToken = default);
 }

@@ -26,7 +26,7 @@ public class TrainingCandidateSourceTests : IDisposable
 
     public void Dispose() { if (Directory.Exists(_root)) Directory.Delete(_root, true); }
 
-    private Task SaveAsync(string id, bool review = false) => _inspections.SaveAsync(new byte[] { 1, 2, 3 }, "jpg", new StoredResult
+    private Task SaveAsync(string id, bool review = false) => _inspections.SaveAsync(new byte[] { 1, 2, 3 }, ".jpg", new StoredResult
     {
         ScenarioId = Scenario, ImageId = id, Verdict = Verdict.OK, Findings = "f", Confidence = 0.9,
         Timestamp = "2026-10-31T10:00:00.0000000Z", ImageFile = id + ".jpg", RequiresReview = review,
@@ -51,5 +51,20 @@ public class TrainingCandidateSourceTests : IDisposable
         Assert.True(loaded.Items[1].HardNegative);
         Assert.False(loaded.Items[0].HardNegative);
         Assert.Equal(LabelStream.Learn, loaded.Items[1].Stream);
+    }
+
+    [Fact]
+    public async Task Load_CountsARecordWhosePhotoIsGone_AsAnOrphan_NotACandidate()
+    {
+        await SaveAsync("a");
+        await SaveAsync("b");
+        await _labels.AppendLabelAsync(Scenario, Date, "a", "OK", "dev");
+        await _labels.AppendLabelAsync(Scenario, Date, "b", "NG", "dev");
+        File.Delete(_paths.ImageFile(Scenario, Date, "b", ".jpg")); // 레코드 · 라벨은 남고 사진만 없다
+
+        var loaded = await new TrainingCandidateSource(_inspections, _labels).LoadAsync(Scenario, default);
+
+        Assert.Equal(["a"], loaded.Items.Select(c => c.ImageId));
+        Assert.Equal(1, loaded.Orphans);
     }
 }

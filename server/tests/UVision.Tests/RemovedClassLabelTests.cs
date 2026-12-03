@@ -152,6 +152,28 @@ public class RemovedClassLabelTests
     }
 
     [Fact]
+    public async Task Readiness_CountsWhatTheExportWillHold_EvenWhenAPhotoIsGone()
+    {
+        var (factory, client) = await SeedAndRemoveCAsync();
+        using var owned = factory;
+        // 레코드는 있는데 사진이 없어진 판정 하나(파일 손상 · 사람이 지움) — 학습할 수 없는 건이다.
+        // 선언된 클래스(A)의 사진이라야 학습 장수가 바뀐다 — 폴더의 첫 사진은 지운 클래스(C)의 것일 수 있다.
+        var paths = factory.Services.GetRequiredService<StoragePaths>();
+        var labeledA = (await factory.Services.GetRequiredService<ILabelStore>().ListAsync(Id, Today))
+            .First(l => l.OperativeLabel == "A").ImageId;
+        File.Delete(Directory.EnumerateFiles(paths.DateDir(Id, Today))
+            .Single(f => Path.GetFileNameWithoutExtension(f) == labeledA && !f.EndsWith(".json", StringComparison.Ordinal)));
+
+        var r = await client.GetFromJsonAsync<JsonElement>($"/api/u-vision/datasets/readiness?scenario_id={Id}");
+        var post = await client.PostAsync($"/api/u-vision/datasets/export?scenario_id={Id}", null);
+        var manifest = await post.Content.ReadFromJsonAsync<JsonElement>();
+
+        // 미리보기의 «선정 N장» 은 만든 데이터셋의 장수와 같아야 한다.
+        Assert.Equal(manifest.GetProperty("total").GetInt32(), r.GetProperty("classes").EnumerateArray().Sum(c => c.GetProperty("count").GetInt32()));
+        Assert.Equal(3, manifest.GetProperty("total").GetInt32());
+    }
+
+    [Fact]
     public async Task MemorySync_RemembersOnlyDeclaredClasses()
     {
         var (factory, _) = await SeedAndRemoveCAsync();
