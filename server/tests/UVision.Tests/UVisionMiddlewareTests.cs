@@ -81,6 +81,21 @@ public class UVisionMiddlewareTests
         Assert.Contains("\"apiBase\":\"/api/u-vision\"", html);
     }
 
+    // The browser fetches the web app manifest without cookies unless the link asks for credentials, so behind a login
+    // proxy it would receive the sign-in page instead of the manifest.
+    [Fact]
+    public async Task Index_Requests_The_Manifest_With_Credentials()
+    {
+        using var host = BuildHost();
+        await host.StartAsync();
+        var client = host.GetTestServer().CreateClient();
+
+        var html = await client.GetStringAsync("/u-vision/");
+        var link = System.Text.RegularExpressions.Regex.Match(html, """<link rel="manifest"[^>]*>""");
+        Assert.True(link.Success, "index.html has no manifest link");
+        Assert.Contains("crossorigin=\"use-credentials\"", link.Value);
+    }
+
     [Fact]
     public async Task Sibling_Prefix_Path_Is_Not_Swallowed_By_BasePath()
     {

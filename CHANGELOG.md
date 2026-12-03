@@ -4,6 +4,10 @@ Changes to the `UVision.Hosting` and `UVision.Client` NuGet packages. Versions 0
 
 ## [Unreleased]
 
+### Fixed
+- Behind a login proxy the browser now fetches the web app manifest with the session cookie, so adding the console to the home screen gets its name, icon and full-screen display instead of the proxy's sign-in page. Without a proxy nothing changes.
+- A capture that a proxy in front of the engine refused with 401, 403 or 407 is now shown as a refused connection that asks the operator to reload the page and sign in again, instead of the message for a server that could not store the judgment. The capture stays queued and is sent again as before.
+
 ## [0.10.0] - 2026-12-03
 
 ### Added

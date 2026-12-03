@@ -39,6 +39,9 @@ export default defineConfig({
       // `assets/*` 는 기본값대로 파일명에 내용 해시를 둔다 — 선캐시는 `assets/` 를 «이름이 곧 판» 으로 보고 다시 받지
       // 않으므로, 고정 이름을 주면 이미 화면을 받은 브라우저가 새 판의 JS · CSS 를 영영 받지 못한다.
       includeAssets: ['icon.svg'],
+      // 매니페스트를 세션 쿠키와 함께 받는다(`<link rel="manifest" crossorigin="use-credentials">`) — 기본 요청은 쿠키 없이 가서
+      // 로그인 관문 뒤에서는 로그인 화면을 받고 «홈 화면에 추가» 의 이름 · 아이콘을 잃는다. 같은 출처라 관문이 없을 때는 차이가 없다.
+      useCredentials: true,
       workbox: {
         // 이동 요청은 네트워크가 먼저다(`navigationShell`) — 미리 받아 둔 셸이 앞단의 로그인 리다이렉트를 가리지 않게
         // 기본 폴백과 디렉터리 색인(`…/` → index.html)을 끈다.
