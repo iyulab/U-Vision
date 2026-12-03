@@ -63,7 +63,7 @@ public sealed class AuthorityAutoDemoteInspectTests : IClassFixture<AuthorityAut
         Assert.Contains(state.History, t => t.Mode == "demote-auto");
     }
 
-    /// <summary>지금 단계(co_primary)에 <paramref name="daysAgo"/> 일 전에 들어온 권한 파일을 쓴다 — 창 안의 지난 날짜가 «이 단계 뒤» 가 되게.</summary>
+    /// <summary><paramref name="daysAgo"/> 일 전에 co_primary 로 격상된 권한 파일을 쓴다 — 창 안의 지난 날짜가 «격상 뒤» 가 되게.</summary>
     private void PromotedDaysAgo(string scenarioId, int daysAgo)
     {
         var at = DateTime.UtcNow.AddDays(-daysAgo).ToString("o", CultureInfo.InvariantCulture);
@@ -129,6 +129,54 @@ public sealed class AuthorityAutoDemoteInspectTests : IClassFixture<AuthorityAut
         // 격상 뒤에 같은 놓침이 쌓이면 내린다.
         foreach (var id in new[] { "a1", "a2" }) await SeedNgAsync(scenarioId, id, 0, null, Verdict.NG, "OK");
         Assert.Equal(AuthorityStage.Advisory, (await InspectOnceAsync(scenarioId)).Stage);
+    }
+
+    [Fact]
+    public async Task AnAutomaticDowngrade_DoesNotMoveTheFloor_SoTheSameEvidenceTakesTheNextStepToo()
+    {
+        var scenarioId = $"demcas_{Guid.NewGuid():N}"[..12];
+        _factory.SeedScenario(new Scenario { ScenarioId = scenarioId, Name = "d", Criteria = "c" });
+        var at = DateTime.UtcNow.AddDays(-5).ToString("o", CultureInfo.InvariantCulture);
+        var paths = _factory.Services.GetRequiredService<StoragePaths>();
+        File.WriteAllText(paths.AuthorityFile(scenarioId), System.Text.Json.JsonSerializer.Serialize(new AuthorityState
+        {
+            Stage = AuthorityStage.MlPrimary, PreviousStage = AuthorityStage.CoPrimary, UpdatedAt = at, UpdatedBy = "test",
+            History =
+            [
+                new AuthorityTransition { From = "advisory", To = "co_primary", At = at, By = "test", Mode = "promote" },
+                new AuthorityTransition { From = "co_primary", To = "ml_primary", At = at, By = "test", Mode = "promote" },
+            ],
+        }, StoragePaths.Json));
+        foreach (var id in new[] { "c1", "c2" }) await SeedNgAsync(scenarioId, id, 3, null, Verdict.NG, "OK");
+
+        Assert.Equal(AuthorityStage.CoPrimary, (await InspectOnceAsync(scenarioId)).Stage);
+        // 자동 격하로 co_primary 에 «들어왔지만» 바닥은 마지막 격상 그대로 — 같은 근거가 다음 점검에서 한 단계 더 내린다.
+        var state = await InspectOnceAsync(scenarioId);
+        Assert.Equal(AuthorityStage.Advisory, state.Stage);
+        Assert.Equal(2, state.History.Count(t => t.Mode == "demote-auto"));
+    }
+
+    [Fact]
+    public void TheFloorAndTheRowsUseTheTimestampsTheEngineWrites()
+    {
+        // 엔진은 권한 이력 · 메트릭 행 모두 UTC «o» 형식(끝이 Z)으로 쓴다 — 기계의 지역 시간대로 밀려 읽히지 않는다.
+        var promoted = new DateTime(2026, 12, 3, 12, 0, 0, DateTimeKind.Utc);
+        var state = new AuthorityState
+        {
+            Stage = AuthorityStage.CoPrimary, UpdatedAt = "x", UpdatedBy = "t",
+            History = [new AuthorityTransition { From = "advisory", To = "co_primary", At = promoted.ToString("o", CultureInfo.InvariantCulture), By = "t", Mode = "promote" }],
+        };
+        var floor = UVision.Api.Services.Authority.AutoDemoteEvaluator.LastPromotedAt(state);
+        Assert.Equal(new DateTimeOffset(promoted), floor);
+
+        MetricsRow Row(string id, DateTime when) => new()
+        {
+            ImageId = id, Timestamp = when.ToString("o", CultureInfo.InvariantCulture), Verdict = Verdict.NG, VlmConfidence = 0.9,
+            MlLabel = "OK", MlConfidence = 0.9, Agreement = false, RequiresReview = true, MlDegraded = false,
+        };
+        var kept = UVision.Api.Services.Authority.AutoDemoteEvaluator.WindowRows(
+            [Row("before", promoted.AddSeconds(-1)), Row("after", promoted.AddSeconds(1))], floor);
+        Assert.Equal(["after"], kept.Select(r => r.ImageId));
     }
 
     [Fact]

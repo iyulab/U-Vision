@@ -5,8 +5,8 @@ using Xunit;
 namespace UVision.Tests;
 
 /// <summary>
-/// 유형 능력 선언(AR-12)이 지금 동작을 그대로 옮긴 것임을 유형마다 고정한다 — 호출처가 이 선언을 읽도록 옮겨 가기 전의 기준이고,
-/// 새 유형을 들일 때 «선언을 빠뜨리면 실패» 하게 하는 가드다.
+/// 유형 능력 선언(AR-12)을 유형마다 고정한다 — 호출처 · 콘솔이 읽는 정본이고, 새 유형을 들일 때 «선언을 빠뜨리면 실패» 하게 하는
+/// 가드다. 오투입 확인의 학습 칸은 처음 옮길 때의 동작(학습함)에서 바뀌었다(D-166 — 물을 ML 단이 없다).
 /// </summary>
 public class ScenarioTypeCapabilitiesTests
 {
@@ -34,7 +34,7 @@ public class ScenarioTypeCapabilitiesTests
     [InlineData(ScenarioVocabulary.Verification, true, false, ScenarioVocabulary.VlmTier, false, false, true, false, false)]
     [InlineData(ScenarioVocabulary.Counting, true, false, ScenarioVocabulary.DetectorTier, false, false, false, false, true)]
     [InlineData(ScenarioVocabulary.Monitoring, false, false, null, false, false, false, false, false)]
-    public void Declaration_MatchesWhatTheCodeDidBefore(
+    public void Declaration_PerType(
         string type, bool takesPhotos, bool trainable, string? topTier, bool imageDecided, bool describes,
         bool needsExpectedPart, bool v2Only, bool detector)
     {

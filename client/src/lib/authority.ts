@@ -22,7 +22,7 @@ export function nextStageUp(stage: AuthorityStage): AuthorityStage | null {
 
 /**
  * 권한 근거의 기준 한 줄 — 서버가 `GET /authority` 의 `evidence` 로 준 설치 설정값을 그대로 옮긴다(화면이 숫자를 따로 적지 않는다).
- * 격상 신호와 자동 격하가 같은 창 · 같은 바닥을 읽는다.
+ * 격상 신호와 자동 격하가 같은 창 · 같은 바닥을 읽는다(자동 격하는 그 창에서 마지막 격상 뒤의 판정만).
  */
 export function criteriaLine(c: {
   window_days: number
@@ -36,7 +36,7 @@ export function criteriaLine(c: {
   return (
     `기준(설치 설정) — 최근 ${c.window_days}일 창 · 판정 ≥ ${c.min_window}건 · 라벨된 불량 ≥ ${c.min_ng_samples}건 · 정상 ≥ ${c.min_ok_samples}건 · ` +
     `재현율 ≥ ${c.recall_floor} · 정상 오경보 ≤ ${c.false_alarm_ceiling} · 일치율 ≥ ${c.agreement_floor}. ` +
-    `자동 격하도 같은 창을 읽어, ML 불량 재현율이 VLM 이나 ${c.recall_floor} 보다 낮으면 한 단계 내립니다(그날 라벨이 없어도).`
+    `자동 격하도 같은 창에서 마지막 격상 뒤의 판정만 읽어, ML 불량 재현율이 VLM 이나 ${c.recall_floor} 보다 낮으면 한 단계 내립니다(그날 라벨이 없어도 — 격상 앞의 근거로는 되돌리지 않습니다).`
   )
 }
 

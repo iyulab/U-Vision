@@ -1061,7 +1061,7 @@ public sealed partial class InspectionPipeline(
                 return;
 
             var days = MetricsWindow.EvidenceDays(authorityOptions);
-            var since = AutoDemoteEvaluator.StageEnteredAt(await authorityStore.ReadAsync(scenarioId, cancellationToken));
+            var since = AutoDemoteEvaluator.LastPromotedAt(await authorityStore.ReadAsync(scenarioId, cancellationToken));
             var summary = await MetricsWindow.SummarizeAsync(
                 scenarioId, dateBucket, days, metricsStore, labelStore, scenarioStore, authorityOptions, cancellationToken,
                 rows => AutoDemoteEvaluator.WindowRows(rows, since));

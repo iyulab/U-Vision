@@ -93,7 +93,7 @@ export function MetricsDashboard({
   const solverTrust = useResource(scenarioId || null, () => getSolverTrust(scenarioId), '풀이자 신뢰 조회 실패')
   // «모르겠음» 비율 — 날짜와 무관(시나리오 전체). 닫힌 문제가 없으면 칸이 없고, 실패해도 대시보드는 그대로 보인다.
   const ambiguity = useResource(scenarioId || null, () => getAmbiguity(scenarioId), '모르겠음 비율 조회 실패')
-  const error = datesRes.error ?? metrics.error
+  const error = datesRes.error ?? metrics.error ?? types.error
   const loading = metrics.loading
   const emptyNotice = emptyMetricsNotice(counting)
 

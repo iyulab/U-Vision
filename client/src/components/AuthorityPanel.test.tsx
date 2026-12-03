@@ -74,7 +74,7 @@ describe('AuthorityPanel', () => {
     const criteria = await screen.findByTestId('evidence-criteria')
     expect(criteria.textContent).toContain('최근 14일')
     expect(criteria.textContent).toContain('재현율 ≥ 0.9')
-    expect(criteria.textContent).toContain('자동 격하도 같은 창')
+    expect(criteria.textContent).toContain('자동 격하도 같은 창에서 마지막 격상 뒤의 판정만')
     await waitFor(() => expect(getMetrics).toHaveBeenCalledWith('photo', expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/), 14))
   })
 
