@@ -1045,7 +1045,8 @@ public sealed partial class InspectionPipeline(
             : null;
 
     /// <summary>
-    /// A1 자동격하: ML 영향 단계(co-primary/ml-primary)에서 N건마다 재집계 → 열화 시 안전쪽 1단계 하향.
+    /// A1 자동격하: ML 영향 단계(co-primary/ml-primary)에서 N건마다 재집계 → 열화 시 안전쪽 1단계 하향. 재집계는 격상 신호와 같은
+    /// 근거 창(<see cref="MetricsWindow.EvidenceDays"/>)을 읽는다 — 그날 라벨이 없어도 창 안에 쌓인 증거로 격하한다(원장 D-153 ⒡).
     /// degrade-safe — 실패는 관측만 누락, 판정·응답 무차단. 격상은 사람(PIN)이라 여기서 안 함.
     /// </summary>
     private async Task CheckAutoDemoteSafelyAsync(
@@ -1059,15 +1060,15 @@ public sealed partial class InspectionPipeline(
             if (!ShouldCheckAutoDemote(rows.Count, authorityOptions.AutoDemoteCheckEvery))
                 return;
 
-            var labels = await labelStore.ListAsync(scenarioId, dateBucket, cancellationToken);
-            var summary = MetricsAggregator.Summarize(
-                scenarioId, dateBucket, AutoDemoteEvaluator.CurrentModelRows(rows), labels, authorityOptions, effective.NgLabelRule,
-                isDeclared: effective.Declares);
+            var days = MetricsWindow.EvidenceDays(authorityOptions);
+            var summary = await MetricsWindow.SummarizeAsync(
+                scenarioId, dateBucket, days, metricsStore, labelStore, scenarioStore, authorityOptions, cancellationToken,
+                AutoDemoteEvaluator.CurrentModelRows);
             if (AutoDemoteEvaluator.Evaluate(stage, summary, authorityOptions) is { } target)
             {
                 await authorityStore.SetStageAsync(
                     scenarioId, target, "system", "demote-auto",
-                    $"ml_ng_recall={summary.MlNgRecall} below floor/vlm", cancellationToken);
+                    AutoDemoteEvaluator.Reason(summary, authorityOptions, days), cancellationToken);
                 logger.LogWarning(
                     "자동격하 — ML 열화 감지 (scenario={ScenarioId}, {From}→{To})", scenarioId, stage, target);
             }

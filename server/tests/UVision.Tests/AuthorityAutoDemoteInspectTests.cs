@@ -64,6 +64,57 @@ public sealed class AuthorityAutoDemoteInspectTests : IClassFixture<AuthorityAut
     }
 
     [Fact]
+    public async Task EvidenceFromEarlierDaysInTheWindow_DemotesEvenWithNoLabelsToday()
+    {
+        var scenarioId = $"demwin_{Guid.NewGuid():N}"[..12];
+        _factory.SeedScenario(new Scenario { ScenarioId = scenarioId, Name = "d", Criteria = "c" });
+        var authority = _factory.Services.GetRequiredService<IAuthorityStore>();
+        await authority.SetStageAsync(scenarioId, AuthorityStage.CoPrimary, "test", "promote", null, default);
+
+        // 사흘 전에 라벨된 불량 2건 — ML 이 놓치고 VLM 이 잡았다. 오늘은 라벨이 하나도 없다.
+        var metrics = _factory.Services.GetRequiredService<IMetricsStore>();
+        var labels = _factory.Services.GetRequiredService<ILabelStore>();
+        var earlier = DateTime.UtcNow.AddDays(-3);
+        var earlierDate = earlier.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+        foreach (var id in new[] { "w1", "w2" })
+        {
+            await metrics.AppendAsync(scenarioId, new MetricsRow
+            {
+                ImageId = id, Timestamp = earlier.ToString("o", CultureInfo.InvariantCulture),
+                Verdict = Verdict.NG, VlmConfidence = 0.9, MlLabel = "OK", MlConfidence = 0.9,
+                Agreement = false, RequiresReview = true, MlDegraded = false,
+            });
+            await labels.AppendLabelAsync(scenarioId, earlierDate, id, "NG", "test");
+        }
+
+        var resp = await _factory.CreateClient().PostAsync("/api/u-vision/inspect", InspectForm(scenarioId));
+        resp.EnsureSuccessStatusCode();
+
+        var state = await authority.ReadAsync(scenarioId, default);
+        Assert.Equal(AuthorityStage.Advisory, state!.Stage);
+        var demotion = Assert.Single(state.History, t => t.Mode == "demote-auto");
+        Assert.Contains("최근 30일 창", demotion.Reason);
+    }
+
+    [Fact]
+    public async Task GetAuthority_CarriesTheWindowAndCriteriaFromTheSettings_ButTheFileDoesNot()
+    {
+        var scenarioId = $"demcrit_{Guid.NewGuid():N}"[..12];
+        _factory.SeedScenario(new Scenario { ScenarioId = scenarioId, Name = "d", Criteria = "c" });
+
+        var body = await _factory.CreateClient().GetStringAsync($"/api/u-vision/scenarios/{scenarioId}/authority");
+        var evidence = System.Text.Json.JsonDocument.Parse(body).RootElement.GetProperty("evidence");
+        Assert.Equal(30, evidence.GetProperty("window_days").GetInt32());
+        Assert.Equal(2, evidence.GetProperty("min_window").GetInt32()); // 이 시험 공장의 설정값
+        Assert.Equal(0.95, evidence.GetProperty("recall_floor").GetDouble());
+
+        var authority = _factory.Services.GetRequiredService<IAuthorityStore>();
+        await authority.SetStageAsync(scenarioId, AuthorityStage.CoPrimary, "test", "promote", null, default);
+        var paths = _factory.Services.GetRequiredService<StoragePaths>();
+        Assert.DoesNotContain("evidence", await File.ReadAllTextAsync(paths.AuthorityFile(scenarioId)));
+    }
+
+    [Fact]
     public async Task ABadNewModelIsNotHiddenByTheGoodOldModelsRowsOfTheSameDay()
     {
         var scenarioId = $"demmix_{Guid.NewGuid():N}"[..12];

@@ -27,6 +27,13 @@ public static class AutoDemoteEvaluator
             .ToList();
     }
 
+    /// <summary>
+    /// 자동 격하 이력의 사유 한 줄 — 창 · 두 재현율 · 바닥 · 표본. 사람이 이력만 보고 «왜 내려갔나» 를 읽게 한다.
+    /// </summary>
+    public static string Reason(MetricsSummary summary, AuthorityOptions options, int windowDays) =>
+        string.Create(System.Globalization.CultureInfo.InvariantCulture,
+            $"최근 {windowDays}일 창: ML 불량 재현율 {summary.MlNgRecall:0.###} — VLM {summary.VlmNgRecall:0.###} 이나 바닥 {options.RecallFloor:0.###} 보다 낮음 (ML 을 물은 판정 {summary.MlChecked}건)");
+
     /// <returns>격하 목표 단계(현재의 1단계 아래) 또는 null(유지).</returns>
     public static AuthorityStage? Evaluate(
         AuthorityStage stage, MetricsSummary summary, AuthorityOptions options)

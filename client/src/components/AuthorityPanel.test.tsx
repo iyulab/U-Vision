@@ -23,6 +23,12 @@ afterEach(() => {
   promoteAuthority.mockReset()
 })
 
+// 서버가 주는 근거 창 · 기준(설치 설정값) — 패널은 이 값을 그대로 쓴다.
+const EVIDENCE = {
+  window_days: 30, min_window: 50, min_ng_samples: 59, min_ok_samples: 30,
+  recall_floor: 0.95, false_alarm_ceiling: 0.1, agreement_floor: 0.9,
+}
+
 const scenarios = [
   { scenario_id: 'photo', name: '1라인 외관' },
   { scenario_id: 'watch', name: '창고 감시', type: 'monitoring' },
@@ -38,7 +44,7 @@ describe('AuthorityPanel', () => {
   })
 
   it('사진 판정 시나리오는 그대로 단계를 읽는다', async () => {
-    getAuthority.mockResolvedValue({ stage: 'advisory', history: [] })
+    getAuthority.mockResolvedValue({ stage: 'advisory', history: [], evidence: EVIDENCE })
     getMetrics.mockResolvedValue({})
     render(<AuthorityPanel scenarios={scenarios} initialScenarioId="photo" runWithPin={vi.fn()} />)
 
@@ -47,8 +53,20 @@ describe('AuthorityPanel', () => {
     expect(getAuthority).toHaveBeenCalledWith('photo')
   })
 
+  it('창의 날 수는 서버가 준 값을 쓰고, 기준을 설정값 그대로 보인다', async () => {
+    getAuthority.mockResolvedValue({ stage: 'co_primary', history: [], evidence: { ...EVIDENCE, window_days: 14, recall_floor: 0.9 } })
+    getMetrics.mockResolvedValue({ promotion_eligible: null })
+    render(<AuthorityPanel scenarios={scenarios} initialScenarioId="photo" runWithPin={vi.fn()} />)
+
+    const criteria = await screen.findByTestId('evidence-criteria')
+    expect(criteria.textContent).toContain('최근 14일')
+    expect(criteria.textContent).toContain('재현율 ≥ 0.9')
+    expect(criteria.textContent).toContain('자동 격하도 같은 창')
+    await waitFor(() => expect(getMetrics).toHaveBeenCalledWith('photo', expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/), 14))
+  })
+
   it('격상 근거를 최근 30일 창 집계로 읽어 읽기 전용으로 보이고, 표본 부족을 «적격» 으로 읽지 않는다', async () => {
-    getAuthority.mockResolvedValue({ stage: 'advisory', history: [] })
+    getAuthority.mockResolvedValue({ stage: 'advisory', history: [], evidence: EVIDENCE })
     getMetrics.mockResolvedValue({
       labeled_ng: 12, labeled_ok: 80, ml_ng_scored: 10, ml_ng_hits: 9, ml_ng_recall: 0.9,
       ml_ok_scored: 40, ml_false_alarms: 12, ml_false_alarm_rate: 0.3, promotion_eligible: null,
@@ -65,7 +83,7 @@ describe('AuthorityPanel', () => {
   })
 
   it('신호가 읽는 모델 판과 그 표본을 보이고, 신호가 비어 있으면 모델을 다시 지었을 때의 정상 상태임을 말한다(D-119)', async () => {
-    getAuthority.mockResolvedValue({ stage: 'advisory', history: [] })
+    getAuthority.mockResolvedValue({ stage: 'advisory', history: [], evidence: EVIDENCE })
     getMetrics.mockResolvedValue({
       labeled_ng: 120, labeled_ok: 300, promotion_eligible: null,
       promotion_basis: { model: '0123456789abcdef', ng_scored: 8, ok_scored: 21 },
@@ -78,7 +96,7 @@ describe('AuthorityPanel', () => {
   })
 
   it('판 정보가 없는 응답(옛 행 · 신원을 보고하지 않는 서버)에는 모델 판 줄도 안내도 없다', async () => {
-    getAuthority.mockResolvedValue({ stage: 'advisory', history: [] })
+    getAuthority.mockResolvedValue({ stage: 'advisory', history: [], evidence: EVIDENCE })
     getMetrics.mockResolvedValue({ labeled_ng: 5, promotion_eligible: null })
     render(<AuthorityPanel scenarios={scenarios} initialScenarioId="photo" runWithPin={vi.fn()} />)
 
@@ -93,7 +111,7 @@ describe('AuthorityPanel', () => {
   }
 
   it('신호가 «적격» 이 아니면 격상 단추가 바로 보내지 않고 확인을 묻는다 — 확인하면 확인 표지와 함께 보낸다', async () => {
-    getAuthority.mockResolvedValue({ stage: 'advisory', history: [] })
+    getAuthority.mockResolvedValue({ stage: 'advisory', history: [], evidence: EVIDENCE })
     getMetrics.mockResolvedValue({ promotion_eligible: null })
     promoteAuthority.mockResolvedValue(undefined)
     render(<AuthorityPanel scenarios={scenarios} initialScenarioId="photo" runWithPin={runWithPin} />)
@@ -108,7 +126,7 @@ describe('AuthorityPanel', () => {
   })
 
   it('취소하면 아무것도 보내지 않는다', async () => {
-    getAuthority.mockResolvedValue({ stage: 'advisory', history: [] })
+    getAuthority.mockResolvedValue({ stage: 'advisory', history: [], evidence: EVIDENCE })
     getMetrics.mockResolvedValue({ promotion_eligible: false })
     render(<AuthorityPanel scenarios={scenarios} initialScenarioId="photo" runWithPin={runWithPin} />)
 
@@ -119,7 +137,7 @@ describe('AuthorityPanel', () => {
   })
 
   it('신호가 «적격» 이면 확인 없이 바로 보낸다(확인 표지 없음)', async () => {
-    getAuthority.mockResolvedValue({ stage: 'advisory', history: [] })
+    getAuthority.mockResolvedValue({ stage: 'advisory', history: [], evidence: EVIDENCE })
     getMetrics.mockResolvedValue({ promotion_eligible: true })
     promoteAuthority.mockResolvedValue(undefined)
     render(<AuthorityPanel scenarios={scenarios} initialScenarioId="photo" runWithPin={runWithPin} />)
@@ -131,6 +149,21 @@ describe('AuthorityPanel', () => {
     expect(screen.queryByTestId('acknowledge-box')).toBeNull()
   })
 
+  it('자동 격하 이력은 서버가 적은 근거를 함께 보인다', async () => {
+    getAuthority.mockResolvedValue({
+      stage: 'advisory',
+      history: [
+        { from: 'co_primary', to: 'advisory', at: '2026-12-03T02:00:00Z', by: 'system', mode: 'demote-auto',
+          reason: '최근 30일 창: ML 불량 재현율 0.85 — VLM 0.95 이나 바닥 0.95 보다 낮음 (ML 을 물은 판정 120건)' },
+      ],
+      evidence: EVIDENCE,
+    })
+    getMetrics.mockResolvedValue({})
+    render(<AuthorityPanel scenarios={scenarios} initialScenarioId="photo" runWithPin={vi.fn()} />)
+    expect(await screen.findByText(/ML 불량 재현율 0.85/)).toBeTruthy()
+    expect(screen.getByText(/자동 격하 ·/)).toBeTruthy()
+  })
+
   it('전이 이력에서 확인하고 올린 격상에만 «근거 없이 올림» 표지를 보인다', async () => {
     getAuthority.mockResolvedValue({
       stage: 'co_primary',
@@ -139,6 +172,7 @@ describe('AuthorityPanel', () => {
         { from: 'advisory', to: 'co_primary', at: '2026-11-06T02:00:00Z', by: 'console', mode: 'promote', reason: null,
           acknowledged_unverified: true, unverified_basis: ['signal_insufficient'] },
       ],
+      evidence: EVIDENCE,
     })
     getMetrics.mockResolvedValue({})
     render(<AuthorityPanel scenarios={scenarios} initialScenarioId="photo" runWithPin={vi.fn()} />)

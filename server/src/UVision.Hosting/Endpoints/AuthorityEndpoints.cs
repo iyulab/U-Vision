@@ -37,16 +37,17 @@ public static class AuthorityEndpoints
             .ProducesProblem(409);
     }
 
-    private static async Task<IResult> GetAsync(string id, IAuthorityStore store, CancellationToken ct)
+    private static async Task<IResult> GetAsync(string id, IAuthorityStore store, AuthorityOptions authorityOptions, CancellationToken ct)
     {
         try
         {
             var state = await store.ReadAsync(id, ct);
             // 부재 = advisory(기본) — 합성 상태로 응답(정직: history 빈 배열).
-            return Results.Ok(state ?? new AuthorityState
+            // 근거 창 · 기준은 설치의 설정값 — 콘솔이 숫자를 따로 적지 않고 이 값을 그대로 보인다(저장 파일에는 싣지 않는다).
+            return Results.Ok((state ?? new AuthorityState
             {
                 Stage = AuthorityStage.Advisory, UpdatedAt = "", UpdatedBy = "",
-            });
+            }) with { Evidence = AuthorityEvidenceCriteria.From(authorityOptions, MetricsWindow.EvidenceDays(authorityOptions)) });
         }
         catch (ArgumentException)
         {
@@ -80,7 +81,7 @@ public static class AuthorityEndpoints
             if (AuthorityPromotionGuard.GivesMlAuthority(input.Stage))
             {
                 var summary = await MetricsWindow.SummarizeAsync(
-                    id, null, Math.Clamp(authorityOptions.EvidenceWindowDays, 1, ReplayWindow.MaxDays), metricsStore, labelStore, scenarioStore, authorityOptions, ct);
+                    id, null, MetricsWindow.EvidenceDays(authorityOptions), metricsStore, labelStore, scenarioStore, authorityOptions, ct);
                 eligible = summary.PromotionEligible;
             }
             var basis = AuthorityPromotionGuard.UnverifiedBasis(current, input.Stage, eligible);

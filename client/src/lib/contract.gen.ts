@@ -45,6 +45,7 @@ export interface Contract {
   AnomalyMap?: AnomalyMap
   AuditInput?: AuditInput
   AuditResponse?: AuditResponse
+  AuthorityEvidenceCriteria?: AuthorityEvidenceCriteria
   AuthorityStage?: AuthorityStage
   AuthorityState?: AuthorityState
   AuthorityTransition?: AuthorityTransition
@@ -269,6 +270,19 @@ export interface AuditResponse {
 }
 /**
  * This interface was referenced by `Contract`'s JSON-Schema
+ * via the `definition` "AuthorityEvidenceCriteria".
+ */
+export interface AuthorityEvidenceCriteria {
+  window_days: number
+  min_window: number
+  min_ng_samples: number
+  min_ok_samples: number
+  recall_floor: number
+  false_alarm_ceiling: number
+  agreement_floor: number
+}
+/**
+ * This interface was referenced by `Contract`'s JSON-Schema
  * via the `definition` "AuthorityState".
  */
 export interface AuthorityState {
@@ -278,6 +292,7 @@ export interface AuthorityState {
   updated_by: string
   reason: null | string
   history: AuthorityTransition[]
+  evidence?: AuthorityEvidenceCriteria
 }
 /**
  * This interface was referenced by `Contract`'s JSON-Schema

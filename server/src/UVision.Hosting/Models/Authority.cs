@@ -89,6 +89,42 @@ public sealed record AuthorityState
     [JsonPropertyName("updated_by")] public string UpdatedBy { get; init; } = "";
     [JsonPropertyName("reason")] public string? Reason { get; init; }
     [JsonPropertyName("history")] public IReadOnlyList<AuthorityTransition> History { get; init; } = [];
+
+    /// <summary>
+    /// 격상 신호와 자동 격하가 읽는 근거 창과 기준(설치의 설정값) — <c>GET /authority</c> 응답에만 실린다(저장 파일에는 없다).
+    /// </summary>
+    [JsonPropertyName("evidence")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public AuthorityEvidenceCriteria? Evidence { get; init; }
+}
+
+/// <summary>
+/// 권한 근거의 창과 기준 — 격상 신호(<c>promotion_eligible</c>)와 자동 격하가 <b>같은 창 · 같은 기준</b>을 읽는다. 값은 설정
+/// <c>UVision:Authority</c> 에서 온다.
+/// </summary>
+public sealed record AuthorityEvidenceCriteria
+{
+    /// <summary>근거 창의 날 수(오늘이 마지막 날).</summary>
+    [JsonPropertyName("window_days")] public required int WindowDays { get; init; }
+    /// <summary>창 안 판정 최소 건수 — 격상 신호의 표본 하한, 자동 격하는 ML 을 물은 판정이 이만큼 있어야 본다.</summary>
+    [JsonPropertyName("min_window")] public required int MinWindow { get; init; }
+    [JsonPropertyName("min_ng_samples")] public required int MinNgSamples { get; init; }
+    [JsonPropertyName("min_ok_samples")] public required int MinOkSamples { get; init; }
+    /// <summary>ML 불량 재현율 바닥 — 격상 신호는 오경보를 묶은 재현율로, 자동 격하는 ML 재현율로 읽는다(VLM 보다 낮아도 격하).</summary>
+    [JsonPropertyName("recall_floor")] public required double RecallFloor { get; init; }
+    [JsonPropertyName("false_alarm_ceiling")] public required double FalseAlarmCeiling { get; init; }
+    [JsonPropertyName("agreement_floor")] public required double AgreementFloor { get; init; }
+
+    public static AuthorityEvidenceCriteria From(Configuration.AuthorityOptions options, int windowDays) => new()
+    {
+        WindowDays = windowDays,
+        MinWindow = options.MinWindow,
+        MinNgSamples = options.MinNgSamples,
+        MinOkSamples = options.MinOkSamples,
+        RecallFloor = options.RecallFloor,
+        FalseAlarmCeiling = options.FalseAlarmCeiling,
+        AgreementFloor = options.AgreementFloor,
+    };
 }
 
 /// <summary><c>POST /scenarios/{id}/authority/promote</c> 요청 본문(wire).</summary>

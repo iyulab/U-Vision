@@ -13,12 +13,18 @@ namespace UVision.Api.Services.Metrics;
 /// </summary>
 public static class MetricsWindow
 {
+    /// <summary>
+    /// 권한 근거 창의 날 수 — 격상 신호(격상 요청의 서버 확인 · 콘솔 «권한 근거»)와 자동 격하가 함께 읽는 한 값(<see cref="AuthorityOptions.EvidenceWindowDays"/>,
+    /// 1 ~ <see cref="ReplayWindow.MaxDays"/> 로 묶음). 둘이 다른 창을 읽으면 «격상할 근거» 와 «격하할 근거» 가 다른 표본을 보게 된다.
+    /// </summary>
+    public static int EvidenceDays(AuthorityOptions options) => Math.Clamp(options.EvidenceWindowDays, 1, ReplayWindow.MaxDays);
+
     /// <summary><paramref name="days"/> 가 1 이면 날짜 하나(<c>window_days</c> 없는 요약), 2 이상이면 <paramref name="date"/> 가 마지막 날인 창 전체.</summary>
     /// <exception cref="ArgumentException">시나리오 id 나 날짜가 형식 위반.</exception>
     public static async Task<MetricsSummary> SummarizeAsync(
         string scenarioId, string? date, int days,
         IMetricsStore metricsStore, ILabelStore labelStore, IScenarioStore scenarioStore, AuthorityOptions authorityOptions,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken, Func<IReadOnlyList<MetricsRow>, IReadOnlyList<MetricsRow>>? selectRows = null)
     {
         // date 생략 시 오늘(UTC) — /results 와 동일 규약.
         date ??= DateTime.UtcNow.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
@@ -35,6 +41,6 @@ public static class MetricsWindow
         var isNg = effective?.NgLabelRule;
         // 메트릭 없음(ML 비활성·미검사)도 빈 집계 — "데이터 없음"을 오류가 아니라 0 으로 정직히.
         return MetricsAggregator.Summarize(
-            scenarioId, date, rows, labels, authorityOptions, isNg, days > 1 ? days : null, effective is null ? null : effective.Declares);
+            scenarioId, date, selectRows is null ? rows : selectRows(rows), labels, authorityOptions, isNg, days > 1 ? days : null, effective is null ? null : effective.Declares);
     }
 }

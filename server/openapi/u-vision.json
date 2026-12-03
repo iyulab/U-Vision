@@ -4760,6 +4760,48 @@
           }
         }
       },
+      "AuthorityEvidenceCriteria": {
+        "required": [
+          "window_days",
+          "min_window",
+          "min_ng_samples",
+          "min_ok_samples",
+          "recall_floor",
+          "false_alarm_ceiling",
+          "agreement_floor"
+        ],
+        "type": "object",
+        "properties": {
+          "window_days": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "min_window": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "min_ng_samples": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "min_ok_samples": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "recall_floor": {
+            "type": "number",
+            "format": "double"
+          },
+          "false_alarm_ceiling": {
+            "type": "number",
+            "format": "double"
+          },
+          "agreement_floor": {
+            "type": "number",
+            "format": "double"
+          }
+        }
+      },
       "AuthorityStage": {
         "enum": [
           "shadow",
@@ -4810,6 +4852,9 @@
             "items": {
               "$ref": "#/components/schemas/AuthorityTransition"
             }
+          },
+          "evidence": {
+            "$ref": "#/components/schemas/AuthorityEvidenceCriteria"
           }
         }
       },

@@ -3,7 +3,7 @@ import { useState } from 'react'
 import { demoteAuthority, getAuthority, getMetrics, promoteAuthority } from '../lib/api'
 import type { PinRunResult } from '../hooks/usePin'
 import { useResource } from '../hooks/useResource'
-import { EVIDENCE_WINDOW_DAYS, evidenceSummary, needsAcknowledgement, nextStageUp, stageLabel, unverifiedMark } from '../lib/authority'
+import { criteriaLine, evidenceSummary, needsAcknowledgement, nextStageUp, stageLabel, unverifiedMark } from '../lib/authority'
 import type { AuthorityStage } from '../lib/authority'
 import type { Scenario } from '../lib/types'
 
@@ -25,10 +25,11 @@ export function AuthorityPanel({
   const streamOnly = scenarios.find((s) => s.scenario_id === scenarioId)?.type === 'monitoring'
   const authority = useResource(scenarioId && !streamOnly ? scenarioId : null, () => getAuthority(scenarioId), '권한 단계 로드 실패')
   const auth = authority.data ?? null
-  // 격상 근거 — 서버의 창 집계(최근 N일)를 읽기 전용으로 보인다. 격상을 막지는 않는다(확정은 사람).
+  // 격상 근거 — 서버의 창 집계(최근 N일 — N 은 서버가 준 설치 설정값)를 읽기 전용으로 보인다. 격상을 막지는 않는다(확정은 사람).
+  const windowDays = auth?.evidence?.window_days ?? null
   const evidence = useResource(
-    scenarioId && !streamOnly ? scenarioId : null,
-    () => getMetrics(scenarioId, new Date().toISOString().slice(0, 10), EVIDENCE_WINDOW_DAYS),
+    scenarioId && !streamOnly && windowDays !== null ? `${scenarioId}:${windowDays}` : null,
+    () => getMetrics(scenarioId, new Date().toISOString().slice(0, 10), windowDays ?? 1),
     '격상 근거 로드 실패',
   )
   const ev = evidence.data ? evidenceSummary(evidence.data) : null
@@ -147,7 +148,12 @@ export function AuthorityPanel({
 
           {ev && (
             <div data-testid="promotion-evidence" className="space-y-2 rounded-xl border border-slate-700 bg-slate-900/60 p-4 text-sm">
-              <p className="text-xs text-slate-400">격상 근거 — 최근 {EVIDENCE_WINDOW_DAYS}일 창 집계(점추정 · 읽기 전용)</p>
+              <p className="text-xs text-slate-400">격상 근거 — 최근 {windowDays}일 창 집계(점추정 · 읽기 전용)</p>
+              {auth?.evidence && (
+                <p data-testid="evidence-criteria" className="text-xs text-slate-500">
+                  {criteriaLine(auth.evidence)}
+                </p>
+              )}
               <dl className="space-y-1">
                 {ev.rows.map((r) => (
                   <div key={r.label} className="flex justify-between gap-4">
@@ -182,7 +188,8 @@ export function AuthorityPanel({
                   .reverse()
                   .map((h, i) => (
                     <li key={i}>
-                      {h.from} → {h.to} · {h.mode} · {h.at.slice(0, 19)}
+                      {h.from} → {h.to} · {h.mode === 'demote-auto' ? '자동 격하' : h.mode} · {h.at.slice(0, 19)}
+                      {h.mode === 'demote-auto' && h.reason && <span className="ml-2 text-amber-300">{h.reason}</span>}
                       {unverifiedMark(h) && (
                         <span data-testid="unverified-mark" className="ml-2 rounded bg-amber-500/20 px-1.5 py-0.5 text-amber-300">
                           {unverifiedMark(h)}

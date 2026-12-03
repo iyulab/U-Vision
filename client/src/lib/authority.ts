@@ -20,8 +20,25 @@ export function nextStageUp(stage: AuthorityStage): AuthorityStage | null {
   return i < 0 || i >= AUTHORITY_STAGES.length - 1 ? null : AUTHORITY_STAGES[i + 1]
 }
 
-/** 격상 근거로 읽는 집계 창의 날 수 — 서버 `GET /metrics?days=` 의 창. 날짜 하나로는 날마다 몇 건씩 쌓이는 불량이 표본 하한에 닿지 못한다. */
-export const EVIDENCE_WINDOW_DAYS = 30
+/**
+ * 권한 근거의 기준 한 줄 — 서버가 `GET /authority` 의 `evidence` 로 준 설치 설정값을 그대로 옮긴다(화면이 숫자를 따로 적지 않는다).
+ * 격상 신호와 자동 격하가 같은 창 · 같은 바닥을 읽는다.
+ */
+export function criteriaLine(c: {
+  window_days: number
+  min_window: number
+  min_ng_samples: number
+  min_ok_samples: number
+  recall_floor: number
+  false_alarm_ceiling: number
+  agreement_floor: number
+}): string {
+  return (
+    `기준(설치 설정) — 최근 ${c.window_days}일 창 · 판정 ≥ ${c.min_window}건 · 라벨된 불량 ≥ ${c.min_ng_samples}건 · 정상 ≥ ${c.min_ok_samples}건 · ` +
+    `재현율 ≥ ${c.recall_floor} · 정상 오경보 ≤ ${c.false_alarm_ceiling} · 일치율 ≥ ${c.agreement_floor}. ` +
+    `자동 격하도 같은 창을 읽어, ML 불량 재현율이 VLM 이나 ${c.recall_floor} 보다 낮으면 한 단계 내립니다(그날 라벨이 없어도).`
+  )
+}
 
 /**
  * 이 격상에 명시 확인이 필요한가 — 서버(`AuthorityPromotionGuard`)와 같은 규칙의 미러다. 판정은 서버가 하고(근거를 직접 다시 읽는다),
