@@ -90,14 +90,7 @@ public sealed class FileDatasetExporter : IDatasetExporter
             Classes = classes,
             Warnings = warnings,
             Items = items,
-            Selection = new DatasetSelection
-            {
-                OkRatioCap = rules.OkRatioCap,
-                HardNegatives = selection.Selected.Count(c => c.HardNegative),
-                DroppedConflicted = selection.DroppedConflicted,
-                DroppedOkOverCap = selection.DroppedOkOverCap,
-                DroppedUndeclared = selection.DroppedUndeclared > 0 ? selection.DroppedUndeclared : null,
-            },
+            Selection = selection.ToRecord(rules),
         };
 
         await StoragePaths.AtomicWriteJsonAsync(manifestPath, manifest, cancellationToken);

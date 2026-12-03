@@ -132,6 +132,14 @@ public sealed record TrainingReadinessResponse
     [JsonPropertyName("rebuild_suggested")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public bool? RebuildSuggested { get; init; }
+
+    /// <summary>
+    /// 지금 데이터셋을 만들면 적용될 선정 — export manifest 의 <c>selection</c> 과 같은 값이다(같은 규칙 · 같은 라벨). 콘솔이 만들기 전에
+    /// «무엇이 들고 무엇이 왜 빠지나» 를 보인다. 클래스별 들어가는 수는 <c>classes</c>.
+    /// </summary>
+    [JsonPropertyName("selection")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public DatasetSelection? Selection { get; init; }
 }
 
 public sealed record TrainingClassCountDto

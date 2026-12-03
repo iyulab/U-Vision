@@ -8,6 +8,7 @@ using System.IO;
 using System.Threading.Tasks;
 using System.Threading;
 using System;
+using UVision.Client.Datasets.Item.Archive;
 using UVision.Client.Datasets.Item.Manifest;
 using UVision.Client.Models;
 namespace UVision.Client.Datasets.Item
@@ -18,6 +19,11 @@ namespace UVision.Client.Datasets.Item
     [global::System.CodeDom.Compiler.GeneratedCode("Kiota", "1.0.0")]
     public partial class WithExportItemRequestBuilder : BaseRequestBuilder
     {
+        /// <summary>The archive property</summary>
+        public global::UVision.Client.Datasets.Item.Archive.ArchiveRequestBuilder Archive
+        {
+            get => new global::UVision.Client.Datasets.Item.Archive.ArchiveRequestBuilder(PathParameters, RequestAdapter);
+        }
         /// <summary>The manifest property</summary>
         public global::UVision.Client.Datasets.Item.Manifest.ManifestRequestBuilder Manifest
         {

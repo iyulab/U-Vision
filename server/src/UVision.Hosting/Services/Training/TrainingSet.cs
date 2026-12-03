@@ -20,7 +20,18 @@ public sealed record TrainingCandidate(
 /// <summary>선정 결과 — 학습에 넣는 건과 뺀 이유별 수.</summary>
 /// <param name="DroppedUndeclared">시나리오가 지금 선언하지 않은 클래스의 라벨(지운 클래스) — 사이드카는 그대로라 다시 선언하면 돌아온다.</param>
 public sealed record TrainingSelection(
-    IReadOnlyList<TrainingCandidate> Selected, int DroppedConflicted, int DroppedOkOverCap, int DroppedUndeclared);
+    IReadOnlyList<TrainingCandidate> Selected, int DroppedConflicted, int DroppedOkOverCap, int DroppedUndeclared)
+{
+    /// <summary>기록용 모양 — export manifest 가 남기고, 학습 준비가 «지금 만들면» 으로 미리 보인다(같은 값).</summary>
+    public DatasetSelection ToRecord(ScenarioTraining rules) => new()
+    {
+        OkRatioCap = rules.OkRatioCap,
+        HardNegatives = Selected.Count(c => c.HardNegative),
+        DroppedConflicted = DroppedConflicted,
+        DroppedOkOverCap = DroppedOkOverCap,
+        DroppedUndeclared = DroppedUndeclared > 0 ? DroppedUndeclared : null,
+    };
+}
 
 /// <summary>
 /// 학습 선정이 시나리오에서 받는 몫 — 선정 규칙과 지금 선언된 라벨. 라벨 어휘를 함께 받는 이유: 지운 클래스의 라벨을 학습기에

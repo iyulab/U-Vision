@@ -43,7 +43,8 @@ public static class DatasetUsage
         version.Length > 1 && version[0] == 'v' && int.TryParse(version.AsSpan(1), out var n) ? n : null;
 }
 
-public sealed record DatasetEntry(DatasetExportManifest Manifest, IReadOnlyList<DatasetUse> UsedBy)
+/// <param name="SizeBytes">디스크에서 차지하는 바이트(사진 · manifest 전부) — 지울 때 무엇이 비는지 보이려고.</param>
+public sealed record DatasetEntry(DatasetExportManifest Manifest, IReadOnlyList<DatasetUse> UsedBy, long SizeBytes)
 {
     public bool Deletable => !DatasetUsage.KeepsBasis(UsedBy);
 }
@@ -66,9 +67,23 @@ public sealed class DatasetCatalog(StoragePaths paths, IDatasetExporter exporter
         var entries = new List<DatasetEntry>();
         foreach (var id in await exporter.ListExportsAsync(scenarioId, ct))
             if (await exporter.ReadManifestAsync(scenarioId, id, ct) is { } manifest)
-                entries.Add(new DatasetEntry(manifest, DatasetUsage.UsedBy(id, versions, pointer)));
+                entries.Add(new DatasetEntry(manifest, DatasetUsage.UsedBy(id, versions, pointer), SizeOf(paths.DatasetDir(scenarioId, id))));
         return entries;
     }
+
+    /// <summary>
+    /// 데이터셋 폴더(받기 — zip 으로 내보낼 원본). 없거나 manifest 가 없으면(만들다 만 것) null.
+    /// </summary>
+    /// <exception cref="ArgumentException">id 가 화이트리스트 밖(→ 400).</exception>
+    public string? DirectoryOf(string scenarioId, string exportId)
+    {
+        StoragePaths.Id(exportId);
+        var dir = paths.DatasetDir(scenarioId, exportId);
+        return File.Exists(paths.DatasetManifest(scenarioId, exportId)) ? dir : null;
+    }
+
+    private static long SizeOf(string dir) =>
+        Directory.Exists(dir) ? new DirectoryInfo(dir).EnumerateFiles("*", SearchOption.AllDirectories).Sum(f => f.Length) : 0;
 
     /// <exception cref="ArgumentException">id 가 화이트리스트 밖(→ 400).</exception>
     public async Task<DatasetDeleteResult> DeleteAsync(string scenarioId, string exportId, CancellationToken ct = default)

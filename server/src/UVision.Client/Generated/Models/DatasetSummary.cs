@@ -40,6 +40,8 @@ namespace UVision.Client.Models
 #else
         public string ExportId { get; set; }
 #endif
+        /// <summary>The size_bytes property</summary>
+        public long? SizeBytes { get; set; }
         /// <summary>The total property</summary>
         public int? Total { get; set; }
         /// <summary>The used_by property</summary>
@@ -87,6 +89,7 @@ namespace UVision.Client.Models
                 { "created_at", n => { CreatedAt = n.GetStringValue(); } },
                 { "deletable", n => { Deletable = n.GetBoolValue(); } },
                 { "export_id", n => { ExportId = n.GetStringValue(); } },
+                { "size_bytes", n => { SizeBytes = n.GetLongValue(); } },
                 { "total", n => { Total = n.GetIntValue(); } },
                 { "used_by", n => { UsedBy = n.GetCollectionOfObjectValues<global::UVision.Client.Models.DatasetUseResponse>(global::UVision.Client.Models.DatasetUseResponse.CreateFromDiscriminatorValue)?.AsList(); } },
                 { "warnings", n => { Warnings = n.GetCollectionOfPrimitiveValues<string>()?.AsList(); } },
@@ -103,6 +106,7 @@ namespace UVision.Client.Models
             writer.WriteStringValue("created_at", CreatedAt);
             writer.WriteBoolValue("deletable", Deletable);
             writer.WriteStringValue("export_id", ExportId);
+            writer.WriteLongValue("size_bytes", SizeBytes);
             writer.WriteIntValue("total", Total);
             writer.WriteCollectionOfObjectValues<global::UVision.Client.Models.DatasetUseResponse>("used_by", UsedBy);
             writer.WriteCollectionOfPrimitiveValues<string>("warnings", Warnings);

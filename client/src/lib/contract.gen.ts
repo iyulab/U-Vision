@@ -467,6 +467,7 @@ export interface DatasetSummary {
   warnings: string[]
   used_by: DatasetUseResponse[]
   deletable: boolean
+  size_bytes?: number
 }
 /**
  * This interface was referenced by `Contract`'s JSON-Schema
@@ -1751,4 +1752,5 @@ export interface TrainingReadinessResponse {
   rebuild_min_new_labels: number
   dropped_undeclared?: number
   rebuild_suggested?: boolean
+  selection?: DatasetSelection
 }

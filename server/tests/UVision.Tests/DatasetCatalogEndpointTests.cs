@@ -113,4 +113,69 @@ public sealed class DatasetCatalogEndpointTests(PinFactory factory) : IClassFixt
         var summary = await factory.CreateClient().GetStringAsync($"{Base}/summary?scenario_id={sc}");
         Assert.Equal(1, JsonDocument.Parse(summary).RootElement.GetProperty("datasets").GetArrayLength());
     }
+
+    [Fact]
+    public async Task Summary_CarriesTheSizeOnDisk()
+    {
+        var sc = await SeedAsync("dscat-size", "20260101-000001-aaaaaa");
+        var paths = factory.Services.GetRequiredService<StoragePaths>();
+        var classDir = Path.Combine(paths.DatasetImagesRoot(sc, "20260101-000001-aaaaaa"), "NG");
+        Directory.CreateDirectory(classDir);
+        await File.WriteAllBytesAsync(Path.Combine(classDir, "a.jpg"), new byte[1000]);
+        var manifestBytes = new FileInfo(paths.DatasetManifest(sc, "20260101-000001-aaaaaa")).Length;
+
+        var body = await factory.CreateClient().GetStringAsync($"{Base}/summary?scenario_id={sc}");
+
+        Assert.Equal(1000 + manifestBytes, JsonDocument.Parse(body).RootElement.GetProperty("datasets")[0].GetProperty("size_bytes").GetInt64());
+    }
+
+    [Fact]
+    public async Task Archive_WithoutPin_IsRefused()
+    {
+        var sc = await SeedAsync("dscat-zip-a", "20260101-000001-aaaaaa");
+
+        var resp = await factory.CreateClient().GetAsync($"{Base}/20260101-000001-aaaaaa/archive?scenario_id={sc}");
+
+        Assert.Equal(HttpStatusCode.Unauthorized, resp.StatusCode);
+    }
+
+    [Fact]
+    public async Task Archive_IsTheFolderAsAZip_ManifestAndClassFolders()
+    {
+        var sc = await SeedAsync("dscat-zip-b", "20260101-000001-aaaaaa");
+        var paths = factory.Services.GetRequiredService<StoragePaths>();
+        var classDir = Path.Combine(paths.DatasetImagesRoot(sc, "20260101-000001-aaaaaa"), "OK");
+        Directory.CreateDirectory(classDir);
+        await File.WriteAllBytesAsync(Path.Combine(classDir, "p1.jpg"), [1, 2, 3]);
+
+        var resp = await Admin().GetAsync($"{Base}/20260101-000001-aaaaaa/archive?scenario_id={sc}");
+
+        Assert.Equal(HttpStatusCode.OK, resp.StatusCode);
+        Assert.Equal("application/zip", resp.Content.Headers.ContentType?.MediaType);
+        Assert.Contains("20260101-000001-aaaaaa", resp.Content.Headers.ContentDisposition?.FileNameStar ?? resp.Content.Headers.ContentDisposition?.FileName);
+        using var zip = new System.IO.Compression.ZipArchive(new MemoryStream(await resp.Content.ReadAsByteArrayAsync()));
+        // 항목 이름은 어느 OS 에서 만들어도 '/' 로 나눈다(zip 형식) — 받는 쪽 도구가 폴더로 풀 수 있게.
+        var names = zip.Entries.Select(e => e.FullName).ToHashSet();
+        Assert.Contains("manifest.json", names);
+        Assert.Contains("images/OK/p1.jpg", names);
+        using var entry = new MemoryStream();
+        await zip.GetEntry("images/OK/p1.jpg")!.Open().CopyToAsync(entry);
+        Assert.Equal(new byte[] { 1, 2, 3 }, entry.ToArray());
+    }
+
+    [Fact]
+    public async Task Archive_OfAnUnknownExport_Is404()
+    {
+        var resp = await Admin().GetAsync($"{Base}/20260101-999999-zzzzzz/archive?scenario_id=dscat-zip-none");
+
+        Assert.Equal(HttpStatusCode.NotFound, resp.StatusCode);
+    }
+
+    [Fact]
+    public async Task Archive_WithAnIdOutsideTheWhitelist_Is400()
+    {
+        var resp = await Admin().GetAsync($"{Base}/20260101-000001-aaaaaa/archive?scenario_id=..");
+
+        Assert.Equal(HttpStatusCode.BadRequest, resp.StatusCode);
+    }
 }

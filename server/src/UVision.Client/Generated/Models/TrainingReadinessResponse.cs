@@ -50,6 +50,14 @@ namespace UVision.Client.Models
 #else
         public string ScenarioId { get; set; }
 #endif
+        /// <summary>The selection property</summary>
+#if NETSTANDARD2_1_OR_GREATER || NETCOREAPP3_1_OR_GREATER
+#nullable enable
+        public global::UVision.Client.Models.DatasetSelection? Selection { get; set; }
+#nullable restore
+#else
+        public global::UVision.Client.Models.DatasetSelection Selection { get; set; }
+#endif
         /// <summary>
         /// Instantiates a new <see cref="global::UVision.Client.Models.TrainingReadinessResponse"/> and sets the default values.
         /// </summary>
@@ -84,6 +92,7 @@ namespace UVision.Client.Models
                 { "rebuild_min_new_labels", n => { RebuildMinNewLabels = n.GetIntValue(); } },
                 { "rebuild_suggested", n => { RebuildSuggested = n.GetBoolValue(); } },
                 { "scenario_id", n => { ScenarioId = n.GetStringValue(); } },
+                { "selection", n => { Selection = n.GetObjectValue<global::UVision.Client.Models.DatasetSelection>(global::UVision.Client.Models.DatasetSelection.CreateFromDiscriminatorValue); } },
             };
         }
         /// <summary>
@@ -102,6 +111,7 @@ namespace UVision.Client.Models
             writer.WriteIntValue("rebuild_min_new_labels", RebuildMinNewLabels);
             writer.WriteBoolValue("rebuild_suggested", RebuildSuggested);
             writer.WriteStringValue("scenario_id", ScenarioId);
+            writer.WriteObjectValue<global::UVision.Client.Models.DatasetSelection>("selection", Selection);
             writer.WriteAdditionalData(AdditionalData);
         }
     }

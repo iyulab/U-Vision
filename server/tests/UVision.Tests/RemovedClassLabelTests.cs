@@ -137,6 +137,21 @@ public class RemovedClassLabelTests
     }
 
     [Fact]
+    public async Task Readiness_PreviewsTheSelectionTheNextExportRecords()
+    {
+        var (factory, client) = await SeedAndRemoveCAsync();
+        using var owned = factory;
+
+        var preview = (await client.GetFromJsonAsync<JsonElement>($"/api/u-vision/datasets/readiness?scenario_id={Id}")).GetProperty("selection");
+        var post = await client.PostAsync($"/api/u-vision/datasets/export?scenario_id={Id}", null);
+        var recorded = (await post.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("selection");
+
+        // 콘솔이 «만들기 전에» 보이는 선정이 만든 뒤 manifest 에 남는 선정과 같아야 미리보기가 거짓말하지 않는다.
+        Assert.Equal(recorded.GetRawText(), preview.GetRawText());
+        Assert.Equal(3, preview.GetProperty("dropped_undeclared").GetInt32());
+    }
+
+    [Fact]
     public async Task MemorySync_RemembersOnlyDeclaredClasses()
     {
         var (factory, _) = await SeedAndRemoveCAsync();

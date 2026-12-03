@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.IO.Compression;
 using Microsoft.AspNetCore.Mvc;
 using UVision.Api.Auth;
 using UVision.Api.Models;
@@ -37,6 +38,11 @@ public static class DatasetEndpoints
             .ProducesProblem(400)
             .ProducesProblem(404)
             .ProducesProblem(409);
+        group.MapGet("/{exportId}/archive", ArchiveAsync).RequireAdminPin()
+            .WithName("GetDatasetArchive")
+            .Produces(200, contentType: "application/zip")
+            .ProducesProblem(400)
+            .ProducesProblem(404);
         group.MapGet("/{exportId}/manifest", ManifestAsync)
             .WithName("GetDatasetManifest")
             .Produces<DatasetExportManifest>()
@@ -90,6 +96,7 @@ public static class DatasetEndpoints
                     Warnings = e.Manifest.Warnings,
                     UsedBy = e.UsedBy.Select(u => new DatasetUseResponse { Version = u.Version, Role = u.Role }).ToList(),
                     Deletable = e.Deletable,
+                    SizeBytes = e.SizeBytes,
                 }).ToList(),
             });
         }
@@ -122,6 +129,44 @@ public static class DatasetEndpoints
         {
             return Results.Problem(statusCode: 400, detail: "유효하지 않은 scenario_id 또는 export_id");
         }
+    }
+
+    /// <summary>
+    /// 데이터셋 받기 — 폴더 그대로(<c>manifest.json</c> + <c>images/{class}/</c>)를 zip 으로. 학습기 밖에서 학습하는 설치(학습 호출이 꺼진 설치)는
+    /// 이것을 받아 따로 학습하고 모델 판을 후보로 등록한다. 관리자 PIN — 확정 라벨이 붙은 사진 묶음이라 하나씩 보는 결과 조회와 무게가 다르다.
+    /// 사진은 이미 압축된 형식이라 다시 압축하지 않는다. zip 은 임시 파일에 먼저 만든다 — zip 쓰기는 응답 스트림에 바로 쓰면 동기 쓰기를 섞고(Kestrel 이 거절),
+    /// 도중에 실패하면 잘린 zip 이 200 으로 나간다. 임시 파일은 보내고 닫을 때 지워진다.
+    /// </summary>
+    private static async Task<IResult> ArchiveAsync(
+        string exportId,
+        [FromQuery(Name = "scenario_id")] string scenarioId,
+        DatasetCatalog catalog,
+        CancellationToken ct)
+    {
+        string? dir;
+        try
+        {
+            dir = catalog.DirectoryOf(scenarioId, exportId);
+        }
+        catch (ArgumentException)
+        {
+            return Results.Problem(statusCode: 400, detail: "유효하지 않은 scenario_id 또는 export_id");
+        }
+        if (dir is null)
+            return Results.Problem(statusCode: 404, detail: "export 없음");
+        var temp = Path.Combine(Path.GetTempPath(), $"uvision-dataset-{Guid.NewGuid():N}.zip");
+        try
+        {
+            await ZipFile.CreateFromDirectoryAsync(dir, temp, CompressionLevel.NoCompression, includeBaseDirectory: false, ct);
+        }
+        catch
+        {
+            File.Delete(temp);
+            throw;
+        }
+        var zip = new FileStream(temp, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete, 81920,
+            FileOptions.Asynchronous | FileOptions.DeleteOnClose);
+        return Results.File(zip, "application/zip", $"{scenarioId}-{exportId}.zip");
     }
 
     private static async Task<IResult> ManifestAsync(
@@ -222,6 +267,7 @@ public static class DatasetEndpoints
                 RebuildMinNewLabels = effective.Training.RebuildMinNewLabels,
                 RebuildSuggested = r.RebuildSuggested,
                 DroppedUndeclared = selection.DroppedUndeclared > 0 ? selection.DroppedUndeclared : null,
+                Selection = selection.ToRecord(effective.Training),
             });
         }
         catch (ArgumentException)

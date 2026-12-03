@@ -58,6 +58,11 @@ public sealed record DatasetSummary
 
     /// <summary>서빙 · 되돌리기 대상 · 후보 판이 배운 것이 아니면 <c>true</c> — 그렇지 않은 것은 <c>DELETE</c> 가 409 로 거절한다.</summary>
     [JsonPropertyName("deletable")] public required bool Deletable { get; init; }
+
+    /// <summary>디스크에서 차지하는 바이트(사진 · manifest 전부). 지우면 비는 크기다.</summary>
+    [JsonPropertyName("size_bytes")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public long? SizeBytes { get; init; }
 }
 
 /// <summary>모델 판 하나가 데이터셋을 쓰는 자격.</summary>
