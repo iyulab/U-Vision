@@ -7,6 +7,7 @@ import { classNameOf } from '../lib/labels'
 import { typeOf } from '../lib/scenarioTypes'
 import { readinessLine } from '../lib/training'
 import type { Scenario } from '../lib/types'
+import { DatasetsPanel } from './DatasetsPanel'
 import { JudgesPanel } from './JudgesPanel'
 import { TrainingPanel } from './TrainingPanel'
 
@@ -74,6 +75,16 @@ export function ModelsConsole({
         <p data-testid="not-trainable" className="rounded-2xl border border-slate-700 bg-slate-800/50 p-4 text-sm text-slate-400">
           학습 없음 — {kind.not_trainable_because}
         </p>
+      )}
+
+      {scenarioId && trainable && (
+        <DatasetsPanel
+          scenarioId={scenarioId}
+          readiness={readiness.data ?? null}
+          nameOf={classNameOf(scenario)}
+          runWithPin={runWithPin}
+          onChanged={() => void readiness.reload()}
+        />
       )}
 
       {scenarioId && trainable && (

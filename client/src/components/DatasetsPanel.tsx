@@ -1,0 +1,241 @@
+import { useState } from 'react'
+
+import type { RunWithPin } from '../hooks/usePin'
+import { useResource } from '../hooks/useResource'
+import { deleteDataset, downloadDataset, exportDataset, getDatasetSummary } from '../lib/api'
+import { formatBytes } from '../lib/dataVolume'
+import { deleteBlockedReason, selectionPreview, usedByText } from '../lib/datasets'
+import { shortTime } from '../lib/judges'
+import type { TrainingReadiness } from '../lib/types'
+
+/** 이보다 많으면 목록을 접는다(시안 ⑧ 대량) — 최신이 위라 접힌 것은 오래된 것이다. */
+const FOLDED = 5
+
+/**
+ * 학습 데이터셋(시안 ③, 원장 D-153 ⒞) — 확정 라벨에서 뽑은 학습 입력의 사본을 목록으로 본다. 만들기 전에 무엇이 들고 왜 빠지는지 보이고(학습 준비의
+ * `selection` — 만든 뒤 manifest 에 남는 것과 같은 값), 서빙 · 되돌리기 대상 · 후보 판의 학습 근거는 지우지 못하게 이유와 함께 막는다.
+ * «받기» 는 폴더 그대로의 zip — 엔진 밖에서 학습하는 설치가 쓰는 입력이다.
+ */
+export function DatasetsPanel({
+  scenarioId,
+  readiness,
+  nameOf,
+  runWithPin,
+  onChanged,
+}: {
+  scenarioId: string
+  /** 만들기 전 미리보기의 근거 — 없으면 미리보기 없이 만든다. */
+  readiness: TrainingReadiness | null
+  nameOf: (id: string) => string
+  runWithPin?: RunWithPin
+  /** 만들기 · 지우기 뒤 — 학습 준비 같은 이웃 읽기를 다시 읽게 한다. */
+  onChanged?: () => void
+}) {
+  const list = useResource(`datasets|${scenarioId}`, () => getDatasetSummary(scenarioId), '데이터셋 목록 조회 실패')
+  const [creating, setCreating] = useState(false)
+  const [deleting, setDeleting] = useState<string | null>(null)
+  const [showAll, setShowAll] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [actionError, setActionError] = useState<string | null>(null)
+  const [notice, setNotice] = useState<string | null>(null)
+
+  async function guarded(action: (pin: string) => Promise<void>, changes: boolean): Promise<boolean> {
+    if (!runWithPin) return false
+    setBusy(true)
+    setActionError(null)
+    setNotice(null)
+    try {
+      const result = await runWithPin(action)
+      if (result === 'unauthorized') setActionError('PIN 이 올바르지 않습니다.')
+      if (result === 'ok' && changes) {
+        await list.reload()
+        onChanged?.()
+      }
+      return result === 'ok'
+    } catch (e) {
+      setActionError(e instanceof Error ? e.message : '요청 실패')
+      return false
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const datasets = list.data?.datasets ?? null
+  const shown = datasets && !showAll ? datasets.slice(0, FOLDED) : datasets
+  const preview = readiness ? selectionPreview(readiness, nameOf) : null
+
+  return (
+    <section aria-label="학습 데이터셋" className="space-y-3 rounded-2xl border border-slate-700 bg-slate-800/50 p-4">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h2 className="font-semibold">학습 데이터셋</h2>
+          <p className="text-xs text-slate-400">확정 라벨에서 뽑은 학습 입력의 사본입니다. 사진은 복사본이라 지워도 원본 판정 기록은 그대로입니다.</p>
+        </div>
+        {runWithPin && (
+          <button
+            type="button"
+            disabled={busy || creating}
+            onClick={() => setCreating(true)}
+            className="rounded-lg bg-sky-600 px-3 py-1.5 text-sm font-semibold text-white disabled:opacity-50"
+          >
+            데이터셋 만들기
+          </button>
+        )}
+      </div>
+
+      {creating && runWithPin && (
+        <div data-testid="dataset-create-box" className="space-y-2 rounded-lg border border-sky-500/60 bg-sky-950/40 p-3 text-sm">
+          {preview ? (
+            <>
+              <p className="text-sky-100">{preview.included}</p>
+              {preview.excluded && <p className="text-slate-300">{preview.excluded}</p>}
+              {preview.hardNegatives && <p className="text-slate-300">{preview.hardNegatives}</p>}
+              {preview.empty && <p className="text-amber-300">선정된 사진이 없습니다 — 확정 라벨이 쌓인 뒤에 만드세요.</p>}
+            </>
+          ) : (
+            <p className="text-slate-300">선정 미리보기를 읽지 못했습니다 — 만들면 결과가 목록에 보입니다.</p>
+          )}
+          <div className="flex gap-2">
+            <button
+              type="button"
+              disabled={busy || preview?.empty === true}
+              onClick={() =>
+                void guarded(async (pin) => {
+                  const m = await exportDataset(scenarioId, pin)
+                  setCreating(false)
+                  setNotice(`데이터셋 ${m.export_id} 를 만들었습니다 — ${m.total}장.`)
+                }, true)
+              }
+              className="rounded-lg bg-sky-500 px-3 py-1.5 font-semibold text-slate-950 disabled:opacity-50"
+            >
+              만든다
+            </button>
+            <button type="button" onClick={() => setCreating(false)} className="rounded-lg bg-slate-700 px-3 py-1.5 font-semibold text-slate-200">
+              취소
+            </button>
+          </div>
+        </div>
+      )}
+
+      {notice && <p className="text-sm text-emerald-300">{notice}</p>}
+      {actionError && <p className="text-sm text-red-300">{actionError}</p>}
+
+      {list.error ? (
+        <div className="flex items-center gap-3 text-sm text-red-300">
+          {list.error}
+          <button type="button" onClick={() => void list.reload()} className="rounded-lg bg-slate-700 px-3 py-1 text-slate-200">
+            다시 읽기
+          </button>
+        </div>
+      ) : datasets === null ? (
+        <p className="text-sm text-slate-400">불러오는 중…</p>
+      ) : datasets.length === 0 ? (
+        <p className="text-sm text-slate-400">아직 데이터셋이 없습니다 — 학습을 시작하거나 «데이터셋 만들기» 로 만듭니다.</p>
+      ) : (
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[560px] text-left text-sm">
+            <thead className="text-xs text-slate-400">
+              <tr>
+                <th className="py-1 pr-3 font-normal">id</th>
+                <th className="py-1 pr-3 font-normal">만든 때</th>
+                <th className="py-1 pr-3 font-normal">장수</th>
+                <th className="py-1 pr-3 font-normal">쓰인 모델</th>
+                <th className="py-1 pr-3 font-normal">크기</th>
+                <th className="py-1 font-normal" />
+              </tr>
+            </thead>
+            <tbody>
+              {shown!.map((d) => {
+                const blocked = deleteBlockedReason(d)
+                return (
+                  <tr key={d.export_id} data-testid={`dataset-${d.export_id}`} className="border-t border-slate-700 align-top">
+                    <td className="py-2 pr-3 font-mono text-xs">{d.export_id}</td>
+                    <td className="py-2 pr-3">{shortTime(d.created_at)}</td>
+                    <td className="py-2 pr-3">
+                      {d.total}
+                      {d.warnings.length > 0 && <span className="block text-xs text-amber-300">{d.warnings.join(' · ')}</span>}
+                    </td>
+                    <td className="py-2 pr-3">{usedByText(d)}</td>
+                    <td className="py-2 pr-3">{d.size_bytes === undefined ? '—' : formatBytes(d.size_bytes)}</td>
+                    <td className="py-2">
+                      {runWithPin && (
+                        <div className="flex flex-wrap gap-2">
+                          <button
+                            type="button"
+                            disabled={busy}
+                            onClick={() =>
+                              void guarded(async (pin) => {
+                                const { blob, fileName } = await downloadDataset(scenarioId, d.export_id, pin)
+                                saveBlob(blob, fileName)
+                              }, false)
+                            }
+                            className="rounded-lg bg-slate-700 px-2 py-1 text-xs font-semibold text-slate-200 disabled:opacity-50"
+                          >
+                            받기
+                          </button>
+                          <button
+                            type="button"
+                            disabled={busy || blocked !== null}
+                            title={blocked ?? undefined}
+                            onClick={() => setDeleting(d.export_id)}
+                            className="rounded-lg border border-red-400 px-2 py-1 text-xs font-semibold text-red-300 disabled:opacity-40"
+                          >
+                            지우기
+                          </button>
+                        </div>
+                      )}
+                      {blocked && <span className="mt-1 block max-w-xs text-xs text-slate-500">{blocked}</span>}
+                    </td>
+                  </tr>
+                )
+              })}
+            </tbody>
+          </table>
+          {datasets.length > FOLDED && (
+            <button type="button" onClick={() => setShowAll((v) => !v)} className="mt-2 text-xs text-sky-300 underline">
+              {showAll ? '접기' : `오래된 ${datasets.length - FOLDED}개 더 보기`}
+            </button>
+          )}
+        </div>
+      )}
+
+      {deleting && runWithPin && (
+        <div data-testid="dataset-delete-box" className="space-y-2 rounded-lg border border-red-500/60 bg-red-950/40 p-3 text-sm">
+          <p className="text-red-200">
+            데이터셋 {deleting} 를 지울까요? 학습 입력의 사본만 지워지고 판정 기록 · 라벨은 그대로입니다. 지운 뒤에는 이 데이터셋으로 배운 지난 판을 같은
+            입력으로 다시 학습할 수 없습니다.
+          </p>
+          <div className="flex gap-2">
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => {
+                const target = deleting
+                setDeleting(null)
+                void guarded((pin) => deleteDataset(scenarioId, target, pin), true)
+              }}
+              className="rounded-lg bg-red-500 px-3 py-1.5 font-semibold text-white disabled:opacity-50"
+            >
+              지우기
+            </button>
+            <button type="button" onClick={() => setDeleting(null)} className="rounded-lg bg-slate-700 px-3 py-1.5 font-semibold text-slate-200">
+              취소
+            </button>
+          </div>
+        </div>
+      )}
+    </section>
+  )
+}
+
+/** 받은 zip 을 브라우저의 저장으로 넘긴다. */
+function saveBlob(blob: Blob, fileName: string) {
+  const url = URL.createObjectURL(blob)
+  const a = document.createElement('a')
+  a.href = url
+  a.download = fileName
+  document.body.appendChild(a)
+  a.click()
+  a.remove()
+  setTimeout(() => URL.revokeObjectURL(url), 0)
+}

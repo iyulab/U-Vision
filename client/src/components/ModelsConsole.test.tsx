@@ -11,6 +11,7 @@ vi.mock('../lib/api', () => ({
   listScenarioTypes: () => Promise.resolve(SCENARIO_TYPES),
   getMemory: () => Promise.reject(new Error('기억 꺼짐')),
   getJudges: () => getJudges(),
+  getDatasetSummary: () => Promise.resolve({ datasets: [] }),
 }))
 
 import { SCENARIO_TYPES } from '../lib/scenarioTypes.fixture'

@@ -103,3 +103,6 @@ export type InspectResult = Wire.InspectResponse & {
 export const REFERENCE_KIND: Record<ReferenceLabel, 'ok' | 'ng'> = { 0: 'ok', 1: 'ng' }
 export type JudgeStatus = Wire.JudgeStatus
 export type JudgesStatus = Wire.JudgesStatusResponse
+export type DatasetSummary = Wire.DatasetSummary
+export type DatasetSummaryList = Wire.DatasetSummaryResponse
+export type DatasetExportManifest = Wire.DatasetExportManifest

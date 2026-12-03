@@ -1,4 +1,4 @@
-import type { AdminStatus, Ambiguity, AnomalyMap, AuthorityState, DecisionEvidence, EdgeNode, EdgeNodeEvents, EdgeTokenInput, EdgeTokenIssued, RejudgeResponse, EventsStatus, FlywheelReport, HealthStatus, InspectResultV2, JudgeSources, JudgesStatus, MemoryReport, MetricsSummary, MlResult, Question, QuestionAnswer, Reference, RetentionPurgeInput, RetentionPurgeResponse, Scenario, ScenarioTypeInfo, SolverTrust, ScenarioInput, StoredLabel, StoredResult, TrainingList, TrainingReadiness, TrainingRun } from './types'
+import type { AdminStatus, Ambiguity, AnomalyMap, AuthorityState, DatasetExportManifest, DatasetSummaryList, DecisionEvidence, EdgeNode, EdgeNodeEvents, EdgeTokenInput, EdgeTokenIssued, RejudgeResponse, EventsStatus, FlywheelReport, HealthStatus, InspectResultV2, JudgeSources, JudgesStatus, MemoryReport, MetricsSummary, MlResult, Question, QuestionAnswer, Reference, RetentionPurgeInput, RetentionPurgeResponse, Scenario, ScenarioTypeInfo, SolverTrust, ScenarioInput, StoredLabel, StoredResult, TrainingList, TrainingReadiness, TrainingRun } from './types'
 import type { QuestionAnswerInput } from './contract.gen'
 import type { AuthorityStage } from './authority'
 import { resolveApiBase } from './runtimeConfig'
@@ -429,6 +429,42 @@ export async function getJudges(pin: string): Promise<JudgesStatus> {
   const res = await fetch(`${API_BASE}/admin/judges`, { headers: { [PIN_HEADER]: pin } })
   await ensureOk(res, '판정원 연결 상태 조회')
   return (await res.json()) as JudgesStatus
+}
+
+/** 데이터셋 목록(무인증) — 최신 먼저, 데이터셋마다 그것으로 배운 모델 판 · 지울 수 있는가 · 디스크 크기. */
+export async function getDatasetSummary(scenarioId: string): Promise<DatasetSummaryList> {
+  const res = await fetch(`${API_BASE}/datasets/summary?scenario_id=${encodeURIComponent(scenarioId)}`)
+  await ensureOk(res, '데이터셋 목록 조회')
+  return (await res.json()) as DatasetSummaryList
+}
+
+/** 데이터셋 만들기(PIN) — 지금의 확정 라벨에서 학습 입력 사본을 만든다. 409 = 학습하지 않는 유형(서버가 이유를 준다). */
+export async function exportDataset(scenarioId: string, pin: string): Promise<DatasetExportManifest> {
+  const res = await fetch(`${API_BASE}/datasets/export?scenario_id=${encodeURIComponent(scenarioId)}`, {
+    method: 'POST',
+    headers: { [PIN_HEADER]: pin },
+  })
+  await ensureOk(res, '데이터셋 만들기')
+  return (await res.json()) as DatasetExportManifest
+}
+
+/** 데이터셋 지우기(PIN) — 409 = 서빙 · 되돌리기 대상 · 후보 판의 학습 근거(지울 수 없다). */
+export async function deleteDataset(scenarioId: string, exportId: string, pin: string): Promise<void> {
+  const res = await fetch(`${API_BASE}/datasets/${encodeURIComponent(exportId)}?scenario_id=${encodeURIComponent(scenarioId)}`, {
+    method: 'DELETE',
+    headers: { [PIN_HEADER]: pin },
+  })
+  await ensureOk(res, '데이터셋 지우기')
+}
+
+/** 데이터셋 받기(PIN) — 폴더 그대로의 zip. PIN 헤더가 필요해 링크가 아니라 내려받은 뒤 저장을 띄운다. */
+export async function downloadDataset(scenarioId: string, exportId: string, pin: string): Promise<{ blob: Blob; fileName: string }> {
+  const res = await fetch(
+    `${API_BASE}/datasets/${encodeURIComponent(exportId)}/archive?scenario_id=${encodeURIComponent(scenarioId)}`,
+    { headers: { [PIN_HEADER]: pin } },
+  )
+  await ensureOk(res, '데이터셋 받기')
+  return { blob: await res.blob(), fileName: `${scenarioId}-${exportId}.zip` }
 }
 
 /** 서버 상태(무인증 읽기) — 판정원 이름과 데이터 볼륨 여유(읽을 수 있을 때). */
