@@ -35,6 +35,22 @@ public static class PlantPicker
     }
 
     /// <summary>
+    /// 선별 시나리오의 후보 — 클래스 폴더(<c>references/{class}</c>)의 기준 이미지가 그 폴더의 클래스를 정답으로 갖는다. 폴더 이름은 소문자라
+    /// 선언한 클래스 id 와 대소문자를 무시하고 잇고, 정답은 선언한 id 그대로다. 선언에서 지운 클래스의 폴더는 풀이자가 고를 수 없으므로 심지 않는다.
+    /// </summary>
+    public static IReadOnlyList<PlantCandidate> ClassCandidates(IReadOnlyList<ClassReference> references, IReadOnlyList<string> labels)
+    {
+        var candidates = new List<PlantCandidate>();
+        foreach (var r in references)
+        {
+            var truth = labels.FirstOrDefault(l => string.Equals(l, r.ClassDir, StringComparison.OrdinalIgnoreCase));
+            if (truth is not null)
+                candidates.Add(new PlantCandidate(r.RefId, truth));
+        }
+        return candidates;
+    }
+
+    /// <summary>
     /// 이 장치에 가장 덜 나간 후보 가운데 무작위로 하나. <paramref name="plantedToDevice"/> 는 이 장치에 지금까지 나간 기준 이미지 id
     /// (되풀이 포함). 후보가 없으면 null.
     /// </summary>

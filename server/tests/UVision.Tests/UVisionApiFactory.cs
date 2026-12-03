@@ -122,6 +122,13 @@ public class UVisionApiFactory : WebApplicationFactory<Program>
         StoragePaths.AtomicWriteAsync(path, image).GetAwaiter().GetResult();
     }
 
+    /// <summary>선별 기준 이미지 1장을 클래스 폴더에 직접 기록한다(테스트 준비용).</summary>
+    public void SeedClassReference(string scenarioId, string classId, ReadOnlyMemory<byte> image, string ext = ".jpg")
+    {
+        var refId = $"ref_{Guid.NewGuid():N}"[..12];
+        StoragePaths.AtomicWriteAsync(Paths.ReferenceClassFile(scenarioId, classId, refId, ext), image).GetAwaiter().GetResult();
+    }
+
     protected override void Dispose(bool disposing)
     {
         base.Dispose(disposing);

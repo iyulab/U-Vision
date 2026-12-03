@@ -102,4 +102,19 @@ public class QuestionSelectorTests
         Assert.Null(QuestionSignals.UncertaintyFromAnnotations(Ann(null, agreed: null)));
         Assert.Null(QuestionSignals.UncertaintyFromAnnotations(new Dictionary<string, string> { ["memory:nearest_distance"] = "x" }));
     }
+
+    [Fact]
+    public void ClassMemoryUncertainty_NormalisesByThePredictedClassThreshold_AndASplitNeighbourhoodRanksAbove()
+    {
+        var thresholds = ClassMemoryUncertainty.Thresholds(
+            Enumerable.Range(0, 10).Select(i => ("SCRATCH", 0.10 + i * 0.01)).Concat(Enumerable.Range(0, 9).Select(i => ("dent", 0.5))));
+
+        Assert.True(thresholds.ContainsKey("scratch")); // 클래스 id 는 대소문자 무시
+        Assert.False(thresholds.ContainsKey("DENT")); // 9장 — 문턱을 잡기에 모자란다
+        var tau = thresholds["SCRATCH"];
+        Assert.Equal(0.3 / tau, ClassMemoryUncertainty.Of(new("a", "d", null, PredictedClass: "SCRATCH", MemoryDistance: 0.3), thresholds)!.Value, 9);
+        Assert.Equal(1 + 0.1 / tau, ClassMemoryUncertainty.Of(new("b", "d", null, PredictedClass: "SCRATCH", MemoryDistance: 0.1, MemorySplit: true), thresholds)!.Value, 9);
+        Assert.Null(ClassMemoryUncertainty.Of(new("c", "d", null, PredictedClass: "DENT", MemoryDistance: 0.9), thresholds)); // 문턱 없는 클래스
+        Assert.Null(ClassMemoryUncertainty.Of(new("e", "d", null, PredictedClass: "SCRATCH"), thresholds)); // 기억 거리 없음
+    }
 }

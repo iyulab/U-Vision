@@ -42,10 +42,12 @@ public sealed class LedgerQuestionCandidateSource : IQuestionCandidateSource
                     continue;
                 var annotations = record.Provenance.Annotations;
                 var abstained = annotations?.ContainsKey("operative:abstained") == true;
+                var memoryDistance = QuestionSignals.MemoryDistanceFromAnnotations(annotations);
                 candidates.Add(new QuestionCandidate(
                     record.SubjectId, date, QuestionSignals.UncertaintyFromAnnotations(annotations),
                     QuestionSignals.PatchScoreFromAnnotations(annotations),
-                    abstained ? null : annotations?.GetValueOrDefault("operative:class"), abstained));
+                    abstained ? null : annotations?.GetValueOrDefault("operative:class"), abstained,
+                    memoryDistance, memoryDistance is not null && annotations?.ContainsKey("memory:agreed_class") != true));
             }
         }
         return candidates;
@@ -62,7 +64,9 @@ public abstract record QuestionOutcome
 
     public sealed record NothingToAsk : QuestionOutcome;
 
-    public sealed record Asked(StoredQuestion Question, IReadOnlyList<string> Choices) : QuestionOutcome;
+    /// <param name="ShownReason">풀이자에게 보일 출제 이유 — 일반 문제는 기록된 이유, 심은 문제는 같은 모양의 일반 문제가 가질 이유(정답을 아는
+    /// 문제라는 것이 드러나지 않게 — <c>ShownReason</c>).</param>
+    public sealed record Asked(StoredQuestion Question, IReadOnlyList<string> Choices, string ShownReason) : QuestionOutcome;
 }
 
 /// <summary>답을 기록한 일의 결과.</summary>
@@ -128,8 +132,8 @@ public sealed class QuestionService
         var effective = EffectiveScenario.Resolve(scenario, mlEnabled: false);
         if (effective.IsVerification)
             return new QuestionOutcome.Unsupported("오투입 확인 시나리오는 기대 품번 상대로 판정하므로 사진 하나로 묻는 문제를 내지 않는다");
-        // 선별의 문제 모양은 «클래스 확인» 이다(원장 D-132 · D-142): 결정된 클래스가 있으면 «○○가 맞나요?», 기권한 사진이면 «무엇인가요?». 대표 OK 로 문턱을 보정하는
-        // 불확실 규칙과 기준 이미지의 ok/ng 에서 정답을 고르는 정답 심기는 «OK 가 있다» 를 전제로 해서 선별에는 쓰지 않는다(아래).
+        // 선별의 문제 모양은 «클래스 확인» 이다(원장 D-132 · D-142): 결정된 클래스가 있으면 «○○가 맞나요?», 기권한 사진이면 «무엇인가요?». 불확실 규칙의
+        // 문턱은 선언 클래스마다 잡고(D-168 — 검사의 «대표 OK» 대신), 정답 심기는 클래스 폴더의 기준 이미지가 정답을 안다.
         // 계수의 OK/NG 는 센 개수가 허용 범위 안인가에서 나온 파생값이라 «이 사진은 무엇인가» 의 답이 아니고(카드에는 기대 개수도 없다), 개수 정답도 아니다.
         if (effective.IsCounting)
             return new QuestionOutcome.Unsupported("계수 시나리오의 OK/NG 는 센 개수에서 나온 값이라 사진 하나로 묻는 문제를 내지 않는다 — 개수는 결과 화면의 근거 상자로 확인한다");
@@ -142,10 +146,10 @@ public sealed class QuestionService
             var open = asked.Where(q => q.State == QuestionState.Open && q.AskedTo == by)
                 .OrderBy(q => q.CreatedAt, StringComparer.Ordinal).FirstOrDefault();
             if (open is not null)
-                return new QuestionOutcome.Asked(open, effective.Labels);
+                return new QuestionOutcome.Asked(open, effective.Labels, ShownReason(open, effective, asked));
 
             // 정답 심기 — 켜져 있고(기본 꺼짐) 이번이 심을 차례이면 일반 문제 대신 정답을 아는 기준 이미지 한 장. 심을 이미지가 없으면 일반 문제로.
-            if (!effective.IsClassification && _plants is not null && PlantPicker.ShouldPlant(_options.PlantRate, _rng)
+            if (_plants is not null && PlantPicker.ShouldPlant(_options.PlantRate, _rng)
                 && await _plants.PickAsync(scenario, effective, asked, by, _rng, cancellationToken) is { } plant)
             {
                 var planted = new StoredQuestion
@@ -166,7 +170,7 @@ public sealed class QuestionService
                 };
                 await _questions.CreateAsync(planted, cancellationToken);
                 await _plants.RecordAskedAsync(planted, cancellationToken);
-                return new QuestionOutcome.Asked(planted, effective.Labels);
+                return new QuestionOutcome.Asked(planted, effective.Labels, ShownReason(planted, effective, asked));
             }
 
             var dates = WindowDates();
@@ -178,8 +182,9 @@ public sealed class QuestionService
                 pool = pool.Where(c => c.Abstained || (c.PredictedClass is { } p && effective.Declares(p))).ToList();
             if (pool.Count == 0)
                 return new QuestionOutcome.NothingToAsk();
-            if (!effective.IsClassification)
-                pool = WithOperatingJudgeUncertainty(pool, candidates, asked);
+            pool = effective.IsClassification
+                ? WithClassMemoryUncertainty(pool, candidates, asked, effective)
+                : WithOperatingJudgeUncertainty(pool, candidates, asked);
 
             // 라벨이 이미 붙은 사진을 거르려고 라벨 목록을 읽지 않는다(사진마다 파일 하나라 공유에서 수 초~수십 초) —
             // 고른 사진 하나만 확인하고, 이미 라벨이 있으면 빼고 다시 고른다. 낡은 정보로 낸 문제도 답할 때 한 번 더 막힌다.
@@ -228,7 +233,7 @@ public sealed class QuestionService
                 State = QuestionState.Open,
             };
             await _questions.CreateAsync(question, cancellationToken);
-            return new QuestionOutcome.Asked(question, effective.Labels);
+            return new QuestionOutcome.Asked(question, effective.Labels, ShownReason(question, effective, asked));
         }
         finally { _gate.Release(); }
     }
@@ -329,6 +334,36 @@ public sealed class QuestionService
         }).ToList();
     }
 
+    /// <summary>
+    /// 선별의 불확실도 — 예측 클래스의 문턱에 견준 기억 거리(<see cref="ClassMemoryUncertainty"/>). 문턱은 대표 표본으로 낸 문제에 사람이 답한 클래스와
+    /// 그 사진의 기억 거리로 잡는다(지금 선언된 클래스만). 거리를 남기지 않은 후보 · 문턱이 없는 클래스의 후보는 신호 없음.
+    /// </summary>
+    private static List<QuestionCandidate> WithClassMemoryUncertainty(
+        List<QuestionCandidate> pool, IReadOnlyList<QuestionCandidate> allInWindow, IReadOnlyList<StoredQuestion> asked, EffectiveScenario effective)
+    {
+        var distanceOf = allInWindow.Where(c => c.MemoryDistance is not null)
+            .ToDictionary(c => (c.Date, c.ImageId), c => c.MemoryDistance!.Value);
+        var representative = asked
+            .Where(q => q.State == QuestionState.Answered && q.Source != QuestionSource.Reference && QuestionThreshold.IsRepresentative(q.Reason)
+                && q.Answer is { } a && effective.Declares(a) && distanceOf.ContainsKey((q.Date, q.ImageId)))
+            .Select(q => (q.Answer!, distanceOf[(q.Date, q.ImageId)]));
+        var thresholds = ClassMemoryUncertainty.Thresholds(representative);
+        return pool.Select(c => c with { Uncertainty = ClassMemoryUncertainty.Of(c, thresholds) }).ToList();
+    }
+
+    /// <summary>
+    /// 풀이자에게 보일 이유 — 심은 문제는 같은 모양의 일반 문제가 지금 가질 무작위 쪽 이유로 가린다. 선별의 single 일반 문제는 기권 사진뿐이다.
+    /// 검사는 규칙을 따른다: 무작위 규칙이면 <c>random</c>, 불확실 규칙이면 문턱이 선 뒤(불확실로 낸 문제가 있다)는 <c>random_floor</c>, 그 전은
+    /// <c>cold_start</c> — 그 규칙의 일반 문제가 갖지 않는 <c>random</c> 을 보이면 심은 문제가 드러난다.
+    /// </summary>
+    private string ShownReason(StoredQuestion q, EffectiveScenario effective, IReadOnlyList<StoredQuestion> asked) =>
+        q.Source is not null
+            ? effective.IsClassification ? QuestionReason.Abstained
+            : _options.Rule != QuestionsOptions.UncertainRule ? QuestionReason.Random
+            : asked.Any(a => a.Reason == QuestionReason.Uncertain) ? QuestionReason.RandomFloor
+            : QuestionReason.ColdStart
+            : q.Reason;
+
     /// <summary>사진 하나에 사람 라벨이나 기권 기록이 이미 있는가 — 사이드카 한 건을 읽는다.</summary>
     private async Task<bool> IsLabeledAsync(string scenarioId, QuestionCandidate candidate, CancellationToken cancellationToken)
     {
@@ -340,12 +375,11 @@ public sealed class QuestionService
     {
         if (classification)
         {
-            // 선별: 기권한 사진(어려운 사진 — 학습 가치가 크다)을 먼저, 그 밖은 무작위. 불확실 규칙의 문턱은 대표 «OK» 로 보정하는데 선별에는
-            // OK 가 없을 수 있어 선언 클래스별 읽기가 설 때까지 쓰지 않는다(D-142 — τ 가 없으면 무작위로 시작한다는 §5 와 같은 방침).
+            // 선별: 기권한 사진(어려운 사진 — 학습 가치가 크다)을 먼저(D-142). 그 밖은 규칙대로 — 불확실 규칙이면 예측 클래스의 문턱에 견준
+            // 기억 거리(D-168, 문턱이 선 클래스가 하나도 없으면 콜드스타트 = 무작위), 아니면 무작위.
             var abstained = pool.Where(c => c.Abstained).ToList();
-            return abstained.Count > 0
-                ? new QuestionPick(abstained[_rng.Next(abstained.Count)], QuestionReason.Abstained, null, abstained.Count)
-                : new QuestionPick(pool[_rng.Next(pool.Count)], QuestionReason.Random, null, pool.Count);
+            if (abstained.Count > 0)
+                return new QuestionPick(abstained[_rng.Next(abstained.Count)], QuestionReason.Abstained, null, abstained.Count);
         }
         return _options.Rule == QuestionsOptions.UncertainRule
             ? QuestionSelector.Pick(pool, new QuestionPolicy(_options.RandomFloor), _rng)!

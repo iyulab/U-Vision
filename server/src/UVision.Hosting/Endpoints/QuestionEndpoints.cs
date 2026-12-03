@@ -54,6 +54,7 @@ public static class QuestionEndpoints
         IQuestionStore questions,
         IInspectionStore inspections,
         IReferenceStore references,
+        IScenarioStore scenarios,
         CancellationToken cancellationToken)
     {
         try
@@ -64,9 +65,12 @@ public static class QuestionEndpoints
 
             if (question.Source == QuestionSource.Reference && question.SourceRef is not null)
             {
-                // 정답이 OK 인 것은 OK 기준 이미지뿐이다(심을 때 그렇게 정했다) — 나머지는 NG 기준 이미지.
-                var label = question.SourceTruth == ScenarioVocabulary.Ok ? ReferenceLabel.Ok : ReferenceLabel.Ng;
-                var reference = await references.ReadAsync(scenarioId, label, question.SourceRef, cancellationToken);
+                // 선별은 정답 클래스의 폴더에서 심었다. 검사에서 정답이 OK 인 것은 OK 기준 이미지뿐이다(심을 때 그렇게 정했다) — 나머지는 NG 기준 이미지.
+                var classification = (await scenarios.GetAsync(scenarioId, cancellationToken))?.Type == ScenarioVocabulary.Classification;
+                var reference = classification && question.SourceTruth is { } truth
+                    ? await references.ReadClassAsync(scenarioId, truth, question.SourceRef, cancellationToken)
+                    : await references.ReadAsync(
+                        scenarioId, question.SourceTruth == ScenarioVocabulary.Ok ? ReferenceLabel.Ok : ReferenceLabel.Ng, question.SourceRef, cancellationToken);
                 return reference is null
                     ? Results.Problem(statusCode: 404, detail: "문제 사진 없음")
                     : Results.File(reference.Data, reference.ContentType);
@@ -143,7 +147,7 @@ public static class QuestionEndpoints
                     Choices = a.Choices,
                     PredictedClass = a.Question.PredictedClass,
                     // 심은 문제의 이유는 풀이자에게 가린다 — 정답률이 풀이자 신뢰로 읽히려면 일반 문제와 겉으로 같아야 한다.
-                    Reason = a.Question.Source is null ? a.Question.Reason : QuestionReason.Random,
+                    Reason = a.ShownReason,
                     CreatedAt = a.Question.CreatedAt,
                 }),
                 QuestionOutcome.NothingToAsk => Results.NoContent(),

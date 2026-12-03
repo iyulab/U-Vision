@@ -40,8 +40,10 @@ public sealed class PlantFlow(IReferenceStore references, StoragePaths paths, Ti
         Scenario scenario, EffectiveScenario effective, IReadOnlyList<StoredQuestion> asked, string by, Random rng,
         CancellationToken cancellationToken)
     {
-        var refs = await references.ListAsync(scenario.ScenarioId, cancellationToken);
-        var candidates = PlantPicker.Candidates(refs, scenario.NgLabels, effective.Labels);
+        // 선별은 클래스 폴더가, 검사는 OK · NG 기준 이미지가 정답을 안다.
+        var candidates = effective.IsClassification
+            ? PlantPicker.ClassCandidates(await references.ListClassesAsync(scenario.ScenarioId, cancellationToken), effective.Labels)
+            : PlantPicker.Candidates(await references.ListAsync(scenario.ScenarioId, cancellationToken), scenario.NgLabels, effective.Labels);
         var planted = asked.Where(q => q.Source == QuestionSource.Reference && q.AskedTo == by && q.SourceRef is not null)
             .Select(q => q.SourceRef!).ToList();
         return PlantPicker.Pick(candidates, planted, rng);

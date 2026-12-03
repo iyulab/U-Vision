@@ -2,6 +2,7 @@ using HoneAI;
 using HoneAI.Trust;
 using UVision.Api.Configuration;
 using UVision.Api.Models;
+using UVision.Api.Services.Label;
 using UVision.Api.Services.Questions;
 using UVision.Api.Storage;
 using Xunit;
@@ -55,6 +56,15 @@ public class PlantPickerTests
     }
 
     [Fact]
+    public void ClassCandidates_MatchTheFolderToTheDeclaredClassIgnoringCase_AndSkipUndeclaredFolders()
+    {
+        var c = PlantPicker.ClassCandidates(
+            [new ClassReference("scratch", "r1"), new ClassReference("burn", "r2"), new ClassReference("ok", "r3")], ["OK", "SCRATCH"]);
+
+        Assert.Equal([new PlantCandidate("r1", "SCRATCH"), new PlantCandidate("r3", "OK")], c);
+    }
+
+    [Fact]
     public void Pick_PrefersTheLeastPlantedForTheDevice_AndRepeatsOnlyAfterAllWereUsed()
     {
         PlantCandidate[] candidates = [new("a", "OK"), new("b", "NG"), new("c", "OK")];
@@ -96,8 +106,8 @@ public class PlantFlowTests : IDisposable
 
     public void Dispose() { if (Directory.Exists(_root)) Directory.Delete(_root, true); }
 
-    private QuestionService Service(double plantRate, Dictionary<string, string>? ngLabels = null) =>
-        new(new FakeScenarios(ngLabels), _labels, _questions, _source, new QuestionsOptions { PlantRate = plantRate },
+    private QuestionService Service(double plantRate, Dictionary<string, string>? ngLabels = null, string[]? classes = null, string? type = null) =>
+        new(new FakeScenarios(ngLabels, classes, type), _labels, _questions, _source, new QuestionsOptions { PlantRate = plantRate },
             _clock, new Random(7), new PlantFlow(_references, _paths, _clock));
 
     private async Task<string> SaveRefAsync(ReferenceLabel label) =>
@@ -168,6 +178,48 @@ public class PlantFlowTests : IDisposable
 
         Assert.Equal(first.QuestionId, again.QuestionId); // 새로고침으로 문제를 건너뛰지 않는다 — 심은 문제도 같다
         Assert.Single(await PoolEntriesAsync());
+    }
+
+    [Fact]
+    public async Task Classification_PlantsFromTheClassFolders_WithTheDeclaredClassAsTruth_AndScoresTheAnswer()
+    {
+        // 선별의 기준 이미지는 클래스 폴더(소문자)에 있다 — 정답은 선언한 id 그대로. 선언에서 지운 클래스의 폴더는 심지 않는다.
+        var scratch = await _references.SaveClassAsync(Scenario, "SCRATCH", Jpeg, ".jpg");
+        await _references.SaveClassAsync(Scenario, "BURN", Jpeg, ".jpg");
+        await SaveRefAsync(ReferenceLabel.Ok); // 검사의 ok 폴더 — 선별에 «OK» 클래스가 없으면 고를 수 없다
+        var s = Service(plantRate: 1, classes: ["DENT", "SCRATCH"], type: ScenarioVocabulary.Classification);
+
+        var q = await AskedAsync(s, "tablet-1");
+
+        Assert.Equal(QuestionSource.Reference, q.Source);
+        Assert.Equal(scratch, q.SourceRef);
+        Assert.Equal("SCRATCH", q.SourceTruth);
+        Assert.Equal(QuestionForm.Single, q.Form); // 측정용은 예측을 가린다(D-142 ④)
+        Assert.Equal(LabelStream.Measure, q.Stream);
+
+        await s.AnswerAsync(Scenario, q.QuestionId, "DENT", abstain: false, "tablet-1", default);
+        Assert.Equal(PlantOutcome.Wrong, Assert.Single(await PlantRecordsAsync()).Outcome);
+    }
+
+    [Fact]
+    public async Task APlantShowsTheReasonARegularRandomDrawWouldCarryNow_UnderTheUncertainRule()
+    {
+        await SaveRefAsync(ReferenceLabel.Ok);
+        var s = Service(plantRate: 1);
+
+        var before = Assert.IsType<QuestionOutcome.Asked>(await s.NextAsync(Scenario, "tablet-1", default));
+        Assert.Equal(QuestionReason.Plant, before.Question.Reason); // 기록은 그대로
+        Assert.Equal(QuestionReason.ColdStart, before.ShownReason); // 문턱이 서기 전 일반 문제의 이유
+
+        // 불확실로 낸 문제가 있다 = 문턱이 섰다 — 그 뒤 일반 문제의 무작위 쪽 이유는 random_floor
+        await _questions.CreateAsync(new StoredQuestion
+        {
+            QuestionId = "u1", ScenarioId = Scenario, Date = "2026-10-31", ImageId = "x", Form = QuestionForm.Single,
+            Stream = LabelStream.Learn, Reason = QuestionReason.Uncertain, CreatedAt = "2026-10-31T10:00:00.0000000Z",
+            AskedTo = "other", State = QuestionState.Answered,
+        });
+        var after = Assert.IsType<QuestionOutcome.Asked>(await s.NextAsync(Scenario, "tablet-2", default));
+        Assert.Equal(QuestionReason.RandomFloor, after.ShownReason);
     }
 
     [Fact]
@@ -277,7 +329,7 @@ public class PlantFlowTests : IDisposable
         public override DateTimeOffset GetUtcNow() => now;
     }
 
-    private sealed class FakeScenarios(Dictionary<string, string>? ngLabels = null, string[]? classes = null) : IScenarioStore
+    private sealed class FakeScenarios(Dictionary<string, string>? ngLabels = null, string[]? classes = null, string? type = null) : IScenarioStore
     {
         public Task<Scenario?> GetAsync(string scenarioId, CancellationToken cancellationToken = default) =>
             Task.FromResult<Scenario?>(scenarioId == Scenario
@@ -285,7 +337,7 @@ public class PlantFlowTests : IDisposable
                 {
                     ScenarioId = Scenario, Name = "demo", Criteria = "c", NgLabels = ngLabels ?? new(),
                     Classes = classes?.Select(c => new ScenarioClass { Id = c, Settleable = c == "OK", MustCatch = c != "OK" }).ToList(),
-                    Type = classes is null ? null : ScenarioVocabulary.Inspection,
+                    Type = type ?? (classes is null ? null : ScenarioVocabulary.Inspection),
                 }
                 : null);
 

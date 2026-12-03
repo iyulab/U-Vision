@@ -254,7 +254,7 @@ public class QuestionServiceTests : IDisposable
 
         Assert.Equal(QuestionForm.Confirm, q.Form);
         Assert.Equal("SCRATCH", q.PredictedClass);
-        Assert.Equal(QuestionReason.Random, q.Reason);
+        Assert.Equal(QuestionReason.ColdStart, q.Reason); // 기본 규칙(uncertain) — 클래스 문턱이 아직 없어 무작위로 시작한다(D-168)
         Assert.Equal(LabelStream.Learn, q.Stream);
     }
 
@@ -274,7 +274,7 @@ public class QuestionServiceTests : IDisposable
         var second = await AskedAsync(s, "dev2"); // 기권 사진은 이미 물었다 — 그 밖의 사진은 무작위로
         Assert.NotEqual("hard", second.ImageId);
         Assert.Equal(QuestionForm.Confirm, second.Form);
-        Assert.Equal(QuestionReason.Random, second.Reason);
+        Assert.Equal(QuestionReason.ColdStart, second.Reason);
     }
 
     [Fact]
@@ -471,6 +471,57 @@ public class QuestionServiceTests : IDisposable
         Assert.Null(QuestionThreshold.Calibrate([.. Enumerable.Repeat(0.1, QuestionThreshold.MinSamples - 1)]));
         var scores = Enumerable.Range(0, 11).Select(i => i / 10.0).ToArray(); // 0.0 .. 1.0
         Assert.Equal(0.95, QuestionThreshold.Calibrate(scores)!.Value, 9);
+    }
+
+    /// <summary>선별 후보 + 기억 단이 남긴 최근접 거리.</summary>
+    private static QuestionCandidate Mem(string id, string predicted, double distance, bool split = false) =>
+        new(id, "2026-10-31", null, null, predicted, false, distance, split);
+
+    /// <summary>대표 표본(무작위로 낸 문제)에 사람이 <paramref name="cls"/> 로 답한 사진 <paramref name="n"/> 장 — 그 사진들의 기억 거리는 <paramref name="from"/> 부터 0.01 씩.</summary>
+    private async Task<List<QuestionCandidate>> AnsweredClassAsync(string cls, int n, double from, string reason = QuestionReason.Random)
+    {
+        var seen = new List<QuestionCandidate>();
+        for (var i = 0; i < n; i++)
+        {
+            var id = $"{cls}-{i}";
+            seen.Add(Mem(id, cls, from + i * 0.01));
+            await _questions.CreateAsync(new StoredQuestion
+            {
+                QuestionId = $"q-{id}", ScenarioId = Scenario, Date = "2026-10-31", ImageId = id, Form = QuestionForm.Single,
+                Stream = LabelStream.Learn, Reason = reason, CreatedAt = "2026-10-31T10:00:00.0000000Z",
+                AskedTo = "other", State = QuestionState.Answered, Answer = cls,
+            });
+        }
+        return seen;
+    }
+
+    [Fact]
+    public async Task Classification_UncertainRule_ComparesTheMemoryDistanceToThePredictedClassThreshold()
+    {
+        // 긁힘 사례는 촘촘하고(0.10 ~ 0.19) 찍힘은 넓게 퍼져 있다(0.50 ~ 0.59). 거리 하나로 보면 찍힘 사진(0.60)이 더 멀지만, 그 클래스로는
+        // 흔한 거리다 — 긁힘으로 판정된 0.30 이 그 클래스 문턱의 거의 두 배라 더 헷갈린다.
+        var seen = (await AnsweredClassAsync("SCRATCH", 10, 0.10)).Concat(await AnsweredClassAsync("DENT", 10, 0.50)).ToList();
+        _source.Candidates = [.. seen, Mem("wide", "DENT", 0.60), Mem("odd", "SCRATCH", 0.30)];
+        var s = Service(new QuestionsOptions { RandomFloor = 0 }, type: "classification", classes: Surface);
+
+        var q = await AskedAsync(s);
+
+        Assert.Equal("odd", q.ImageId);
+        Assert.Equal(QuestionReason.Uncertain, q.Reason);
+        Assert.Equal(QuestionForm.Confirm, q.Form);
+        Assert.True(q.Score > 1.5, $"score {q.Score}");
+    }
+
+    [Fact]
+    public async Task Classification_UncertainRule_ThresholdsComeOnlyFromRepresentativeAnswers()
+    {
+        // 불확실해서 낸 문제의 답은 어려운 사진에 몰려 문턱을 끌어올린다 — 그 답으로는 문턱을 잡지 않는다(검사의 패치 문턱과 같다). 문턱이 없으니 콜드스타트.
+        var seen = await AnsweredClassAsync("SCRATCH", 10, 0.10, QuestionReason.Uncertain);
+        _source.Candidates = [.. seen, Mem("odd", "SCRATCH", 0.30)];
+
+        var q = await AskedAsync(Service(new QuestionsOptions { RandomFloor = 0 }, type: "classification", classes: Surface));
+
+        Assert.Equal(QuestionReason.ColdStart, q.Reason);
     }
 
     private sealed class FakeSource : IQuestionCandidateSource

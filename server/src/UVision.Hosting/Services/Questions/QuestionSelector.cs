@@ -9,8 +9,11 @@ namespace UVision.Api.Services.Questions;
 /// <see cref="PredictedClass"/> 는 판정 때 실제로 쓴 결정의 클래스(장부 <c>operative:class</c>), <see cref="Abstained"/> 는 판정원이 기권해 결정이 없다(D-141) —
 /// 선별 시나리오가 «○○가 맞나요?» 를 물을 수 있는지(결정된 클래스가 있는가)를 가른다.
 /// </summary>
+/// <see cref="MemoryDistance"/> · <see cref="MemorySplit"/> 는 기억 단이 남긴 날것 — 최근접 확정 사례까지의 코사인 거리와, k 이웃의 클래스가 갈렸는가.
+/// 선별은 이 거리를 클래스마다 다른 문턱에 견준다(<see cref="ClassMemoryUncertainty"/>).
 public sealed record QuestionCandidate(
-    string ImageId, string Date, double? Uncertainty, double? PatchScore = null, string? PredictedClass = null, bool Abstained = false);
+    string ImageId, string Date, double? Uncertainty, double? PatchScore = null, string? PredictedClass = null, bool Abstained = false,
+    double? MemoryDistance = null, bool MemorySplit = false);
 
 /// <summary>
 /// 고른 후보와 그 이유. <see cref="Score"/> 는 불확실도(확률이 아니다) — 무작위로 골랐으면 null.
@@ -100,9 +103,47 @@ public static class QuestionThreshold
     }
 }
 
+/// <summary>
+/// 선별의 불확실도 — 순수 함수(원장 D-168). 기억 단의 최근접 거리를 <b>예측 클래스의 문턱</b>에 견준다: 클래스마다 사례가 모이는 넓이가 달라
+/// 거리 하나를 모든 클래스에 같은 잣대로 쓰면 넓게 퍼진 클래스만 «헷갈린다» 로 뽑힌다. 클래스 c 의 문턱 τ_c 는 대표 표본(무작위로 낸 문제)에서
+/// 사람이 c 로 답한 사진들의 최근접 거리 95 백분위(<see cref="QuestionThreshold.Calibrate"/>, 10장 이상) — 검사의 «대표 OK 로 τ» 를 선언 클래스마다
+/// 한 것이다(D-142 가 기다린 «선언 클래스별 읽기»). 불확실도 = d / τ_c(1 이면 그 클래스의 대표 사진 95 % 보다 멀다), 이웃이 갈렸으면 1 을 더한다.
+/// 문턱이 없는 클래스의 후보는 신호 없음(null) — 무작위 바닥으로만 나간다.
+/// </summary>
+public static class ClassMemoryUncertainty
+{
+    /// <summary>대표 표본으로 답한 (클래스, 그 사진의 기억 거리)에서 클래스별 문턱 — 표본이 모자란 클래스는 키가 없다. 클래스 id 는 대소문자 무시.</summary>
+    public static IReadOnlyDictionary<string, double> Thresholds(IEnumerable<(string Class, double Distance)> representative)
+    {
+        var thresholds = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
+        foreach (var g in representative.GroupBy(r => r.Class, StringComparer.OrdinalIgnoreCase))
+            if (QuestionThreshold.Calibrate(g.Select(r => r.Distance).ToList()) is { } tau)
+                thresholds[g.Key] = tau;
+        return thresholds;
+    }
+
+    /// <summary>후보 하나의 불확실도 — 예측 클래스 · 기억 거리 · 그 클래스의 문턱이 다 있어야 한다(아니면 null). 문턱이 0 이면 거리 그대로.</summary>
+    public static double? Of(QuestionCandidate c, IReadOnlyDictionary<string, double> thresholds)
+    {
+        if (c.PredictedClass is not { } cls || c.MemoryDistance is not { } d || !thresholds.TryGetValue(cls, out var tau))
+            return null;
+        var normalized = tau > 0 ? d / tau : d;
+        return c.MemorySplit ? 1.0 + normalized : normalized;
+    }
+}
+
 /// <summary>결정 장부의 기억 annotation 에서 불확실도를 뽑는다 — 순수 함수.</summary>
 public static class QuestionSignals
 {
+    /// <summary>판정 때 장부에 남은 기억 단의 최근접 거리(날것). 남기지 않았으면 null.</summary>
+    public static double? MemoryDistanceFromAnnotations(IReadOnlyDictionary<string, string>? annotations) =>
+        annotations is not null
+        && annotations.TryGetValue("memory:nearest_distance", out var raw)
+        && double.TryParse(raw, NumberStyles.Float, CultureInfo.InvariantCulture, out var distance)
+        && double.IsFinite(distance)
+            ? distance
+            : null;
+
     /// <summary>판정 때 장부에 남은 패치 이상 점수. 패치 모드가 꺼져 있었거나 점수가 없으면 null.</summary>
     public static double? PatchScoreFromAnnotations(IReadOnlyDictionary<string, string>? annotations) =>
         annotations is not null
