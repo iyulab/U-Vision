@@ -166,9 +166,15 @@ jobs:
       - run: dotnet build UVision.slnx --no-restore --configuration Release
       - run: dotnet test UVision.slnx --no-build --configuration Release
       # samples/ClientIntegration 은 패키지만 참조한다 — 이 커밋의 UVision.Client 를 임시 피드로 묶어 그 위에서 짓는다.
-      # 판을 올리고 예제의 Version 을 따라 올리지 않으면 restore 가 여기서 멈춘다.
+      # 판을 올리고 예제의 Version 을 따라 올리지 않으면 restore 가 레지스트리의 옛 판을 받아 지나가므로, 번호를 먼저 대조한다.
       - name: Samples build against this commit's packages
         run: |
+          want=$(sed -n 's:.*<Version>\(.*\)</Version>.*:\1:p' src/UVision.Client/UVision.Client.csproj)
+          pinned=$(sed -n 's:.*Include="UVision.Client" Version="\([^"]*\)".*:\1:p' ../samples/ClientIntegration/ClientIntegration.csproj)
+          if [ "$want" != "$pinned" ]; then
+            echo "::error::samples/ClientIntegration references UVision.Client $pinned but this commit builds $want - update the sample's Version"
+            exit 1
+          fi
           dotnet pack src/UVision.Client/UVision.Client.csproj --no-build -c Release -o "$RUNNER_TEMP/feed"
           dotnet build ../samples/ClientIntegration -c Release -p:RestoreAdditionalProjectSources="$RUNNER_TEMP/feed"
       # UVision.Client 의 Generated/ 는 계약 문서(openapi/u-vision.json)에서 Kiota 로 만든 커밋된 산출물이다 — 다시
