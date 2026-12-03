@@ -107,6 +107,21 @@ describe('ModelVersionsPanel', () => {
     expect(screen.getByTestId('model-v3').textContent).not.toContain('건')
   })
 
+  it('다시 읽기가 실패하면 마지막 목록을 흐리게 남기고, 그 위에서는 승격 · 등록하지 못한다', async () => {
+    listModels.mockResolvedValueOnce(LIST).mockRejectedValue(new Error('서버에 닿지 못함'))
+    getAuthority.mockResolvedValue(stage('advisory'))
+    promoteModel.mockResolvedValue(undefined)
+    render(<Harness />)
+    await screen.findByTestId('model-v4')
+
+    fireEvent.click(screen.getByRole('button', { name: '서빙으로 승격' })) // 승격 뒤 목록 다시 읽기가 실패한다
+
+    expect((await screen.findByTestId('stale-note')).textContent).toContain('서버에 닿지 못함 — 마지막으로 읽은 값(')
+    expect(screen.getByTestId('model-v4')).toBeTruthy()
+    expect((screen.getByRole('button', { name: '후보 등록' }) as HTMLButtonElement).disabled).toBe(true)
+    expect((screen.getByRole('button', { name: '이 판으로 되돌리기' }) as HTMLButtonElement).disabled).toBe(true)
+  })
+
   it('되돌리기는 승격과 같은 동작이고, 서버가 확인을 요구하면 확인 상자를 거쳐 «알고 승격» 으로 다시 보낸다', async () => {
     listModels.mockResolvedValue({ ...LIST, judgments: { v2: 40, v3: 1204, v4: 0 } })
     getAuthority.mockResolvedValue(stage('co_primary'))
@@ -119,6 +134,9 @@ describe('ModelVersionsPanel', () => {
     await screen.findByTestId('model-acknowledge-box')
     // 바꾸면 무엇을 버리는지 — 서빙 중 판이 낸 판정 수(시안 ⑧)
     expect(screen.getByTestId('model-acknowledge-serving').textContent).toBe('이 판은 서빙 중 v3 의 판정 1,204건 기준과 다릅니다 — 알고 바꿉니다.')
+    // 되돌리기 대상은 앞서 서빙한 기록이 있다 — «운영 기록이 없다» 고 말하지 않고 그 수와 근거가 아님을 보인다
+    expect(screen.getByTestId('model-acknowledge-target').textContent).toContain('판 v2 은 앞서 서빙하며 판정 40건을 냈습니다')
+    expect(screen.getByTestId('model-acknowledge-box').textContent).not.toContain('운영 기록이 없는')
     expect(promoteModel).toHaveBeenCalledWith('s1', 'v2', '1234')
     fireEvent.click(screen.getByRole('button', { name: '알고 승격' }))
 

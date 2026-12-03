@@ -374,13 +374,8 @@ public sealed class QuestionService
     private QuestionPick Pick(IReadOnlyList<QuestionCandidate> pool, bool classification)
     {
         if (classification)
-        {
-            // 선별: 기권한 사진(어려운 사진 — 학습 가치가 크다)을 먼저(D-142). 그 밖은 규칙대로 — 불확실 규칙이면 예측 클래스의 문턱에 견준
-            // 기억 거리(D-168, 문턱이 선 클래스가 하나도 없으면 콜드스타트 = 무작위), 아니면 무작위.
-            var abstained = pool.Where(c => c.Abstained).ToList();
-            if (abstained.Count > 0)
-                return new QuestionPick(abstained[_rng.Next(abstained.Count)], QuestionReason.Abstained, null, abstained.Count);
-        }
+            return QuestionSelector.PickClassification(
+                pool, _options.Rule == QuestionsOptions.UncertainRule ? new QuestionPolicy(_options.RandomFloor) : null, _rng);
         return _options.Rule == QuestionsOptions.UncertainRule
             ? QuestionSelector.Pick(pool, new QuestionPolicy(_options.RandomFloor), _rng)!
             : new QuestionPick(pool[_rng.Next(pool.Count)], QuestionReason.Random, null, pool.Count);

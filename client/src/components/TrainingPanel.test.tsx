@@ -103,6 +103,20 @@ describe('TrainingPanel', () => {
     await waitFor(() => expect(getTraining.mock.calls.length).toBeGreaterThanOrEqual(2)) // 시작 뒤 다시 읽는다
   })
 
+  it('다시 읽기가 실패하면 마지막 기록을 흐리게 남기고, 그 위에서는 시작하지 못한다', async () => {
+    // 첫 읽기(실패한 학습 하나)는 성공, 시작 뒤 다시 읽기는 실패
+    getTraining.mockResolvedValueOnce(list(true, [run({ state: 'failed', message: '연결 거부' })])).mockRejectedValue(new Error('서버에 닿지 못함'))
+    startTraining.mockResolvedValue(run({ state: 'queued', experiment: undefined, registered_version: undefined }))
+    render(<TrainingPanel scenarioId="s1" activeVersion={undefined} runWithPin={runWithPin} />)
+    await screen.findByText(/연결 거부/)
+
+    fireEvent.click(screen.getByRole('button', { name: '학습 시작' }))
+
+    expect((await screen.findByTestId('stale-note')).textContent).toContain('서버에 닿지 못함 — 마지막으로 읽은 값(')
+    expect(screen.getByText(/연결 거부/)).toBeTruthy() // 기록이 사라지지 않는다
+    expect((screen.getByRole('button', { name: '학습 시작' }) as HTMLButtonElement).disabled).toBe(true)
+  })
+
   it('데이터셋을 고르면 그 export 로, 고르지 않으면 새로 만들어 학습한다 — 고를 때 장수를 보인다', async () => {
     getTraining.mockResolvedValue(list(true, []))
     startTraining.mockResolvedValue(run({ state: 'running' }))
@@ -232,7 +246,7 @@ describe('TrainingPanel', () => {
     fireEvent.click(await screen.findByRole('button', { name: '후보 판 v1 승격' }))
 
     const box = await screen.findByTestId('model-acknowledge-box')
-    expect(box.textContent).toContain('운영 기록이 없는 판')
+    expect(box.textContent).toContain('이 단계의 근거(지금 서빙 판의 기록)로 확인하지')
     expect(screen.queryByText(/모델 판 승격 실패/)).toBeNull() // 오류 줄로 띄우지 않는다
 
     fireEvent.click(screen.getByRole('button', { name: '알고 승격' }))

@@ -117,4 +117,34 @@ public class QuestionSelectorTests
         Assert.Null(ClassMemoryUncertainty.Of(new("c", "d", null, PredictedClass: "DENT", MemoryDistance: 0.9), thresholds)); // 문턱 없는 클래스
         Assert.Null(ClassMemoryUncertainty.Of(new("e", "d", null, PredictedClass: "SCRATCH"), thresholds)); // 기억 거리 없음
     }
+
+    [Fact]
+    public void PickClassification_DrawsUnscoredCandidatesAtTheirPoolShare_AsColdStart_EvenWithoutARandomFloor()
+    {
+        // 긁힘은 문턱이 섰고(점수 있음) 찍힘은 아직 없다 — 찍힘 사진은 풀의 몫(1/4)만큼 대표 표본으로 나가야 언젠가 문턱을 갖는다.
+        QuestionCandidate[] pool =
+        [
+            new("dent", "d", null, PredictedClass: "DENT"),
+            new("s1", "d", 0.4, PredictedClass: "SCRATCH"), new("s2", "d", 0.9, PredictedClass: "SCRATCH"), new("s3", "d", 0.2, PredictedClass: "SCRATCH"),
+        ];
+        var rng = new Random(3);
+        var picks = Enumerable.Range(0, 4000).Select(_ => QuestionSelector.PickClassification(pool, new QuestionPolicy(0), rng)).ToList();
+
+        var dent = picks.Where(p => p.Candidate.ImageId == "dent").ToList();
+        Assert.InRange(dent.Count / 4000.0, 0.22, 0.28);
+        Assert.All(dent, p => Assert.Equal(QuestionReason.ColdStart, p.Reason));
+        Assert.All(dent, p => Assert.Equal(4, p.PoolSize)); // 뽑힐 확률 1 / PoolSize 를 다시 만들 수 있게
+        // 나머지는 불확실 순위 — 가장 헷갈린 s2 만
+        Assert.All(picks.Except(dent), p => Assert.Equal(("s2", QuestionReason.Uncertain), (p.Candidate.ImageId, p.Reason)));
+    }
+
+    [Fact]
+    public void PickClassification_AbstainedFirst_AndTheRandomRuleIsUniform()
+    {
+        QuestionCandidate[] pool = [new("a", "d", 0.9, PredictedClass: "X"), new("hard", "d", null, Abstained: true)];
+        Assert.Equal(("hard", QuestionReason.Abstained), Tuple(QuestionSelector.PickClassification(pool, new QuestionPolicy(0), new Random(1))));
+        Assert.Equal(QuestionReason.Random, QuestionSelector.PickClassification([pool[0]], null, new Random(1)).Reason);
+
+        static (string, string) Tuple(QuestionPick p) => (p.Candidate.ImageId, p.Reason);
+    }
 }

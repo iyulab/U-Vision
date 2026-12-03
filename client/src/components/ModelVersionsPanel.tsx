@@ -130,6 +130,7 @@ export function ModelVersionsPanel({
               ? { version: list.active_version, judgments: list.judgments[list.active_version] ?? 0 }
               : undefined
           }
+          targetJudgments={list?.judgments?.[confirming]}
           busy={busy}
           onConfirm={() => {
             const target = confirming

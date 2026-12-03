@@ -7,7 +7,7 @@ using Xunit;
 namespace UVision.Tests;
 
 /// <summary>
-/// ML 이 판정 권한을 가진 단계에서 모델 판을 바꾸면 운영 기록이 없는 판이 곧바로 판정한다 — 단계 격상과 같은 명시 확인을 요구하고
+/// ML 이 판정 권한을 가진 단계에서 모델 판을 바꾸면 이 단계의 근거로 확인하지 않은 판이 곧바로 판정한다 — 단계 격상과 같은 명시 확인을 요구하고
 /// 확인한 사실을 포인터에 남긴다. 권한이 없는 단계(advisory · shadow)에서는 판을 바꿔도 판정이 바뀌지 않으므로 묻지 않는다.
 /// </summary>
 public sealed class ModelPromotionGuardTests(MlPinFactory factory) : IClassFixture<MlPinFactory>

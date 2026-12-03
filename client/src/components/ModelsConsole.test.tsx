@@ -1,9 +1,13 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { JudgesStatus, Scenario } from '../lib/types'
 
 const getJudges = vi.fn<() => Promise<JudgesStatus>>()
+const getAuthority = vi.fn()
+const getMetrics = vi.fn()
+const getDatasetSummary = vi.fn()
+const ADVISORY = { scenario_id: 's1', stage: 'advisory', previous_stage: null, updated_at: '', updated_by: '', reason: null, history: [] }
 
 vi.mock('../lib/api', () => ({
   getTrainingReadiness: () =>
@@ -12,15 +16,21 @@ vi.mock('../lib/api', () => ({
   listScenarioTypes: () => Promise.resolve(SCENARIO_TYPES),
   getMemory: () => Promise.reject(new Error('기억 꺼짐')),
   getJudges: () => getJudges(),
-  getDatasetSummary: () => Promise.resolve({ datasets: [] }),
+  getDatasetSummary: () => getDatasetSummary(),
+  getMetrics: () => getMetrics(),
   listModels: () => Promise.resolve({ active_version: null, previous_version: null, versions: [] }),
-  getAuthority: () => Promise.resolve({ scenario_id: 's1', stage: 'advisory', previous_stage: null, updated_at: '', updated_by: '', reason: null, history: [] }),
+  getAuthority: () => getAuthority(),
 }))
 
 import { SCENARIO_TYPES } from '../lib/scenarioTypes.fixture'
 import { ModelsConsole } from './ModelsConsole'
 
 afterEach(cleanup)
+beforeEach(() => {
+  getAuthority.mockReset().mockResolvedValue(ADVISORY)
+  getMetrics.mockReset().mockRejectedValue(new Error('근거 없음'))
+  getDatasetSummary.mockReset().mockResolvedValue({ datasets: [] })
+})
 
 describe('ModelsConsole', () => {
   it('학습하지 않는 유형은 학습 칸 대신 서버가 준 이유를 보인다', async () => {
@@ -65,5 +75,27 @@ describe('ModelsConsole', () => {
     expect(screen.getByTestId('overview-labels').textContent).toContain('부족')
     fireEvent.click(await screen.findByRole('button', { name: /권한.*의견/ }))
     expect(onOpenAuthority).toHaveBeenCalledWith('s1')
+  })
+
+  it('권한 칸의 칩은 권한 탭과 같은 창의 격상 신호 상태다', async () => {
+    const inspection = [{ scenario_id: 's1', name: '검사', type: 'inspection' }] as unknown as Scenario[]
+    getAuthority.mockResolvedValue({ ...ADVISORY, evidence: { window_days: 14 } })
+    getMetrics.mockResolvedValue({ promotion_eligible: null })
+
+    render(<ModelsConsole scenarios={inspection} initialScenarioId="s1" />)
+
+    await waitFor(() => expect(screen.getByTestId('overview-authority').textContent).toContain('표본 부족'))
+  })
+
+  it('개요가 읽지 못한 칸은 «읽는 중» 이 아니라 오류로 보이고, 개요의 «다시 읽기» 가 다시 읽는다', async () => {
+    const inspection = [{ scenario_id: 's1', name: '검사', type: 'inspection' }] as unknown as Scenario[]
+    getDatasetSummary.mockRejectedValueOnce(new Error('끊김')).mockResolvedValue({ datasets: [] })
+
+    render(<ModelsConsole scenarios={inspection} initialScenarioId="s1" />)
+
+    await waitFor(() => expect(screen.getByTestId('overview-datasets').textContent).toContain('읽지 못했습니다'))
+    fireEvent.click(within(screen.getByTestId('overview-error')).getByRole('button', { name: '다시 읽기' }))
+    await waitFor(() => expect(screen.getByTestId('overview-datasets').textContent).toContain('아직 없음'))
+    expect(screen.queryByTestId('overview-error')).toBeNull()
   })
 })

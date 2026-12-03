@@ -65,6 +65,10 @@ export function ModelsConsole({
   // 다시 읽기가 실패한 칸은 마지막으로 읽은 값으로 — 개요 전체를 흐리게 하고 그 사실을 말한다.
   const latest = <T,>(r: { data: T | undefined; stale: { data: T } | null }) => r.data ?? r.stale?.data
   const anyStale = [readiness, datasets, models, training, authority].some((r) => r.stale !== null)
+  const read = { labels: readiness, datasets, training, models, authority } as const
+  const failed = new Set(
+    (Object.keys(read) as (keyof typeof read)[]).filter((k) => read[k].error !== null && read[k].stale === null),
+  )
   const summary = overview({
     readiness: latest(readiness),
     datasets: latest(datasets),
@@ -73,6 +77,7 @@ export function ModelsConsole({
     authority: latest(authority),
     signal: evidence.data ? evidenceSummary(evidence.data).signal : undefined,
     nameOf: classNameOf(scenario),
+    failed,
   })
   const go = (target: OverviewTarget) => {
     if (target === 'authority') return onOpenAuthority?.(scenarioId)
@@ -100,7 +105,7 @@ export function ModelsConsole({
         ))}
       </select>
 
-      {scenarioId && trainable && <OverviewPanel cells={summary.cells} next={summary.next} onGo={go} stale={anyStale} />}
+      {scenarioId && trainable && <OverviewPanel cells={summary.cells} next={summary.next} onGo={go} stale={anyStale} failed={failed.size > 0} onRetry={refresh} />}
 
       {runWithPin && (
         <JudgesPanel

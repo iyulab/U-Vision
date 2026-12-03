@@ -72,6 +72,25 @@ public static class QuestionSelector
         var top = scored.MaxBy(c => c.Uncertainty!.Value)!;
         return new(top, QuestionReason.Uncertain, top.Uncertainty, candidates.Count, policy.RandomFloor);
     }
+
+    /// <summary>
+    /// 선별의 출제(원장 D-142 · D-168) — 기권한 사진을 먼저(어려운 사진), 그 밖은 불확실 규칙(<paramref name="uncertain"/>)이면 예측 클래스의 문턱에
+    /// 견준 불확실도로, 아니면 무작위. 불확실 규칙에서 <b>신호 없는 후보</b>(문턱이 아직 없는 클래스 · 기억 거리 없음)는 풀에서 차지하는 몫만큼
+    /// 콜드스타트(대표 표본)로 균등하게 낸다 — 신호 있는 후보만 순위로 내면 문턱이 없는 클래스(대개 드문 클래스)는 무작위 바닥으로만 나가
+    /// 대표 답이 모이지 않고 끝내 문턱을 갖지 못한다. 그 사진 하나가 뽑힐 확률은 <c>1 / PoolSize</c> 다(콜드스타트의 기록과 같다).
+    /// </summary>
+    public static QuestionPick PickClassification(IReadOnlyList<QuestionCandidate> pool, QuestionPolicy? uncertain, Random rng)
+    {
+        var abstained = pool.Where(c => c.Abstained).ToList();
+        if (abstained.Count > 0)
+            return new(abstained[rng.Next(abstained.Count)], QuestionReason.Abstained, null, abstained.Count);
+        if (uncertain is null)
+            return new(pool[rng.Next(pool.Count)], QuestionReason.Random, null, pool.Count);
+        var unscored = pool.Where(c => c.Uncertainty is null).ToList();
+        if (unscored.Count > 0 && unscored.Count < pool.Count && rng.NextDouble() < (double)unscored.Count / pool.Count)
+            return new(unscored[rng.Next(unscored.Count)], QuestionReason.ColdStart, null, pool.Count, uncertain.RandomFloor);
+        return Pick(pool, uncertain, rng)!;
+    }
 }
 
 /// <summary>

@@ -16,16 +16,31 @@ export function OverviewPanel({
   next,
   onGo,
   stale = false,
+  failed = false,
+  onRetry,
 }: {
   cells: OverviewCell[]
   next: OverviewNext | null
   onGo: (target: OverviewTarget) => void
   /** 어느 칸의 다시 읽기가 실패해 마지막으로 읽은 값으로 그렸는가 — 흐리게 하고 알린다(시안 상태 «오류»). */
   stale?: boolean
+  /** 어느 칸이 읽지 못했고 보일 마지막 값도 없다. */
+  failed?: boolean
+  /** 개요가 읽는 것을 모두 다시 읽는다. */
+  onRetry?: () => void
 }) {
   return (
     <section aria-label="개요" className={`space-y-3 ${stale ? 'opacity-60' : ''}`}>
-      {stale && <p className="text-xs text-red-300">서버에 닿지 못한 칸이 있어 마지막으로 읽은 개요를 흐리게 보입니다 — 아래 칸의 «다시 읽기».</p>}
+      {(stale || failed) && (
+        <div data-testid="overview-error" className="flex flex-wrap items-center gap-3 text-xs text-red-300">
+          <span>{stale ? '서버에 닿지 못한 칸이 있어 마지막으로 읽은 개요를 흐리게 보입니다.' : '서버에 닿지 못한 칸이 있습니다.'}</span>
+          {onRetry && (
+            <button type="button" onClick={onRetry} className="rounded-lg bg-slate-700 px-3 py-1 text-slate-200">
+              다시 읽기
+            </button>
+          )}
+        </div>
+      )}
       {next && (
         <div data-testid="overview-next" className="flex flex-wrap items-center gap-3 rounded-2xl border border-sky-500/50 bg-sky-950/30 p-4 text-sm">
           <p className="min-w-0 flex-1 text-sky-100">

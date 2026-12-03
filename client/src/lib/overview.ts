@@ -36,13 +36,16 @@ export interface OverviewInput {
   signal?: 'eligible' | 'unmet' | 'insufficient'
   /** 클래스 id → 이름(없으면 id 그대로). */
   nameOf?: (id: string) => string
+  /** 읽기가 실패했고 보일 마지막 값도 없는 칸 — «읽는 중» 대신 «읽지 못함». */
+  failed?: ReadonlySet<OverviewCell['key']>
 }
 
 const TRAINER_OFF = '학습기 꺼짐 — 설치자 설정(UVision:Training:Provider) · 따로 학습한 모델은 «후보 등록» 으로 들입니다.'
 
 export function overview(i: OverviewInput): { cells: OverviewCell[]; next: OverviewNext | null } {
   const cells: OverviewCell[] = [labelsCell(i.readiness), datasetsCell(i.datasets), trainingCell(i.training), modelsCell(i.models), authorityCell(i.authority, i.signal)]
-  return { cells, next: nextStep(i) }
+  // 못 읽은 칸은 «읽는 중» 으로 남기지 않는다 — 끝나지 않는 로딩처럼 보인다.
+  return { cells: cells.map((c) => (i.failed?.has(c.key) ? { ...c, detail: '읽지 못했습니다', chip: '오류', tone: 'warn' as const } : c)), next: nextStep(i) }
 }
 
 function labelsCell(r: TrainingReadiness | undefined): OverviewCell {
