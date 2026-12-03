@@ -1,0 +1,107 @@
+import type { JudgeStatus } from './types'
+
+/**
+ * 판정원 연결 상태 한 칸의 보기(시안 `flywheel-console.html` ②, 원장 D-153 ⒜) — 꺼짐 · 모의 · 오류를 세 표지로 가른다.
+ * 화면은 켜지 않는다: 켜고 끄는 것은 설치자의 설정이라 칸마다 그 설정 이름만 알린다.
+ */
+export type JudgeChip = 'off' | 'mock' | 'error' | 'idle' | 'ok'
+
+export interface JudgeView {
+  role: string
+  title: string
+  chip: JudgeChip
+  chipText: string
+  rows: [string, string][]
+  /** 칸 아래 한 줄 — 꺼짐의 뜻 · 모의의 경고 · 오류가 판정에 미치는 영향. */
+  note: string | null
+  /** 이 판정원을 켜고 끄는 설치자 설정. */
+  setting: string
+}
+
+const TITLES: Record<string, string> = {
+  vlm: 'VLM(1차 선별)',
+  ml: 'ML(전용 분류기)',
+  memory: '확정 사례 기억',
+  training: '학습기',
+}
+
+const SETTINGS: Record<string, string> = {
+  vlm: 'VLM_PROVIDER',
+  ml: 'UVision:Ml:Provider',
+  memory: 'UVision:Memory:Provider',
+  training: 'UVision:Training:Provider',
+}
+
+const OFF_MEANING: Record<string, string> = {
+  ml: '전용 모델 없이 VLM 이 판정합니다 — 오류가 아닙니다.',
+  memory: '확정 사례 기억 단이 없습니다 — 판정은 그대로입니다.',
+  training: '이 설치는 화면에서 학습을 시작하지 않습니다 — 따로 학습한 모델은 모델 판에 후보로 등록해 들입니다.',
+}
+
+const ERROR_EFFECT: Record<string, string> = {
+  vlm: '이 동안의 판정은 «판정 불가»(503)로 끝납니다.',
+  ml: '이 동안은 VLM 단독으로 판정합니다.',
+  memory: '이 동안은 기억 단이 기권합니다(판정에 영향 없음).',
+  training: '학습을 시작하거나 진행을 읽지 못합니다.',
+}
+
+const CHIP_TEXT: Record<JudgeChip, string> = {
+  off: '꺼짐',
+  mock: '모의',
+  error: '오류',
+  idle: '아직 호출 없음',
+  ok: '연결됨',
+}
+
+/** 서버 시각(ISO)을 이 기기의 «MM-DD HH:mm» 으로. 읽을 수 없으면 원문. */
+export function shortTime(iso: string): string {
+  const t = new Date(iso)
+  if (Number.isNaN(t.getTime())) return iso
+  const p = (n: number) => String(n).padStart(2, '0')
+  return `${p(t.getMonth() + 1)}-${p(t.getDate())} ${p(t.getHours())}:${p(t.getMinutes())}`
+}
+
+/** 마지막 호출이 실패였는가 — 연속 실패가 있거나, 마지막 오류가 마지막 성공보다 늦다. */
+function failingNow(j: JudgeStatus): boolean {
+  if (j.consecutive_failures > 0) return true
+  if (!j.last_error_at) return false
+  if (!j.last_success_at) return true
+  return Date.parse(j.last_error_at) > Date.parse(j.last_success_at)
+}
+
+export function judgeChip(j: JudgeStatus): JudgeChip {
+  if (!j.enabled) return 'off'
+  if (j.simulated) return 'mock'
+  if (failingNow(j)) return 'error'
+  if (!j.last_success_at && !j.last_error_at) return 'idle'
+  return 'ok'
+}
+
+export function describeJudge(j: JudgeStatus): JudgeView {
+  const chip = judgeChip(j)
+  const rows: [string, string][] = [['방식', j.provider]]
+  if (chip !== 'off') {
+    rows.push(['끝점', j.endpoint ?? '—'])
+    rows.push(['마지막 성공', j.last_success_at ? shortTime(j.last_success_at) : '없음'])
+    rows.push([
+      '마지막 오류',
+      j.last_error_at
+        ? `${shortTime(j.last_error_at)}${j.last_error ? ` — ${j.last_error}` : ''}${j.consecutive_failures > 0 ? ` · 이후 ${j.consecutive_failures}건 연속 실패` : ''}`
+        : '없음',
+    ])
+  }
+  let note: string | null = null
+  if (chip === 'off') note = OFF_MEANING[j.role] ?? '꺼져 있습니다 — 오류가 아닙니다.'
+  else if (chip === 'mock') note = '모의 판정원은 사진을 보지 않습니다 — 그 답과 메트릭을 격상 근거로 쓰지 마세요.'
+  else if (chip === 'error') note = ERROR_EFFECT[j.role] ?? null
+  else if (chip === 'idle') note = '엔진이 시작된 뒤 아직 부르지 않았습니다(마지막 성공 · 오류는 엔진이 기억하는 동안만 남습니다).'
+  return {
+    role: j.role,
+    title: TITLES[j.role] ?? j.role,
+    chip,
+    chipText: CHIP_TEXT[chip],
+    rows,
+    note,
+    setting: SETTINGS[j.role] ?? '',
+  }
+}

@@ -2,11 +2,12 @@ import { useState } from 'react'
 
 import type { RunWithPin } from '../hooks/usePin'
 import { useResource } from '../hooks/useResource'
-import { getTrainingReadiness, listScenarioTypes } from '../lib/api'
+import { getMemory, getTrainingReadiness, listScenarioTypes } from '../lib/api'
 import { classNameOf } from '../lib/labels'
 import { typeOf } from '../lib/scenarioTypes'
 import { readinessLine } from '../lib/training'
 import type { Scenario } from '../lib/types'
+import { JudgesPanel } from './JudgesPanel'
 import { TrainingPanel } from './TrainingPanel'
 
 /**
@@ -35,6 +36,12 @@ export function ModelsConsole({
     () => getTrainingReadiness(scenarioId),
     '학습 준비 조회 실패',
   )
+  // 기억은 이 시나리오의 것 — 사례 수 · 인코더 · 지은 때만 쓴다(날짜는 재생 칸의 것이라 오늘 아무 날이어도 같다).
+  const memory = useResource(
+    scenarioId ? `${scenarioId}|memory` : null,
+    () => getMemory(scenarioId, new Date().toISOString().slice(0, 10)),
+    '기억 조회 실패',
+  )
 
   return (
     <div className="space-y-6">
@@ -50,6 +57,16 @@ export function ModelsConsole({
           </option>
         ))}
       </select>
+
+      {runWithPin && (
+        <JudgesPanel
+          runWithPin={runWithPin}
+          detail={{
+            mlVersion: readiness.data?.active_version,
+            memory: memory.data?.enabled ? { encoder: memory.data.encoder, cases: memory.data.cases, built_at: memory.data.built_at } : null,
+          }}
+        />
+      )}
 
       {types.error && <div className="rounded-lg bg-red-600/90 px-4 py-2 text-sm">{types.error}</div>}
 

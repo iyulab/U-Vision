@@ -93,7 +93,7 @@ export function TrainingPanel({
       </p>
       {pulse?.stalled && (
         <div data-testid="training-stalled" className="rounded-lg border border-amber-500/60 bg-amber-950/40 p-3 text-amber-200">
-          학습기가 10분 넘게 답하지 않습니다. 학습기가 꺼졌거나 연결이 끊겼을 수 있습니다 — 연결 상태는 «메트릭» 의 판정원 칸에서 봅니다.
+          학습기가 10분 넘게 답하지 않습니다. 학습기가 꺼졌거나 연결이 끊겼을 수 있습니다 — 연결 상태는 이 탭 위의 «판정원 연결 상태» 에서 봅니다.
         </div>
       )}
       {runWithPin && (

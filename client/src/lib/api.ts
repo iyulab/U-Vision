@@ -1,4 +1,4 @@
-import type { AdminStatus, Ambiguity, AnomalyMap, AuthorityState, DecisionEvidence, EdgeNode, EdgeNodeEvents, EdgeTokenInput, EdgeTokenIssued, RejudgeResponse, EventsStatus, FlywheelReport, HealthStatus, InspectResultV2, JudgeSources, MemoryReport, MetricsSummary, MlResult, Question, QuestionAnswer, Reference, RetentionPurgeInput, RetentionPurgeResponse, Scenario, ScenarioTypeInfo, SolverTrust, ScenarioInput, StoredLabel, StoredResult, TrainingList, TrainingReadiness, TrainingRun } from './types'
+import type { AdminStatus, Ambiguity, AnomalyMap, AuthorityState, DecisionEvidence, EdgeNode, EdgeNodeEvents, EdgeTokenInput, EdgeTokenIssued, RejudgeResponse, EventsStatus, FlywheelReport, HealthStatus, InspectResultV2, JudgeSources, JudgesStatus, MemoryReport, MetricsSummary, MlResult, Question, QuestionAnswer, Reference, RetentionPurgeInput, RetentionPurgeResponse, Scenario, ScenarioTypeInfo, SolverTrust, ScenarioInput, StoredLabel, StoredResult, TrainingList, TrainingReadiness, TrainingRun } from './types'
 import type { QuestionAnswerInput } from './contract.gen'
 import type { AuthorityStage } from './authority'
 import { resolveApiBase } from './runtimeConfig'
@@ -419,6 +419,16 @@ export async function promoteModel(
     { method: 'POST', headers: { [PIN_HEADER]: pin } },
   )
   await ensureOk(res, '모델 판 승격')
+}
+
+/**
+ * 판정원 연결 상태(PIN) — 판정원마다 방식 · 끝점(호스트까지) · 마지막 성공 · 오류. 읽기뿐이고 켜고 끄는 것은 설치자의 설정이다.
+ * 마지막 성공 · 오류는 엔진이 기억하는 값이라 재시작하면 비어 있다.
+ */
+export async function getJudges(pin: string): Promise<JudgesStatus> {
+  const res = await fetch(`${API_BASE}/admin/judges`, { headers: { [PIN_HEADER]: pin } })
+  await ensureOk(res, '판정원 연결 상태 조회')
+  return (await res.json()) as JudgesStatus
 }
 
 /** 서버 상태(무인증 읽기) — 판정원 이름과 데이터 볼륨 여유(읽을 수 있을 때). */

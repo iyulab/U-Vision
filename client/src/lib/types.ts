@@ -101,3 +101,5 @@ export type InspectResult = Wire.InspectResponse & {
 
 /** 기준 이미지 종류 — wire 는 숫자(0 = ok, 1 = ng), 화면 · 업로드 · 서빙 경로는 'ok' · 'ng'. */
 export const REFERENCE_KIND: Record<ReferenceLabel, 'ok' | 'ng'> = { 0: 'ok', 1: 'ng' }
+export type JudgeStatus = Wire.JudgeStatus
+export type JudgesStatus = Wire.JudgesStatusResponse
