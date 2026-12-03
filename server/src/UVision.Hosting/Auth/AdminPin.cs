@@ -48,10 +48,28 @@ public sealed class AdminPinFilter : IEndpointFilter
         }
 
         var provided = context.HttpContext.Request.Headers[HeaderName].ToString();
-        if (!await _service.VerifyAsync(provided, ct))
-            return Results.Problem(statusCode: 401, detail: "관리자 PIN 불일치");
+        switch (await _service.CheckAsync(provided, ct))
+        {
+            case AdminPinCheck.LockedOut:
+                return AdminPinResults.LockedOut(context.HttpContext, _service);
+            case AdminPinCheck.Wrong:
+                return Results.Problem(statusCode: 401, detail: "관리자 PIN 불일치");
+        }
 
         return await next(context);
+    }
+}
+
+/// <summary>PIN 응답 모음 — 필터와 PIN 변경이 같은 모양을 낸다.</summary>
+public static class AdminPinResults
+{
+    /// <summary>잠김 — 429 + <c>Retry-After</c>(초, 올림).</summary>
+    public static IResult LockedOut(HttpContext http, AdminPinService service)
+    {
+        var seconds = (int)Math.Ceiling((service.RetryAfter() ?? TimeSpan.Zero).TotalSeconds);
+        http.Response.Headers.RetryAfter = Math.Max(1, seconds).ToString(System.Globalization.CultureInfo.InvariantCulture);
+        return Results.Problem(statusCode: StatusCodes.Status429TooManyRequests,
+            detail: $"관리자 PIN 이 {AdminPinService.FailuresBeforeLockout}번 연달아 틀려 잠시 PIN 확인을 받지 않습니다 — {Math.Max(1, seconds)}초 뒤 다시 하세요.");
     }
 }
 
@@ -62,5 +80,6 @@ public static class AdminPinExtensions
     public static RouteHandlerBuilder RequireAdminPin(this RouteHandlerBuilder builder) =>
         builder.AddEndpointFilter<RouteHandlerBuilder, AdminPinFilter>()
             .Produces<AdminSetupRequiredResponse>(StatusCodes.Status503ServiceUnavailable)
-            .ProducesProblem(StatusCodes.Status401Unauthorized);
+            .ProducesProblem(StatusCodes.Status401Unauthorized)
+            .ProducesProblem(StatusCodes.Status429TooManyRequests);
 }

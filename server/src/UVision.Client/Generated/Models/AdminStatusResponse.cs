@@ -14,6 +14,8 @@ namespace UVision.Client.Models
     {
         /// <summary>Stores additional data not described in the OpenAPI description found when deserializing. Can be used for serialization as well.</summary>
         public IDictionary<string, object> AdditionalData { get; set; }
+        /// <summary>The pin_changeable property</summary>
+        public bool? PinChangeable { get; set; }
         /// <summary>The pin_configured property</summary>
         public bool? PinConfigured { get; set; }
         /// <summary>The setup_required property</summary>
@@ -43,6 +45,7 @@ namespace UVision.Client.Models
         {
             return new Dictionary<string, Action<IParseNode>>
             {
+                { "pin_changeable", n => { PinChangeable = n.GetBoolValue(); } },
                 { "pin_configured", n => { PinConfigured = n.GetBoolValue(); } },
                 { "setup_required", n => { SetupRequired = n.GetBoolValue(); } },
             };
@@ -54,6 +57,7 @@ namespace UVision.Client.Models
         public virtual void Serialize(ISerializationWriter writer)
         {
             if(ReferenceEquals(writer, null)) throw new ArgumentNullException(nameof(writer));
+            writer.WriteBoolValue("pin_changeable", PinChangeable);
             writer.WriteBoolValue("pin_configured", PinConfigured);
             writer.WriteBoolValue("setup_required", SetupRequired);
             writer.WriteAdditionalData(AdditionalData);

@@ -41,6 +41,7 @@ namespace UVision.Client.Scenarios.Item.Authority.Promote
         /// <exception cref="global::UVision.Client.Models.ProblemDetails">When receiving a 401 status code</exception>
         /// <exception cref="global::UVision.Client.Models.ProblemDetails">When receiving a 404 status code</exception>
         /// <exception cref="global::UVision.Client.Models.ProblemDetails">When receiving a 409 status code</exception>
+        /// <exception cref="global::UVision.Client.Models.ProblemDetails">When receiving a 429 status code</exception>
         /// <exception cref="global::UVision.Client.Models.AdminSetupRequiredResponse">When receiving a 503 status code</exception>
 #if NETSTANDARD2_1_OR_GREATER || NETCOREAPP3_1_OR_GREATER
 #nullable enable
@@ -59,6 +60,7 @@ namespace UVision.Client.Scenarios.Item.Authority.Promote
                 { "401", global::UVision.Client.Models.ProblemDetails.CreateFromDiscriminatorValue },
                 { "404", global::UVision.Client.Models.ProblemDetails.CreateFromDiscriminatorValue },
                 { "409", global::UVision.Client.Models.ProblemDetails.CreateFromDiscriminatorValue },
+                { "429", global::UVision.Client.Models.ProblemDetails.CreateFromDiscriminatorValue },
                 { "503", global::UVision.Client.Models.AdminSetupRequiredResponse.CreateFromDiscriminatorValue },
             };
             return await RequestAdapter.SendAsync<global::UVision.Client.Models.AuthorityTransitionResponse>(requestInfo, global::UVision.Client.Models.AuthorityTransitionResponse.CreateFromDiscriminatorValue, errorMapping, cancellationToken).ConfigureAwait(false);

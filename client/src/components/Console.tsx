@@ -6,6 +6,7 @@ import { derivedScenarioId, isValidScenarioId, needsExplicitScenarioId } from '.
 import { usePin, type PinRunResult } from '../hooks/usePin'
 import { useResource } from '../hooks/useResource'
 import { AdminSetup } from './AdminSetup'
+import { PinChangePanel } from './PinChangePanel'
 import { countDraftOf, countLine, EMPTY_COUNT_DRAFT, EXTRA_POLICIES, parseCountDraft, type CountDraft } from '../lib/counting'
 import { defectsOf } from '../lib/defectClasses'
 import {
@@ -54,7 +55,7 @@ const RESOLUTION_PRESETS: { value: number; label: string }[] = [
   { value: 128, label: '128' },
 ]
 
-type Tab = 'scenarios' | 'results' | 'metrics' | 'audit' | 'authority' | 'retention' | 'nodes'
+type Tab = 'scenarios' | 'results' | 'metrics' | 'audit' | 'authority' | 'retention' | 'nodes' | 'pin'
 
 interface ConsoleProps {
   /** 운영 화면으로 복귀. */
@@ -115,7 +116,8 @@ export function Console({ onClose, onChanged, activeScenarioId }: ConsoleProps) 
   const scenarios = data ?? []
   // 최초 설정 필요 여부(null = 확인 중). setup_required 면 관리 콘솔 대신 부트스트랩 화면을 띄운다.
   const [setupRequired, setSetupRequired] = useState<boolean | null>(null)
-  const { runWithPin, prompting, submitPin, cancelPin } = usePin()
+  const [pinChangeable, setPinChangeable] = useState(false)
+  const { runWithPin, prompting, submitPin, cancelPin, rememberPin } = usePin()
 
   // 변경 뒤 다시 읽기 — 운영 화면의 시나리오 목록도 함께 새로 읽게 한다.
   const reload = useCallback(async () => {
@@ -127,7 +129,10 @@ export function Console({ onClose, onChanged, activeScenarioId }: ConsoleProps) 
   // 게이트하지 않는다(콘솔 정상 진입 — 변경 시점의 PIN 프롬프트/503 이 fallback).
   useEffect(() => {
     getAdminStatus()
-      .then((s) => setSetupRequired(s.setup_required))
+      .then((s) => {
+        setSetupRequired(s.setup_required)
+        setPinChangeable(s.pin_changeable ?? false)
+      })
       .catch(() => setSetupRequired(false))
   }, [])
 
@@ -144,6 +149,7 @@ export function Console({ onClose, onChanged, activeScenarioId }: ConsoleProps) 
       <AdminSetup
         onDone={() => {
           setSetupRequired(false)
+          setPinChangeable(true)
           void reload()
         }}
       />
@@ -176,6 +182,9 @@ export function Console({ onClose, onChanged, activeScenarioId }: ConsoleProps) 
           </TabButton>
           <TabButton active={tab === 'nodes'} onClick={() => setTab('nodes')}>
             노드
+          </TabButton>
+          <TabButton active={tab === 'pin'} onClick={() => setTab('pin')}>
+            PIN
           </TabButton>
         </div>
         <button
@@ -220,8 +229,10 @@ export function Console({ onClose, onChanged, activeScenarioId }: ConsoleProps) 
           />
         ) : tab === 'retention' ? (
           <RetentionPanel scenarios={scenarios} initialScenarioId={activeScenarioId} runWithPin={runWithPin} />
-        ) : (
+        ) : tab === 'nodes' ? (
           <EdgeNodesPanel scenarios={scenarios} runWithPin={runWithPin} />
+        ) : (
+          <PinChangePanel changeable={pinChangeable} onChanged={rememberPin} />
         )}
       </main>
 

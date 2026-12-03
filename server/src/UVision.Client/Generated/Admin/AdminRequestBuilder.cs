@@ -7,6 +7,7 @@ using System.IO;
 using System.Threading.Tasks;
 using System;
 using UVision.Client.Admin.Judges;
+using UVision.Client.Admin.Pin;
 using UVision.Client.Admin.Setup;
 using UVision.Client.Admin.Status;
 namespace UVision.Client.Admin
@@ -21,6 +22,11 @@ namespace UVision.Client.Admin
         public global::UVision.Client.Admin.Judges.JudgesRequestBuilder Judges
         {
             get => new global::UVision.Client.Admin.Judges.JudgesRequestBuilder(PathParameters, RequestAdapter);
+        }
+        /// <summary>The pin property</summary>
+        public global::UVision.Client.Admin.Pin.PinRequestBuilder Pin
+        {
+            get => new global::UVision.Client.Admin.Pin.PinRequestBuilder(PathParameters, RequestAdapter);
         }
         /// <summary>The setup property</summary>
         public global::UVision.Client.Admin.Setup.SetupRequestBuilder Setup

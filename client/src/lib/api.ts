@@ -436,6 +436,19 @@ export async function setupAdmin(setupToken: string, newPin: string): Promise<vo
   await ensureOk(res, '최초 PIN 설정')
 }
 
+/**
+ * PIN 변경(본문의 현재 PIN 이 인증). 204 성공, 400=새 PIN 형식 · 401=현재 PIN 불일치 · 409=설치 설정의 PIN ·
+ * 429=틀림 제한으로 잠김(메시지에 남은 초) · 503=PIN 없음.
+ */
+export async function changeAdminPin(currentPin: string, newPin: string): Promise<void> {
+  const res = await fetch(`${API_BASE}/admin/pin`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ current_pin: currentPin, new_pin: newPin }),
+  })
+  await ensureOk(res, 'PIN 변경')
+}
+
 const PIN_HEADER = 'X-Admin-Pin'
 
 // --- 권한 이양 사다리 (A1 — get 무인증·promote/demote PIN) --------------------

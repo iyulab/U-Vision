@@ -25,6 +25,7 @@ public static class AdminEndpoints
             {
                 PinConfigured = status.PinConfigured,
                 SetupRequired = status.SetupRequired,
+                PinChangeable = status.Changeable,
             });
         })
             .WithName("GetAdminStatus")
@@ -63,5 +64,33 @@ public static class AdminEndpoints
             .ProducesProblem(409)
             .ProducesProblem(410)
             .ProducesProblem(500);
+
+        // PIN 변경 — 본문의 현재 PIN 이 인증이다(RequireAdminPin 과 같은 틀림 제한을 거친다).
+        group.MapPut("/pin", async (
+            AdminPinChangeInput input, AdminPinService service, HttpContext http, CancellationToken ct) =>
+        {
+            var outcome = await service.ChangeAsync(input.CurrentPin ?? "", input.NewPin ?? "", ct);
+            return outcome switch
+            {
+                AdminPinChangeOutcome.Ok => Results.NoContent(),
+                AdminPinChangeOutcome.NotConfigured => Results.Problem(
+                    statusCode: 503, detail: "관리자 PIN 이 아직 없습니다 — 최초 설정을 먼저 하세요."),
+                AdminPinChangeOutcome.ConfigPin => Results.Problem(
+                    statusCode: 409,
+                    detail: "이 설치의 PIN 은 설치 설정(UVision:AdminPin/ADMIN_PIN)이 정합니다 — 화면에서 바꾸지 않고 설정을 바꿔 다시 시작하세요."),
+                AdminPinChangeOutcome.WrongPin => Results.Problem(statusCode: 401, detail: "현재 PIN 이 맞지 않습니다."),
+                AdminPinChangeOutcome.LockedOut => AdminPinResults.LockedOut(http, service),
+                AdminPinChangeOutcome.InvalidPin => Results.Problem(
+                    statusCode: 400, detail: "새 PIN 은 공백 없이 4자리 이상이어야 합니다."),
+                _ => Results.Problem(statusCode: 500, detail: "PIN 변경 실패"),
+            };
+        })
+            .WithName("ChangeAdminPin")
+            .Produces(204)
+            .ProducesProblem(400)
+            .ProducesProblem(401)
+            .ProducesProblem(409)
+            .ProducesProblem(429)
+            .ProducesProblem(503);
     }
 }

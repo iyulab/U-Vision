@@ -11,6 +11,15 @@ public sealed record AdminStatusResponse
     [JsonPropertyName("pin_configured")] public required bool PinConfigured { get; init; }
     /// <summary>부트스트랩 활성 && 아직 미설정 — 클라이언트가 최초 설정 화면을 띄워야 함.</summary>
     [JsonPropertyName("setup_required")] public required bool SetupRequired { get; init; }
+    /// <summary>화면에서 PIN 을 바꿀 수 있음 — 설치 설정(<c>ADMIN_PIN</c>)의 PIN 이면 false(설정 파일에서 바꾼다).</summary>
+    [JsonPropertyName("pin_changeable")] public required bool PinChangeable { get; init; }
+}
+
+/// <summary><c>PUT /admin/pin</c> 요청 본문(wire) — 현재 PIN + 새 PIN.</summary>
+public sealed record AdminPinChangeInput
+{
+    [JsonPropertyName("current_pin")] public string? CurrentPin { get; init; }
+    [JsonPropertyName("new_pin")] public string? NewPin { get; init; }
 }
 
 /// <summary><c>POST /admin/setup</c> 요청 본문(wire) — 서버 데이터 폴더의 토큰 + 새 PIN.</summary>

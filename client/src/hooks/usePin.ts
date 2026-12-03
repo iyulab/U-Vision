@@ -58,6 +58,9 @@ export function usePin() {
 
   const clearPin = useCallback(() => setPin(null), [])
 
+  /** PIN 을 바꾼 기기는 새 PIN 을 그대로 쓴다 — 다른 기기는 다음 변경에서 401 을 받아 다시 묻는다. */
+  const rememberPin = useCallback((value: string) => setPin(value), [])
+
   const runWithPin = useCallback(
     async (action: (pin: string) => Promise<void>): Promise<PinRunResult> => {
       let acquired: string
@@ -80,5 +83,5 @@ export function usePin() {
     [requirePin, clearPin],
   )
 
-  return { runWithPin, prompting, submitPin, cancelPin }
+  return { runWithPin, prompting, submitPin, cancelPin, rememberPin }
 }

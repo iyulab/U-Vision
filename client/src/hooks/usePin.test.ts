@@ -75,6 +75,19 @@ describe('usePin', () => {
     expect(result.current.prompting).toBe(true)
   })
 
+  it('PIN 을 바꾼 기기는 새 PIN 을 묻지 않고 쓴다', async () => {
+    const { result } = renderHook(() => usePin())
+    act(() => result.current.rememberPin('2468'))
+    const action = vi.fn<(pin: string) => Promise<void>>().mockResolvedValue()
+    let outcome: string | undefined
+    await act(async () => {
+      outcome = await result.current.runWithPin(action)
+    })
+    expect(outcome).toBe('ok')
+    expect(action).toHaveBeenCalledWith('2468')
+    expect(result.current.prompting).toBe(false)
+  })
+
   it('401 밖의 오류는 호출부로 던진다', async () => {
     const { result } = renderHook(() => usePin())
 

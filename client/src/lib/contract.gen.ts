@@ -34,6 +34,7 @@ export type ReferenceLabel = 0 | 1
 export type Stream = string
 
 export interface Contract {
+  AdminPinChangeInput?: AdminPinChangeInput
   AdminSetupInput?: AdminSetupInput
   AdminSetupRequiredResponse?: AdminSetupRequiredResponse
   AdminStatusResponse?: AdminStatusResponse
@@ -164,6 +165,14 @@ export interface Contract {
 }
 /**
  * This interface was referenced by `Contract`'s JSON-Schema
+ * via the `definition` "AdminPinChangeInput".
+ */
+export interface AdminPinChangeInput {
+  current_pin?: null | string
+  new_pin?: null | string
+}
+/**
+ * This interface was referenced by `Contract`'s JSON-Schema
  * via the `definition` "AdminSetupInput".
  */
 export interface AdminSetupInput {
@@ -185,6 +194,7 @@ export interface AdminSetupRequiredResponse {
 export interface AdminStatusResponse {
   pin_configured: boolean
   setup_required: boolean
+  pin_changeable: boolean
 }
 /**
  * This interface was referenced by `Contract`'s JSON-Schema

@@ -74,6 +74,7 @@ namespace UVision.Client.Scenarios.Item.Training
         /// <exception cref="global::UVision.Client.Models.ProblemDetails">When receiving a 401 status code</exception>
         /// <exception cref="global::UVision.Client.Models.ProblemDetails">When receiving a 404 status code</exception>
         /// <exception cref="global::UVision.Client.Models.ProblemDetails">When receiving a 409 status code</exception>
+        /// <exception cref="global::UVision.Client.Models.ProblemDetails">When receiving a 429 status code</exception>
         /// <exception cref="global::UVision.Client.Models.ProblemDetails">When receiving a 502 status code</exception>
         /// <exception cref="global::UVision.Client.Models.AdminSetupRequiredResponse">When receiving a 503 status code</exception>
 #if NETSTANDARD2_1_OR_GREATER || NETCOREAPP3_1_OR_GREATER
@@ -93,6 +94,7 @@ namespace UVision.Client.Scenarios.Item.Training
                 { "401", global::UVision.Client.Models.ProblemDetails.CreateFromDiscriminatorValue },
                 { "404", global::UVision.Client.Models.ProblemDetails.CreateFromDiscriminatorValue },
                 { "409", global::UVision.Client.Models.ProblemDetails.CreateFromDiscriminatorValue },
+                { "429", global::UVision.Client.Models.ProblemDetails.CreateFromDiscriminatorValue },
                 { "502", global::UVision.Client.Models.ProblemDetails.CreateFromDiscriminatorValue },
                 { "503", global::UVision.Client.Models.AdminSetupRequiredResponse.CreateFromDiscriminatorValue },
             };

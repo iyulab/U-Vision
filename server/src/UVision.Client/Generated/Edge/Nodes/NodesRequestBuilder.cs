@@ -50,6 +50,7 @@ namespace UVision.Client.Edge.Nodes
         /// <param name="cancellationToken">Cancellation token to use when cancelling requests</param>
         /// <param name="requestConfiguration">Configuration for the request such as headers, query parameters, and middleware options.</param>
         /// <exception cref="global::UVision.Client.Models.ProblemDetails">When receiving a 401 status code</exception>
+        /// <exception cref="global::UVision.Client.Models.ProblemDetails">When receiving a 429 status code</exception>
         /// <exception cref="global::UVision.Client.Models.AdminSetupRequiredResponse">When receiving a 503 status code</exception>
 #if NETSTANDARD2_1_OR_GREATER || NETCOREAPP3_1_OR_GREATER
 #nullable enable
@@ -64,6 +65,7 @@ namespace UVision.Client.Edge.Nodes
             var errorMapping = new Dictionary<string, ParsableFactory<IParsable>>
             {
                 { "401", global::UVision.Client.Models.ProblemDetails.CreateFromDiscriminatorValue },
+                { "429", global::UVision.Client.Models.ProblemDetails.CreateFromDiscriminatorValue },
                 { "503", global::UVision.Client.Models.AdminSetupRequiredResponse.CreateFromDiscriminatorValue },
             };
             var collectionResult = await RequestAdapter.SendCollectionAsync<global::UVision.Client.Models.EdgeNode>(requestInfo, global::UVision.Client.Models.EdgeNode.CreateFromDiscriminatorValue, errorMapping, cancellationToken).ConfigureAwait(false);
