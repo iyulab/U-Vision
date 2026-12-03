@@ -36,7 +36,7 @@ export function kindText(kind: string): string {
  * 근거 한 줄 요약 — 누가 확정했고 아래 단은 어떻게 됐는가. 장부가 없으면 경로를 지어내지 않고 그렇게 말한다(정직성).
  */
 export function evidenceSummary(e: DecisionEvidence): string {
-  // 기권(원장 D-128) — 확정한 단이 없는 것은 장부가 없어서가 아니다.
+  // 기권 — 확정한 단이 없는 것은 장부가 없어서가 아니다.
   if (e.abstained) return '판정원이 기권했습니다(«모름») — 아무도 확정하지 않았고 사람 확인을 기다립니다'
   if (!e.ledger_recorded || e.settled_by === undefined)
     return '결정 장부에 이 판정의 기록이 없어 경로를 알 수 없습니다'

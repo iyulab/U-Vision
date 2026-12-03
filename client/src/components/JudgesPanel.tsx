@@ -22,7 +22,7 @@ export interface JudgeScenarioDetail {
 }
 
 /**
- * 판정원 연결 상태(시안 ②, 원장 D-153 ⒜) — 판정원마다 «지금 무엇이 켜져 있고 왜 안 되는가». 켜는 단추는 없다(설치자의 설정).
+ * 판정원 연결 상태(시안 ②) — 판정원마다 «지금 무엇이 켜져 있고 왜 안 되는가». 켜는 단추는 없다(설치자의 설정).
  * 관리자 읽기라 첫 조회에서 PIN 을 받는다 — 탭을 연다고 PIN 을 묻지 않고 «확인» 을 누를 때 묻는다.
  */
 export function JudgesPanel({ runWithPin, detail }: { runWithPin: RunWithPin; detail?: JudgeScenarioDetail }) {

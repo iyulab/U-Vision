@@ -178,7 +178,7 @@ public sealed record LabelInput
 
     /// <summary>
     /// 라벨을 붙인 통로 — <c>operator</c>(운영 화면 즉시 보정) · <c>results</c>(결과 조회). 선택적 — 없으면 통로를 남기지 않는다.
-    /// <c>operator</c> 는 학습용 흐름(<c>learn</c>)으로 쌓여 측정(재현율 · 격상 신호 · 감사)이 읽지 않는다(원장 D-129).
+    /// <c>operator</c> 는 학습용 흐름(<c>learn</c>)으로 쌓여 측정(재현율 · 격상 신호 · 감사)이 읽지 않는다.
     /// 문제 큐의 답은 이 엔드포인트가 아니라 문제 답 엔드포인트로 들어온다.
     /// </summary>
     [JsonPropertyName("via")] public string? Via { get; init; }

@@ -65,7 +65,7 @@ public sealed record EdgeScenarioConfig
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public IReadOnlyList<string>? CountClasses { get; init; }
 
-    // 스트림 감시(type: monitoring) — 노드의 에이전트가 이 규칙으로 사건을 낸다(원장 D-105). 카메라는 별칭(camera_ref)만 담는다 —
+    // 스트림 감시(type: monitoring) — 노드의 에이전트가 이 규칙으로 사건을 낸다. 카메라는 별칭(camera_ref)만 담는다 —
     // 실제 주소 · 비밀번호는 노드 안에서만 풀린다.
 
     [JsonPropertyName("sources")]

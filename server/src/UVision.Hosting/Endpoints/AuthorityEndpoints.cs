@@ -84,7 +84,7 @@ public static class AuthorityEndpoints
                 && await scenarioStore.GetAsync(id, ct) is { } scenario
                 && AuthorityPromotionGuard.MissingMlJudge(EffectiveScenario.Resolve(scenario, classifier.IsEnabled), classifier.IsEnabled) is { } missing)
                 return Results.Problem(statusCode: 409, detail: missing);
-            // 근거 없는 격상(D-116) — 신호가 «적격» 이 아닌데 ML 이 판정 권한을 받거나 단계를 건너뛰면 명시 확인이 있어야 한다.
+            // 근거 없는 격상 — 신호가 «적격» 이 아닌데 ML 이 판정 권한을 받거나 단계를 건너뛰면 명시 확인이 있어야 한다.
             // 신호는 콘솔 «격상 근거» 와 같은 창 집계를 서버가 직접 읽는다(클라이언트가 준 값을 믿지 않는다). 읽는 일은 ML 이 판정 권한을
             // 받는 격상에만 한다 — 건너뛰기 판정은 신호가 필요 없다.
             bool? eligible = null;

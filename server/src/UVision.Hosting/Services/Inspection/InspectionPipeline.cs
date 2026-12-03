@@ -76,7 +76,7 @@ public sealed partial class InspectionPipeline(
         var ml = evidence.Ml?.Result;
 
         // 기권: VLM 이 답했지만 «모름»(또는 선언 밖 답)이고 그 VLM 이 주 판정원이었다 — 판정은 없으나 사진 · 레코드를 남겨
-        // 사람 확인으로 넘긴다(D-128). 판정원이 아무것도 내지 못한 실패(아래 fail-closed)와 달리 기록이 남는다. ml-primary 에서
+        // 사람 확인으로 넘긴다. 판정원이 아무것도 내지 못한 실패(아래 fail-closed)와 달리 기록이 남는다. ml-primary 에서
         // VLM 만 기권하면 교차검증이 빠진 것이라 ML 단독으로 진행한다(ladder 가 이미 그렇게 정했다 — 여기 오지 않는다).
         if (decision.Posture == InspectionPosture.FailClosed
             && decision.VerdictSource == VerdictSource.Vlm && evidence.VlmAbstain is { } abstainReason)
@@ -762,7 +762,7 @@ public sealed partial class InspectionPipeline(
 
     /// <summary>
     /// VLM 답을 셋으로 가른다 — 답 · 기권 · 실패(<see cref="VlmAccepted"/>). «모름» 으로 답했거나 선언하지 않은 클래스 · 불량 유형으로
-    /// 답했으면 기권이다(답이 아니지만 판정원은 응답했다 — 기록되는 검토 대기, D-128). 호출 실패(null)는 실패다(레코드 없는 fail-closed).
+    /// 답했으면 기권이다(답이 아니지만 판정원은 응답했다 — 기록되는 검토 대기). 호출 실패(null)는 실패다(레코드 없는 fail-closed).
     /// 받은 답은 클래스 · 유형 id 를 선언한 철자로 맞춘다.
     /// </summary>
     private VlmAccepted AcceptVlm(InspectionResult? result, EffectiveScenario effective)
@@ -1049,7 +1049,7 @@ public sealed partial class InspectionPipeline(
 
     /// <summary>
     /// A1 자동격하: ML 영향 단계(co-primary/ml-primary)에서 N건마다 재집계 → 열화 시 안전쪽 1단계 하향. 재집계는 격상 신호와 같은
-    /// 근거 창(<see cref="MetricsWindow.EvidenceDays"/>)을 읽는다 — 그날 라벨이 없어도 창 안에 쌓인 증거로 격하한다(원장 D-153 ⒡).
+    /// 근거 창(<see cref="MetricsWindow.EvidenceDays"/>)을 읽는다 — 그날 라벨이 없어도 창 안에 쌓인 증거로 격하한다.
     /// degrade-safe — 실패는 관측만 누락, 판정·응답 무차단. 격상은 사람(PIN)이라 여기서 안 함.
     /// </summary>
     private async Task CheckAutoDemoteSafelyAsync(
@@ -1127,7 +1127,7 @@ public abstract record InspectionOutcome
     public sealed record Unavailable(DetectionUnavailableResponse Response, InspectResultV2 V2) : InspectionOutcome;
 
     /// <summary>
-    /// 판정원이 기권했다 — 판정은 없고 레코드가 남아 사람 확인을 기다린다(D-128). v1 은 판정이 없어 503(<paramref name="Response"/>,
+    /// 판정원이 기권했다 — 판정은 없고 레코드가 남아 사람 확인을 기다린다. v1 은 판정이 없어 503(<paramref name="Response"/>,
     /// 레코드 id 포함), v2 는 200(<paramref name="V2"/>, <c>abstained</c>).
     /// </summary>
     public sealed record Abstained(DetectionUnavailableResponse Response, InspectResultV2 V2) : InspectionOutcome;

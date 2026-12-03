@@ -6,7 +6,7 @@ namespace UVision.Tests;
 
 /// <summary>
 /// 유형 능력 선언(AR-12)을 유형마다 고정한다 — 호출처 · 콘솔이 읽는 정본이고, 새 유형을 들일 때 «선언을 빠뜨리면 실패» 하게 하는
-/// 가드다. 오투입 확인의 학습 칸은 처음 옮길 때의 동작(학습함)에서 바뀌었다(D-166 — 물을 ML 단이 없다).
+/// 가드다. 오투입 확인의 학습 칸은 처음 옮길 때의 동작(학습함)에서 바뀌었다(물을 ML 단이 없다).
 /// </summary>
 public class ScenarioTypeCapabilitiesTests
 {
@@ -52,7 +52,7 @@ public class ScenarioTypeCapabilitiesTests
     [Fact]
     public void A_Type_Trains_Only_When_The_Ml_Tier_Can_Judge_It_And_Says_Why_Otherwise()
     {
-        // 학습한 모델을 물을 단이 없으면 학습은 쓰이지 않는 모델을 만든다(오투입 확인이 그랬다 — D-166).
+        // 학습한 모델을 물을 단이 없으면 학습은 쓰이지 않는 모델을 만든다(오투입 확인이 그랬다).
         foreach (var c in ScenarioTypes.All)
         {
             if (c.Trainable) Assert.True(c.MlCanJudge, c.Type);

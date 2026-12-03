@@ -124,7 +124,7 @@ public class QuestionServiceTests : IDisposable
         var label = await _labels.ReadAsync(Scenario, q.Date, q.ImageId);
         Assert.Equal("NG", label!.OperativeLabel);
         Assert.True(label.IsLearnStream);
-        Assert.Equal(LabelVia.Question, label.History!.Last().Via); // 통로 = 문제 큐(원장 D-129)
+        Assert.Equal(LabelVia.Question, label.History!.Last().Via); // 통로 = 문제 큐
         var closed = await _questions.ReadAsync(Scenario, q.QuestionId);
         Assert.Equal(QuestionState.Answered, closed!.State);
         Assert.Equal("NG", closed.Answer);
@@ -254,7 +254,7 @@ public class QuestionServiceTests : IDisposable
 
         Assert.Equal(QuestionForm.Confirm, q.Form);
         Assert.Equal("SCRATCH", q.PredictedClass);
-        Assert.Equal(QuestionReason.ColdStart, q.Reason); // 기본 규칙(uncertain) — 클래스 문턱이 아직 없어 무작위로 시작한다(D-168)
+        Assert.Equal(QuestionReason.ColdStart, q.Reason); // 기본 규칙(uncertain) — 클래스 문턱이 아직 없어 무작위로 시작한다
         Assert.Equal(LabelStream.Learn, q.Stream);
     }
 

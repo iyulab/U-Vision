@@ -2,7 +2,7 @@ import { formatBytes } from './dataVolume'
 import type { DatasetSummary, TrainingReadiness } from './types'
 
 /**
- * 데이터셋 칸의 문구(시안 `flywheel-console.html` ③, 원장 D-153 ⒞) — 서빙 · 되돌리기 대상 · 후보 판의 학습 근거는 지울 수 없다
+ * 데이터셋 칸의 문구(시안 `flywheel-console.html` ③) — 서빙 · 되돌리기 대상 · 후보 판의 학습 근거는 지울 수 없다
  * (그 판이 무엇으로 배웠는지 되돌아가 재현할 수 있어야 한다). 지울 수 있는지는 서버가 정하고(`deletable`), 여기서는 이유를 말로 바꾼다.
  */
 const ROLE_TEXT: Record<string, string> = {

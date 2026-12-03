@@ -132,7 +132,7 @@ public sealed class DecisionLedger(
             foreach (var (k, v) in subject.Memory?.ToAnnotations() ?? new Dictionary<string, string>())
                 annotations[k] = v;
             // 판정원마다 낸 답 — 확정하지 않은 단의 답(ML 주판정일 때의 VLM, 권한 없는 단의 ML)은 레코드에 남지 않아 여기가
-            // 유일한 기록이다. 결과 표의 판정원별 열이 읽는다(원장 D-129 · D-135). 숫자는 단마다 뜻이 다르다 — VLM 은 보정되지 않은
+            // 유일한 기록이다. 결과 표의 판정원별 열이 읽는다. 숫자는 단마다 뜻이 다르다 — VLM 은 보정되지 않은
             // 자기평가, ML 은 모델 확률.
             foreach (var (k, v) in TierAnswers(subject))
                 annotations[k] = v;
@@ -280,7 +280,7 @@ public sealed record CountDecision(
 /// <param name="Stage">시나리오 권한 단계.</param>
 /// <param name="Posture">자세(<c>review_block</c>·<c>fail_closed</c>, 평상시 null).</param>
 /// <param name="Class">응답한 불량 유형 — 시나리오가 NG 를 유형으로 나눌 때만.</param>
-/// <param name="Abstained">판정원이 기권해 실제 결정이 없다(D-128) — <c>operative:abstained</c> 로 남아 재생 · 곡선이 교사 답으로 읽지 않는다.</param>
+/// <param name="Abstained">판정원이 기권해 실제 결정이 없다 — <c>operative:abstained</c> 로 남아 재생 · 곡선이 교사 답으로 읽지 않는다.</param>
 public sealed record OperativeDecision(
     Verdict? Verdict, string Source, string Stage, string? Posture, string? Class = null, bool Abstained = false)
 {

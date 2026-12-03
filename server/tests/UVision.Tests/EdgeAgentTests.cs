@@ -12,7 +12,7 @@ using Xunit;
 namespace UVision.Tests;
 
 /// <summary>
-/// 엣지 에이전트 코어(D-102 E-6) — 디스크 outbox(재시작 복원 · 번호 · 임시 파일 · 크롭 먼저 버리기)와, 실제 엔진에 붙인 등록 · 구성 폴링 ·
+/// 엣지 에이전트 코어 — 디스크 outbox(재시작 복원 · 번호 · 임시 파일 · 크롭 먼저 버리기)와, 실제 엔진에 붙인 등록 · 구성 폴링 ·
 /// 순서 있는 최소 한 번 전달 · 끊김과 응답 유실 · 회수 · 영구 거절.
 /// </summary>
 public sealed class EdgeAgentTests : IDisposable

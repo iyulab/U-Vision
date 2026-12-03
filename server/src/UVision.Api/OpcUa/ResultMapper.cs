@@ -133,7 +133,7 @@ public static class ResultMapper
             var scenarioId = String(data, "scenario_id");
             var timestamp = String(data, "timestamp") ?? String(root, "time");
             var cls = String(data, "class");
-            // 기권(D-128)은 클래스 · 확정자 없이 온다 — 판정이 아니라 fail-closed 보기(verdict NG)와 검토 대기로 내보낸다.
+            // 기권은 클래스 · 확정자 없이 온다 — 판정이 아니라 fail-closed 보기(verdict NG)와 검토 대기로 내보낸다.
             var abstained = data.TryGetProperty("abstained", out var ab) && ab.ValueKind == JsonValueKind.True;
             if (id is null || scenarioId is null || timestamp is null || (cls is null && !abstained))
             {

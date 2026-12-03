@@ -6,7 +6,7 @@ namespace UVision.Api.Services.Questions;
 /// 아직 사람이 확정하지 않은 사진 하나 — 문제로 내보낼 수 있는 후보. <see cref="Uncertainty"/> 는 기억 단이 그 사진을 판정할 때
 /// 얼마나 헷갈렸나(클수록 불확실)이고, 기억 단이 아무것도 남기지 않았으면 null. <see cref="PatchScore"/> 는 판정 때 장부에 남은
 /// 패치 이상 점수(켜져 있었을 때만) — 패치 판정자가 있으면 불확실도는 이 점수와 문턱의 거리로 다시 잡는다(<see cref="QuestionSignals"/>).
-/// <see cref="PredictedClass"/> 는 판정 때 실제로 쓴 결정의 클래스(장부 <c>operative:class</c>), <see cref="Abstained"/> 는 판정원이 기권해 결정이 없다(D-141) —
+/// <see cref="PredictedClass"/> 는 판정 때 실제로 쓴 결정의 클래스(장부 <c>operative:class</c>), <see cref="Abstained"/> 는 판정원이 기권해 결정이 없다 —
 /// 선별 시나리오가 «○○가 맞나요?» 를 물을 수 있는지(결정된 클래스가 있는가)를 가른다.
 /// </summary>
 /// <see cref="MemoryDistance"/> · <see cref="MemorySplit"/> 는 기억 단이 남긴 날것 — 최근접 확정 사례까지의 코사인 거리와, k 이웃의 클래스가 갈렸는가.
@@ -42,7 +42,7 @@ public static class QuestionReason
     /// <summary>무작위 규칙(기본) — 모든 후보에서 균등하게 고른다.</summary>
     public const string Random = "random";
 
-    /// <summary>판정원이 기권해 결정된 클래스가 없는 사진 — 어려운 사진이라 먼저 묻는다(선별, 원장 D-142). 어려운 쪽에 치우친 표본이다.</summary>
+    /// <summary>판정원이 기권해 결정된 클래스가 없는 사진 — 어려운 사진이라 먼저 묻는다(선별). 어려운 쪽에 치우친 표본이다.</summary>
     public const string Abstained = "abstained";
 
     /// <summary>정답을 아는 기준 이미지를 심었다 — 풀이자의 정답률을 재는 문제. 풀이자에게 보이는 응답은 이 값을 <see cref="Random"/> 으로 가린다.</summary>
@@ -74,7 +74,7 @@ public static class QuestionSelector
     }
 
     /// <summary>
-    /// 선별의 출제(원장 D-142 · D-168) — 기권한 사진을 먼저(어려운 사진), 그 밖은 불확실 규칙(<paramref name="uncertain"/>)이면 예측 클래스의 문턱에
+    /// 선별의 출제 — 기권한 사진을 먼저(어려운 사진), 그 밖은 불확실 규칙(<paramref name="uncertain"/>)이면 예측 클래스의 문턱에
     /// 견준 불확실도로, 아니면 무작위. 불확실 규칙에서 <b>신호 없는 후보</b>(문턱이 아직 없는 클래스 · 기억 거리 없음)는 풀에서 차지하는 몫만큼
     /// 콜드스타트(대표 표본)로 균등하게 낸다 — 신호 있는 후보만 순위로 내면 문턱이 없는 클래스(대개 드문 클래스)는 무작위 바닥으로만 나가
     /// 대표 답이 모이지 않고 끝내 문턱을 갖지 못한다. 그 사진 하나가 뽑힐 확률은 <c>1 / PoolSize</c> 다(콜드스타트의 기록과 같다).
@@ -123,10 +123,10 @@ public static class QuestionThreshold
 }
 
 /// <summary>
-/// 선별의 불확실도 — 순수 함수(원장 D-168). 기억 단의 최근접 거리를 <b>예측 클래스의 문턱</b>에 견준다: 클래스마다 사례가 모이는 넓이가 달라
+/// 선별의 불확실도 — 순수 함수. 기억 단의 최근접 거리를 <b>예측 클래스의 문턱</b>에 견준다: 클래스마다 사례가 모이는 넓이가 달라
 /// 거리 하나를 모든 클래스에 같은 잣대로 쓰면 넓게 퍼진 클래스만 «헷갈린다» 로 뽑힌다. 클래스 c 의 문턱 τ_c 는 대표 표본(무작위로 낸 문제)에서
 /// 사람이 c 로 답한 사진들의 최근접 거리 95 백분위(<see cref="QuestionThreshold.Calibrate"/>, 10장 이상) — 검사의 «대표 OK 로 τ» 를 선언 클래스마다
-/// 한 것이다(D-142 가 기다린 «선언 클래스별 읽기»). 불확실도 = d / τ_c(1 이면 그 클래스의 대표 사진 95 % 보다 멀다), 이웃이 갈렸으면 1 을 더한다.
+/// 한 것이다. 불확실도 = d / τ_c(1 이면 그 클래스의 대표 사진 95 % 보다 멀다), 이웃이 갈렸으면 1 을 더한다.
 /// 문턱이 없는 클래스의 후보는 신호 없음(null) — 무작위 바닥으로만 나간다.
 /// </summary>
 public static class ClassMemoryUncertainty

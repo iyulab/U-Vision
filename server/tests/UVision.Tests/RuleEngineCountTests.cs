@@ -6,7 +6,7 @@ using Xunit;
 namespace UVision.Tests;
 
 /// <summary>
-/// 규칙 평가기의 <c>count</c>(원장 D-105 W-3 · W-4) — 하드웨어도 시계도 없이 트랙 프레임을 직접 먹여 안정 구간 · 경계 떨림 · 선 통과를
+/// 규칙 평가기의 <c>count</c> — 하드웨어도 시계도 없이 트랙 프레임을 직접 먹여 안정 구간 · 경계 떨림 · 선 통과를
 /// 가린다. 시간은 프레임의 시각뿐이라 시험이 시간을 마음대로 흘린다.
 /// </summary>
 public class RuleEngineCountTests

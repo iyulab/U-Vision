@@ -9,7 +9,7 @@ using Xunit;
 namespace UVision.Tests;
 
 /// <summary>
-/// 스트림 감시 시나리오 어휘(type: monitoring · trigger: stream — 원장 D-105 W-4 · W-5): 경계가 지어진 값만 받는지, 카메라 주소가 시나리오에
+/// 스트림 감시 시나리오 어휘(type: monitoring · trigger: stream): 경계가 지어진 값만 받는지, 카메라 주소가 시나리오에
 /// 닿지 않는지, 수정이 구성을 지우지 않는지, 사진 판정 길(/inspect)로 부를 수 없는지.
 /// </summary>
 public class StreamScenarioTests : IClassFixture<PinFactory>

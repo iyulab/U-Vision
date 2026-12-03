@@ -194,7 +194,7 @@ public class PlantFlowTests : IDisposable
         Assert.Equal(QuestionSource.Reference, q.Source);
         Assert.Equal(scratch, q.SourceRef);
         Assert.Equal("SCRATCH", q.SourceTruth);
-        Assert.Equal(QuestionForm.Single, q.Form); // 측정용은 예측을 가린다(D-142 ④)
+        Assert.Equal(QuestionForm.Single, q.Form); // 측정용은 예측을 가린다
         Assert.Equal(LabelStream.Measure, q.Stream);
 
         await s.AnswerAsync(Scenario, q.QuestionId, "DENT", abstain: false, "tablet-1", default);

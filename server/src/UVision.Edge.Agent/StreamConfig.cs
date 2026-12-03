@@ -3,7 +3,7 @@ using System.Text.Json.Serialization;
 namespace UVision.Edge.Agent;
 
 // 스트림 감시 시나리오(type: monitoring)의 구성 wire — 엔진의 ScenarioStream.cs 와 같은 모양이다. 에이전트는 엔진 어셈블리를
-// 참조하지 않으므로(별개 이미지) 따로 둔다. 어휘 정의와 뜻은 dev-docs/U-Vision/edge-worker.md (원장 D-105).
+// 참조하지 않으므로(별개 이미지) 따로 둔다.
 
 /// <summary>카메라 소스. 좌표는 프레임 기준 0~1(해상도 무관). <see cref="CameraRef"/> 는 노드 로컬 별칭이다 — 실제 주소는 노드 안에서만 풀린다.</summary>
 public sealed record StreamSource

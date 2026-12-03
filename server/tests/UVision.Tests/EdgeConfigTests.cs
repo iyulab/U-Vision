@@ -11,7 +11,7 @@ using Xunit;
 namespace UVision.Tests;
 
 /// <summary>
-/// 엣지 구성 폴링(D-102 E-2 · E-3) — 엔진이 정본이고 노드는 읽기 전용 사본을 쥔다. 배정된 시나리오의 투영을 내용 지문(<c>ETag</c>)
+/// 엣지 구성 폴링 — 엔진이 정본이고 노드는 읽기 전용 사본을 쥔다. 배정된 시나리오의 투영을 내용 지문(<c>ETag</c>)
 /// 조건부로 주고, 응답의 <c>Date</c> 는 에이전트가 시계 오프셋을 재는 재료다.
 /// </summary>
 public class EdgeConfigTests

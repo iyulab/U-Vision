@@ -132,8 +132,8 @@ public sealed class QuestionService
         var effective = EffectiveScenario.Resolve(scenario, mlEnabled: false);
         if (effective.IsVerification)
             return new QuestionOutcome.Unsupported("오투입 확인 시나리오는 기대 품번 상대로 판정하므로 사진 하나로 묻는 문제를 내지 않는다");
-        // 선별의 문제 모양은 «클래스 확인» 이다(원장 D-132 · D-142): 결정된 클래스가 있으면 «○○가 맞나요?», 기권한 사진이면 «무엇인가요?». 불확실 규칙의
-        // 문턱은 선언 클래스마다 잡고(D-168 — 검사의 «대표 OK» 대신), 정답 심기는 클래스 폴더의 기준 이미지가 정답을 안다.
+        // 선별의 문제 모양은 «클래스 확인» 이다: 결정된 클래스가 있으면 «○○가 맞나요?», 기권한 사진이면 «무엇인가요?». 불확실 규칙의
+        // 문턱은 선언 클래스마다 잡고(검사의 «대표 OK» 대신), 정답 심기는 클래스 폴더의 기준 이미지가 정답을 안다.
         // 계수의 OK/NG 는 센 개수가 허용 범위 안인가에서 나온 파생값이라 «이 사진은 무엇인가» 의 답이 아니고(카드에는 기대 개수도 없다), 개수 정답도 아니다.
         if (effective.IsCounting)
             return new QuestionOutcome.Unsupported("계수 시나리오의 OK/NG 는 센 개수에서 나온 값이라 사진 하나로 묻는 문제를 내지 않는다 — 개수는 결과 화면의 근거 상자로 확인한다");
@@ -177,7 +177,7 @@ public sealed class QuestionService
             var candidates = await _candidates.ListAsync(scenarioId, dates, cancellationToken);
             var skip = new HashSet<(string Date, string Image)>(asked.Select(q => (q.Date, q.ImageId)));
             var pool = candidates.Where(c => !skip.Contains((c.Date, c.ImageId))).ToList();
-            // 선별은 결정된 클래스가 지금도 선언돼 있거나(지운 클래스를 «맞나요?» 로 묻지 않는다 — D-139) 기권한 사진만 문제가 된다.
+            // 선별은 결정된 클래스가 지금도 선언돼 있거나(지운 클래스를 «맞나요?» 로 묻지 않는다) 기권한 사진만 문제가 된다.
             if (effective.IsClassification)
                 pool = pool.Where(c => c.Abstained || (c.PredictedClass is { } p && effective.Declares(p))).ToList();
             if (pool.Count == 0)

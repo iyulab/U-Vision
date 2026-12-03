@@ -7,7 +7,7 @@ using UVision.Api.Storage;
 namespace UVision.Api.Services.Edge;
 
 /// <summary>
-/// 엣지 구성 만들기(D-102 E-2 · E-3) — 노드에 배정된 시나리오를 읽어 엣지용으로 <b>투영</b>하고, 그 내용의 지문을 <c>version</c> 으로 준다.
+/// 엣지 구성 만들기 — 노드에 배정된 시나리오를 읽어 엣지용으로 <b>투영</b>하고, 그 내용의 지문을 <c>version</c> 으로 준다.
 /// 지문은 투영한 값과 배정만 덮는다: VLM 프롬프트처럼 엣지가 쓰지 않는 값이 바뀌어도 노드를 깨우지 않는다. 읽기 전용이다.
 /// </summary>
 public sealed class EdgeConfigBuilder(IScenarioStore scenarios)

@@ -66,7 +66,7 @@ public static class AgentHost
             Log("이미 등록되어 있어 UVISION_REGISTRATION_TOKEN 은 쓰지 않습니다 — 환경에서 지워도 됩니다");
         }
 
-        // 추론 워커 수신(원장 D-105) — 규칙은 엔진이 안 닿아도 디스크에 쥔 마지막 구성으로 돈다.
+        // 추론 워커 수신 — 규칙은 엔진이 안 닿아도 디스크에 쥔 마지막 구성으로 돈다.
         using var receiveCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
         RuleRunner? runner = null;
         Task? receive = null;

@@ -53,7 +53,7 @@ internal sealed class DeliveryBlockedException(int sent, int duplicates, int par
 }
 
 /// <summary>
-/// 엣지 에이전트 코어(원장 D-102) — 엔진으로 <b>나가는 방향</b>으로만 연결한다. 등록(일회용 토큰 → 노드별 비밀을 디스크에 보관),
+/// 엣지 에이전트 코어 — 엔진으로 <b>나가는 방향</b>으로만 연결한다. 등록(일회용 토큰 → 노드별 비밀을 디스크에 보관),
 /// 구성 폴링(<c>ETag</c> 조건부, 받은 사본을 디스크에 두어 <b>오프라인에서도 그것으로 돈다</b>), outbox 비우기(순서대로, 최소 한 번),
 /// 서버 시계 오프셋 추정(<c>Date</c>)을 한 사이클(<see cref="RunOnceAsync"/>)에 담는다.
 /// <list type="bullet">

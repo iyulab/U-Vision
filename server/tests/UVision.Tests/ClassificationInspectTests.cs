@@ -139,7 +139,7 @@ public class ClassificationInspectTests
     [InlineData("OK")]   // 선별에는 OK 라는 클래스가 없다 — 모델이 습관대로 OK/NG 로 답해도 답이 아니다
     public async Task VlmWithoutADeclaredClass_IsAnAbstention_RecordedForReview(string? picked)
     {
-        // 선언 밖 답은 판정이 아니다(D-128 — 기권): 클래스 · 확정자 없이 기록이 남아 사람 확인을 기다린다.
+        // 선언 밖 답은 판정이 아니다(기권): 클래스 · 확정자 없이 기록이 남아 사람 확인을 기다린다.
         using var factory = new UVisionApiFactory();
         await SeedAsync(factory);
         var body = await V2Async(Client(factory, new FixedVlm(picked)));
@@ -159,7 +159,7 @@ public class ClassificationInspectTests
     [Fact]
     public async Task ClassesWithoutOk_FlowThroughTheLedgerAndMetrics_WithoutError()
     {
-        // 어느 클래스도 settleable 이 아니고 OK 도 없다 — 라우터 정책이 빈 확정 집합으로 서는지(원장의 «아무것도 확정하지 않음» 기본).
+        // 어느 클래스도 settleable 이 아니고 OK 도 없다 — 라우터 정책이 빈 확정 집합으로 서는지(«아무것도 확정하지 않음» 기본).
         using var factory = UVisionApiFactory.Create(mlClassifier: new FixedClassifier("A"));
         await SeedAsync(factory, [new ScenarioClass { Id = "A" }, new ScenarioClass { Id = "B" }]);
         var body = await V2Async(Client(factory, new FixedVlm("B")));

@@ -61,7 +61,7 @@ public class JudgeSourcesTests
         Assert.Equal("vlm", vlm.GetProperty("tier").GetString());
         Assert.Equal(v2.GetProperty("class").GetString(), vlm.GetProperty("class").GetString());
         Assert.Equal(v2.GetProperty("confidence").GetDouble(), vlm.GetProperty("score").GetDouble(), 4);
-        // VLM 의 수치는 보정되지 않은 자기평가 — 확률로 읽히지 않게 뜻을 함께 준다(원장 D-135).
+        // VLM 의 수치는 보정되지 않은 자기평가 — 확률로 읽히지 않게 뜻을 함께 준다.
         Assert.Equal("self_report", vlm.GetProperty("score_kind").GetString());
     }
 

@@ -364,7 +364,7 @@ function Cards({ summary }: { summary: MetricsSummary }) {
           warn={summary.fail_closed > 0}
         />
         {summary.abstained > 0 && (
-          // 기권(D-128) — 판정원이 «모름» 으로 답해 사람 확인으로 넘긴 건. 검사 수 · 재현율 · 오경보에 들지 않는다.
+          // 기권 — 판정원이 «모름» 으로 답해 사람 확인으로 넘긴 건. 검사 수 · 재현율 · 오경보에 들지 않는다.
           <Stat
             label="판단 보류"
             value={formatPercent(summary.abstain_rate ?? null)}

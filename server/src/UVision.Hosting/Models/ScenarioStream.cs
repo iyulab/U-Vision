@@ -3,7 +3,7 @@ using System.Text.Json.Serialization;
 namespace UVision.Api.Models;
 
 // 스트림 감시 시나리오(type: monitoring · trigger: stream)의 어휘 — 고정 카메라 영상을 엣지 노드가 보고 «규칙» 으로 사건을 낸다.
-// 규칙은 에이전트가 돌리고(워커는 지각만 한다) 구성은 엔진이 정본이다 — dev-docs/U-Vision/edge-worker.md (원장 D-105).
+// 규칙은 에이전트가 돌리고(워커는 지각만 한다) 구성은 엔진이 정본이다.
 // 모든 필드는 nullable · additive 이고 경계는 지어진 값만 받는다(ScenarioVocabulary).
 
 /// <summary>한 카메라 소스 — 구역(zone)과 선(line)은 이 소스의 프레임 좌표(0~1, 해상도 무관)로 그린다.</summary>
@@ -12,7 +12,7 @@ public sealed record ScenarioSource
     [JsonPropertyName("id")] public required string Id { get; init; }
 
     /// <summary>
-    /// 카메라 별칭 — 실제 RTSP 주소(비밀번호가 들어갈 수 있다)는 시나리오에 적지 않는다. 노드 안의 로컬 파일 · 환경에서 풀린다(D-105 W-5).
+    /// 카메라 별칭 — 실제 RTSP 주소(비밀번호가 들어갈 수 있다)는 시나리오에 적지 않는다. 노드 안의 로컬 파일 · 환경에서 풀린다.
     /// 그래서 URL 모양(<c>:</c> · <c>/</c> · <c>@</c>)은 경계에서 거부한다.
     /// </summary>
     [JsonPropertyName("camera_ref")] public required string CameraRef { get; init; }

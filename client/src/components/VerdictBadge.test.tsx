@@ -33,7 +33,7 @@ describe('VerdictBadge 소견', () => {
   })
 })
 
-describe('VerdictBadge 근거 한 줄(원장 D-135)', () => {
+describe('VerdictBadge 근거 한 줄', () => {
   it('v2 로 VLM 이 확정하면 «AI 자기평가» 와 보정되지 않은 값이라는 말 — 퍼센트로 쓰지 않는다', () => {
     render(<VerdictBadge result={result({ confidence: 0.96, settled_by: { tier: 'vlm', kind: 'vlm' } })} phase="done" />)
     const line = screen.getByTestId('confidence-line').textContent ?? ''

@@ -146,7 +146,7 @@ public sealed record EffectiveScenario(
     /// <summary>
     /// 클래스의 v1 보기 — 검사는 좋은 쪽(OK · MATCH)만 OK 이고 불량 유형은 모두 NG. 선별은 클래스에 선악이 없으므로 <b>꼭 잡을
     /// 클래스(<c>must_catch</c>)면 NG</b>, 아니면 OK 다(잡아야 할 것이 없으면 늘 OK) — 메트릭의 NG recall 이 must_catch recall 인 것과
-    /// 같은 정의다(원장 D-111).
+    /// 같은 정의다.
     /// </summary>
     public Verdict VerdictOf(string classId) =>
         IsClassification

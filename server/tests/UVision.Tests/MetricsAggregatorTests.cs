@@ -776,7 +776,7 @@ public class MetricsAggregatorTests
         Assert.Null(s.PromotionEligible); // inspections(1) < MinWindow(50)
     }
 
-    // --- 격상 신호의 재현율 항 = 정상 오경보를 고정한 값(D-116) ---
+    // --- 격상 신호의 재현율 항 = 정상 오경보를 고정한 값 ---
 
     // 라벨 NG 60건 · 정상 30건 — VLM 은 전부 맞히고(재현율 1.0), ML 점수는 인자로 정한다. argmax 라벨은 점수와 따로 줄 수 있다.
     private static (List<MetricsRow> Rows, List<StoredLabel> Labels) ScoredWindow(

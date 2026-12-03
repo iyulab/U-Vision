@@ -89,7 +89,7 @@ public static class LabelEndpoints
 
         try
         {
-            // 운영 화면 즉시 보정은 작업자가 알아챈 것만 고치는 선택 편향이라 학습용 흐름 — 측정이 읽지 않는다(원장 D-129).
+            // 운영 화면 즉시 보정은 작업자가 알아챈 것만 고치는 선택 편향이라 학습용 흐름 — 측정이 읽지 않는다.
             await labelStore.AppendLabelAsync(
                 input.ScenarioId, input.Date, input.ImageId, input.Label, input.By ?? "", cancellationToken,
                 stream: input.Via == LabelVia.Operator ? LabelStream.Learn : null, via: input.Via);

@@ -19,7 +19,7 @@ namespace UVision.Tests;
 
 /// <summary>
 /// 골든 동치 — 권한 사다리(<see cref="AuthorityLadder"/>)가 정하는 «누가 확정하는가» 를, 같은 단계를 정책 스냅숏으로 옮겨 HoneAI
-/// 라우터에 물었을 때와 견준다(원장 D-136 ② ③ · D-143 Q2). 사다리를 스냅숏 경로로 걷기 전에 «어디서 같고 어디서 다른가» 를
+/// 라우터에 물었을 때와 견준다. 사다리를 스냅숏 경로로 걷기 전에 «어디서 같고 어디서 다른가» 를
 /// 고정하는 시험이다 — 걷는 일은 다른 곳이 확인된 뒤에만 한다.
 /// <para>
 /// 같은 곳: <c>shadow</c> · <c>advisory</c> · <c>co_primary</c>(ML 은 Shadow 라 VLM 이 확정)와, <c>ml_primary</c> 에서 ML 이

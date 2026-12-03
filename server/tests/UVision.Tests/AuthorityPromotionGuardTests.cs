@@ -4,7 +4,7 @@ using Xunit;
 
 namespace UVision.Tests;
 
-/// <summary>격상에 명시 확인이 필요한가 — 순수 판정(D-116).</summary>
+/// <summary>격상에 명시 확인이 필요한가 — 순수 판정.</summary>
 public class AuthorityPromotionGuardTests
 {
     [Theory]

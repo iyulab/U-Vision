@@ -3,7 +3,7 @@ using UVision.Edge.Agent.Rules;
 namespace UVision.Edge.Agent.Worker;
 
 /// <summary>
-/// 워커 소켓과 규칙 평가기와 내구 outbox 를 잇는다(원장 D-105 W-3) — 워커가 건넨 프레임을 <see cref="RuleEngine"/> 에 먹이고, 난 사건을
+/// 워커 소켓과 규칙 평가기와 내구 outbox 를 잇는다 — 워커가 건넨 프레임을 <see cref="RuleEngine"/> 에 먹이고, 난 사건을
 /// <see cref="AgentOutbox.EnqueueEvent"/> 로 디스크에 완결한 뒤 에이전트의 평소 전달(순서 · 최소 한 번 · 오프라인 견딤)에 맡긴다.
 /// 프레임 단위 데이터는 여기서 사라지고(휘발) <b>사건만</b> 남는다.
 /// <para>
@@ -32,7 +32,7 @@ public sealed class RuleRunner(Action<string, string, DateTimeOffset, System.Tex
     private string? _configVersion;
 
     /// <summary>
-    /// 지금 쥔 구성이 낡았는가를 답하는 함수 — 호스트가 «엔진과 마지막으로 확인한 지 <c>max_config_age</c> 가 지났는가» 로 정한다(원장 D-105 W-6).
+    /// 지금 쥔 구성이 낡았는가를 답하는 함수 — 호스트가 «엔진과 마지막으로 확인한 지 <c>max_config_age</c> 가 지났는가» 로 정한다.
     /// 참이면 규칙이 내는 모든 사건의 <c>data</c> 에 <c>config_stale: true</c> 가 달린다 — 규칙은 멈추지 않는다(경보가 조용히 사라지는 것이 더 위험하다);
     /// 낡은 규칙의 사건을 얼마나 믿을지는 받는 쪽이 정한다.
     /// </summary>

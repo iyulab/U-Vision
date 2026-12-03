@@ -32,7 +32,7 @@ public static class UVisionServiceExtensions
             Services.Ml.MlClassifierFactory.Create(
                 options.Ml, sp.GetService<Services.Models.ModelBindingResolver>()));
 
-        // 전용 ML 학습의 호출 경계(관리자 «학습 시작», D-125) — 기본 none(꺼짐, 현재 동작 무변경). 잘못된 설정은 기동에서 멈춘다.
+        // 전용 ML 학습의 호출 경계(관리자 «학습 시작») — 기본 none(꺼짐, 현재 동작 무변경). 잘못된 설정은 기동에서 멈춘다.
         services.AddSingleton(options.Training);
         services.AddSingleton<Services.Training.IModelTrainer>(
             Services.Training.ModelTrainerFactory.Create(options.Training, options.Ml));
@@ -106,7 +106,7 @@ public static class UVisionServiceExtensions
         services.AddSingleton<Services.Inspection.DecisionEvidenceReader>();
         services.AddSingleton<Services.Inspection.JudgeSourcesReader>();
         services.AddSingleton<Storage.RejudgeLog>();
-        // 엣지 노드 신원(D-102 E-1) — 호스트가 TimeProvider 를 이미 등록했으면 그것을 쓴다.
+        // 엣지 노드 신원 — 호스트가 TimeProvider 를 이미 등록했으면 그것을 쓴다.
         services.TryAddSingleton(TimeProvider.System);
         services.AddSingleton<Services.Edge.EdgeNodeStore>();
         services.AddSingleton<Services.Edge.EdgeEventStore>();

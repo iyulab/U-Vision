@@ -6,7 +6,7 @@ namespace UVision.Api.Services.Authority;
 
 /// <summary>
 /// 권한 단계(<see cref="AuthorityStage"/>)를 HoneAI 정책 스냅숏 한 장으로 옮긴다 — 순수 함수. 스냅숏이 «어느 단이 어느 조각에서
-/// 확정하는가» 의 정본이 되는 길(원장 D-136 ②)의 첫 조각이고, 아직 판정을 정하지 않는다: 판정은 여전히
+/// 확정하는가» 의 정본이 되는 길의 첫 조각이고, 아직 판정을 정하지 않는다: 판정은 여전히
 /// <c>AuthorityLadder</c> 가 정하고, 이 변환이 같은 판정을 내는 곳과 다른 곳은 시험이 고정한다
 /// (<c>AuthoritySnapshotEquivalenceTests</c>).
 /// <para>

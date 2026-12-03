@@ -109,7 +109,7 @@ public sealed class AuthorityEndpointTests : IClassFixture<MlPinFactory>
         Assert.Equal(HttpStatusCode.Conflict, resp.StatusCode);
     }
 
-    // --- 근거 없는 격상은 명시 확인을 요구한다(D-116) ---
+    // --- 근거 없는 격상은 명시 확인을 요구한다 ---
 
     // 격상 신호를 정하는 메트릭 창을 시드한다 — 사람 라벨 불량 60 · 정상 40, 점수 있는 행. eligible=false 면 ML 이 정상을 전부 불량으로 모는 창.
     private async Task SeedWindowAsync(string sid, bool eligible)

@@ -6,7 +6,7 @@ using Xunit;
 namespace UVision.Tests;
 
 /// <summary>
-/// 규칙 평가기의 <c>alarm</c> 과 소스 상태(원장 D-105 W-4 · W-6) — 지속 시간으로 올리고 내리는 히스테리시스, 프레임이 없으면 평가도 없다는 것,
+/// 규칙 평가기의 <c>alarm</c> 과 소스 상태 — 지속 시간으로 올리고 내리는 히스테리시스, 프레임이 없으면 평가도 없다는 것,
 /// 소스 소실이 침묵이 아니라 사건이라는 것.
 /// </summary>
 public class RuleEngineAlarmTests

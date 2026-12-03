@@ -1,7 +1,7 @@
 import type { JudgeStatus } from './types'
 
 /**
- * 판정원 연결 상태 한 칸의 보기(시안 `flywheel-console.html` ②, 원장 D-153 ⒜) — 꺼짐 · 모의 · 오류를 세 표지로 가른다.
+ * 판정원 연결 상태 한 칸의 보기(시안 `flywheel-console.html` ②) — 꺼짐 · 모의 · 오류를 세 표지로 가른다.
  * 화면은 켜지 않는다: 켜고 끄는 것은 설치자의 설정이라 칸마다 그 설정 이름만 알린다.
  */
 export type JudgeChip = 'off' | 'mock' | 'error' | 'idle' | 'ok'

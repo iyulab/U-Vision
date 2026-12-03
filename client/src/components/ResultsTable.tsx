@@ -7,7 +7,7 @@ import { verdictPillText } from '../lib/verification'
 import { conflictBadgeLabel } from './conflictBadge'
 
 /**
- * 결과 표 — 썸네일 + 최종 판정 + 판정원별 열(원장 D-129 · D-135 — 단 순서, 수치는 뜻과 함께) + 검토 상태(④-A) + 사람 라벨
+ * 결과 표 — 썸네일 + 최종 판정 + 판정원별 열(단 순서, 수치는 뜻과 함께) + 검토 상태(④-A) + 사람 라벨
  * (인라인 — 시나리오의 라벨, 들어온 통로 표지). 표현 전용: 데이터·콜백은 컨테이너(ResultsBrowser)가 소유한다.
  */
 export function ResultsTable({

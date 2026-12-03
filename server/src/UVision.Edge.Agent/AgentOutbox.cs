@@ -39,7 +39,7 @@ public sealed record OutboxItem
 public sealed record OutboxStats(int Depth, long DroppedCrops, long Bytes, int Parked);
 
 /// <summary>
-/// 에이전트의 디스크 outbox(원장 D-102 E-6) — 사건 하나 = 파일 하나(같은 디렉터리의 임시 파일 → 이름 바꾸기로 atomic), 크롭은 별도 파일.
+/// 에이전트의 디스크 outbox — 사건 하나 = 파일 하나(같은 디렉터리의 임시 파일 → 이름 바꾸기로 atomic), 크롭은 별도 파일.
 /// <list type="bullet">
 /// <item><b>재시작에 남는다</b>: 열 때 디스크를 훑어 큐 순서 · 번호를 되살린다. 쓰는 도중 멈춰 남은 임시 파일은 보내지 않고 치운다.</item>
 /// <item><b>순서</b>: 큐 순서 번호가 파일 이름이라 오래된 것부터 나간다. 번호별 하위 디렉터리(1000개씩)로 열거 비용을 묶는다.</item>

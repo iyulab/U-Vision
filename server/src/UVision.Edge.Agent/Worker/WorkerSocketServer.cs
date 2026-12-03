@@ -30,7 +30,7 @@ public sealed class WorkerSocketOptions
 }
 
 /// <summary>
-/// 워커 → 에이전트 수신(원장 D-105 W-1) — 에이전트가 <b>유닉스 도메인 소켓</b> 하나를 듣고 워커가 NDJSON(<see cref="WorkerProtocol"/>)을 흘린다.
+/// 워커 → 에이전트 수신 — 에이전트가 <b>유닉스 도메인 소켓</b> 하나를 듣고 워커가 NDJSON(<see cref="WorkerProtocol"/>)을 흘린다.
 /// 포트가 열리지 않고 새 의존성 · 프로세스가 없다. 프레임 단위 데이터는 <b>휘발</b>이다 — 연결이 끊기면 사라지고, 규칙이 낸 사건만 내구 outbox 로 간다.
 /// <list type="bullet">
 /// <item>워커는 하나다: 새 연결이 오면 옛 연결을 닫고 그 자리를 잇는다(죽은 줄 모르고 남은 연결이 새 워커를 막지 않게).

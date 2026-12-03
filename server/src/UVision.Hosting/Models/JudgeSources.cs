@@ -3,7 +3,7 @@ using System.Text.Json.Serialization;
 namespace UVision.Api.Models;
 
 /// <summary>
-/// 판정 한 건의 판정원별 답 — 결과 표의 판정원별 열(원장 D-129 · D-135)이 읽는 보기(<c>GET /results/sources</c>).
+/// 판정 한 건의 판정원별 답 — 결과 표의 판정원별 열이 읽는 보기(<c>GET /results/sources</c>).
 /// 그 날의 결정 장부 한 파일에서만 만든다 — 판정원을 다시 부르지 않고 레코드도 고치지 않는다. 장부 줄이 없는 판정(옛 기록 ·
 /// 장부 쓰기 실패)은 목록에 없다 — 받는 쪽이 «기록 없음» 으로 보인다(지어내지 않는다).
 /// </summary>

@@ -12,7 +12,7 @@ using Xunit;
 namespace UVision.Tests;
 
 /// <summary>
-/// 선별 시나리오의 «클래스 확인» 문제(원장 D-132 · D-142)를 실제 판정 → 결정 장부 → 후보 → 문제 → 답으로 끝까지 — 판정원의 답이 장부에
+/// 선별 시나리오의 «클래스 확인» 문제를 실제 판정 → 결정 장부 → 후보 → 문제 → 답으로 끝까지 — 판정원의 답이 장부에
 /// 어떻게 적히는지(<c>operative:class</c> · <c>operative:abstained</c>)를 문제 큐가 읽는 길이 시험 대역 없이 이어지는지 본다.
 /// </summary>
 public class ClassificationQuestionEndpointTests
@@ -92,7 +92,7 @@ public class ClassificationQuestionEndpointTests
         using var factory = new UVisionApiFactory();
         await SeedAsync(factory);
         var decided = await InspectAsync(Client(factory, "P-100"));
-        var abstained = await InspectAsync(Client(factory, null)); // 판정원이 «모름» — 기권 기록(D-141)
+        var abstained = await InspectAsync(Client(factory, null)); // 판정원이 «모름» — 기권 기록
 
         var next = await NextAsync(Client(factory, "P-100"), "tablet-1");
 

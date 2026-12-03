@@ -4,7 +4,7 @@ import { shortVerdictLabel } from './verification'
 import { unavailableReasonText } from '../components/unavailablePanel'
 
 /**
- * 기기 안 «미결 캡처 장부» — 사람이 확인해야 하는데 화면에서 이미 지나간 캡처(시안 `pending-captures-ledger.html`, 원장 D-148).
+ * 기기 안 «미결 캡처 장부» — 사람이 확인해야 하는데 화면에서 이미 지나간 캡처(시안 `pending-captures-ledger.html`).
  * 늦게 판정된 검토 대기 · NG · 경보 반응 · 기권, 그리고 서버가 판정 불가로 거절해 끝난 «판정 못함». 사람이 «확인함» 을 누를 때까지
  * 기기에 남는다. 이 파일은 React · 저장소를 모르는 순수 로직이다.
  */

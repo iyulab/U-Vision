@@ -78,7 +78,7 @@ export type ScenarioRoi = Wire.Roi
 export type InspectResult = Wire.InspectResponse & {
   /** 확정에 맞선 아래 단의 must-catch 답(결과 v2 로 판정했을 때만) — 있으면 검토 대기. */
   contested_by?: ContestedBy[]
-  /** 실제로 답을 쓴 판정원(결과 v2 로 판정했을 때만) — 배지의 근거 한 줄이 수치의 뜻을 가른다(원장 D-135). */
+  /** 실제로 답을 쓴 판정원(결과 v2 로 판정했을 때만) — 배지의 근거 한 줄이 수치의 뜻을 가른다. */
   settled_by?: Wire.SettledBy
   /** 시나리오 클래스(결과 v2 로 판정했을 때 — 오투입 확인의 'MATCH'·'MISMATCH'). 서버 v1 응답에는 없다. */
   class_label?: string
@@ -93,7 +93,7 @@ export type InspectResult = Wire.InspectResponse & {
   /** 늦게 판정된 캡처의 실제 캡처 시각(`timestamp` 는 서버가 받은 시각). */
   captured_at?: string
   /**
-   * 판정원이 기권했다(«모름» · 선언 밖 답, 원장 D-128) — 판정이 아니다. `verdict` 는 fail-closed 보기(NG)이고 레코드가 남아 사람 확인을
+   * 판정원이 기권했다(«모름» · 선언 밖 답) — 판정이 아니다. `verdict` 는 fail-closed 보기(NG)이고 레코드가 남아 사람 확인을
    * 기다린다(`review_block`). 배지는 OK · NG 가 아니라 «판단 보류» 로 보인다.
    */
   abstained?: boolean

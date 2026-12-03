@@ -74,7 +74,7 @@ public sealed class AdminPinService
 
     // 틀림 제한 — 엔진 전체에 하나다. 로그인 관문 뒤에서는 모든 기기가 한 원격 주소로 보이고 엔진은 전달 헤더를 읽지 않아
     // 기기별로 셀 수단이 없다. 잠긴 동안에는 맞는 PIN 도 받지 않는다(받으면 맞혀 보기를 늦추지 못한다) — 대신 같은 망의 누군가가
-    // 틀린 PIN 을 계속 보내면 관리 기능이 잠긴 채로 남는다. 판정 · 작업자 화면은 PIN 을 쓰지 않아 영향이 없다(원장 D-164).
+    // 틀린 PIN 을 계속 보내면 관리 기능이 잠긴 채로 남는다. 판정 · 작업자 화면은 PIN 을 쓰지 않아 영향이 없다.
     private int _consecutiveFailures;
     private int _lockouts;
     private DateTimeOffset _lockedUntil = DateTimeOffset.MinValue;

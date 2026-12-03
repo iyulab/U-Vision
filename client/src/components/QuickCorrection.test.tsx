@@ -39,7 +39,7 @@ function renderIt() {
   )
 }
 
-describe('QuickCorrection 운영 화면 즉시 보정(원장 D-129)', () => {
+describe('QuickCorrection 운영 화면 즉시 보정', () => {
   it('«아니요, 실은…» → 판정과 다른 클래스만 고를 수 있다', () => {
     renderIt()
     fireEvent.click(screen.getByText('아니요, 실은…'))
@@ -63,7 +63,7 @@ describe('QuickCorrection 운영 화면 즉시 보정(원장 D-129)', () => {
     expect(deleteLabel).toHaveBeenCalledWith('flange', '2026-11-28', 'img_1', 'device-1') // 거둔 장치가 이력에 남는다
   })
 
-  it('기권(원장 D-128)이면 고칠 판정이 없다 — «무엇인가요? 정하기» 로 모든 클래스를 고른다', async () => {
+  it('기권이면 고칠 판정이 없다 — «무엇인가요? 정하기» 로 모든 클래스를 고른다', async () => {
     putLabel.mockResolvedValue(undefined)
     render(
       <QuickCorrection

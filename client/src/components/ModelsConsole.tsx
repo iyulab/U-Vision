@@ -16,7 +16,7 @@ import { OverviewPanel } from './OverviewPanel'
 import { TrainingPanel } from './TrainingPanel'
 
 /**
- * 학습 · 모델 탭 — 플라이휠 한 바퀴 가운데 «라벨 다음» 을 한 자리에서 본다(시안 `flywheel-console.html` ① ~ ⑤, 원장 D-153):
+ * 학습 · 모델 탭 — 플라이휠 한 바퀴 가운데 «라벨 다음» 을 한 자리에서 본다(시안 `flywheel-console.html` ① ~ ⑤):
  * 개요(다음 걸음 하나 + 다섯 칸) · 판정원 연결 상태 · 데이터셋 · 학습 · 모델 판. 권한 근거(⑥)와 PIN(⑦)은 이미 각자의 탭에 있다.
  * 메트릭(관측)과 나눈 이유: 이 탭은 관리자가 무언가를 바꾸는 곳이고(PIN), 메트릭 탭은 날짜별로 읽는 곳이다.
  */

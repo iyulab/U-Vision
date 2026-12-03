@@ -4,7 +4,7 @@ import { buildLedgerRows, ledgerSummary, LEDGER_KIND_NAME, type LedgerEntry, typ
 import { stuckNotice, type QueueCause, type RetryInfo } from '../lib/queueSender'
 
 /**
- * 미결 캡처 장부의 화면(시안 `pending-captures-ledger.html`, 원장 D-148) — 칩 · 도착 토스트 · 시트.
+ * 미결 캡처 장부의 화면(시안 `pending-captures-ledger.html`) — 칩 · 도착 토스트 · 시트.
  * 칩은 사람이 «확인함» 을 누를 때만 줄어든다. 토스트 · 다음 촬영 · 새로고침으로는 사라지지 않는다.
  */
 

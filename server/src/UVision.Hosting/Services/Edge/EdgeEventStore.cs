@@ -11,7 +11,7 @@ using UVision.Api.Storage;
 namespace UVision.Api.Services.Edge;
 
 /// <summary>
-/// 엣지 노드의 규칙 사건 수신(원장 D-102 E-4 · E-5) — 배치를 항목별로 검증해 <c>accepted</c> / <c>duplicate</c> / <c>rejected</c> 로 답한다.
+/// 엣지 노드의 규칙 사건 수신 — 배치를 항목별로 검증해 <c>accepted</c> / <c>duplicate</c> / <c>rejected</c> 로 답한다.
 /// <list type="bullet">
 /// <item><b>중복 제거</b>: 키 <c>(node_id, event_id)</c>(UUIDv7). 키마다 작은 파일 <c>seen/</c> — 같은 사건을 다시 보내면 한 건 + <c>duplicate</c>,
 /// 엔진 재시작 뒤에도 같다. 오래된 표지는 지연 정리한다.</item>

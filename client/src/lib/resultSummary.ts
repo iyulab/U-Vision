@@ -6,7 +6,7 @@ export interface ResultSummary {
   total: number
   ok: number
   ng: number
-  /** 판정원이 기권해 사람 확인을 기다리는 기록(원장 D-128) — 판정이 아니라 OK · NG · 비율에 들지 않는다. */
+  /** 판정원이 기권해 사람 확인을 기다리는 기록 — 판정이 아니라 OK · NG · 비율에 들지 않는다. */
   abstained: number
   /** NG 비율(0~1) — 판정이 난 기록 가운데. 판정이 없으면 null. */
   ngRate: number | null

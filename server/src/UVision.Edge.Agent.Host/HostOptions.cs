@@ -40,7 +40,7 @@ public sealed record HostOptions
     public UnixFileMode? WorkerSocketMode { get; init; }
 
     /// <summary>
-    /// 구성을 엔진과 마지막으로 확인한 뒤 이만큼 지나면 «낡았다» — 규칙은 계속 돌되 사건에 <c>config_stale: true</c> 가 달린다(원장 D-105 W-6).
+    /// 구성을 엔진과 마지막으로 확인한 뒤 이만큼 지나면 «낡았다» — 규칙은 계속 돌되 사건에 <c>config_stale: true</c> 가 달린다.
     /// 기본 24 시간.
     /// </summary>
     public TimeSpan MaxConfigAge { get; init; } = TimeSpan.FromHours(24);

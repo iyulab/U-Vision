@@ -107,7 +107,7 @@ export function CameraView({
           {statusLabel}
         </div>
 
-        {/* 미결 캡처 장부(원장 D-148) — 확인할 캡처는 사람이 «확인함» 을 누를 때까지 칩으로 남는다(다음 촬영은 막지 않는다). */}
+        {/* 미결 캡처 장부 — 확인할 캡처는 사람이 «확인함» 을 누를 때까지 칩으로 남는다(다음 촬영은 막지 않는다). */}
         <ArrivalToast arrival={inspection.arrival} />
         <LedgerChip entries={inspection.ledger} pulse={inspection.arrival !== null} onOpen={() => setSheetOpen(true)} />
         <StuckChip count={inspection.stuckCount} />
@@ -241,7 +241,7 @@ export function CameraView({
                 <span className="text-sm text-white/90">{blockReasonText(inspection.latest).detail}</span>
               </>
             )}
-            {/* 기권(D-128)은 판정이 없어 사람이 정해야 끝난다 — 멈춘 자리에서 바로 정한다(정하지 않고 넘겨도 결과 조회에서 정할 수 있다). */}
+            {/* 기권은 판정이 없어 사람이 정해야 끝난다 — 멈춘 자리에서 바로 정한다(정하지 않고 넘겨도 결과 조회에서 정할 수 있다). */}
             {inspection.latest?.abstained && !inspection.latest.late && labels.length > 0 && (
               <QuickCorrection
                 key={inspection.latest.image_id}

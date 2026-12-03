@@ -5,7 +5,7 @@ using UVision.Edge.Agent.Rules;
 namespace UVision.Edge.Agent.Worker;
 
 /// <summary>
-/// 워커 → 에이전트 줄 프로토콜(원장 D-105 W-1 · W-2) — 한 줄이 JSON 객체 하나(NDJSON). 워커는 <b>보기만</b> 하고 판단하지 않는다.
+/// 워커 → 에이전트 줄 프로토콜 — 한 줄이 JSON 객체 하나(NDJSON). 워커는 <b>보기만</b> 하고 판단하지 않는다.
 /// <code>
 /// {"v":1,"type":"tracks","source_id":"dock-1","seq":42,"t":"2026-11-04T09:00:00.123+00:00",
 ///  "tracks":[{"id":"7","class":"box","score":0.91,"box":[0.12,0.30,0.10,0.18]}]}

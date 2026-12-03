@@ -84,13 +84,13 @@ export type EvidenceMetrics = {
   ml_false_alarms?: number
   ml_ng_recall?: number | null
   ml_false_alarm_rate?: number | null
-  /** 정상 오경보를 상한으로 묶었을 때의 재현율 — 격상 신호의 재현율 항(D-116). 점수가 붙은 건이 없으면 생략. */
+  /** 정상 오경보를 상한으로 묶었을 때의 재현율 — 격상 신호의 재현율 항. 점수가 붙은 건이 없으면 생략. */
   ml_recall_at_far?: number | null
   ml_auroc?: number | null
   ml_ranked_ng?: number | null
   ml_ranked_ok?: number | null
   promotion_eligible?: boolean | null
-  /** 신호가 읽은 ML 모델 판과 그 판의 사람 라벨 표본 — 행이 모델 신원을 싣지 않으면 생략(D-119). */
+  /** 신호가 읽은 ML 모델 판과 그 판의 사람 라벨 표본 — 행이 모델 신원을 싣지 않으면 생략. */
   promotion_basis?: { model: string; ng_scored: number; ok_scored: number } | null
 }
 

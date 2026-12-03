@@ -7,7 +7,7 @@ using Xunit;
 namespace UVision.Tests;
 
 /// <summary>
-/// 워커 → 에이전트 수신(원장 D-105 W-1 · W-2): 줄 프로토콜을 읽는 순수 파서, 어떤 크기로 쪼개져 와도 줄을 맞추는 리더, 실제 유닉스 소켓 위의
+/// 워커 → 에이전트 수신: 줄 프로토콜을 읽는 순수 파서, 어떤 크기로 쪼개져 와도 줄을 맞추는 리더, 실제 유닉스 소켓 위의
 /// 서버(순서 · 깨진 줄 · 끊김 · 새 연결의 승계 · 소켓 파일).
 /// </summary>
 public sealed class WorkerSocketTests : IDisposable

@@ -21,11 +21,11 @@ export function isVerification(scenario: Pick<Scenario, 'type'>): boolean {
  * 불량 유형은 모두 NG 쪽(놓치면 안 되는 값)에 두고, 표시용 클래스(`class_label`)를 함께 싣는다.
  *
  * 다중 분류(`classes` 를 주면)는 클래스가 값 중립이라 이름으로 선악을 가릴 수 없다 — 서버가 결과 v2 의 `verdict` 로 OK/NG 보기
- * (꼭 잡을 값이면 NG, 아니면 OK)를 싣는다(원장 D-115). 이 함수는 그 값을 읽기만 하고, 답에 없으면 NG(안전한 쪽 — 차단)다.
+ * (꼭 잡을 값이면 NG, 아니면 OK)를 싣는다. 이 함수는 그 값을 읽기만 하고, 답에 없으면 NG(안전한 쪽 — 차단)다.
  * `classes` 는 표시 이름(`class_name`, 시나리오가 붙인 이름 없으면 id)을 풀 때만 쓴다.
  */
 export function toInspectResult(v2: InspectResultV2, classes?: ScenarioClass[], palette?: ScenarioClass[]): InspectResult {
-  // 기권(D-128) — 판정이 없다. 클래스 · 색 · 반응 없이 fail-closed 보기(NG)와 검토 대기만 옮긴다.
+  // 기권 — 판정이 없다. 클래스 · 색 · 반응 없이 fail-closed 보기(NG)와 검토 대기만 옮긴다.
   if (v2.abstained)
     return {
       verdict: 'NG',

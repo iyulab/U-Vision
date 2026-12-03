@@ -68,7 +68,7 @@ public class DecisionEventTests : IDisposable
     [Fact]
     public async Task An_Abstention_Is_Published_Without_A_Class_And_With_Its_Mark()
     {
-        // 기권(D-128)은 클래스가 없다 — 받는 쪽이 판정과 구별하도록 표지와 NG 보기 · 검토 대기를 그대로 싣는다.
+        // 기권은 클래스가 없다 — 받는 쪽이 판정과 구별하도록 표지와 NG 보기 · 검토 대기를 그대로 싣는다.
         await new DecisionEventPublisher(Paths, Options(), new EventDeliverySignal()).PublishAsync(
             Decision("img_x") with
             {

@@ -241,7 +241,7 @@ describe('verdictPillText', () => {
   })
 })
 
-describe('기권(판정원이 «모름», 원장 D-128)', () => {
+describe('기권(판정원이 «모름»)', () => {
   const abstained = toInspectResult({
     decision_id: 'img_9', scenario_id: 's', timestamp: 't', abstained: true, verdict: 'NG',
     findings: '가려짐', requires_review: true, posture: 'review_block', reason: 'vlm_abstained',

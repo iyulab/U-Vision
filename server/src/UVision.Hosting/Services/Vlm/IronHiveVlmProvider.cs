@@ -13,8 +13,7 @@ namespace UVision.Api.Services.Vlm;
 /// ironhive 가 provider 추상화·비전 입력을 흡수하므로 provider 별 구현을 분리하지 않는다.
 ///
 /// 출력 계약은 ironhive 구조화 출력(json_schema)으로 강제한다 — grammar 로 강제되어 모델이 스키마에 맞는 JSON 을 낸다.
-/// 판정 칸(<c>verdict</c> · 선별의 <c>class</c>)은 null 을 받는다: 기준으로 판단할 수 없으면 짐작하지 않고 «모름» 으로 답한다(D-128 —
-/// 기권은 답이 아니라 사람 확인으로 넘어간다). 스키마는 시나리오마다 직접 짓는다(이분 · 불량 유형 · 선별).
+/// 판정 칸(<c>verdict</c> · 선별의 <c>class</c>)은 null 을 받는다: 기준으로 판단할 수 없으면 짐작하지 않고 «모름» 으로 답한다(/// 기권은 답이 아니라 사람 확인으로 넘어간다). 스키마는 시나리오마다 직접 짓는다(이분 · 불량 유형 · 선별).
 /// ironhive 0.7.4 가 셀프호스트 비호환(수치 union+pattern·type 없는 enum)을 정규화하기 전까지는
 /// 프롬프트로 JSON 을 강제하는 app-level 우회를 썼으나, 0.7.4 에서 GPUStack(llama.cpp) 라이브 검증 완료
 /// → 구조화 출력으로 복귀(우회 제거). 응답 파싱은 <see cref="ExtractJson"/> 으로 reasoning 모델의

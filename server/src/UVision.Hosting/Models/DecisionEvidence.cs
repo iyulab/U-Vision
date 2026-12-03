@@ -23,7 +23,7 @@ public sealed record DecisionEvidence
     /// <summary>판정한 클래스 — 불량 유형이 있으면 그것, 아니면 OK/NG. 기권(<see cref="Abstained"/>)이면 판정이 아니라 fail-closed 보기 <c>NG</c>.</summary>
     [JsonPropertyName("class")] public required string Class { get; init; }
 
-    /// <summary>판정원이 기권했다(D-128) — 판정은 없고 사람 확인을 기다린다. 기권이 아니면 생략.</summary>
+    /// <summary>판정원이 기권했다 — 판정은 없고 사람 확인을 기다린다. 기권이 아니면 생략.</summary>
     [JsonPropertyName("abstained")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public bool? Abstained { get; init; }

@@ -7,7 +7,7 @@ using Xunit;
 namespace UVision.Tests;
 
 /// <summary>
-/// 엣지 노드 신원(D-102 E-1) — 일회용 등록 토큰 → 노드별 비밀(Bearer). 토큰 · 비밀은 해시로만 저장하고, 한 번 쓴 · 만료된 · 틀린
+/// 엣지 노드 신원 — 일회용 등록 토큰 → 노드별 비밀(Bearer). 토큰 · 비밀은 해시로만 저장하고, 한 번 쓴 · 만료된 · 틀린
 /// 토큰은 구분 없이 거절하며, 회수한 노드는 곧바로 닫히고, 노드 자격으로는 관리 경로를 열 수 없다.
 /// </summary>
 public class EdgeNodeTests

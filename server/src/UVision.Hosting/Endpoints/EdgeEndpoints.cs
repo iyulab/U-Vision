@@ -6,7 +6,7 @@ using UVision.Api.Storage;
 namespace UVision.Api.Endpoints;
 
 /// <summary>
-/// 엣지 노드 신원 엔드포인트(원장 D-102 E-1). 관리자(PIN)는 일회용 등록 토큰을 발급하고 노드를 보고 회수한다. 에이전트는 토큰으로
+/// 엣지 노드 신원 엔드포인트. 관리자(PIN)는 일회용 등록 토큰을 발급하고 노드를 보고 회수한다. 에이전트는 토큰으로
 /// 등록해 노드별 비밀을 받고, 이후 <c>/edge/v1/*</c> 를 <c>Authorization: Bearer</c> 로 부른다. 에이전트는 엔진으로 <b>나가는 방향</b>으로만
 /// 연결한다 — 엔진이 노드로 거는 연결은 없다.
 /// </summary>

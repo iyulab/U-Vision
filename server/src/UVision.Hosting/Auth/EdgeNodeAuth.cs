@@ -4,7 +4,7 @@ using UVision.Api.Services.Edge;
 namespace UVision.Api.Auth;
 
 /// <summary>
-/// 엣지 노드 인증 필터 — <c>Authorization: Bearer {node_id}.{secret}</c> 를 <see cref="EdgeNodeStore"/> 로 확인한다(원장 D-102 E-1).
+/// 엣지 노드 인증 필터 — <c>Authorization: Bearer {node_id}.{secret}</c> 를 <see cref="EdgeNodeStore"/> 로 확인한다.
 /// 틀린 · 모르는 · <b>회수된</b> 노드는 모두 같은 401 이다(노드 존재를 알려 주지 않는다). 노드 자격은 관리자 PIN 이 아니라서
 /// <c>/edge/v1/*</c> 밖의 어떤 경로도 열지 못한다. 통과한 노드는 <see cref="EdgeNodeAuthExtensions.CurrentNode"/> 로 읽는다.
 /// </summary>

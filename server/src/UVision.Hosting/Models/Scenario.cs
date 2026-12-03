@@ -152,7 +152,7 @@ public sealed record Scenario
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public List<string>? CountClasses { get; init; }
 
-    // 스트림 감시(type: monitoring · trigger: stream) — 엣지 노드가 규칙으로 사건을 낸다(ScenarioStream.cs · 원장 D-105). 다른 유형에는 없다.
+    // 스트림 감시(type: monitoring · trigger: stream) — 엣지 노드가 규칙으로 사건을 낸다(ScenarioStream.cs). 다른 유형에는 없다.
 
     [JsonPropertyName("sources")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]

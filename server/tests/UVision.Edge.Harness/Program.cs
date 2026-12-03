@@ -5,7 +5,7 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using UVision.Edge.Agent;
 
-// 엣지 에이전트 하니스 — 원장 D-102 · edge.md §5 의 «하드웨어 없이» 완료 증거 다섯을 실행 출력으로 남긴다.
+// 엣지 에이전트 하니스 — «하드웨어 없이» 의 완료 증거 다섯을 실행 출력으로 남긴다.
 //   evidence [--scale N] [--engine-dll PATH] [--work DIR]   증거 1~5 를 차례로 (실패가 하나라도 있으면 종료 코드 1)
 //   (증거 7 은 실제 «에이전트 호스트» 프로세스를 띄우므로 UVision.Edge.Agent.Host 도 빌드돼 있어야 한다 — 솔루션을 먼저 Release 로 빌드한다)
 //   agent    --engine URL --state DIR --outbox DIR --replay FILE [--start N] [--delay-ms N] [--clock-skew-seconds S]

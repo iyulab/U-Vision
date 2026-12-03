@@ -179,7 +179,7 @@ public class LabelEndpointTests : IClassFixture<UVisionApiFactory>
 
         var last = await LastEventAsync(client, imageId);
         Assert.Equal("operator", last.GetProperty("via").GetString());
-        // 작업자가 알아챈 것만 고친 선택 편향 — 측정(재현율 · 격상 신호 · 감사)이 읽지 않는 학습용 흐름(원장 D-129).
+        // 작업자가 알아챈 것만 고친 선택 편향 — 측정(재현율 · 격상 신호 · 감사)이 읽지 않는 학습용 흐름.
         Assert.Equal("learn", last.GetProperty("stream").GetString());
     }
 

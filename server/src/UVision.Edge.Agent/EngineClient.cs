@@ -179,10 +179,10 @@ public sealed class EngineClient(HttpClient http, string apiBase, TimeProvider? 
 }
 
 /// <summary>
-/// 서버 시계와의 오프셋 추정 — 구성 폴링 응답의 <c>Date</c> 로 «서버 시각 − 노드 시각» 을 잰다(원장 D-102 E-5).
+/// 서버 시계와의 오프셋 추정 — 구성 폴링 응답의 <c>Date</c> 로 «서버 시각 − 노드 시각» 을 잰다.
 /// <c>Date</c> 는 초 단위로 잘린 값이라(+[0, 1) 초의 불확실성) 중앙값 0.5 초를 더해 쓰고, 왕복의 가운데를 노드 시각으로 삼는다.
 /// 한 번의 표본은 흔들리므로 최근 표본의 <b>중앙값</b>을 쓴다. 정확도는 대략 ±0.5 초 + 왕복 지연의 반 — 규칙 사건의 시각 보정에는 충분하고
-/// 초 이하 정밀도가 필요한 용도에는 쓰지 않는다(edge.md 의 가정, 실측은 하니스에서).
+/// 초 이하 정밀도가 필요한 용도에는 쓰지 않는다(가정이고, 실측은 하니스에서).
 /// </summary>
 public sealed class ClockOffsetEstimator(int window = 9)
 {

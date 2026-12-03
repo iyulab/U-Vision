@@ -13,7 +13,7 @@ type State =
   | { kind: 'failed'; label: string; reason: string }
 
 /**
- * 운영 화면 즉시 보정(원장 D-129 ①) — 직전 판정 카드에서 «아니요, 실은 ○○». 다음 촬영이 오면 사라진다(부모가 판정마다
+ * 운영 화면 즉시 보정 — 직전 판정 카드에서 «아니요, 실은 ○○». 다음 촬영이 오면 사라진다(부모가 판정마다
  * `key` 로 새로 그린다). 보정은 판정 레코드를 바꾸지 않고 사람 라벨로 쌓이며(통로 `operator`), 서버가 학습용 흐름으로 둬
  * 성능 평가에는 쓰이지 않는다 — 작업자가 알아챈 것만 고치는 선택 편향이라서. 흐름을 막지 않는다.
  */
@@ -59,7 +59,7 @@ export function QuickCorrection({
     case 'idle':
       return (
         <div className={`${box} flex items-center gap-2 rounded-full`} data-testid="quick-correction">
-          {/* 기권(D-128)은 고칠 판정이 없다 — 사람이 처음으로 정한다. */}
+          {/* 기권은 고칠 판정이 없다 — 사람이 처음으로 정한다. */}
           {result.abstained ? '판정원이 모릅니다 — 무엇인가요?' : '판정이 틀렸나요?'}
           <button
             onClick={() => setState({ kind: 'picking' })}

@@ -95,7 +95,7 @@ public static class MetricsAggregator
         }
 
         int failClosed = 0;
-        int abstained = 0;    // 판정원 기권 — 레코드는 있으나 판정이 아니다(D-128)
+        int abstained = 0;    // 판정원 기권 — 레코드는 있으나 판정이 아니다
         int inspections = 0;  // 비-fail-closed (rows.Count 대신)
         int mlChecked = 0;    // 그 가운데 ML 을 물은 건 — ML 비율의 분모
         int matchMismatches = 0, matchAbstained = 0, contested = 0, datasetInspections = 0;
@@ -233,7 +233,7 @@ public static class MetricsAggregator
         // 격상 자격 신호(A1, 이행기): 표본 충분 + 조건 전부 충족 → true; 표본 충분·계산 가능·조건 미달 → false; 데이터 불충분 → null.
         // «표본 충분» 에는 검사 건수(MinWindow)뿐 아니라 재현율 분모의 NG 건수(MinNgSamples)도 든다 — 라벨된 NG 1건으로
         // 재현율 1.0 이 되어 true 가 나오는 점추정을 막는다.
-        // 재현율 항은 한 작동점(argmax)의 값이 아니라 «정상 오경보를 FalseAlarmCeiling 으로 묶었을 때 잡은 불량의 비율» 이다(D-116) —
+        // 재현율 항은 한 작동점(argmax)의 값이 아니라 «정상 오경보를 FalseAlarmCeiling 으로 묶었을 때 잡은 불량의 비율» 이다 —
         // 같은 모델의 argmax 재현율은 문턱 하나로 크게 갈리므로(재생 12 대상에서 8/40 ~ 38/40) 그 위에 쌓은 신호는 문턱 의존이다. 이 값은
         // ML 불량 점수(ml_ng_score)가 있는 행으로만 재므로, 점수 표본도 같은 하한(MinNgSamples · MinOkSamples)을 채워야 «표본 충분» 이다 —
         // 점수 필드가 생기기 전의 옛 행만 있는 창은 null(위장 금지)이고, 새 행이 하한만큼 쌓이면 신호가 다시 난다.

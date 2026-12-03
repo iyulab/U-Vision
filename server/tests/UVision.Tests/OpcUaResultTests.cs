@@ -766,7 +766,7 @@ public sealed class MapperOpcUaResultTests
     [Fact]
     public void An_Abstention_Maps_To_Ng_Awaiting_Review_Without_A_Class()
     {
-        // 기권(D-128)은 클래스 · 확정자가 없다 — 깨진 사건으로 재시도하지 않고 fail-closed 보기 NG + 검토 대기로 내보낸다.
+        // 기권은 클래스 · 확정자가 없다 — 깨진 사건으로 재시도하지 않고 fail-closed 보기 NG + 검토 대기로 내보낸다.
         var d = OpcUaSamples.Decision("d-11", review: true) with
         {
             Class = null, SettledBy = null, Abstained = true, Verdict = UVision.Api.Models.Verdict.NG,

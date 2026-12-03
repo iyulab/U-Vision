@@ -17,7 +17,7 @@ internal readonly record struct StreamFields(List<ScenarioSource>? Sources, List
 }
 
 /// <summary>
-/// 스트림 감시 어휘의 경계 검증(원장 D-105 W-4 · W-5) — 지어진 값만 받고 모순된 구성을 거부한다(변형하지 않는다).
+/// 스트림 감시 어휘의 경계 검증 — 지어진 값만 받고 모순된 구성을 거부한다(변형하지 않는다).
 /// 위반이면 사람이 읽을 사유, 아니면 null.
 /// </summary>
 internal static class StreamValidator

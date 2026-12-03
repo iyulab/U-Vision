@@ -42,7 +42,7 @@ function renderTable(props: {
   )
 }
 
-describe('ResultsTable 판정원별 열(원장 D-129 · D-135)', () => {
+describe('ResultsTable 판정원별 열', () => {
   const sources = new Map<string, JudgeSources>([
     [
       'a',

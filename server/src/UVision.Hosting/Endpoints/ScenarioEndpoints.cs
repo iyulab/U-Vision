@@ -84,7 +84,7 @@ public static class ScenarioEndpoints
                 if (EffectiveScenario.Validate(input, existing) is { } invalid)
                     return Results.Problem(statusCode: 400, detail: invalid);
                 // 판정 기록이 있는 시나리오는 유형을 바꾸지 않는다 — 기록 · 라벨 · 메트릭 줄은 쓸 때의 유형을 적지 않아서, 유형이 바뀌면
-                // 메트릭 · 기억 · 학습 export · 재판정이 지난 기록을 새 유형의 뜻으로 다시 읽어 조용히 틀린다(원장 D-127).
+                // 메트릭 · 기억 · 학습 export · 재판정이 지난 기록을 새 유형의 뜻으로 다시 읽어 조용히 틀린다.
                 if (existing is not null && input.Type is { } type && type != (existing.Type ?? ScenarioVocabulary.Inspection)
                     && (await inspections.ListDatesAsync(id, ct)).Count > 0)
                     return Results.Problem(statusCode: 409,

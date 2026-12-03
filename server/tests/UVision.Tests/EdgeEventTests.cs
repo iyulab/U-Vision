@@ -16,7 +16,7 @@ using Xunit;
 namespace UVision.Tests;
 
 /// <summary>
-/// 엣지 사건 수신(D-102 E-4 · E-5) — 항목별 결과, <c>(node_id, event_id)</c> 중복 제거, <c>seq</c> 구멍 감지, 시각 이중 기록, 배정된
+/// 엣지 사건 수신 — 항목별 결과, <c>(node_id, event_id)</c> 중복 제거, <c>seq</c> 구멍 감지, 시각 이중 기록, 배정된
 /// 시나리오에만, 기존 사건 내보내기 outbox 로 같은 봉투 전달, 오래된 표지 정리.
 /// </summary>
 public class EdgeEventTests

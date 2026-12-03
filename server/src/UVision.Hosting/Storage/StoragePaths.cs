@@ -49,7 +49,7 @@ public sealed partial class StoragePaths
     public bool HasScenarioFileInReservedFolder() =>
         File.Exists(Path.Combine(_root, EdgeSegment, "scenario.json"));
 
-    // --- 엣지 노드 신원 (원장 D-102 E-1) -------------------------------------------------
+    // --- 엣지 노드 신원  -------------------------------------------------
     // 일회용 등록 토큰(해시)과 노드 레코드(비밀의 해시) — 데이터 루트 직속 <c>edge/</c>. 시나리오 디렉터리가 아니다.
 
     /// <summary>등록 토큰 하나 <c>{DataPath}/edge/tokens/{tokenId}.json</c>.</summary>

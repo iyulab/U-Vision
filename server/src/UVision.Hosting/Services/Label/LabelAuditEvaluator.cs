@@ -24,7 +24,7 @@ public static class LabelStream
 }
 
 /// <summary>
-/// 라벨이 들어온 통로 — 단일 출처(원장 D-129). 출제 흐름(<see cref="LabelStream"/>)과 다른 축이다: 흐름은 «측정이 읽는가»,
+/// 라벨이 들어온 통로 — 단일 출처. 출제 흐름(<see cref="LabelStream"/>)과 다른 축이다: 흐름은 «측정이 읽는가»,
 /// 통로는 «사람이 어디서 붙였는가». 운영 화면 즉시 보정(<see cref="Operator"/>)은 작업자가 알아챈 것만 고치는 선택 편향이라
 /// 학습용 흐름으로 쌓인다. 없으면 null(이전 이벤트 · 통로를 밝히지 않은 호출).
 /// </summary>

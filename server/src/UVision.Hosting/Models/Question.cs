@@ -32,7 +32,7 @@ public static class QuestionForm
     public const string Single = "single";
 
     /// <summary>
-    /// «이 사진은 ○○가 맞나요?»(원장 D-132 · D-142) — 결정된 클래스(<see cref="StoredQuestion.PredictedClass"/>)를 보이고 맞다 / 아니다(→ 나머지 클래스 중 고르기) /
+    /// «이 사진은 ○○가 맞나요?» — 결정된 클래스(<see cref="StoredQuestion.PredictedClass"/>)를 보이고 맞다 / 아니다(→ 나머지 클래스 중 고르기) /
     /// 모르겠음으로 답한다. 선별 시나리오에서 판정원이 클래스를 낸 사진에만 쓴다 — 기권한 사진은 클래스가 없어 <see cref="Single"/> 이다.
     /// </summary>
     public const string Confirm = "confirm";
@@ -102,7 +102,7 @@ public sealed record StoredQuestion
 
     /// <summary>
     /// 확인형(<see cref="QuestionForm.Confirm"/>) 문제가 보이는 결정된 클래스. 다른 형식이면 없다. 눈가림 흐름(측정용)에는 쓰지 않는다 — 예측을 보이면
-    /// «맞다» 쪽으로 쏠린다(원장 D-132 뒤집을 사실).
+    /// «맞다» 쪽으로 쏠린다.
     /// </summary>
     [JsonPropertyName("predicted_class")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]

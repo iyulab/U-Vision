@@ -11,7 +11,7 @@ using Xunit;
 namespace UVision.Tests;
 
 /// <summary>
-/// 선별(<c>classification</c>, 원장 D-111) — 시나리오 어휘 · 경계 검증 · 유효 시나리오 파생 · v1 거절.
+/// 선별(<c>classification</c>) — 시나리오 어휘 · 경계 검증 · 유효 시나리오 파생 · v1 거절.
 /// 클래스에 선악이 없고(OK 가 없어도 된다) <c>verdict</c> 는 «꼭 잡을 클래스인가» 의 보기다.
 /// </summary>
 public class ClassificationScenarioTests : IClassFixture<PinFactory>

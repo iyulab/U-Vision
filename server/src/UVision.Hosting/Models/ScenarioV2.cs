@@ -147,7 +147,7 @@ public static class ScenarioVocabulary
 
     /// <summary>
     /// 선별 · 식별 — 사진이 어느 <b>종류</b>인지 가린다(품번 · 품종 · 숫자 판독). 클래스는 값 중립이고 둘 이상이며 OK 가 없어도 된다.
-    /// 결과는 v2 의 <c>class</c> 이고 v1 로는 부를 수 없다(원장 D-111).
+    /// 결과는 v2 의 <c>class</c> 이고 v1 로는 부를 수 없다.
     /// </summary>
     public const string Classification = "classification";
 
@@ -210,7 +210,7 @@ public static class ScenarioVocabulary
         "blue", "teal", "violet", "pink", "indigo", "cyan", "brown", "slate",
     };
 
-    // --- 스트림 감시 규칙 어휘(원장 D-105 W-4) — 받는 값이 늘 때 이 목록이 처리 코드와 같은 커밋에서 함께 는다.
+    // --- 스트림 감시 규칙 어휘 — 받는 값이 늘 때 이 목록이 처리 코드와 같은 커밋에서 함께 는다.
 
     public const string CountRule = "count";
     public const string AlarmRule = "alarm";
