@@ -2,16 +2,12 @@ import { useState } from 'react'
 
 import { useResource } from '../hooks/useResource'
 
-import { getAmbiguity, getFlywheel, getMemory, getMetrics, getSolverTrust, getTrainingReadiness, listMetricsDates, listScenarioTypes } from '../lib/api'
-import { typeOf } from '../lib/scenarioTypes'
+import { getAmbiguity, getFlywheel, getMemory, getMetrics, getSolverTrust, listMetricsDates } from '../lib/api'
 import { classNameOf } from '../lib/labels'
 import { canApplyRecommendation, formatDistance, hasMiss, MEMORY_WINDOWS, memoryStatusLine, neighborCurveView, recommendationView } from '../lib/memory'
 import { auditAgreementLine, datasetNotice, emptyMetricsNotice, falseAlarmLead, formatPercent, fraction, hasNoMetricData, hasVlmMlMetrics, recallLead } from '../lib/metrics'
 import { hasClosedQuestions } from '../lib/ambiguity'
 import { hasPlants } from '../lib/solverTrust'
-import { readinessLine } from '../lib/training'
-import type { RunWithPin } from '../hooks/usePin'
-import { TrainingPanel } from './TrainingPanel'
 import type { MemoryReport, MetricsSummary, Scenario } from '../lib/types'
 import { AmbiguityPanel } from './AmbiguityPanel'
 import { ClassificationPanel } from './ClassificationPanel'
@@ -31,14 +27,11 @@ export function MetricsDashboard({
   scenarios,
   initialScenarioId,
   onApplyMemoryDistance,
-  runWithPin,
 }: {
   scenarios: Scenario[]
   initialScenarioId: string | null
   /** 추천 문턱을 시나리오에 적용한다(관리 PIN 필요). 없으면 추천만 보이고 적용 단추는 없다. */
   onApplyMemoryDistance?: (scenario: Scenario, distance: number) => Promise<ApplyDistanceResult>
-  /** 있으면 «학습 시작» · 후보 판 승격 단추가 보인다(관리 PIN). 없으면 학습 상태만 읽는다. */
-  runWithPin?: RunWithPin
 }) {
   const [scenarioId, setScenarioId] = useState(
     () => initialScenarioId ?? scenarios[0]?.scenario_id ?? '',
@@ -55,17 +48,7 @@ export function MetricsDashboard({
     '메트릭 로드 실패',
   )
   const summary = metrics.data ?? null
-  // 학습 준비는 날짜와 무관하다(시나리오의 라벨 전체) — 실패해도 대시보드는 그대로 보인다.
-  // 학습하는 유형인지는 서버의 유형 선언에서 읽는다(계수 · 오투입 확인은 학습하지 않는다 — 서버가 409 로 거절하므로 묻지 않는다).
   const counting = scenarios.find((s) => s.scenario_id === scenarioId)?.type === 'counting'
-  const types = useResource('scenario-types', listScenarioTypes, '시나리오 유형 조회 실패')
-  const kind = typeOf(types.data, scenarios.find((s) => s.scenario_id === scenarioId))
-  const trainable = kind?.trainable === true
-  const readiness = useResource(
-    scenarioId && trainable ? scenarioId : null,
-    () => getTrainingReadiness(scenarioId),
-    '학습 준비 조회 실패',
-  )
   // 확정 사례 기억 — 꺼져 있으면 칸이 없다. 실패해도 대시보드는 그대로 보인다.
   // 재생 기간(하루 · 7일 · 30일)은 기억 칸의 것이다 — 길수록 불량 라벨이 모여 추천의 증거가 단단해진다.
   const [memoryDays, setMemoryDays] = useState(1)
@@ -93,7 +76,7 @@ export function MetricsDashboard({
   const solverTrust = useResource(scenarioId || null, () => getSolverTrust(scenarioId), '풀이자 신뢰 조회 실패')
   // «모르겠음» 비율 — 날짜와 무관(시나리오 전체). 닫힌 문제가 없으면 칸이 없고, 실패해도 대시보드는 그대로 보인다.
   const ambiguity = useResource(scenarioId || null, () => getAmbiguity(scenarioId), '모르겠음 비율 조회 실패')
-  const error = datesRes.error ?? metrics.error ?? types.error
+  const error = datesRes.error ?? metrics.error
   const loading = metrics.loading
   const emptyNotice = emptyMetricsNotice(counting)
 
@@ -136,26 +119,6 @@ export function MetricsDashboard({
       </div>
 
       {error && <div className="rounded-lg bg-red-600/90 px-4 py-2 text-sm">{error}</div>}
-
-      {scenarioId && kind && !trainable && kind.not_trainable_because && (
-        <p data-testid="not-trainable" className="rounded-2xl border border-slate-700 bg-slate-800/50 p-4 text-sm text-slate-400">
-          학습 없음 — {kind.not_trainable_because}
-        </p>
-      )}
-
-      {scenarioId && trainable && (
-        <TrainingPanel
-          scenarioId={scenarioId}
-          activeVersion={readiness.data?.active_version}
-          belowRecommended={readiness.data?.build_ready === false}
-          runWithPin={runWithPin}
-          onChanged={() => void readiness.reload()}
-        />
-      )}
-
-      {readiness.data && <ReadinessLine
-          line={readinessLine(readiness.data, classNameOf(scenarios.find((s) => s.scenario_id === scenarioId)))}
-        />}
 
       {memory.data?.enabled && (
         <MemoryPanel report={memory.data} days={memoryDays} onDaysChange={setMemoryDays} onApply={applyDistance} />
@@ -364,18 +327,6 @@ function MemoryPanel({
 }
 
 /** 전용 ML 학습 준비 — 할 일이 생기면(빌드 가능 · 재빌드 제안) 눈에 띄게. 실행은 관리자의 몫이다. */
-function ReadinessLine({ line }: { line: ReturnType<typeof readinessLine> }) {
-  return (
-    <p
-      className={`rounded-lg px-4 py-2 text-sm ${
-        line.tone === 'ready' ? 'bg-emerald-500/15 font-semibold text-emerald-300' : 'bg-slate-800/60 text-slate-400'
-      }`}
-    >
-      학습 준비 · {line.text}
-    </p>
-  )
-}
-
 function Cards({ summary }: { summary: MetricsSummary }) {
   const nonDegraded = summary.ml_checked - summary.ml_degraded
   const matchSeen = summary.match_mismatches + summary.match_abstained + summary.contested > 0

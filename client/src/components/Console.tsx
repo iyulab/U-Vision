@@ -33,6 +33,7 @@ import { AuthorityPanel } from './AuthorityPanel'
 import { LabelAudit } from './LabelAudit'
 import { DataVolumePanel } from './DataVolumePanel'
 import { SimulatedBanner } from './SimulatedBanner'
+import { ModelsConsole } from './ModelsConsole'
 import { EdgeNodesPanel } from './EdgeNodesPanel'
 import { EventsStatusPanel } from './EventsStatusPanel'
 import { MetricsDashboard } from './MetricsDashboard'
@@ -55,7 +56,7 @@ const RESOLUTION_PRESETS: { value: number; label: string }[] = [
   { value: 128, label: '128' },
 ]
 
-type Tab = 'scenarios' | 'results' | 'metrics' | 'audit' | 'authority' | 'retention' | 'nodes' | 'pin'
+type Tab = 'scenarios' | 'results' | 'metrics' | 'models' | 'audit' | 'authority' | 'retention' | 'nodes' | 'pin'
 
 interface ConsoleProps {
   /** 운영 화면으로 복귀. */
@@ -171,6 +172,9 @@ export function Console({ onClose, onChanged, activeScenarioId }: ConsoleProps) 
           <TabButton active={tab === 'metrics'} onClick={() => setTab('metrics')}>
             메트릭
           </TabButton>
+          <TabButton active={tab === 'models'} onClick={() => setTab('models')}>
+            학습 · 모델
+          </TabButton>
           <TabButton active={tab === 'audit'} onClick={() => setTab('audit')}>
             라벨 감사
           </TabButton>
@@ -209,7 +213,6 @@ export function Console({ onClose, onChanged, activeScenarioId }: ConsoleProps) 
             <MetricsDashboard
               scenarios={scenarios}
               initialScenarioId={activeScenarioId}
-              runWithPin={runWithPin}
               onApplyMemoryDistance={async (scenario, distance) => {
                 const result = await runWithPin(async (pin) => {
                   await updateScenario(scenario.scenario_id, distanceUpdateInput(scenario, distance), pin)
@@ -219,6 +222,8 @@ export function Console({ onClose, onChanged, activeScenarioId }: ConsoleProps) 
               }}
             />
           </>
+        ) : tab === 'models' ? (
+          <ModelsConsole scenarios={scenarios} initialScenarioId={activeScenarioId} runWithPin={runWithPin} />
         ) : tab === 'audit' ? (
           <LabelAudit scenarios={scenarios} initialScenarioId={activeScenarioId} />
         ) : tab === 'authority' ? (
