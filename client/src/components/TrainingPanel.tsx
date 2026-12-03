@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useEffectEvent, useRef, useState } from 'react'
 
 import type { RunWithPin } from '../hooks/usePin'
 import { useResource } from '../hooks/useResource'
@@ -53,6 +53,15 @@ export function TrainingPanel({
     const timer = setInterval(() => void reload(), POLL_MS)
     return () => clearInterval(timer)
   }, [active, reload])
+
+  // 학습이 끝나면(진행 중 → 아님) 후보 판이 레지스트리에 올라왔다 — 모델 판 · 데이터셋 «쓰인 모델» 같은 이웃 읽기를 다시 읽게 한다.
+  // 시작은 `mutate` 가 알리지만 끝은 이 칸의 주기 읽기만 본다.
+  const announceFinished = useEffectEvent(() => onChanged?.())
+  const wasActive = useRef(active)
+  useEffect(() => {
+    if (wasActive.current && !active) announceFinished()
+    wasActive.current = active
+  }, [active])
 
   if (!data?.enabled) return null
 

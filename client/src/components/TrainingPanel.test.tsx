@@ -149,6 +149,33 @@ describe('TrainingPanel', () => {
     expect((screen.getByRole('button', { name: '학습 시작' }) as HTMLButtonElement).disabled).toBe(false)
   })
 
+  it('진행 중이던 학습이 주기 읽기에서 끝난 것으로 보이면 이웃 읽기(모델 판 · 데이터셋)를 다시 읽게 알린다', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    try {
+      getTraining.mockResolvedValueOnce(list(true, [run({ state: 'running', experiment: undefined, registered_version: undefined, metrics: undefined })]))
+      getTraining.mockResolvedValue(list(true, [run()]))
+      const onChanged = vi.fn()
+      render(<TrainingPanel scenarioId="s1" activeVersion={undefined} runWithPin={runWithPin} onChanged={onChanged} />)
+      expect(await screen.findByText(/학습 중…/)).toBeTruthy()
+      expect(onChanged).not.toHaveBeenCalled() // 진행 중이라는 첫 읽기는 알릴 일이 아니다
+
+      await vi.advanceTimersByTimeAsync(5000)
+
+      expect(await screen.findByRole('button', { name: '후보 판 v1 승격' })).toBeTruthy()
+      expect(onChanged).toHaveBeenCalledTimes(1)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('처음부터 끝난 학습만 있으면 알리지 않는다', async () => {
+    getTraining.mockResolvedValue(list(true, [run()]))
+    const onChanged = vi.fn()
+    render(<TrainingPanel scenarioId="s1" activeVersion={undefined} runWithPin={runWithPin} onChanged={onChanged} />)
+    expect(await screen.findByRole('button', { name: '후보 판 v1 승격' })).toBeTruthy()
+    expect(onChanged).not.toHaveBeenCalled()
+  })
+
   it('완료한 학습은 후보 판 · 실험 · 지표를 보이고, 승격은 사람이 단추로 한다', async () => {
     getTraining.mockResolvedValue(list(true, [run()]))
     promoteModel.mockResolvedValue()
