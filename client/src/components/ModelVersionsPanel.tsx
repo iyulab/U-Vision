@@ -146,7 +146,7 @@ export function ModelVersionsPanel({
         <p className="text-sm text-slate-400">아직 등록된 판이 없습니다 — 학습이 끝나면 후보 판이 여기에 올라옵니다(학습기가 없으면 «후보 등록»).</p>
       ) : (
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[600px] text-left text-sm">
+          <table className="w-full min-w-[680px] text-left text-sm">
             <thead className="text-xs text-slate-400">
               <tr>
                 <th className="py-1 pr-3 font-normal">판</th>
@@ -154,6 +154,12 @@ export function ModelVersionsPanel({
                 <th className="py-1 pr-3 font-normal">만든 때</th>
                 <th className="py-1 pr-3 font-normal">학습 근거</th>
                 <th className="py-1 pr-3 font-normal">정확도(학습기 보고)</th>
+                <th
+                  className="whitespace-nowrap py-1 pr-3 font-normal"
+                  title="ML 이 이 판으로 답한 판정 수 — 보존 삭제로 지운 날과, 이 기록을 남기기 전의 판정은 세지 않습니다"
+                >
+                  서빙 중 판정
+                </th>
                 <th className="py-1 font-normal" />
               </tr>
             </thead>
@@ -185,6 +191,8 @@ export function ModelVersionsPanel({
                       )}
                     </td>
                     <td className="py-2 pr-3">{accuracyText(v.metrics)}</td>
+                    {/* 옛 서버(칸 없음)는 «—» — 0 과 «모른다» 를 가른다. */}
+                    <td className="py-2 pr-3">{list?.judgments ? `${(list.judgments[v.version] ?? 0).toLocaleString()}건` : '—'}</td>
                     <td className="py-2">
                       {role === 'serving' ? (
                         <span className="text-xs text-slate-400">서빙 중</span>

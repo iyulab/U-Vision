@@ -73,6 +73,42 @@ describe('DatasetsPanel', () => {
     await waitFor(() => expect(screen.queryByTestId('dataset-e-new')).toBeNull())
   })
 
+  it('«쓰이지 않는 것만» 은 그것만 보이고, 일괄 지우기는 개수 · 용량을 확인한 뒤 하나씩 지운다', async () => {
+    const old = { ...LIST.datasets[0], export_id: 'e-old', size_bytes: 1024 }
+    const past = { ...LIST.datasets[0], export_id: 'e-past', used_by: [{ version: 'v1', role: 'past' }] }
+    getDatasetSummary.mockResolvedValueOnce({ datasets: [...LIST.datasets, old, past] }).mockResolvedValueOnce({ datasets: [LIST.datasets[1], past] })
+    deleteDataset.mockResolvedValue()
+
+    render(<Harness readiness={null} runWithPin={runWithPin} />)
+    fireEvent.click(await screen.findByLabelText('쓰이지 않는 것만'))
+
+    expect(screen.queryByTestId('dataset-e-serving')).toBeNull()
+    expect(screen.queryByTestId('dataset-e-past')).toBeNull() // 지난 판의 근거는 일괄 대상이 아니다
+    fireEvent.click(screen.getByRole('button', { name: '쓰이지 않는 2개 지우기' }))
+    const box = await screen.findByTestId('dataset-bulk-delete-box')
+    expect(box.textContent).toContain('쓰이지 않는 데이터셋 2개(합계 3')
+    expect(deleteDataset).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: '2개 지우기' }))
+
+    await waitFor(() => expect(deleteDataset).toHaveBeenCalledTimes(2))
+    expect(deleteDataset.mock.calls.map((c) => c[1])).toEqual(['e-new', 'e-old'])
+    expect(await screen.findByText('쓰이지 않는 데이터셋 2개를 지웠습니다.')).toBeTruthy()
+    await waitFor(() => expect(screen.queryByTestId('dataset-e-new')).toBeNull())
+  })
+
+  it('일괄 지우기가 중간에 실패하면 몇 개를 지운 뒤 멈췄는지 말한다', async () => {
+    const old = { ...LIST.datasets[0], export_id: 'e-old' }
+    getDatasetSummary.mockResolvedValue({ datasets: [LIST.datasets[0], old] })
+    deleteDataset.mockResolvedValueOnce().mockRejectedValueOnce(new Error('잠겨 있음'))
+
+    render(<Harness readiness={null} runWithPin={runWithPin} />)
+    fireEvent.click(await screen.findByLabelText('쓰이지 않는 것만'))
+    fireEvent.click(screen.getByRole('button', { name: '쓰이지 않는 2개 지우기' }))
+    fireEvent.click(await screen.findByRole('button', { name: '2개 지우기' }))
+
+    expect(await screen.findByText(/1개를 지운 뒤 e-old 에서 멈췄습니다 — 잠겨 있음/)).toBeTruthy()
+  })
+
   it('만들기는 먼저 선정 미리보기를 보이고 «만든다» 에서만 만든다', async () => {
     getDatasetSummary.mockResolvedValue({ datasets: [] })
     exportDataset.mockResolvedValue({ export_id: 'e-1', total: 12 })

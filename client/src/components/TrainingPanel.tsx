@@ -1,10 +1,11 @@
 import { useEffect, useEffectEvent, useRef, useState } from 'react'
 
 import type { RunWithPin } from '../hooks/usePin'
-import { useResource } from '../hooks/useResource'
-import { abandonTraining, getTraining, promoteModel, startTraining } from '../lib/api'
+import type { Resource } from '../hooks/useResource'
+import { abandonTraining, promoteModel, startTraining } from '../lib/api'
 import { tryPromote } from '../lib/models'
 import { trainingLine, trainingPulse } from '../lib/training'
+import type { DatasetSummary, TrainingList } from '../lib/types'
 import { ModelAcknowledgeBox } from './ModelAcknowledgeBox'
 
 const POLL_MS = 5000
@@ -16,12 +17,17 @@ const POLL_MS = 5000
  */
 export function TrainingPanel({
   scenarioId,
+  training,
   activeVersion,
   belowRecommended = false,
   runWithPin,
   onChanged,
+  datasets,
+  freshCount,
 }: {
   scenarioId: string
+  /** 학습 기록 — 탭이 읽어 넘긴다(개요의 «다음 걸음» 과 함께 쓴다). 진행 중이면 이 칸이 주기로 다시 읽는다. */
+  training: Resource<TrainingList>
   /** 지금 판정에 쓰는 판(없으면 undefined) — 후보가 이미 그 판이면 승격 단추를 보이지 않는다. */
   activeVersion: string | undefined
   /** 학습 준비 신호가 «아직 권장 라벨 수에 못 미친다» 고 할 때 — 시작은 막지 않고(관리자가 정한다) 그 사실만 알린다. */
@@ -30,14 +36,20 @@ export function TrainingPanel({
   runWithPin?: RunWithPin
   /** 학습 · 승격이 끝난 뒤 — 학습 준비 줄 같은 이웃 읽기를 다시 읽게 한다. */
   onChanged?: () => void
+  /** 학습에 고를 수 있는 기존 데이터셋(없거나 비면 «지금 선정해서 새로 만들기» 하나뿐). */
+  datasets?: DatasetSummary[]
+  /** 지금 선정하면 몇 장인가(학습 준비의 선정 미리보기와 같은 수) — 모르면 null. */
+  freshCount?: number | null
 }) {
-  const training = useResource(scenarioId, () => getTraining(scenarioId), '학습 상태 조회 실패')
   const [actionError, setActionError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   // 서버가 «ML 이 판정 권한을 가진 단계» 라 확인을 요구한 승격의 판 — 확인하면 알고 올린다는 표시를 붙여 다시 보낸다.
   const [confirming, setConfirming] = useState<string | null>(null)
   // «멈춘 것으로 처리» 확인 상자를 연 학습.
   const [abandoning, setAbandoning] = useState<string | null>(null)
+  // 학습할 데이터셋 — '' 는 «지금 선정해서 새로 만들기»(서버가 export 를 새로 만든다). 목록에서 사라진 것을 골라 두었으면 새로 만들기로 본다.
+  const [exportId, setExportId] = useState('')
+  const chosen = datasets?.find((d) => d.export_id === exportId)
 
   const data = training.data
   const line = data?.enabled ? trainingLine(data.runs) : null
@@ -107,12 +119,45 @@ export function TrainingPanel({
           학습기가 10분 넘게 답하지 않습니다. 학습기가 꺼졌거나 연결이 끊겼을 수 있습니다 — 연결 상태는 이 탭 위의 «판정원 연결 상태» 에서 봅니다.
         </div>
       )}
+      {runWithPin && !active && (
+        <div className="space-y-1">
+          <label className="flex flex-wrap items-center gap-2">
+            <span className="text-slate-400">학습할 데이터셋</span>
+            <select
+              aria-label="학습할 데이터셋"
+              value={chosen ? chosen.export_id : ''}
+              onChange={(e) => setExportId(e.target.value)}
+              className="rounded-lg border border-slate-600 bg-slate-800 px-2 py-1 text-sm text-white"
+            >
+              <option value="">지금 선정해서 새로 만들기{typeof freshCount === 'number' ? ` (${freshCount}장)` : ''}</option>
+              {datasets?.map((d) => (
+                <option key={d.export_id} value={d.export_id}>
+                  {d.export_id} ({d.total}장)
+                </option>
+              ))}
+            </select>
+          </label>
+          <p className="text-xs text-slate-500">
+            {chosen ? `${chosen.export_id} (${chosen.total}장) 로 학습합니다.` : '지금의 사람 라벨로 데이터셋을 새로 만들어 학습합니다.'} 끝나면 후보 판이 아래 «모델 판» 목록에
+            올라오고, 서빙에는 아직 쓰이지 않습니다.
+          </p>
+        </div>
+      )}
+      {line?.tone === 'failed' && runWithPin && (
+        <button
+          type="button"
+          onClick={() => document.querySelector('section[aria-label="판정원 연결 상태"]')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
+          className="text-xs text-sky-300 underline"
+        >
+          학습기 연결 상태 보기
+        </button>
+      )}
       {runWithPin && (
         <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
             disabled={busy || active}
-            onClick={() => void mutate(async (pin) => void (await startTraining(scenarioId, pin)))}
+            onClick={() => void mutate(async (pin) => void (await startTraining(scenarioId, pin, undefined, chosen?.export_id)))}
             className="rounded-lg bg-sky-600 px-3 py-1.5 font-semibold text-white disabled:opacity-50"
           >
             학습 시작

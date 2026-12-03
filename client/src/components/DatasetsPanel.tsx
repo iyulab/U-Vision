@@ -4,7 +4,7 @@ import type { RunWithPin } from '../hooks/usePin'
 import type { Resource } from '../hooks/useResource'
 import { deleteDataset, downloadDataset, exportDataset } from '../lib/api'
 import { formatBytes } from '../lib/dataVolume'
-import { deleteBlockedReason, selectionPreview, usedByText } from '../lib/datasets'
+import { bulkDeleteText, deleteBlockedReason, selectionPreview, unusedDatasets, usedByText } from '../lib/datasets'
 import { shortTime } from '../lib/judges'
 import type { DatasetSummaryList, TrainingReadiness } from '../lib/types'
 
@@ -37,6 +37,9 @@ export function DatasetsPanel({
   const [creating, setCreating] = useState(false)
   const [deleting, setDeleting] = useState<string | null>(null)
   const [showAll, setShowAll] = useState(false)
+  // «쓰이지 않는 것만» 보기와 그 일괄 지우기 확인 상자.
+  const [unusedOnly, setUnusedOnly] = useState(false)
+  const [bulkDeleting, setBulkDeleting] = useState(false)
   const [busy, setBusy] = useState(false)
   const [actionError, setActionError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
@@ -59,7 +62,9 @@ export function DatasetsPanel({
     }
   }
 
-  const datasets = list.data?.datasets ?? null
+  const all = list.data?.datasets ?? null
+  const unused = all ? unusedDatasets(all) : []
+  const datasets = all && unusedOnly ? unused : all
   const shown = datasets && !showAll ? datasets.slice(0, FOLDED) : datasets
   const preview = readiness ? selectionPreview(readiness, nameOf) : null
 
@@ -118,6 +123,62 @@ export function DatasetsPanel({
 
       {notice && <p className="text-sm text-emerald-300">{notice}</p>}
       {actionError && <p className="text-sm text-red-300">{actionError}</p>}
+
+      {runWithPin && all !== null && unused.length > 0 && (
+        <div className="flex flex-wrap items-center gap-3 text-sm">
+          <label className="flex items-center gap-1 text-slate-300">
+            <input type="checkbox" checked={unusedOnly} onChange={(e) => setUnusedOnly(e.target.checked)} />
+            쓰이지 않는 것만
+          </label>
+          {unusedOnly && (
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => setBulkDeleting(true)}
+              className="rounded-lg border border-red-400 px-2 py-1 text-xs font-semibold text-red-300 disabled:opacity-40"
+            >
+              쓰이지 않는 {unused.length}개 지우기
+            </button>
+          )}
+        </div>
+      )}
+
+      {bulkDeleting && runWithPin && (
+        <div data-testid="dataset-bulk-delete-box" className="space-y-2 rounded-lg border border-red-500/60 bg-red-950/40 p-3 text-sm">
+          <p className="text-red-200">{bulkDeleteText(unused)}</p>
+          <div className="flex gap-2">
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => {
+                const targets = unused.map((d) => d.export_id)
+                setBulkDeleting(false)
+                void guarded(async (pin) => {
+                  // 한 건씩 — 중간에 실패하면 몇 개를 지운 뒤 멈췄는지 말한다(지운 것은 되돌릴 수 없다).
+                  let done = 0
+                  for (const id of targets) {
+                    try {
+                      await deleteDataset(scenarioId, id, pin)
+                    } catch (e) {
+                      onChanged?.()
+                      throw new Error(`${done}개를 지운 뒤 ${id} 에서 멈췄습니다 — ${e instanceof Error ? e.message : '요청 실패'}`, { cause: e })
+                    }
+                    done++
+                  }
+                  setUnusedOnly(false)
+                  setNotice(`쓰이지 않는 데이터셋 ${done}개를 지웠습니다.`)
+                }, true)
+              }}
+              className="rounded-lg bg-red-500 px-3 py-1.5 font-semibold text-white disabled:opacity-50"
+            >
+              {unused.length}개 지우기
+            </button>
+            <button type="button" onClick={() => setBulkDeleting(false)} className="rounded-lg bg-slate-700 px-3 py-1.5 font-semibold text-slate-200">
+              취소
+            </button>
+          </div>
+        </div>
+      )}
 
       {list.error ? (
         <div className="flex items-center gap-3 text-sm text-red-300">

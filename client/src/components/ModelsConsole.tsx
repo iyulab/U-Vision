@@ -2,30 +2,35 @@ import { useState } from 'react'
 
 import type { RunWithPin } from '../hooks/usePin'
 import { useResource } from '../hooks/useResource'
-import { getDatasetSummary, getMemory, getTrainingReadiness, listModels, listScenarioTypes } from '../lib/api'
+import { getAuthority, getDatasetSummary, getMemory, getTraining, getTrainingReadiness, listModels, listScenarioTypes } from '../lib/api'
 import { classNameOf } from '../lib/labels'
+import { overview, type OverviewTarget } from '../lib/overview'
 import { typeOf } from '../lib/scenarioTypes'
 import { readinessLine } from '../lib/training'
 import type { Scenario } from '../lib/types'
 import { DatasetsPanel } from './DatasetsPanel'
 import { JudgesPanel } from './JudgesPanel'
 import { ModelVersionsPanel } from './ModelVersionsPanel'
+import { OverviewPanel } from './OverviewPanel'
 import { TrainingPanel } from './TrainingPanel'
 
 /**
- * 학습 · 모델 탭 — 플라이휠 한 바퀴 가운데 «라벨 다음» 을 한 자리에서 본다(시안 `flywheel-console.html` ② ~ ⑤, 원장 D-153):
- * 판정원 연결 상태 · 데이터셋 · 학습 · 모델 판. 권한 근거(⑥)와 PIN(⑦)은 이미 각자의 탭에 있다.
+ * 학습 · 모델 탭 — 플라이휠 한 바퀴 가운데 «라벨 다음» 을 한 자리에서 본다(시안 `flywheel-console.html` ① ~ ⑤, 원장 D-153):
+ * 개요(다음 걸음 하나 + 다섯 칸) · 판정원 연결 상태 · 데이터셋 · 학습 · 모델 판. 권한 근거(⑥)와 PIN(⑦)은 이미 각자의 탭에 있다.
  * 메트릭(관측)과 나눈 이유: 이 탭은 관리자가 무언가를 바꾸는 곳이고(PIN), 메트릭 탭은 날짜별로 읽는 곳이다.
  */
 export function ModelsConsole({
   scenarios,
   initialScenarioId,
   runWithPin,
+  onOpenAuthority,
 }: {
   scenarios: Scenario[]
   initialScenarioId: string | null
   /** 있으면 학습 시작 · 승격 같은 변경 단추가 보인다(관리 PIN). 없으면 읽기만. */
   runWithPin?: RunWithPin
+  /** 개요의 권한 칸을 누르면 — 이 시나리오의 권한 탭으로(없으면 칸이 아무 데도 가지 않는다). */
+  onOpenAuthority?: (scenarioId: string) => void
 }) {
   const [scenarioId, setScenarioId] = useState(() => initialScenarioId ?? scenarios[0]?.scenario_id ?? '')
   const scenario = scenarios.find((s) => s.scenario_id === scenarioId)
@@ -45,7 +50,21 @@ export function ModelsConsole({
     '데이터셋 목록 조회 실패',
   )
   const models = useResource(scenarioId && trainable ? `models|${scenarioId}` : null, () => listModels(scenarioId), '모델 판 목록 조회 실패')
-  const refresh = () => void Promise.all([readiness.reload(), datasets.reload(), models.reload()])
+  // 학습 기록은 학습 칸과 개요가 함께 쓴다 — 진행 중이면 학습 칸이 주기로 다시 읽는다.
+  const training = useResource(scenarioId && trainable ? `training|${scenarioId}` : null, () => getTraining(scenarioId), '학습 상태 조회 실패')
+  const authority = useResource(scenarioId && trainable ? `authority|${scenarioId}` : null, () => getAuthority(scenarioId), '권한 단계 조회 실패')
+  const refresh = () => void Promise.all([readiness.reload(), datasets.reload(), models.reload(), training.reload(), authority.reload()])
+  const summary = overview({
+    readiness: readiness.data,
+    datasets: datasets.data,
+    training: training.data,
+    models: models.data,
+    authority: authority.data,
+  })
+  const go = (target: OverviewTarget) => {
+    if (target === 'authority') return onOpenAuthority?.(scenarioId)
+    document.querySelector(`section[aria-label="${SECTION[target]}"]`)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  }
   // 기억은 이 시나리오의 것 — 사례 수 · 인코더 · 지은 때만 쓴다(날짜는 재생 칸의 것이라 오늘 아무 날이어도 같다).
   const memory = useResource(
     scenarioId ? `${scenarioId}|memory` : null,
@@ -67,6 +86,8 @@ export function ModelsConsole({
           </option>
         ))}
       </select>
+
+      {scenarioId && trainable && <OverviewPanel cells={summary.cells} next={summary.next} onGo={go} />}
 
       {runWithPin && (
         <JudgesPanel
@@ -100,10 +121,13 @@ export function ModelsConsole({
       {scenarioId && trainable && (
         <TrainingPanel
           scenarioId={scenarioId}
+          training={training}
           activeVersion={readiness.data?.active_version}
           belowRecommended={readiness.data?.build_ready === false}
           runWithPin={runWithPin}
           onChanged={refresh}
+          datasets={datasets.data?.datasets}
+          freshCount={readiness.data ? readiness.data.classes.reduce((sum, c) => sum + c.count, 0) : null}
         />
       )}
 
@@ -120,6 +144,14 @@ export function ModelsConsole({
       )}
     </div>
   )
+}
+
+/** 개요 칸이 가리키는 같은 탭의 칸(섹션의 aria-label). */
+const SECTION: Record<Exclude<OverviewTarget, 'authority'>, string> = {
+  judges: '판정원 연결 상태',
+  datasets: '학습 데이터셋',
+  training: '전용 모델 학습',
+  models: '모델 판',
 }
 
 function ReadinessLine({ line }: { line: ReturnType<typeof readinessLine> }) {

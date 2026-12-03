@@ -1,3 +1,4 @@
+import { formatBytes } from './dataVolume'
 import type { DatasetSummary, TrainingReadiness } from './types'
 
 /**
@@ -26,6 +27,22 @@ export function deleteBlockedReason(d: Pick<DatasetSummary, 'used_by' | 'deletab
   if (d.deletable) return null
   const keeping = d.used_by.filter((u) => u.role !== 'past').map((u) => `${u.version}(${roleText(u.role)})`)
   return `${keeping.join(' · ')} 의 학습 근거라 지울 수 없습니다 — 그 판이 무엇으로 배웠는지 되돌아가 재현할 수 있어야 합니다.`
+}
+
+/**
+ * 일괄 지우기의 대상 — 어느 판도 학습 근거로 가리키지 않는 것만(시안 ⑧ «쓰이지 않는 것만»). 지난 판의 근거는 서버가 지우게 두더라도
+ * 한꺼번에 지우지 않는다: 한 건씩 보고 지우라는 뜻이다.
+ */
+export function unusedDatasets(ds: DatasetSummary[]): DatasetSummary[] {
+  return ds.filter((d) => d.deletable && d.used_by.length === 0)
+}
+
+/** 일괄 지우기 확인 문장 — 개수와 용량 합계(크기를 모르는 것이 섞이면 «이상»). */
+export function bulkDeleteText(ds: Pick<DatasetSummary, 'size_bytes'>[]): string {
+  const known = ds.filter((d) => d.size_bytes !== undefined)
+  const bytes = known.reduce((sum, d) => sum + (d.size_bytes ?? 0), 0)
+  const size = known.length === 0 ? '' : `(합계 ${formatBytes(bytes)}${known.length < ds.length ? ' 이상' : ''})`
+  return `쓰이지 않는 데이터셋 ${ds.length}개${size}를 지울까요? 학습 입력의 사본만 지워지고 판정 기록 · 라벨은 그대로입니다.`
 }
 
 export interface SelectionPreview {

@@ -8,6 +8,12 @@ Changes to the `UVision.Hosting` and `UVision.Client` NuGet packages. Versions 0
 - `GET /datasets/{exportId}/archive?scenario_id=` (admin PIN) returns the dataset folder as it is on disk, `manifest.json` and `images/{class}/`, as a zip. An installation that trains outside the engine takes its training input from here.
 - `GET /scenarios/{id}/authority` gains `ml_authority_blocked`: why the scenario cannot be promoted to a stage that gives ML authority (no ML judge in the engine, or none among the scenario's tiers), the same check and sentence the promote request answers 409 with. Absent when promotion is possible.
 - `GET /scenarios/{id}/models` gains `judgments`: for each version, how many judgments the ML judge answered with it. Each metrics row now records `ml_version`, the registry version the ML judge answered with, and the count reads that field. Judgments from days removed by retention, and from before this field existed, are not counted.
+- The «학습 · 모델» tab opens with an overview: one next step (more labels needed, train now, a candidate waiting for promotion with its reported accuracy against the serving version, a failed run, or nothing to do) and five cells for labels, datasets, training, model versions and authority, each with a status chip. A cell takes you to its panel; the authority cell opens the authority tab on the same scenario.
+- The training panel lets the admin pick the dataset to train on: a new dataset selected now (with its image count), or one already made.
+- The datasets panel can show only the datasets no model version learned from and delete them together, after a confirmation that gives their count and total size. When a delete fails partway, it says how many were deleted before it stopped.
+- The model versions table shows how many judgments each version answered.
+- The retention screen's advice to export labels first links to the scenario's datasets in the «학습 · 모델» tab, where a dataset can be made and downloaded.
+- A failed training run links to the trainer's connection state.
 - `GET /scenarios/{id}/models` gains `roles`: each version's role (serving, previous, candidate, past) by the same rule as a dataset's `used_by`.
 - `GET /datasets/summary` gains `size_bytes` for each dataset: the space it takes on disk, which is what deleting it frees.
 - `GET /datasets/readiness` gains `selection`: what the next dataset export would include and leave out (the same record the export's manifest keeps), so a dataset can be previewed before it is made.

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
-import { deleteBlockedReason, selectionPreview, usedByText } from './datasets'
+import { bulkDeleteText, deleteBlockedReason, selectionPreview, unusedDatasets, usedByText } from './datasets'
+import type { DatasetSummary } from './types'
 
 describe('데이터셋 칸 문구', () => {
   it('쓰인 모델은 판과 자격을 함께 말한다', () => {
@@ -46,5 +47,33 @@ describe('selectionPreview — 만들기 전에 무엇이 들고 왜 빠지나',
   it('선정 기록이 없는 옛 서버에서는 뺀 수를 지어내지 않는다', () => {
     const p = selectionPreview({ classes: [{ id: 'NG', count: 4 }] }, nameOf)
     expect(p.excluded).toBeNull()
+  })
+})
+
+describe('일괄 지우기 — 쓰이지 않는 것만', () => {
+  const ds = (id: string, over: Partial<DatasetSummary> = {}): DatasetSummary => ({
+    export_id: id,
+    created_at: '2026-12-01T00:00:00Z',
+    total: 1,
+    classes: [],
+    warnings: [],
+    used_by: [],
+    deletable: true,
+    ...over,
+  })
+
+  it('어느 판의 근거도 아닌 것만 고른다 — 지난 판의 근거는 지울 수 있어도 빼고, 서빙 근거는 당연히 뺀다', () => {
+    const picked = unusedDatasets([
+      ds('a'),
+      ds('b', { used_by: [{ version: 'v1', role: 'past' }] }),
+      ds('c', { used_by: [{ version: 'v2', role: 'serving' }], deletable: false }),
+    ])
+    expect(picked.map((d) => d.export_id)).toEqual(['a'])
+  })
+
+  it('확인 문장은 개수와 용량 합계를, 크기를 모르는 것이 섞이면 «이상» 을 붙인다', () => {
+    expect(bulkDeleteText([{ size_bytes: 1024 }, { size_bytes: 1024 }])).toMatch(/^쓰이지 않는 데이터셋 2개\(합계 2(\.0)? KB\)를 지울까요/)
+    expect(bulkDeleteText([{ size_bytes: 1024 }, {}])).toContain(' 이상)')
+    expect(bulkDeleteText([{}])).toMatch(/^쓰이지 않는 데이터셋 1개를 지울까요/)
   })
 })

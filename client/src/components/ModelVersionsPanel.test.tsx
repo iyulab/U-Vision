@@ -93,6 +93,20 @@ describe('ModelVersionsPanel', () => {
     expect((await screen.findByTestId('model-authority-banner')).textContent).toContain('판을 바꿔도 판정은 그대로')
   })
 
+  it('«서빙 중 판정» 칸은 판마다 센 수를, 서버가 세지 않으면(옛 서버) «—» 를 보인다', async () => {
+    listModels.mockResolvedValueOnce({ ...LIST, judgments: { v2: 1204, v3: 37, v4: 0 } })
+    getAuthority.mockResolvedValue(stage('advisory'))
+    const { unmount } = render(<Harness />)
+    expect((await screen.findByTestId('model-v2')).textContent).toContain('1,204건')
+    expect(screen.getByTestId('model-v4').textContent).toContain('0건')
+    unmount()
+
+    listModels.mockResolvedValueOnce(LIST)
+    render(<Harness />)
+    expect((await screen.findByTestId('model-v3')).textContent).toContain('—')
+    expect(screen.getByTestId('model-v3').textContent).not.toContain('건')
+  })
+
   it('되돌리기는 승격과 같은 동작이고, 서버가 확인을 요구하면 확인 상자를 거쳐 «알고 승격» 으로 다시 보낸다', async () => {
     listModels.mockResolvedValue(LIST)
     getAuthority.mockResolvedValue(stage('co_primary'))

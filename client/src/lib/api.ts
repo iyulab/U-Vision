@@ -389,11 +389,12 @@ export async function abandonTraining(scenarioId: string, runId: string, pin: st
   return (await res.json()) as TrainingRun
 }
 
-export async function startTraining(scenarioId: string, pin: string, by?: string): Promise<TrainingRun> {
+export async function startTraining(scenarioId: string, pin: string, by?: string, exportId?: string): Promise<TrainingRun> {
   const res = await fetch(`${API_BASE}/scenarios/${encodeURIComponent(scenarioId)}/training`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', [PIN_HEADER]: pin },
-    body: JSON.stringify({ by }),
+    // export_id 가 없으면 서버가 지금의 사람 라벨로 새 데이터셋을 만들어 학습한다.
+    body: JSON.stringify({ by, export_id: exportId }),
   })
   await ensureOk(res, '학습 시작')
   return (await res.json()) as TrainingRun

@@ -113,6 +113,13 @@ type ScenarioType = string
  */
 export function Console({ onClose, onChanged, activeScenarioId }: ConsoleProps) {
   const [tab, setTab] = useState<Tab>('scenarios')
+  // 한 탭이 다른 탭으로 넘길 때(보존 삭제 → 데이터셋, 개요 → 권한) 그 시나리오 — 없으면 운영 화면의 시나리오로 연다.
+  const [jumpScenarioId, setJumpScenarioId] = useState<string | null>(null)
+  const focusScenarioId = jumpScenarioId ?? activeScenarioId
+  const jump = (to: Tab, scenarioId: string) => {
+    setJumpScenarioId(scenarioId)
+    setTab(to)
+  }
   const { data, error, reload: reloadList } = useResource('scenarios', listScenarios, '목록 로드 실패')
   const scenarios = data ?? []
   // 최초 설정 필요 여부(null = 확인 중). setup_required 면 관리 콘솔 대신 부트스트랩 화면을 띄운다.
@@ -223,17 +230,29 @@ export function Console({ onClose, onChanged, activeScenarioId }: ConsoleProps) 
             />
           </>
         ) : tab === 'models' ? (
-          <ModelsConsole scenarios={scenarios} initialScenarioId={activeScenarioId} runWithPin={runWithPin} />
+          <ModelsConsole
+            key={focusScenarioId ?? ''}
+            scenarios={scenarios}
+            initialScenarioId={focusScenarioId}
+            runWithPin={runWithPin}
+            onOpenAuthority={(id) => jump('authority', id)}
+          />
         ) : tab === 'audit' ? (
           <LabelAudit scenarios={scenarios} initialScenarioId={activeScenarioId} />
         ) : tab === 'authority' ? (
           <AuthorityPanel
+            key={focusScenarioId ?? ''}
             scenarios={scenarios}
-            initialScenarioId={activeScenarioId}
+            initialScenarioId={focusScenarioId}
             runWithPin={runWithPin}
           />
         ) : tab === 'retention' ? (
-          <RetentionPanel scenarios={scenarios} initialScenarioId={activeScenarioId} runWithPin={runWithPin} />
+          <RetentionPanel
+            scenarios={scenarios}
+            initialScenarioId={activeScenarioId}
+            runWithPin={runWithPin}
+            onOpenDatasets={(id) => jump('models', id)}
+          />
         ) : tab === 'nodes' ? (
           <EdgeNodesPanel scenarios={scenarios} runWithPin={runWithPin} />
         ) : (

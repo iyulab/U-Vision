@@ -1,0 +1,148 @@
+import { stageLabel, nextStageUp, givesMlAuthority } from './authority'
+import { accuracyText } from './models'
+import type { AuthorityState, DatasetSummaryList, ModelList, TrainingList, TrainingReadiness } from './types'
+
+/**
+ * 학습 · 모델 탭 맨 위의 개요(시안 `flywheel-console.html` ①) — 플라이휠 다섯 칸(라벨 · 데이터셋 · 학습 · 모델 판 · 권한)의 상태 칩과,
+ * 지금 사람이 할 «다음 걸음» 하나. 모든 값은 이미 읽은 서버 응답에서 나온다 — 여기서 판정을 새로 하지 않는다.
+ * 칸이 가리키는 곳(`target`)은 같은 탭의 칸이거나(`authority` 만 다른 탭) 없다(라벨은 결과 조회 · 문제 풀이에서 쌓인다).
+ */
+export type OverviewTarget = 'judges' | 'datasets' | 'training' | 'models' | 'authority'
+
+export type OverviewTone = 'ok' | 'wait' | 'warn' | 'off'
+
+export interface OverviewCell {
+  key: 'labels' | 'datasets' | 'training' | 'models' | 'authority'
+  title: string
+  detail: string
+  chip: string
+  tone: OverviewTone
+  target: OverviewTarget | null
+}
+
+export interface OverviewNext {
+  text: string
+  /** 다음 걸음을 하는 곳과 그 단추 문구 — 갈 곳이 없으면(라벨을 더 모은다 · 할 일 없음) null. */
+  action: { target: OverviewTarget; label: string } | null
+}
+
+export interface OverviewInput {
+  readiness: TrainingReadiness | undefined
+  datasets: DatasetSummaryList | undefined
+  training: TrainingList | undefined
+  models: ModelList | undefined
+  authority: AuthorityState | undefined
+}
+
+const TRAINER_OFF = '학습기 꺼짐 — 설치자 설정(UVision:Training:Provider) · 따로 학습한 모델은 «후보 등록» 으로 들입니다.'
+
+export function overview(i: OverviewInput): { cells: OverviewCell[]; next: OverviewNext | null } {
+  const cells: OverviewCell[] = [labelsCell(i.readiness), datasetsCell(i.datasets), trainingCell(i.training), modelsCell(i.models), authorityCell(i.authority)]
+  return { cells, next: nextStep(i) }
+}
+
+function labelsCell(r: TrainingReadiness | undefined): OverviewCell {
+  const base = { key: 'labels' as const, title: '라벨', target: null }
+  if (!r) return { ...base, detail: '읽는 중', chip: '—', tone: 'wait' }
+  const total = r.classes.reduce((sum, c) => sum + c.count, 0)
+  const fewest = r.classes.length === 0 ? 0 : Math.min(...r.classes.map((c) => c.count))
+  return {
+    ...base,
+    detail: `학습에 쓸 확정 라벨 ${total}장 · 클래스 ${r.classes.length}개 · 가장 적은 클래스 ${fewest}/${r.min_per_class}`,
+    chip: r.build_ready ? '충분' : '부족',
+    tone: r.build_ready ? 'ok' : 'wait',
+  }
+}
+
+function datasetsCell(d: DatasetSummaryList | undefined): OverviewCell {
+  const base = { key: 'datasets' as const, title: '데이터셋', target: 'datasets' as const }
+  if (!d) return { ...base, detail: '읽는 중', chip: '—', tone: 'wait' }
+  if (d.datasets.length === 0) return { ...base, detail: '아직 없음', chip: '없음', tone: 'wait' }
+  return { ...base, detail: `${d.datasets.length}개 · 최근 ${d.datasets[0].export_id}(${d.datasets[0].total}장)`, chip: '있음', tone: 'ok' }
+}
+
+function trainingCell(t: TrainingList | undefined): OverviewCell {
+  const base = { key: 'training' as const, title: '학습', target: 'training' as const }
+  if (!t) return { ...base, detail: '읽는 중', chip: '—', tone: 'wait' }
+  // 꺼짐은 오류가 아니다 — 회색 칩과 켜는 설정의 이름(켜는 단추는 없다, 설치자의 설정 파일이다).
+  if (!t.enabled) return { ...base, target: 'judges', detail: TRAINER_OFF, chip: '꺼짐', tone: 'off' }
+  const latest = t.runs[0]
+  if (!latest) return { ...base, detail: '아직 학습한 적이 없습니다', chip: '없음', tone: 'wait' }
+  if (latest.state === 'failed') return { ...base, detail: `최근 학습 실패${latest.message ? ` — ${latest.message}` : ''}`, chip: '실패', tone: 'warn' }
+  if (latest.state !== 'completed') return { ...base, detail: '학습 중', chip: '학습 중', tone: 'wait' }
+  return { ...base, detail: `마지막 완료${latest.registered_version ? ` · 후보 ${latest.registered_version}` : ''}`, chip: '완료', tone: 'ok' }
+}
+
+function candidatesOf(m: ModelList): string[] {
+  return Object.entries(m.roles ?? {})
+    .filter(([, role]) => role === 'candidate')
+    .map(([v]) => v)
+}
+
+function modelsCell(m: ModelList | undefined): OverviewCell {
+  const base = { key: 'models' as const, title: '모델 판', target: 'models' as const }
+  if (!m) return { ...base, detail: '읽는 중', chip: '—', tone: 'wait' }
+  const candidates = candidatesOf(m)
+  const serving = m.active_version ? `서빙 ${m.active_version}` : '서빙 판 없음'
+  const detail = candidates.length > 0 ? `${serving} · 후보 ${candidates.join(' · ')}` : serving
+  if (candidates.length > 0) return { ...base, detail, chip: `승격 대기 ${candidates.length}`, tone: 'warn' }
+  return { ...base, detail, chip: m.active_version ? '서빙 중' : '없음', tone: m.active_version ? 'ok' : 'wait' }
+}
+
+function authorityCell(a: AuthorityState | undefined): OverviewCell {
+  const base = { key: 'authority' as const, title: '권한', target: 'authority' as const }
+  if (!a) return { ...base, detail: '읽는 중', chip: '—', tone: 'wait' }
+  const next = nextStageUp(a.stage)
+  const detail = next ? `${stageLabel(a.stage)} → ${stageLabel(next)}` : stageLabel(a.stage)
+  // 다음 단계가 ML 에 권한을 주는데 서버가 막으면(ML 판정원 없음) 그 이유가 칸의 내용이다.
+  if (next && givesMlAuthority(next) && a.ml_authority_blocked) return { ...base, detail: `${detail} — ${a.ml_authority_blocked}`, chip: '막힘', tone: 'off' }
+  return { ...base, detail, chip: stageLabel(a.stage), tone: 'ok' }
+}
+
+/** 다음 걸음 하나 — 위에서부터 처음 맞는 것. 읽지 못한 값이 있으면 그 값에 기대는 걸음은 건너뛴다(지어내지 않는다). */
+function nextStep({ readiness: r, training: t, models: m }: OverviewInput): OverviewNext | null {
+  const latest = t?.enabled ? t.runs[0] : undefined
+  if (latest && latest.state !== 'completed' && latest.state !== 'failed')
+    return { text: '학습 중입니다 — 끝나면 후보 판이 «모델 판» 목록에 올라오고, 서빙에는 아직 쓰이지 않습니다.', action: { target: 'training', label: '학습 보기' } }
+
+  if (m) {
+    const candidate = candidatesOf(m).sort((a, b) => versionNumber(b) - versionNumber(a))[0]
+    if (candidate) {
+      const c = m.versions.find((v) => v.version === candidate)
+      const s = m.versions.find((v) => v.version === m.active_version)
+      const evidence = [
+        c?.metrics ? `학습기 보고 정확도 ${accuracyText(c.metrics)}` : null,
+        s ? `서빙 중 ${s.version} 는 ${accuracyText(s.metrics)}` : null,
+        c?.export_id ? `근거 데이터셋 ${c.export_id}` : null,
+      ].filter((x): x is string => x !== null)
+      return {
+        text: `후보 ${candidate} 가 승격을 기다립니다${evidence.length ? `(${evidence.join(' · ')})` : ''}. 서빙에는 아직 쓰이지 않습니다.`,
+        action: { target: 'models', label: '모델 판 보기' },
+      }
+    }
+  }
+
+  if (latest?.state === 'failed')
+    return { text: `최근 학습이 실패했습니다${latest.message ? ` — ${latest.message}` : ''}. 학습기 연결 상태를 확인하세요.`, action: { target: 'judges', label: '연결 상태 보기' } }
+
+  if (!r) return null
+  const wantsModel = r.active_version === undefined ? r.build_ready === true : r.rebuild_suggested === true
+  if (wantsModel) {
+    const why =
+      r.active_version === undefined
+        ? '클래스마다 확정 라벨이 모였습니다'
+        : `${r.active_version} 이후 새 라벨 ${r.new_labels_since_model ?? 0}장이 재학습 기준(${r.rebuild_min_new_labels}장)을 넘었습니다`
+    if (t?.enabled) return { text: `${why} — 학습을 시작할 수 있습니다.`, action: { target: 'training', label: '학습 시작으로' } }
+    return { text: `${why} — 학습기가 꺼진 설치입니다: 데이터셋을 만들어 받은 뒤 따로 학습한 모델을 «후보 등록» 으로 들입니다.`, action: { target: 'datasets', label: '데이터셋 보기' } }
+  }
+  if (r.active_version === undefined)
+    return { text: `라벨이 더 필요합니다 — 클래스마다 ${r.min_per_class}장. 라벨은 작업자의 확인 질문 답과 결과 조회의 확정으로 쌓입니다.`, action: null }
+  return {
+    text: `할 일 없음 — 서빙 ${r.active_version}. 새 라벨이 ${r.rebuild_min_new_labels}장 쌓이면 재학습을 권합니다(지금 ${r.new_labels_since_model ?? '—'}장).`,
+    action: null,
+  }
+}
+
+function versionNumber(v: string): number {
+  return Number.parseInt(v.replace(/^v/, ''), 10) || 0
+}

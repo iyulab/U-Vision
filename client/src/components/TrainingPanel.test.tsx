@@ -2,10 +2,10 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { RunWithPin } from '../hooks/usePin'
-import type { TrainingList, TrainingRun } from '../lib/types'
+import type { DatasetSummary, TrainingList, TrainingRun } from '../lib/types'
 
 const getTraining = vi.fn<(id: string) => Promise<TrainingList>>()
-const startTraining = vi.fn<(id: string, pin: string, by?: string) => Promise<TrainingRun>>()
+const startTraining = vi.fn<(id: string, pin: string, by?: string, exportId?: string) => Promise<TrainingRun>>()
 const abandonTraining = vi.fn<(id: string, runId: string, pin: string) => Promise<TrainingRun>>()
 const promoteModel = vi.fn<(id: string, version: string, pin: string, by?: string, acknowledge?: boolean) => Promise<void>>()
 
@@ -25,13 +25,24 @@ vi.mock('../lib/api', () => ({
   ApiError,
   getTraining: (id: string) => getTraining(id),
   abandonTraining: (id: string, runId: string, pin: string) => abandonTraining(id, runId, pin),
-  startTraining: (id: string, pin: string, by?: string) => startTraining(id, pin, by),
+  // 데이터셋을 고르지 않으면 인자 셋 그대로 — 고른 export 가 있을 때만 넷째가 붙는다.
+  startTraining: (id: string, pin: string, by?: string, exportId?: string) =>
+    exportId === undefined ? startTraining(id, pin, by) : startTraining(id, pin, by, exportId),
   // 확인 없이 부르면 인자 셋 그대로 — 알고 올릴 때만 뒤 인자가 붙는다.
   promoteModel: (id: string, version: string, pin: string, by?: string, acknowledge?: boolean) =>
     acknowledge === undefined ? promoteModel(id, version, pin) : promoteModel(id, version, pin, by, acknowledge),
 }))
 
-import { TrainingPanel } from './TrainingPanel'
+import type { ComponentProps } from 'react'
+
+import { useResource } from '../hooks/useResource'
+import { TrainingPanel as Panel } from './TrainingPanel'
+
+/** 탭이 하는 것처럼 학습 기록을 읽어 넘긴다. */
+function TrainingPanel(props: Omit<ComponentProps<typeof Panel>, 'training'>) {
+  const training = useResource(props.scenarioId, () => getTraining(props.scenarioId), '학습 상태 조회 실패')
+  return <Panel training={training} {...props} />
+}
 
 function run(over: Partial<TrainingRun> = {}): TrainingRun {
   return {
@@ -90,6 +101,32 @@ describe('TrainingPanel', () => {
 
     await waitFor(() => expect(startTraining).toHaveBeenCalledWith('s1', '1234', undefined))
     await waitFor(() => expect(getTraining.mock.calls.length).toBeGreaterThanOrEqual(2)) // 시작 뒤 다시 읽는다
+  })
+
+  it('데이터셋을 고르면 그 export 로, 고르지 않으면 새로 만들어 학습한다 — 고를 때 장수를 보인다', async () => {
+    getTraining.mockResolvedValue(list(true, []))
+    startTraining.mockResolvedValue(run({ state: 'running' }))
+    const ds = [{ export_id: 'ds-1', created_at: '2026-12-01T10:00:00Z', total: 40, classes: [], warnings: [], used_by: [], deletable: true }] as DatasetSummary[]
+    render(<TrainingPanel scenarioId="s1" activeVersion={undefined} runWithPin={runWithPin} datasets={ds} freshCount={52} />)
+    const select = (await screen.findByLabelText('학습할 데이터셋')) as HTMLSelectElement
+    expect(select.options[0].textContent).toBe('지금 선정해서 새로 만들기 (52장)')
+    expect(select.options[1].textContent).toBe('ds-1 (40장)')
+    expect(screen.getByText(/지금의 사람 라벨로 데이터셋을 새로 만들어 학습합니다/)).toBeTruthy()
+
+    fireEvent.click(screen.getByRole('button', { name: '학습 시작' }))
+    await waitFor(() => expect(startTraining).toHaveBeenLastCalledWith('s1', '1234', undefined))
+
+    await waitFor(() => expect((screen.getByRole('button', { name: '학습 시작' }) as HTMLButtonElement).disabled).toBe(false))
+    fireEvent.change(select, { target: { value: 'ds-1' } })
+    expect(screen.getByText(/ds-1 \(40장\) 로 학습합니다/)).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: '학습 시작' }))
+    await waitFor(() => expect(startTraining).toHaveBeenLastCalledWith('s1', '1234', undefined, 'ds-1'))
+  })
+
+  it('실패한 학습은 학습기 연결 상태로 가는 링크를 보인다', async () => {
+    getTraining.mockResolvedValue(list(true, [run({ state: 'failed', message: '연결 거부', registered_version: undefined })]))
+    render(<TrainingPanel scenarioId="s1" activeVersion={undefined} runWithPin={runWithPin} />)
+    expect(await screen.findByRole('button', { name: '학습기 연결 상태 보기' })).toBeTruthy()
   })
 
   it('진행 중인 학습이 있으면 새 학습을 시작할 수 없다', async () => {

@@ -98,6 +98,18 @@ describe('RetentionPanel', () => {
     expect(runRetention.mock.calls[0][1]).toMatchObject({ from: '2026-01-01', to: '2026-01-31', kinds: ['records'], dry_run: true })
   })
 
+  it('«export 를 먼저» 안내는 그 시나리오의 데이터셋 목록으로 잇는다', async () => {
+    runRetention.mockResolvedValue(planResponse())
+    const onOpenDatasets = vi.fn()
+    render(<RetentionPanel scenarios={scenarios} initialScenarioId="s1" runWithPin={runWithPin} onOpenDatasets={onOpenDatasets} />)
+    fillForm()
+    fireEvent.click(screen.getByText(/계획 받기/))
+
+    fireEvent.click(await screen.findByRole('button', { name: /데이터셋 만들고 받기/ }))
+
+    expect(onOpenDatasets).toHaveBeenCalledWith('s1')
+  })
+
   it('확인 체크 전에는 지울 수 없고, 체크하면 계획의 지문을 되보낸다', async () => {
     runRetention.mockResolvedValueOnce(planResponse())
     renderPanel()
