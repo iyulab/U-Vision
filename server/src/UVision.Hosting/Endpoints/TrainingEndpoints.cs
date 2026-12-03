@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Mvc.ModelBinding;
 using Microsoft.AspNetCore.Mvc;
 using UVision.Api.Auth;
+using UVision.Api.Configuration;
 using UVision.Api.Models;
 using UVision.Api.Services.Scenarios;
 using UVision.Api.Services.Training;
@@ -93,21 +94,51 @@ public static class TrainingEndpoints
         }
     }
 
-    private static async Task<IResult> ListAsync(string id, TrainingService training, CancellationToken ct)
+    private static async Task<IResult> ListAsync(
+        string id, TrainingService training, AutoRetrainer auto, TrainingOptions options, ILoggerFactory loggers, CancellationToken ct)
     {
         try
         {
+            var runs = training.Enabled ? await training.ListAsync(id, ct) : [];
             return Results.Ok(new TrainingListResponse
             {
                 Enabled = training.Enabled,
                 Provider = training.Provider,
-                Runs = training.Enabled ? await training.ListAsync(id, ct) : [],
+                Runs = runs,
                 CheckedAt = DateTime.UtcNow.ToString("o", System.Globalization.CultureInfo.InvariantCulture),
+                Auto = training.Enabled ? await AutoStatusAsync(id, runs, auto, options, loggers, ct) : null,
             });
         }
         catch (ArgumentException)
         {
             return Results.Problem(statusCode: 400, detail: $"유효하지 않은 시나리오 id: {id}");
+        }
+    }
+
+    /// <summary>자동 재학습의 지금 판정 — 읽지 못하면 없다(목록은 그대로 답한다).</summary>
+    private static async Task<TrainingAutoStatus?> AutoStatusAsync(
+        string id, IReadOnlyList<TrainingRun> runs, AutoRetrainer auto, TrainingOptions options, ILoggerFactory loggers, CancellationToken ct)
+    {
+        try
+        {
+            if (await auto.PlanAsync(id, runs, ct) is not ({ } plan, var lastAttempt)) return null;
+            return new TrainingAutoStatus
+            {
+                Enabled = options.AutoRetrain,
+                Start = plan.Start,
+                Why = plan.Why,
+                NewLabels = plan.NewLabels,
+                Threshold = plan.Threshold,
+                MinIntervalHours = options.AutoRetrainMinIntervalHours,
+                NextEligibleAt = plan.NextEligibleAt?.ToString("o", System.Globalization.CultureInfo.InvariantCulture),
+                CheckMinutes = options.AutoRetrainCheckMinutes,
+                LastAttempt = lastAttempt,
+            };
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException and not ArgumentException)
+        {
+            loggers.CreateLogger("UVision.Training").LogWarning(ex, "자동 재학습 판정을 읽지 못함 (scenario={ScenarioId})", id);
+            return null;
         }
     }
 

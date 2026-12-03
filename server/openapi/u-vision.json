@@ -9180,6 +9180,92 @@
         "type": "string",
         "format": "binary"
       },
+      "TrainingAutoAttempt": {
+        "required": [
+          "at",
+          "outcome"
+        ],
+        "type": "object",
+        "properties": {
+          "at": {
+            "type": "string"
+          },
+          "outcome": {
+            "type": "string"
+          },
+          "run_id": {
+            "type": "string"
+          },
+          "detail": {
+            "type": "string"
+          }
+        }
+      },
+      "TrainingAutoStart": {
+        "required": [
+          "why",
+          "new_labels",
+          "threshold"
+        ],
+        "type": "object",
+        "properties": {
+          "why": {
+            "type": "string"
+          },
+          "new_labels": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "threshold": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "TrainingAutoStatus": {
+        "required": [
+          "enabled",
+          "start",
+          "why",
+          "threshold",
+          "min_interval_hours",
+          "check_minutes"
+        ],
+        "type": "object",
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "start": {
+            "type": "boolean"
+          },
+          "why": {
+            "type": "string"
+          },
+          "new_labels": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "threshold": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "min_interval_hours": {
+            "type": "number",
+            "format": "double"
+          },
+          "next_eligible_at": {
+            "type": "string"
+          },
+          "check_minutes": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "last_attempt": {
+            "$ref": "#/components/schemas/TrainingAutoAttempt"
+          }
+        }
+      },
       "TrainingClassCountDto": {
         "required": [
           "id",
@@ -9222,6 +9308,9 @@
               "null",
               "string"
             ]
+          },
+          "auto": {
+            "$ref": "#/components/schemas/TrainingAutoStatus"
           }
         }
       },
@@ -9341,6 +9430,9 @@
           },
           "started_by": {
             "type": "string"
+          },
+          "auto": {
+            "$ref": "#/components/schemas/TrainingAutoStart"
           },
           "started_at": {
             "type": "string"

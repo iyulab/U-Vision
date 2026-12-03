@@ -160,6 +160,9 @@ export interface Contract {
   StoredLabel?: StoredLabel
   StoredResult?: StoredResult
   Stream?: Stream
+  TrainingAutoAttempt?: TrainingAutoAttempt
+  TrainingAutoStart?: TrainingAutoStart
+  TrainingAutoStatus?: TrainingAutoStatus
   TrainingClassCountDto?: TrainingClassCountDto
   TrainingListResponse?: TrainingListResponse
   TrainingReadinessResponse?: TrainingReadinessResponse
@@ -1713,6 +1716,40 @@ export interface StoredResult {
 }
 /**
  * This interface was referenced by `Contract`'s JSON-Schema
+ * via the `definition` "TrainingAutoAttempt".
+ */
+export interface TrainingAutoAttempt {
+  at: string
+  outcome: string
+  run_id?: string
+  detail?: string
+}
+/**
+ * This interface was referenced by `Contract`'s JSON-Schema
+ * via the `definition` "TrainingAutoStart".
+ */
+export interface TrainingAutoStart {
+  why: string
+  new_labels: number
+  threshold: number
+}
+/**
+ * This interface was referenced by `Contract`'s JSON-Schema
+ * via the `definition` "TrainingAutoStatus".
+ */
+export interface TrainingAutoStatus {
+  enabled: boolean
+  start: boolean
+  why: string
+  new_labels?: number
+  threshold: number
+  min_interval_hours: number
+  next_eligible_at?: string
+  check_minutes: number
+  last_attempt?: TrainingAutoAttempt
+}
+/**
+ * This interface was referenced by `Contract`'s JSON-Schema
  * via the `definition` "TrainingClassCountDto".
  */
 export interface TrainingClassCountDto {
@@ -1728,6 +1765,7 @@ export interface TrainingListResponse {
   provider: string
   runs: TrainingRun[]
   checked_at: null | string
+  auto?: TrainingAutoStatus
 }
 /**
  * This interface was referenced by `Contract`'s JSON-Schema
@@ -1752,6 +1790,7 @@ export interface TrainingRun {
   cancel_requested_at?: string
   cancelled_by?: string
   started_by: string
+  auto?: TrainingAutoStart
   started_at: string
   updated_at: string
   completed_at?: string

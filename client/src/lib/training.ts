@@ -1,4 +1,4 @@
-import type { TrainingReadiness, TrainingRun } from './types'
+import type { TrainingAutoStatus, TrainingReadiness, TrainingRun } from './types'
 
 /** 학습 준비 신호를 한 줄로 — 메트릭 탭이 보인다. `ready` 는 관리자가 할 일이 생긴 상태다. */
 export function readinessLine(
@@ -97,4 +97,52 @@ export function trainingLine(
     .filter(Boolean)
     .join(' · ')
   return { tone: 'done', text: `최근 학습 완료${detail ? ` — ${detail}` : ''}`, active: false, candidate: latest.registered_version ?? null }
+}
+
+/** 학습 한 번을 누가 왜 시작했나 — 엔진이 스스로 시작했으면 그 근거, 사람이 시작했으면 `null`. */
+export function autoStartText(run: TrainingRun): string | null {
+  const a = run.auto
+  if (!a) return null
+  return a.why === 'first_build'
+    ? `자동 시작 — 클래스마다 기준 ${a.threshold}장을 채워 첫 모델`
+    : `자동 시작 — 새 라벨 ${a.new_labels}장(기준 ${a.threshold}장)`
+}
+
+/** 시각을 «12월 4일 오후 3:20» 꼴로 — 기기 표준시. */
+function when(iso: string): string {
+  return new Date(iso).toLocaleString('ko-KR', { month: 'long', day: 'numeric', hour: 'numeric', minute: '2-digit' })
+}
+
+/**
+ * 자동 재학습의 지금 판정을 학습 칸의 한 줄로 — 서버가 계산한 판정(`training.auto`)을 옮기기만 한다(콘솔이 따로 계산하지 않는다).
+ * `warn` 은 마지막 자동 시작이 실패한 경우.
+ */
+export function autoLine(a: TrainingAutoStatus | undefined): { text: string; tone: 'on' | 'off' | 'warn' } | null {
+  if (!a) return null
+  if (!a.enabled) return { text: '자동 재학습 꺼짐 — 학습은 «학습 시작» 으로만 합니다(설정 UVision:Training:AutoRetrain).', tone: 'off' }
+  const rule = `자동 재학습 켜짐 · ${a.check_minutes}분마다 점검 · 학습 사이 최소 ${a.min_interval_hours}시간`
+  const now = autoNow(a)
+  const failed = a.last_attempt?.outcome === 'failed' ? ` 마지막 자동 시작이 실패했습니다(${when(a.last_attempt.at)})${a.last_attempt.detail ? ` — ${a.last_attempt.detail}` : ''}.` : ''
+  return { text: `${rule}. ${now}${failed}`, tone: failed ? 'warn' : 'on' }
+}
+
+function autoNow(a: TrainingAutoStatus): string {
+  switch (a.why) {
+    case 'in_flight':
+      return '진행 중인 학습이 끝나면 다시 봅니다.'
+    case 'interval':
+      return a.next_eligible_at ? `${when(a.next_eligible_at)} 부터 다시 봅니다.` : '최소 간격이 지나면 다시 봅니다.'
+    case 'new_labels':
+      return `마지막 학습 이후 새 라벨 ${a.new_labels}장이 기준(${a.threshold}장)에 닿아 다음 점검에서 시작합니다.`
+    case 'not_enough_labels':
+      return `마지막 학습 이후 새 라벨 ${a.new_labels ?? 0}/${a.threshold}장 — 기준에 닿으면 스스로 시작합니다.`
+    case 'first_build':
+      return `클래스마다 기준 ${a.threshold}장을 채워 다음 점검에서 첫 모델을 학습합니다.`
+    case 'first_build_not_ready':
+      return `첫 모델은 클래스마다 ${a.threshold}장이 모이면 스스로 학습합니다(지금 가장 적은 클래스 ${a.new_labels ?? 0}장).`
+    case 'basis_unknown':
+      return '지금 모델이 어떤 데이터로 학습했는지 몰라 새 라벨을 셀 수 없습니다 — 스스로 시작하지 않습니다(«학습 시작» 으로).'
+    default:
+      return ''
+  }
 }

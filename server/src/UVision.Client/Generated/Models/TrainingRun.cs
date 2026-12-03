@@ -22,6 +22,14 @@ namespace UVision.Client.Models
 #endif
         /// <summary>Stores additional data not described in the OpenAPI description found when deserializing. Can be used for serialization as well.</summary>
         public IDictionary<string, object> AdditionalData { get; set; }
+        /// <summary>The auto property</summary>
+#if NETSTANDARD2_1_OR_GREATER || NETCOREAPP3_1_OR_GREATER
+#nullable enable
+        public global::UVision.Client.Models.TrainingAutoStart? Auto { get; set; }
+#nullable restore
+#else
+        public global::UVision.Client.Models.TrainingAutoStart Auto { get; set; }
+#endif
         /// <summary>The cancelled_by property</summary>
 #if NETSTANDARD2_1_OR_GREATER || NETCOREAPP3_1_OR_GREATER
 #nullable enable
@@ -192,6 +200,7 @@ namespace UVision.Client.Models
             return new Dictionary<string, Action<IParseNode>>
             {
                 { "abandoned_by", n => { AbandonedBy = n.GetStringValue(); } },
+                { "auto", n => { Auto = n.GetObjectValue<global::UVision.Client.Models.TrainingAutoStart>(global::UVision.Client.Models.TrainingAutoStart.CreateFromDiscriminatorValue); } },
                 { "cancel_requested_at", n => { CancelRequestedAt = n.GetStringValue(); } },
                 { "cancelled_by", n => { CancelledBy = n.GetStringValue(); } },
                 { "completed_at", n => { CompletedAt = n.GetStringValue(); } },
@@ -220,6 +229,7 @@ namespace UVision.Client.Models
         {
             if(ReferenceEquals(writer, null)) throw new ArgumentNullException(nameof(writer));
             writer.WriteStringValue("abandoned_by", AbandonedBy);
+            writer.WriteObjectValue<global::UVision.Client.Models.TrainingAutoStart>("auto", Auto);
             writer.WriteStringValue("cancelled_by", CancelledBy);
             writer.WriteStringValue("cancel_requested_at", CancelRequestedAt);
             writer.WriteStringValue("completed_at", CompletedAt);

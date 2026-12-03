@@ -4,7 +4,7 @@ import type { RunWithPin } from '../hooks/usePin'
 import type { Resource } from '../hooks/useResource'
 import { abandonTraining, cancelTraining, promoteModel, startTraining } from '../lib/api'
 import { tryPromote } from '../lib/models'
-import { trainingLine, trainingPulse } from '../lib/training'
+import { autoLine, autoStartText, trainingLine, trainingPulse } from '../lib/training'
 import type { DatasetSummary, TrainingList } from '../lib/types'
 import { ModelAcknowledgeBox } from './ModelAcknowledgeBox'
 import { StaleNote } from './StaleNote'
@@ -12,8 +12,8 @@ import { StaleNote } from './StaleNote'
 const POLL_MS = 5000
 
 /**
- * 전용 ML 학습 — 관리자가 «학습 시작» 을 누르면 서버가 지금의 사람 라벨로 학습기에 학습을 시키고, 끝나면 **후보 판**을 올린다.
- * 후보를 판정에 쓰는 것(승격)은 사람이 따로 정한다. 학습 호출이 꺼져 있으면(기본) 칸이 없다 — 서버가 `enabled` 로 알린다.
+ * 전용 ML 학습 — 관리자가 «학습 시작» 을 누르거나 자동 재학습(서버의 판정, `training.auto`)이 시작하면 서버가 지금의 사람 라벨로
+ * 학습기에 학습을 시키고, 끝나면 **후보 판**을 올린다. 후보를 판정에 쓰는 것(승격)은 사람이 따로 정한다. 학습 호출이 꺼져 있으면(기본) 칸이 없다 — 서버가 `enabled` 로 알린다.
  * 진행 중인 동안은 다시 읽는다(서버가 읽을 때 학습기에서 상태를 당겨 오고 완료하면 후보를 등록한다).
  */
 export function TrainingPanel({
@@ -63,6 +63,8 @@ export function TrainingPanel({
   // 경과 · 응답 없음은 서버가 목록을 읽은 시각에 견준다(기기 시계가 틀려도 같다) — 진행 중이면 5초마다 다시 읽는다.
   const serverNow = data?.checked_at ? Date.parse(data.checked_at) : null
   const pulse = latest && serverNow !== null ? trainingPulse(latest, serverNow) : null
+  const auto = data?.enabled ? autoLine(data.auto) : null
+  const startedBy = latest ? autoStartText(latest) : null
   const { reload } = training
 
   useEffect(() => {
@@ -120,6 +122,16 @@ export function TrainingPanel({
           </span>
         )}
       </p>
+      {startedBy && (
+        <p data-testid="training-auto-start" className="text-xs text-sky-300">
+          {startedBy}
+        </p>
+      )}
+      {auto && (
+        <p data-testid="training-auto" className={`text-xs ${auto.tone === 'warn' ? 'text-amber-300' : 'text-slate-400'}`}>
+          {auto.text}
+        </p>
+      )}
       {pulse?.stalled && (
         <div data-testid="training-stalled" className="rounded-lg border border-amber-500/60 bg-amber-950/40 p-3 text-amber-200">
           학습기가 10분 넘게 답하지 않습니다. 학습기가 꺼졌거나 연결이 끊겼을 수 있습니다 — 연결 상태는 이 탭 위의 «판정원 연결 상태» 에서 봅니다.

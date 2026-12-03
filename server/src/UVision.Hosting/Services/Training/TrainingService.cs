@@ -13,11 +13,10 @@ public sealed class TrainingRefusedException(int statusCode, string detail) : Ex
 }
 
 /// <summary>
-/// 관리자가 시작한 전용 ML 학습을 돌리는 오케스트레이션 — 데이터셋 export → 학습기에 전달 → 시작 → 상태 따라가기 → 완료하면 후보 버전을
-/// 레지스트리에 올린다. 판정 경로가 아니다: 엔진은 혼자 학습을 시작하지 않고(시작은 관리자 요청뿐), 후보를
-/// 승격하는 것도 사람이다.
+/// 전용 ML 학습을 돌리는 오케스트레이션 — 데이터셋 export → 학습기에 전달 → 시작 → 상태 따라가기 → 완료하면 후보 버전을
+/// 레지스트리에 올린다. 판정 경로가 아니다. 시작은 관리자 요청 또는 자동 재학습(<see cref="AutoRetrainer"/>)이고, 후보를 승격하는 것은 사람이다.
 /// <para>
-/// 상태는 <b>읽을 때</b> 학습기에서 당겨 온다(주기 작업 없음) — 콘솔이 열려 있는 동안 읽으면 완료가 바로 등록된다. 등록은
+/// 상태는 <b>읽을 때</b> 학습기에서 당겨 온다 — 콘솔이 읽거나 학습 점검(<see cref="AutoRetrainService"/>)이 읽을 때 완료가 등록된다. 등록은
 /// 멱등하다(<see cref="TrainingRun.RegisteredVersion"/> 이 있으면 다시 하지 않는다).
 /// </para>
 /// </summary>
@@ -35,8 +34,9 @@ public sealed class TrainingService(
     /// <summary>학습기의 모델 칸 이름 — 시나리오마다 하나.</summary>
     public static string SlotOf(string scenarioId) => "uv-" + scenarioId;
 
+    /// <param name="auto">엔진이 스스로 시작하면 그 근거(기록의 <c>auto</c>) — 사람이 시작하면 null.</param>
     public async Task<TrainingRun> StartAsync(
-        string scenarioId, string? exportId, string? by, CancellationToken ct)
+        string scenarioId, string? exportId, string? by, CancellationToken ct, TrainingAutoStart? auto = null)
     {
         if (!trainer.IsEnabled)
             throw new TrainingRefusedException(409, "학습 호출이 꺼져 있다(UVision:Training:Provider=none) — 학습은 사람이 mloop 로 한다");
@@ -60,6 +60,7 @@ public sealed class TrainingService(
             }
 
             DatasetExportManifest manifest;
+            string? madeHere = null; // 이 호출이 만든 export — 시작하지 못하면 지운다(시작하지 못한 학습은 아무것도 남기지 않는다)
             if (exportId is not null)
             {
                 manifest = await exporter.ReadManifestAsync(scenarioId, exportId, ct)
@@ -69,13 +70,14 @@ public sealed class TrainingService(
             {
                 exportId = NewId();
                 var scope = TrainingScope.Of(EffectiveScenario.Resolve(scenario, mlEnabled: false));
+                madeHere = exportId;
                 manifest = await exporter.ExportAsync(scenarioId, exportId, scope, ct);
                 await trimmer.TrimAsync(scenarioId, exportId, ct);
             }
             if (manifest.Total == 0 || manifest.Classes.Count < 2)
-                throw new TrainingRefusedException(409,
+                throw Discarding(scenarioId, madeHere, new TrainingRefusedException(409,
                     "학습할 데이터가 모자란다 — 사람이 확정한 라벨이 둘 이상의 클래스에 있어야 한다"
-                    + (manifest.Warnings.Count > 0 ? " (" + string.Join("; ", manifest.Warnings) + ")" : ""));
+                    + (manifest.Warnings.Count > 0 ? " (" + string.Join("; ", manifest.Warnings) + ")" : "")));
 
             var slot = SlotOf(scenarioId);
             var runId = NewId();
@@ -92,7 +94,7 @@ public sealed class TrainingService(
                 // 학습기에 닿지 못했거나 요청을 거절했다 — 기록을 남기지 않는다(시작하지 못한 것은 학습이 아니다). 올린 데이터는 바로 지운다.
                 logger.LogWarning(ex, "학습 시작 실패 (scenario={ScenarioId}, export={ExportId})", scenarioId, manifest.ExportId);
                 if (staged?.UploadId is { } orphan) await TryReleaseAsync(orphan, scenarioId, ct);
-                throw new TrainingRefusedException(502, "학습기가 학습을 시작하지 못했다: " + (MloopModelTrainer.Scrub(ex.Message) ?? ex.GetType().Name));
+                throw Discarding(scenarioId, madeHere, new TrainingRefusedException(502, "학습기가 학습을 시작하지 못했다: " + (MloopModelTrainer.Scrub(ex.Message) ?? ex.GetType().Name)));
             }
 
             var now = Now();
@@ -106,6 +108,7 @@ public sealed class TrainingService(
                 JobId = jobId,
                 DataUpload = staged.UploadId,
                 StartedBy = by ?? "",
+                Auto = auto,
                 StartedAt = now,
                 UpdatedAt = now,
             };
@@ -334,6 +337,22 @@ public sealed class TrainingService(
     }
 
     private static string Now() => DateTime.UtcNow.ToString("o", CultureInfo.InvariantCulture);
+
+    /// <summary>이 호출이 만든 export 를 지우고 그 예외를 돌려준다 — 지우기 실패는 degrade(로그만, 데이터셋 목록에 남는다).</summary>
+    private TrainingRefusedException Discarding(string scenarioId, string? exportId, TrainingRefusedException refusal)
+    {
+        if (exportId is null) return refusal;
+        try
+        {
+            var dir = paths.DatasetDir(scenarioId, exportId);
+            if (Directory.Exists(dir)) Directory.Delete(dir, recursive: true);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            logger.LogWarning(ex, "시작하지 못한 학습의 데이터셋을 지우지 못함 (scenario={ScenarioId}, export={ExportId})", scenarioId, exportId);
+        }
+        return refusal;
+    }
 
     /// <summary>타임스탬프로 시작하는 id(정렬 가능 + 충돌 방지 짧은 suffix) — <see cref="StoragePaths.Id"/> 허용 문자만.</summary>
     private static string NewId() =>

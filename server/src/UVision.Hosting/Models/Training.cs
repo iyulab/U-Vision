@@ -97,12 +97,87 @@ public sealed record TrainingRun
     /// <summary>시작한 사람(요청의 <c>by</c> — 누락 시 빈 문자열).</summary>
     [JsonPropertyName("started_by")] public string StartedBy { get; init; } = "";
 
+    /// <summary>엔진이 스스로 시작한 학습이면 그 근거(사람이 시작했으면 없다). <see cref="StartedBy"/> 는 호출자가 적는 글이라 이것으로 가른다.</summary>
+    [JsonPropertyName("auto")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public TrainingAutoStart? Auto { get; init; }
+
     [JsonPropertyName("started_at")] public required string StartedAt { get; init; }
     [JsonPropertyName("updated_at")] public required string UpdatedAt { get; init; }
 
     [JsonPropertyName("completed_at")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? CompletedAt { get; init; }
+}
+
+/// <summary>엔진이 스스로 학습을 시작한 근거(wire).</summary>
+public sealed record TrainingAutoStart
+{
+    /// <summary><c>first_build</c>(첫 모델 — 클래스마다 기준을 채움) | <c>new_labels</c>(새 라벨이 재학습 기준에 닿음).</summary>
+    [JsonPropertyName("why")] public required string Why { get; init; }
+
+    /// <summary>근거가 된 새 확정 라벨 수 — 첫 모델이면 학습에 쓸 확정 라벨 전부.</summary>
+    [JsonPropertyName("new_labels")] public required int NewLabels { get; init; }
+
+    /// <summary>그때의 기준 — 재학습이면 <c>rebuild_min_new_labels</c>, 첫 모델이면 <c>min_per_class</c>.</summary>
+    [JsonPropertyName("threshold")] public required int Threshold { get; init; }
+}
+
+/// <summary>자동 재학습의 지금 판정(wire) — 콘솔은 이 값으로 문장을 짓는다.</summary>
+public sealed record TrainingAutoStatus
+{
+    /// <summary>자동 재학습이 켜져 있는가(<c>UVision:Training:AutoRetrain</c>). 꺼져 있으면 아래 판정은 «켜져 있다면» 의 값이다.</summary>
+    [JsonPropertyName("enabled")] public required bool Enabled { get; init; }
+
+    /// <summary>
+    /// 지금 시작할 것인가(다음 점검에서). <c>why</c> 가 이유: <c>in_flight</c>(진행 중인 학습이 있다) · <c>interval</c>(마지막 학습 뒤 최소 간격 전) ·
+    /// <c>new_labels</c>(새 라벨이 기준에 닿음 — 시작) · <c>not_enough_labels</c> · <c>first_build</c>(첫 모델 — 시작) · <c>first_build_not_ready</c>
+    /// (어느 클래스가 기준 미만) · <c>basis_unknown</c>(지금 모델이 어떤 데이터로 학습했는지 몰라 새 라벨을 셀 수 없다 — 스스로 시작하지 않는다).
+    /// </summary>
+    [JsonPropertyName("start")] public required bool Start { get; init; }
+
+    [JsonPropertyName("why")] public required string Why { get; init; }
+
+    /// <summary>새 확정 라벨 수(재학습) 또는 가장 적은 클래스의 수(첫 모델). 셀 수 없으면 없다.</summary>
+    [JsonPropertyName("new_labels")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public int? NewLabels { get; init; }
+
+    /// <summary>재학습이면 <c>rebuild_min_new_labels</c>, 첫 모델이면 <c>min_per_class</c>.</summary>
+    [JsonPropertyName("threshold")] public required int Threshold { get; init; }
+
+    [JsonPropertyName("min_interval_hours")] public required double MinIntervalHours { get; init; }
+
+    /// <summary>최소 간격이 끝나는 시각(ISO 8601) — <c>why</c> 가 <c>interval</c> 일 때.</summary>
+    [JsonPropertyName("next_eligible_at")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? NextEligibleAt { get; init; }
+
+    [JsonPropertyName("check_minutes")] public required int CheckMinutes { get; init; }
+
+    /// <summary>마지막 자동 시작 시도 — 실패했으면 그 사정(시작하지 못한 학습은 기록이 남지 않으므로 여기에만 있다).</summary>
+    [JsonPropertyName("last_attempt")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public TrainingAutoAttempt? LastAttempt { get; init; }
+}
+
+/// <summary>자동 시작 시도 한 번(wire · 디스크 <c>{scenario}/training/auto/attempt.json</c>).</summary>
+public sealed record TrainingAutoAttempt
+{
+    [JsonPropertyName("at")] public required string At { get; init; }
+
+    /// <summary><c>started</c> | <c>failed</c>.</summary>
+    [JsonPropertyName("outcome")] public required string Outcome { get; init; }
+
+    /// <summary>시작한 학습(<c>started</c>).</summary>
+    [JsonPropertyName("run_id")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? RunId { get; init; }
+
+    /// <summary>시작하지 못한 사정(<c>failed</c>) — 경로는 지운 짧은 문장.</summary>
+    [JsonPropertyName("detail")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Detail { get; init; }
 }
 
 /// <summary><c>POST /scenarios/{id}/training</c> 요청 본문(wire) — 모두 선택.</summary>
@@ -142,4 +217,9 @@ public sealed record TrainingListResponse
     /// 서버가 이 목록을 읽은 시각 — 경과 · «학습기 마지막 응답» 을 이 시각에 견주면 기기 시계가 틀려도 같은 값이 나온다.
     /// </summary>
     [JsonPropertyName("checked_at")] public string? CheckedAt { get; init; }
+
+    /// <summary>자동 재학습의 지금 판정 — 학습 호출이 꺼져 있거나 판정을 읽지 못하면 없다.</summary>
+    [JsonPropertyName("auto")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public TrainingAutoStatus? Auto { get; init; }
 }

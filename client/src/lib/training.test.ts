@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
-import { metricsText, readinessLine, trainingLine, trainingPulse } from './training'
-import type { TrainingReadiness } from './types'
+import { autoLine, autoStartText, metricsText, readinessLine, trainingLine, trainingPulse } from './training'
+import type { TrainingAutoStatus, TrainingReadiness, TrainingRun } from './types'
 
 const base: TrainingReadiness = {
   scenario_id: 's',
@@ -95,5 +95,46 @@ describe('trainingPulse', () => {
   it('마지막 응답이 10분 안이면 오래 돌아도 멈춤이 아니다', () => {
     const run = { ...base, state: 'running', started_at: '2026-12-03T10:00:00Z', learner_seen_at: '2026-12-03T11:55:00Z' } as const
     expect(trainingPulse(run, t0 + 120 * 60000)).toEqual({ elapsedMin: 120, seenAgoMin: 5, stalled: false })
+  })
+})
+
+describe('자동 재학습 — 서버 판정을 옮긴 한 줄', () => {
+  const status = (over: Partial<TrainingAutoStatus> = {}): TrainingAutoStatus => ({
+    enabled: true,
+    start: false,
+    why: 'not_enough_labels',
+    new_labels: 12,
+    threshold: 30,
+    min_interval_hours: 24,
+    check_minutes: 10,
+    ...over,
+  })
+
+  it('켜져 있으면 규칙과 지금의 판정 — 새 라벨 수와 기준', () => {
+    expect(autoLine(status())).toEqual({
+      text: '자동 재학습 켜짐 · 10분마다 점검 · 학습 사이 최소 24시간. 마지막 학습 이후 새 라벨 12/30장 — 기준에 닿으면 스스로 시작합니다.',
+      tone: 'on',
+    })
+    expect(autoLine(status({ start: true, why: 'new_labels', new_labels: 31 }))?.text).toContain('새 라벨 31장이 기준(30장)에 닿아 다음 점검에서 시작합니다')
+    expect(autoLine(status({ why: 'basis_unknown', new_labels: undefined }))?.text).toContain('스스로 시작하지 않습니다')
+  })
+
+  it('마지막 자동 시작이 실패했으면 그 사정을 경고로', () => {
+    const line = autoLine(status({ why: 'interval', next_eligible_at: '2026-12-05T03:00:00Z', last_attempt: { at: '2026-12-04T03:00:00Z', outcome: 'failed', detail: '학습기가 학습을 시작하지 못했다: 연결 거부' } }))
+    expect(line?.tone).toBe('warn')
+    expect(line?.text).toContain('마지막 자동 시작이 실패했습니다')
+    expect(line?.text).toContain('연결 거부')
+  })
+
+  it('꺼져 있으면 그렇다고, 판정이 없으면 줄도 없다', () => {
+    expect(autoLine(status({ enabled: false }))?.tone).toBe('off')
+    expect(autoLine(undefined)).toBeNull()
+  })
+
+  it('엔진이 시작한 학습만 근거를 보인다', () => {
+    const run = { run_id: 'r', scenario_id: 's', state: 'completed', export_id: 'e', model_name: 'm', started_by: '', started_at: '', updated_at: '' } as TrainingRun
+    expect(autoStartText(run)).toBeNull()
+    expect(autoStartText({ ...run, auto: { why: 'new_labels', new_labels: 31, threshold: 30 } })).toBe('자동 시작 — 새 라벨 31장(기준 30장)')
+    expect(autoStartText({ ...run, auto: { why: 'first_build', new_labels: 64, threshold: 30 } })).toBe('자동 시작 — 클래스마다 기준 30장을 채워 첫 모델')
   })
 })

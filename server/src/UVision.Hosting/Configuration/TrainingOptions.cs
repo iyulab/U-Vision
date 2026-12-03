@@ -30,4 +30,21 @@ public sealed class TrainingOptions
     /// </summary>
     public int UploadTimeoutSeconds { get; set; } = 600;
 
+    /// <summary>
+    /// 재학습을 엔진이 스스로 시작하는가(기본 켜짐 — 학습기가 꺼져 있으면 아무것도 하지 않는다). 켜져 있으면 <see cref="AutoRetrainCheckMinutes"/>
+    /// 마다 시나리오별로 «마지막으로 완료한 학습이 배운 데이터 뒤 새 확정 라벨이 시나리오의 재학습 기준(<c>rebuild_min_new_labels</c>)에 닿았고,
+    /// 마지막 학습(실패 포함) 뒤 <see cref="AutoRetrainMinIntervalHours"/> 가 지났고, 진행 중인 학습이 없다» 면 학습을 시작한다. 첫 모델은
+    /// 클래스마다 기준(<c>min_per_class</c>)을 채웠을 때. 끝난 학습은 후보로 올라갈 뿐 승격은 그대로 사람이 한다.
+    /// </summary>
+    public bool AutoRetrain { get; set; } = true;
+
+    /// <summary>자동 학습 두 번 사이의 최소 시간(시간, 0~8760). 실패한 시작 · 실패한 학습도 센다 — 학습기가 죽어 있으면 이 간격으로만 다시 해 본다.</summary>
+    public double AutoRetrainMinIntervalHours { get; set; } = 24;
+
+    /// <summary>
+    /// 학습 점검 주기(분, 1~1440) — 진행 중인 학습의 상태를 당겨 와 끝난 것을 후보로 올리고(콘솔을 열지 않아도), 자동 재학습이 켜져 있으면
+    /// 시작할지 본다. 학습기가 꺼져 있으면 돌지 않는다.
+    /// </summary>
+    public int AutoRetrainCheckMinutes { get; set; } = 10;
+
 }

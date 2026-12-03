@@ -8,6 +8,12 @@ Changes to the `UVision.Hosting` and `UVision.Client` NuGet packages. Versions 0
 - `GET /health` gains `version`, the version of the running engine.
 - The console footer shows the running version, the license, a link to that version's source code and the third-party notices. The license and the notices are files the engine serves itself, so they open without internet access.
 - The `UVision.Hosting` package and the engine image carry `LICENSE.txt` and `THIRD-PARTY-NOTICES.txt`; the edge agent image carries `LICENSE.txt`.
+- The engine starts training by itself (`UVision:Training:AutoRetrain`, on by default; nothing happens while `UVision:Training:Provider` is `none`). Every `AutoRetrainCheckMinutes` (10) it looks at each trainable scenario and starts a run when the confirmed labels since the data the last completed run learned reach the scenario's `rebuild_min_new_labels`, at least `AutoRetrainMinIntervalHours` (24) have passed since the last run or attempt (failed and cancelled ones count, a cancelled one from when it was cancelled), and no run is under way; the first model starts once every class has `min_per_class` labels. Finished runs register a candidate as before; promotion stays with a person. `GET /scenarios/{id}/training` gains `auto` (the current decision, its reason and the last automatic attempt), and a run the engine started carries `auto` with its reason. The training panel shows both, and the overview's next step follows the server's decision while automatic retraining is on.
+- The training check also refreshes runs under way and registers finished ones as candidates without anyone opening the console, whether or not automatic retraining is on.
+
+### Changed
+- **Behaviour change: the engine may start training on its own.** With a trainer configured, installs that upgrade get automatic retraining unless they set `UVision:Training:AutoRetrain` to `false`. It only adds candidates; no version is promoted without a person.
+- A training start that fails (the trainer cannot be reached or refuses, or the data is too thin) no longer leaves behind the dataset that request created; it leaves nothing.
 
 ## [0.11.0] - 2026-12-23
 

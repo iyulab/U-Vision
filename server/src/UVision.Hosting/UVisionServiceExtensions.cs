@@ -38,6 +38,9 @@ public static class UVisionServiceExtensions
             Services.Training.ModelTrainerFactory.Create(options.Training, options.Ml));
         services.AddSingleton<ITrainingRunStore, FileTrainingRunStore>();
         services.AddSingleton<Services.Training.TrainingService>();
+        services.AddSingleton<Services.Training.AutoRetrainer>();
+        services.AddSingleton<Services.Training.AutoRetrainService>();
+        services.AddHostedService(sp => sp.GetRequiredService<Services.Training.AutoRetrainService>());
 
         // 확정 사례 임베딩 기억 단(system 1) — 기본 none(단 없음, 현재 동작 무변경). 잘못된 설정은 기동에서 멈춘다.
         services.AddSingleton(options.Memory);

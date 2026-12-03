@@ -106,6 +106,17 @@ describe('TrainingPanel', () => {
     await waitFor(() => expect(getTraining.mock.calls.length).toBeGreaterThanOrEqual(2)) // 시작 뒤 다시 읽는다
   })
 
+  it('엔진이 스스로 시작한 학습은 그 근거를, 칸은 자동 재학습의 지금 판정을 보인다', async () => {
+    getTraining.mockResolvedValue({
+      ...list(true, [run({ state: 'running', experiment: undefined, registered_version: undefined, auto: { why: 'new_labels', new_labels: 31, threshold: 30 } })]),
+      auto: { enabled: true, start: false, why: 'in_flight', new_labels: 31, threshold: 30, min_interval_hours: 24, check_minutes: 10 },
+    })
+    render(<TrainingPanel scenarioId="s1" activeVersion={undefined} runWithPin={runWithPin} />)
+
+    expect((await screen.findByTestId('training-auto-start')).textContent).toBe('자동 시작 — 새 라벨 31장(기준 30장)')
+    expect(screen.getByTestId('training-auto').textContent).toContain('진행 중인 학습이 끝나면 다시 봅니다')
+  })
+
   it('다시 읽기가 실패하면 마지막 기록을 흐리게 남기고, 그 위에서는 시작하지 못한다', async () => {
     // 첫 읽기(실패한 학습 하나)는 성공, 시작 뒤 다시 읽기는 실패
     getTraining.mockResolvedValueOnce(list(true, [run({ state: 'failed', message: '연결 거부' })])).mockRejectedValue(new Error('서버에 닿지 못함'))

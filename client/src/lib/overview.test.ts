@@ -173,4 +173,21 @@ describe('개요 — 다음 걸음 하나', () => {
     expect(idle?.text).toBe('할 일 없음 — 서빙 v2. 새 라벨이 50장 쌓이면 재학습을 권합니다(지금 3장).')
     expect(idle?.action).toBeNull()
   })
+
+  it('자동 재학습이 켜져 있으면 «학습할 때» 는 서버의 판정 — 서빙 판 기준의 재빌드 신호와 달라도', () => {
+    const auto = (over: object) => ({ ...training([run()]), auto: { enabled: true, start: false, why: 'not_enough_labels', new_labels: 5, threshold: 50, min_interval_hours: 24, check_minutes: 10, ...over } }) as TrainingList
+    // 서빙 판 이후로는 61장이지만 마지막 학습이 배운 데이터 이후로는 5장 — 서버 판정을 따른다
+    const r = readiness({ active_version: 'v2', new_labels_since_model: 61, rebuild_suggested: true })
+    const idle = overview({ readiness: r, datasets: undefined, training: auto({}), models: models({ active_version: 'v2' }), authority: undefined }).next
+    expect(idle?.text).toBe('할 일 없음 — 서빙 v2. 마지막 학습 이후 새 라벨 5장, 50장이 쌓이면 스스로 재학습합니다.')
+
+    const soon = overview({ readiness: r, datasets: undefined, training: auto({ start: true, why: 'new_labels', new_labels: 52 }), models: models({ active_version: 'v2' }), authority: undefined }).next
+    expect(soon?.text).toBe('마지막 학습 이후 새 라벨 52장이 재학습 기준(50장)을 넘었습니다 — 다음 점검(10분 안)에 스스로 재학습합니다.')
+
+    const failed = overview({
+      readiness: r, datasets: undefined, models: models({ active_version: 'v2' }), authority: undefined,
+      training: auto({ why: 'interval', last_attempt: { at: '2026-12-04T00:00:00Z', outcome: 'failed', detail: '연결 거부' } }),
+    }).next
+    expect(failed?.action).toEqual({ target: 'judges', label: '연결 상태 보기' })
+  })
 })

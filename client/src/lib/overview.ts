@@ -146,6 +146,31 @@ function nextStep({ readiness: r, training: t, models: m, nameOf = (id) => id }:
     return { text: `최근 학습이 실패했습니다${latest.message ? ` — ${latest.message}` : ''}. 학습기 연결 상태를 확인하세요.`, action: { target: 'judges', label: '연결 상태 보기' } }
 
   const perClass = r.classes.map((c) => `${nameOf(c.id)} ${c.count}`).join(' · ')
+  // 자동 재학습이 켜져 있으면 «학습할 때» 는 서버의 판정이 정한다 — 서빙 판 기준의 재빌드 신호와 다를 수 있다(마지막 학습의 데이터 기준 · 최소 간격).
+  const a = t.enabled && t.auto?.enabled ? t.auto : undefined
+  if (a) {
+    const soon = `다음 점검(${a.check_minutes}분 안)에`
+    switch (a.why) {
+      case 'first_build':
+        return { text: `클래스마다 확정 라벨이 기준(${a.threshold}장)을 넘었습니다(${perClass}) — ${soon} 첫 모델을 스스로 학습합니다.`, action: { target: 'training', label: '학습 보기' } }
+      case 'new_labels':
+        return { text: `마지막 학습 이후 새 라벨 ${a.new_labels}장이 재학습 기준(${a.threshold}장)을 넘었습니다 — ${soon} 스스로 재학습합니다.`, action: { target: 'training', label: '학습 보기' } }
+      case 'first_build_not_ready':
+        return {
+          text: `라벨이 더 필요합니다 — 클래스마다 ${a.threshold}장(지금 ${perClass || '없음'}). 채워지면 첫 모델을 스스로 학습합니다. 라벨은 작업자의 확인 질문 답과 결과 조회의 확정으로 쌓입니다.`,
+          action: null,
+        }
+      case 'not_enough_labels':
+        return {
+          text: `할 일 없음 — ${r.active_version ? `서빙 ${r.active_version}. ` : ''}마지막 학습 이후 새 라벨 ${a.new_labels ?? 0}장, ${a.threshold}장이 쌓이면 스스로 재학습합니다.`,
+          action: null,
+        }
+      case 'interval':
+        if (a.last_attempt?.outcome === 'failed')
+          return { text: `마지막 자동 학습 시작이 실패했습니다${a.last_attempt.detail ? ` — ${a.last_attempt.detail}` : ''}. 최소 간격(${a.min_interval_hours}시간) 뒤 다시 해 봅니다.`, action: { target: 'judges', label: '연결 상태 보기' } }
+        break // 최소 간격만 남았다 — 아래의 보통 문장(라벨 상태)으로
+    }
+  }
   const wantsModel = r.active_version === undefined ? r.build_ready === true : r.rebuild_suggested === true
   if (wantsModel) {
     const why =

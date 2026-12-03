@@ -186,6 +186,11 @@ public static class ModelTrainerFactory
 {
     public static IModelTrainer Create(TrainingOptions options, MlOptions ml)
     {
+        // 자동 재학습의 값은 학습기 종류와 무관하게 거부한다 — 켜고 나서야 드러나는 설정 오류를 만들지 않는다.
+        if (!(options.AutoRetrainMinIntervalHours is >= 0 and <= 8760))
+            throw new ArgumentException("UVision:Training:AutoRetrainMinIntervalHours 는 0~8760 이어야 합니다");
+        if (options.AutoRetrainCheckMinutes is < 1 or > 1440)
+            throw new ArgumentException("UVision:Training:AutoRetrainCheckMinutes 는 1~1440 이어야 합니다");
         switch (options.Provider.ToLowerInvariant())
         {
             case "none":

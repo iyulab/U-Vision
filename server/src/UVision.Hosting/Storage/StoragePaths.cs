@@ -323,6 +323,10 @@ public sealed partial class StoragePaths
     public string TrainingRunFile(string scenarioId, string runId) =>
         Path.Combine(TrainingDir(scenarioId), Id(runId) + ".json");
 
+    /// <summary>마지막 자동 학습 시작 시도 — 학습 기록 폴더의 하위 폴더라 기록 목록(<c>*.json</c>, 하위 폴더 안 읽음)에 섞이지 않는다.</summary>
+    public string TrainingAutoAttemptFile(string scenarioId) =>
+        Path.Combine(TrainingDir(scenarioId), "auto", "attempt.json");
+
     // --- 권한 이양 단계 (신뢰성 플라이휠 A1) --------------------------------
 
     /// <summary>권한 이양 단계 상태 <c>{scenario}/authority.json</c>(가변·atomic 교체, A1).</summary>
