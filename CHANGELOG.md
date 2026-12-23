@@ -4,6 +4,8 @@ Changes to the `UVision.Hosting` and `UVision.Client` NuGet packages. Versions 0
 
 ## [Unreleased]
 
+## [0.11.0] - 2026-12-23
+
 ### Added
 - `GET /datasets/{exportId}/archive?scenario_id=` (admin PIN) returns the dataset folder as it is on disk, `manifest.json` and `images/{class}/`, as a zip. An installation that trains outside the engine takes its training input from here.
 - `GET /scenarios/{id}/authority` gains `ml_authority_blocked`: why the scenario cannot be promoted to a stage that gives ML authority (no ML judge in the engine, or none among the scenario's tiers), the same check and sentence the promote request answers 409 with. Absent when promotion is possible.
