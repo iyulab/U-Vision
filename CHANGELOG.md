@@ -29,6 +29,7 @@ Changes to the `UVision.Hosting` and `UVision.Client` NuGet packages. Versions 0
 - Under the `uncertain` question rule, classification scenarios now rank photos (after abstained ones) by their memory distance divided by the predicted class's threshold: the 95th percentile of the nearest distance among photos a person labelled with that class from a randomly drawn question, once a class has ten. Photos of a class without a threshold are still drawn at their share of the pool, as a cold start, so that class can earn one.
 
 ### Changed
+- Upgraded SkiaSharp from 4.158.0 to 4.159.0.
 - The embedded console gains a «학습 · 모델» tab that holds, for one scenario, the judges' connection state, its datasets, its training and training readiness, and its model versions (each described under Added). Training moved there from the metrics tab, which now only reads.
 - **Behaviour change: part verification scenarios no longer export datasets, report training readiness or train.** Their judges are the code match and the vision model, so a trained classifier had nowhere to answer, and match / mismatch depends on the expected part rather than the photo alone. `POST /datasets/export`, `GET /datasets/readiness` and training answer 409 with the reason, as they already did for counting.
 - `MloopModelTrainer` no longer takes a `TrainingOptions` argument; it never read it. Hosts that construct it directly drop that argument.
@@ -38,6 +39,9 @@ Changes to the `UVision.Hosting` and `UVision.Client` NuGet packages. Versions 0
 
 - **Behaviour change: a classification question that is not about an abstained photo now records `cold_start`, `uncertain` or `random_floor` as its reason under the default `uncertain` rule**, as inspection questions do, instead of `random`.
 - A planted question's reason in `GET /questions/next` is now the reason a regular question of the same form would carry: `abstained` in a classification scenario, and under the `uncertain` rule `cold_start` before any question was asked for being uncertain and `random_floor` after. It used to be `random`, which no regular question carries under that rule.
+
+### Security
+- Upgraded IronHive from 0.80.0 to 0.87.0, which brings YamlDotNet 18.1.2. Earlier versions pulled in YamlDotNet 18.1.0, where a deeply nested YAML document can exhaust the stack ([GHSA-r5w3-c3gf-w53h](https://github.com/advisories/GHSA-r5w3-c3gf-w53h)). The engine reads no YAML itself; hosts that embed `UVision.Hosting` get the patched version through it.
 
 ### Fixed
 
