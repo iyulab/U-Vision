@@ -213,7 +213,7 @@ describe('TrainingPanel', () => {
       await vi.advanceTimersByTimeAsync(5000)
 
       expect(await screen.findByRole('button', { name: '후보 판 v1 승격' })).toBeTruthy()
-      expect(onChanged).toHaveBeenCalledTimes(1)
+      await waitFor(() => expect(onChanged).toHaveBeenCalledTimes(1))
     } finally {
       vi.useRealTimers()
     }
