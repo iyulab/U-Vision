@@ -36,6 +36,10 @@ describe('SimulatedBanner', () => {
     await waitFor(() => expect(getHealth).toHaveBeenCalledTimes(1))
     expect(container.firstChild).toBeNull() // 못 읽은 동안은 그리지 않는다(화면을 막지 않는다)
     expect((await screen.findByTestId('simulated-banner')).textContent).toContain('모의 판정')
-    expect(getHealth).toHaveBeenCalledTimes(3)
+    // 읽힌 뒤에는 멈춘다 — 그때까지 몇 번 물었는지는 기계의 빠르기에 달렸으므로 세지 않는다.
+    const asked = getHealth.mock.calls.length
+    expect(asked).toBeGreaterThanOrEqual(3)
+    await new Promise((resolve) => setTimeout(resolve, 100))
+    expect(getHealth).toHaveBeenCalledTimes(asked)
   })
 })
