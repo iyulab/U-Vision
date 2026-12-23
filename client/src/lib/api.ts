@@ -389,6 +389,16 @@ export async function abandonTraining(scenarioId: string, runId: string, pin: st
   return (await res.json()) as TrainingRun
 }
 
+/** 진행 중인 학습을 학습기에서 취소한다(관리자 PIN) — 대기 중이면 바로, 도는 중이면 학습기가 멈춘 뒤 `cancelled` 가 된다. 409=이미 끝남 · 502=학습기가 받지 못함. */
+export async function cancelTraining(scenarioId: string, runId: string, pin: string, by?: string): Promise<TrainingRun> {
+  const res = await fetch(
+    `${API_BASE}/scenarios/${encodeURIComponent(scenarioId)}/training/${encodeURIComponent(runId)}/cancel`,
+    { method: 'POST', headers: { 'Content-Type': 'application/json', [PIN_HEADER]: pin }, body: JSON.stringify({ by }) },
+  )
+  await ensureOk(res, '학습 취소')
+  return (await res.json()) as TrainingRun
+}
+
 export async function startTraining(scenarioId: string, pin: string, by?: string, exportId?: string): Promise<TrainingRun> {
   const res = await fetch(`${API_BASE}/scenarios/${encodeURIComponent(scenarioId)}/training`, {
     method: 'POST',

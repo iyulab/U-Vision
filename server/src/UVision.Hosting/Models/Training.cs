@@ -2,7 +2,7 @@ using System.Text.Json.Serialization;
 
 namespace UVision.Api.Models;
 
-/// <summary>학습 한 번의 상태 어휘 — 학습기(MLoop)의 상태를 엔진의 네 값으로 접는다.</summary>
+/// <summary>학습 한 번의 상태 어휘 — 학습기(MLoop)의 상태를 엔진의 다섯 값으로 접는다.</summary>
 public static class TrainingStates
 {
     public const string Queued = "queued";
@@ -10,7 +10,10 @@ public static class TrainingStates
     public const string Completed = "completed";
     public const string Failed = "failed";
 
-    public static bool IsTerminal(string state) => state is Completed or Failed;
+    /// <summary>사람이 취소해 학습기가 멈춘 학습 — 실패가 아니다(후보는 등록하지 않는다).</summary>
+    public const string Cancelled = "cancelled";
+
+    public static bool IsTerminal(string state) => state is Completed or Failed or Cancelled;
 }
 
 /// <summary>
@@ -22,7 +25,7 @@ public sealed record TrainingRun
     [JsonPropertyName("run_id")] public required string RunId { get; init; }
     [JsonPropertyName("scenario_id")] public required string ScenarioId { get; init; }
 
-    /// <summary><c>queued</c> | <c>running</c> | <c>completed</c> | <c>failed</c>.</summary>
+    /// <summary><c>queued</c> | <c>running</c> | <c>completed</c> | <c>failed</c> | <c>cancelled</c>.</summary>
     [JsonPropertyName("state")] public required string State { get; init; }
 
     /// <summary>학습에 쓴 데이터셋 export(→ <c>datasets/{export_id}</c>, 재현성).</summary>
@@ -72,11 +75,24 @@ public sealed record TrainingRun
 
     /// <summary>
     /// 사람이 «멈춘 것으로 처리» 한 기록이면 그 사람(요청의 <c>by</c> — 누락 시 빈 문자열). 이때 <c>state</c> 는 <c>failed</c> 이고 엔진은 학습기에
-    /// 더 묻지 않는다 — 학습기 쪽 잡은 멈추지 않았을 수 있다(학습기에 취소가 없다).
+    /// 더 묻지 않는다 — 학습기 쪽 잡은 멈추지 않았을 수 있다(멈추게 하는 것은 취소다).
     /// </summary>
     [JsonPropertyName("abandoned_by")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? AbandonedBy { get; init; }
+
+    /// <summary>
+    /// 사람이 취소를 요청해 학습기가 받아들인 시각. <c>state</c> 가 아직 <c>queued</c> · <c>running</c> 이면 학습기가 멈추는 중이고, 멈추면
+    /// <c>cancelled</c> 가 된다(멈추기 전에 학습이 끝났으면 <c>completed</c>).
+    /// </summary>
+    [JsonPropertyName("cancel_requested_at")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? CancelRequestedAt { get; init; }
+
+    /// <summary>취소를 요청한 사람(요청의 <c>by</c> — 누락 시 빈 문자열).</summary>
+    [JsonPropertyName("cancelled_by")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? CancelledBy { get; init; }
 
     /// <summary>시작한 사람(요청의 <c>by</c> — 누락 시 빈 문자열).</summary>
     [JsonPropertyName("started_by")] public string StartedBy { get; init; } = "";
@@ -100,6 +116,12 @@ public sealed record StartTrainingInput
 
 /// <summary><c>POST /scenarios/{id}/training/{run_id}/abandon</c> 요청 본문(wire) — 선택.</summary>
 public sealed record AbandonTrainingInput
+{
+    [JsonPropertyName("by")] public string? By { get; init; }
+}
+
+/// <summary><c>POST /scenarios/{id}/training/{run_id}/cancel</c> 요청 본문(wire) — 선택.</summary>
+public sealed record CancelTrainingInput
 {
     [JsonPropertyName("by")] public string? By { get; init; }
 }

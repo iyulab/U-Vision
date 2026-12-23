@@ -155,11 +155,47 @@ public sealed class TrainingService(
     }
 
     /// <summary>
-    /// 사람이 진행 중인 학습을 «멈춘 것으로 처리» 한다 — 기록을 실패로 접고 학습기에 더 묻지 않는다. 학습기 쪽 잡은 멈추지 않는다:
-    /// <c>mloop serve</c> 에 잡 취소가 없다. 올린 학습 데이터는 지워 보되, 잡이 아직 쥐고 있어 거절되면 남겨 다음 조회에서 다시 지운다.
+    /// 진행 중인 학습을 학습기에서 취소한다 — 학습기가 받아들이면 기록에 요청 시각을 남기고 지금 모습을 다시 읽는다. 대기 중이던 잡은 바로
+    /// <c>cancelled</c> 가 되고, 도는 잡은 학습기가 멈출 때까지 진행 중으로 남아 다음 조회가 접는다. 그 사이 학습이 끝났으면 완료로 읽는다.
+    /// 없는 기록은 null, 이미 끝난 학습은 409, 학습기가 거절하거나 닿지 못하면 502(기록은 그대로).
+    /// </summary>
+    public async Task<TrainingRun?> CancelAsync(string scenarioId, string runId, string? by, CancellationToken ct)
+    {
+        await _lock.WaitAsync(ct);
+        try
+        {
+            var run = await runs.ReadAsync(scenarioId, runId, ct);
+            if (run is null) return null;
+            if (TrainingStates.IsTerminal(run.State))
+                throw new TrainingRefusedException(409, $"이미 끝난 학습이다({run.State}) — 취소할 것이 없다");
+
+            try
+            {
+                await trainer.CancelAsync(run.JobId ?? "", ct);
+            }
+            catch (Exception ex) when (IsLearnerFailure(ex, ct))
+            {
+                logger.LogWarning(ex, "학습 취소 실패 (scenario={ScenarioId}, run={RunId})", scenarioId, runId);
+                throw new TrainingRefusedException(502, "학습기가 취소를 받지 못했다: " + (MloopModelTrainer.Scrub(ex.Message) ?? ex.GetType().Name));
+            }
+
+            // 학습기가 받아들였다는 사실을 먼저 적는다 — 이어지는 상태 읽기가 실패해도 «취소 요청됨» 은 남는다.
+            var now = Now();
+            var requested = run with { CancelRequestedAt = run.CancelRequestedAt ?? now, CancelledBy = run.CancelledBy ?? by ?? "", UpdatedAt = now };
+            await runs.WriteAsync(requested, ct);
+            return await RefreshLockedAsync(requested, ct);
+        }
+        finally
+        {
+            _lock.Release();
+        }
+    }
+
+    /// <summary>
+    /// 사람이 진행 중인 학습을 «멈춘 것으로 처리» 한다 — 기록을 실패로 접고 학습기에 더 묻지 않는다. 학습기가 답하지 않아 취소
+    /// (<see cref="CancelAsync"/>)도 받지 못할 때의 길이라 학습기 쪽 잡은 멈추지 않는다. 올린 학습 데이터는 지워 보되, 잡이 아직 쥐고 있어 거절되면 남겨 다음 조회에서 다시 지운다.
     /// 없는 기록은 null, 이미 끝난 학습은 409.
     /// </summary>
-    // TODO(upstream): mloop serve 에 잡 취소가 생기면 여기서 학습기의 잡도 멈춘다 — 그때까지 «처리» 는 엔진의 기록만 접는다.
     public async Task<TrainingRun?> AbandonAsync(string scenarioId, string runId, string? by, CancellationToken ct)
     {
         await _lock.WaitAsync(ct);
@@ -193,9 +229,9 @@ public sealed class TrainingService(
     private static bool NeedsRefresh(TrainingRun run) =>
         !TrainingStates.IsTerminal(run.State) || (run.State == TrainingStates.Completed && run.RegisteredVersion is null) || run.DataUpload is not null;
 
-    /// <summary>끝났고 등록할 것도 없다(실패했거나 후보가 올라갔다).</summary>
+    /// <summary>끝났고 등록할 것도 없다(실패 · 취소됐거나 후보가 올라갔다).</summary>
     private static bool IsSettled(TrainingRun run) =>
-        run.State == TrainingStates.Failed || run.State == TrainingStates.Completed && run.RegisteredVersion is not null;
+        run.State is TrainingStates.Failed or TrainingStates.Cancelled || run.State == TrainingStates.Completed && run.RegisteredVersion is not null;
 
     private static bool IsLearnerFailure(Exception ex, CancellationToken ct) =>
         ex is InvalidOperationException or IOException or UnauthorizedAccessException or HttpRequestException

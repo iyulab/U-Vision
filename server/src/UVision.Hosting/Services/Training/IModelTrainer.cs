@@ -41,6 +41,12 @@ public interface IModelTrainer
     /// </summary>
     Task ReleaseAsync(string uploadId, CancellationToken cancellationToken = default);
 
+    /// <summary>
+    /// 잡을 멈춰 달라고 학습기에 청한다. 돌아오면 학습기가 받아들인 것이고 실제로 멈췄는지는 <see cref="GetAsync"/> 가 말한다(도는 잡은 다음 안전
+    /// 지점에서 멈춘다). 이미 끝난 잡이면 아무 일도 없다. 학습기가 거절하거나 닿지 못하면 예외.
+    /// </summary>
+    Task CancelAsync(string jobId, CancellationToken cancellationToken = default);
+
     /// <summary>잡의 지금 모습. 학습기가 그 잡을 모르면 <see cref="Models.TrainingStates.Failed"/> 로 접어 돌려준다.</summary>
     Task<TrainingProgress> GetAsync(string jobId, CancellationToken cancellationToken = default);
 }

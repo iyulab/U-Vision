@@ -2,7 +2,7 @@ import { useEffect, useEffectEvent, useRef, useState } from 'react'
 
 import type { RunWithPin } from '../hooks/usePin'
 import type { Resource } from '../hooks/useResource'
-import { abandonTraining, promoteModel, startTraining } from '../lib/api'
+import { abandonTraining, cancelTraining, promoteModel, startTraining } from '../lib/api'
 import { tryPromote } from '../lib/models'
 import { trainingLine, trainingPulse } from '../lib/training'
 import type { DatasetSummary, TrainingList } from '../lib/types'
@@ -48,6 +48,8 @@ export function TrainingPanel({
   const [confirming, setConfirming] = useState<string | null>(null)
   // «멈춘 것으로 처리» 확인 상자를 연 학습.
   const [abandoning, setAbandoning] = useState<string | null>(null)
+  // «학습 취소» 확인 상자를 연 학습.
+  const [cancelling, setCancelling] = useState<string | null>(null)
   // 학습할 데이터셋 — '' 는 «지금 선정해서 새로 만들기»(서버가 export 를 새로 만든다). 목록에서 사라진 것을 골라 두었으면 새로 만들기로 본다.
   const [exportId, setExportId] = useState('')
   const chosen = datasets?.find((d) => d.export_id === exportId)
@@ -176,11 +178,27 @@ export function TrainingPanel({
               >
                 다시 묻기
               </button>
+              {!latest.cancel_requested_at && (
+                <button
+                  type="button"
+                  disabled={frozen}
+                  onClick={() => {
+                    setAbandoning(null)
+                    setCancelling(latest.run_id)
+                  }}
+                  className="rounded-lg border border-red-400 px-3 py-1.5 font-semibold text-red-300 disabled:opacity-50"
+                >
+                  학습 취소
+                </button>
+              )}
               <button
                 type="button"
                 disabled={frozen}
-                onClick={() => setAbandoning(latest.run_id)}
-                className="rounded-lg border border-red-400 px-3 py-1.5 font-semibold text-red-300 disabled:opacity-50"
+                onClick={() => {
+                  setCancelling(null)
+                  setAbandoning(latest.run_id)
+                }}
+                className="rounded-lg bg-slate-700 px-3 py-1.5 font-semibold text-slate-200 disabled:opacity-50"
               >
                 멈춘 것으로 처리
               </button>
@@ -216,12 +234,34 @@ export function TrainingPanel({
           onCancel={() => setConfirming(null)}
         />
       )}
-      {active && runWithPin && <p className="text-xs text-slate-500">학습 중에는 새 학습을 시작할 수 없습니다 — 끝나거나 멈춘 것으로 처리한 뒤에 시작합니다.</p>}
+      {active && runWithPin && <p className="text-xs text-slate-500">학습 중에는 새 학습을 시작할 수 없습니다 — 끝나거나 취소한 뒤에 시작합니다.</p>}
+      {cancelling && active && runWithPin && (
+        <div data-testid="training-cancel-box" className="space-y-2 rounded-lg border border-red-500/60 bg-red-950/40 p-3">
+          <p className="text-red-200">이 학습을 취소할까요? 이미 쓴 시간은 돌아오지 않고, 데이터셋은 남습니다. 후보 판은 만들어지지 않습니다.</p>
+          <div className="flex gap-2">
+            <button
+              type="button"
+              disabled={frozen}
+              onClick={() => {
+                const target = cancelling
+                setCancelling(null)
+                void mutate(async (pin) => void (await cancelTraining(scenarioId, target, pin)))
+              }}
+              className="rounded-lg bg-red-500 px-3 py-1.5 font-semibold text-white disabled:opacity-50"
+            >
+              취소한다
+            </button>
+            <button type="button" onClick={() => setCancelling(null)} className="rounded-lg bg-slate-700 px-3 py-1.5 font-semibold text-slate-200">
+              계속 학습
+            </button>
+          </div>
+        </div>
+      )}
       {abandoning && runWithPin && (
         <div data-testid="training-abandon-box" className="space-y-2 rounded-lg border border-red-500/60 bg-red-950/40 p-3">
           <p className="text-red-200">
-            이 학습을 멈춘 것으로 처리할까요? 엔진은 이 학습을 더 따라가지 않고 실패로 남기며, 새 학습을 시작할 수 있게 됩니다. 학습기 쪽 작업은 학습기에
-            취소 기능이 없어 끝날 때까지 돌 수 있습니다.
+            이 학습을 멈춘 것으로 처리할까요? 엔진은 이 학습을 더 따라가지 않고 실패로 남기며, 새 학습을 시작할 수 있게 됩니다. 학습기 쪽 작업은 멈추지
+            않아 끝날 때까지 돌 수 있습니다 — 학습기가 답하면 «학습 취소» 를 쓰세요.
           </p>
           <div className="flex gap-2">
             <button

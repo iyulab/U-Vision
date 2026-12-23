@@ -22,6 +22,22 @@ namespace UVision.Client.Models
 #endif
         /// <summary>Stores additional data not described in the OpenAPI description found when deserializing. Can be used for serialization as well.</summary>
         public IDictionary<string, object> AdditionalData { get; set; }
+        /// <summary>The cancelled_by property</summary>
+#if NETSTANDARD2_1_OR_GREATER || NETCOREAPP3_1_OR_GREATER
+#nullable enable
+        public string? CancelledBy { get; set; }
+#nullable restore
+#else
+        public string CancelledBy { get; set; }
+#endif
+        /// <summary>The cancel_requested_at property</summary>
+#if NETSTANDARD2_1_OR_GREATER || NETCOREAPP3_1_OR_GREATER
+#nullable enable
+        public string? CancelRequestedAt { get; set; }
+#nullable restore
+#else
+        public string CancelRequestedAt { get; set; }
+#endif
         /// <summary>The completed_at property</summary>
 #if NETSTANDARD2_1_OR_GREATER || NETCOREAPP3_1_OR_GREATER
 #nullable enable
@@ -176,6 +192,8 @@ namespace UVision.Client.Models
             return new Dictionary<string, Action<IParseNode>>
             {
                 { "abandoned_by", n => { AbandonedBy = n.GetStringValue(); } },
+                { "cancel_requested_at", n => { CancelRequestedAt = n.GetStringValue(); } },
+                { "cancelled_by", n => { CancelledBy = n.GetStringValue(); } },
                 { "completed_at", n => { CompletedAt = n.GetStringValue(); } },
                 { "data_upload", n => { DataUpload = n.GetStringValue(); } },
                 { "experiment", n => { Experiment = n.GetStringValue(); } },
@@ -202,6 +220,8 @@ namespace UVision.Client.Models
         {
             if(ReferenceEquals(writer, null)) throw new ArgumentNullException(nameof(writer));
             writer.WriteStringValue("abandoned_by", AbandonedBy);
+            writer.WriteStringValue("cancelled_by", CancelledBy);
+            writer.WriteStringValue("cancel_requested_at", CancelRequestedAt);
             writer.WriteStringValue("completed_at", CompletedAt);
             writer.WriteStringValue("data_upload", DataUpload);
             writer.WriteStringValue("experiment", Experiment);

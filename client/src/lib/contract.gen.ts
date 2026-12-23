@@ -50,6 +50,7 @@ export interface Contract {
   AuthorityState?: AuthorityState
   AuthorityTransition?: AuthorityTransition
   AuthorityTransitionResponse?: AuthorityTransitionResponse
+  CancelTrainingInput?: CancelTrainingInput
   ClassificationMetrics?: ClassificationMetrics
   ContestedBy?: ContestedBy
   CountBox?: CountBox
@@ -317,6 +318,13 @@ export interface AuthorityTransition {
 export interface AuthorityTransitionResponse {
   stage: AuthorityStage
   previous_stage: AuthorityStage
+}
+/**
+ * This interface was referenced by `Contract`'s JSON-Schema
+ * via the `definition` "CancelTrainingInput".
+ */
+export interface CancelTrainingInput {
+  by?: null | string
 }
 /**
  * This interface was referenced by `Contract`'s JSON-Schema
@@ -1740,6 +1748,8 @@ export interface TrainingRun {
   data_upload?: string
   learner_seen_at?: string
   abandoned_by?: string
+  cancel_requested_at?: string
+  cancelled_by?: string
   started_by: string
   started_at: string
   updated_at: string

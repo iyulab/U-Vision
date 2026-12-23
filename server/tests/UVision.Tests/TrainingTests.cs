@@ -129,6 +129,32 @@ public class TrainingTests
         Assert.True(MloopModelTrainer.Scrub(new string('x', 1000))!.Length <= 301);
     }
 
+    [Fact]
+    public async Task Mloop_Cancel_DeletesTheJob_AndACancelledJobReadsAsCancelled()
+    {
+        var handler = new ScriptedHandler(r => (HttpStatusCode.OK,
+            r.Method == HttpMethod.Delete
+                ? """{"id":"j1","status":"Running","cancelRequestedAt":"2026-12-07T00:00:00Z"}"""
+                : """{"id":"j1","status":"Cancelled"}"""));
+        var trainer = Trainer(handler);
+
+        await trainer.CancelAsync("j1", TestContext.Current.CancellationToken);
+        var progress = await trainer.GetAsync("j1", TestContext.Current.CancellationToken);
+
+        Assert.Equal((HttpMethod.Delete, "/jobs/j1"), (handler.Requests[0].Method, handler.Requests[0].Uri));
+        Assert.Equal(TrainingStates.Cancelled, progress.State);
+    }
+
+    [Fact]
+    public async Task Mloop_Cancel_OnAServerWithoutIt_NamesTheVersionItNeeds()
+    {
+        var trainer = Trainer(new ScriptedHandler(_ => (HttpStatusCode.MethodNotAllowed, "")));
+
+        var ex = await Assert.ThrowsAsync<InvalidOperationException>(() => trainer.CancelAsync("j1", TestContext.Current.CancellationToken));
+
+        Assert.Contains("0.55", ex.Message);
+    }
+
     // ── 데이터 전달: POST /datasets 로 zip 업로드 ─────────────────────────
 
     // mloop serve 0.53.1 의 실제 201 응답 모양(2026-11-28 실측) — 경로 칸 이름은 `dataFile` 이다.
@@ -282,6 +308,7 @@ public class TrainingTests
             return Task.CompletedTask;
         }
         public Task<string> StartAsync(string modelSlot, string dataLocation, CancellationToken cancellationToken = default) => Task.FromResult("job-1");
+        public Task CancelAsync(string jobId, CancellationToken cancellationToken = default) => Task.CompletedTask;
         public Task<TrainingProgress> GetAsync(string jobId, CancellationToken cancellationToken = default) =>
             Task.FromResult(new TrainingProgress(TrainingStates.Completed, null, "exp-007", new Dictionary<string, double> { ["micro_accuracy"] = 1 }));
     }
@@ -419,6 +446,7 @@ public class TrainingTests
             Task.FromResult(new StagedData("datasets/" + folderName, null));
         public Task ReleaseAsync(string uploadId, CancellationToken cancellationToken = default) => Task.CompletedTask;
         public Task<string> StartAsync(string modelSlot, string dataLocation, CancellationToken cancellationToken = default) => Task.FromResult("job-1");
+        public Task CancelAsync(string jobId, CancellationToken cancellationToken = default) => Task.CompletedTask;
         public Task<TrainingProgress> GetAsync(string jobId, CancellationToken cancellationToken = default) => Task.FromResult(new TrainingProgress(TrainingStates.Running));
     }
 
@@ -544,6 +572,7 @@ public class TrainingTests
             return Task.CompletedTask;
         }
         public Task<string> StartAsync(string modelSlot, string dataLocation, CancellationToken cancellationToken = default) => Task.FromResult("job-1");
+        public Task CancelAsync(string jobId, CancellationToken cancellationToken = default) => Task.CompletedTask;
         public Task<TrainingProgress> GetAsync(string jobId, CancellationToken cancellationToken = default)
         {
             Interlocked.Increment(ref Gets);
@@ -602,6 +631,97 @@ public class TrainingTests
         var client = MockProviderClient(factory);
         Assert.Equal(HttpStatusCode.NotFound,
             (await client.PostAsync("/api/u-vision/scenarios/demo/training/20260101-000000-aaaaaa/abandon", null)).StatusCode);
+    }
+
+    private sealed class CancellableTrainer : IModelTrainer
+    {
+        public string State = TrainingStates.Running;
+        public string? Refusal;
+        public List<string> Cancelled { get; } = [];
+        public List<string> Released { get; } = [];
+        public string Name => "scripted";
+        public bool IsEnabled => true;
+        public Task<StagedData> StageAsync(string classFoldersRoot, string folderName, CancellationToken cancellationToken = default) =>
+            Task.FromResult(new StagedData("datasets/" + folderName, "upload-1"));
+        public Task ReleaseAsync(string uploadId, CancellationToken cancellationToken = default)
+        {
+            Released.Add(uploadId);
+            return Task.CompletedTask;
+        }
+        public Task<string> StartAsync(string modelSlot, string dataLocation, CancellationToken cancellationToken = default) => Task.FromResult("job-1");
+        public Task CancelAsync(string jobId, CancellationToken cancellationToken = default)
+        {
+            if (Refusal is not null) throw new InvalidOperationException(Refusal);
+            Cancelled.Add(jobId);
+            return Task.CompletedTask;
+        }
+        public Task<TrainingProgress> GetAsync(string jobId, CancellationToken cancellationToken = default) => Task.FromResult(new TrainingProgress(State));
+    }
+
+    private static async Task<(HttpClient Client, string RunPath)> StartedAsync(PinFactory factory, IModelTrainer trainer)
+    {
+        var client = Pin(factory.WithWebHostBuilder(b => b
+            .UseSetting("UVision:Training:Provider", "mock")
+            .ConfigureTestServices(s => s.AddSingleton(trainer))).CreateClient());
+        await LabelOneAsync(client, "OK");
+        await LabelOneAsync(client, "NG");
+        var run = await (await client.PostAsync("/api/u-vision/scenarios/demo/training", null)).Content.ReadFromJsonAsync<JsonElement>();
+        return (client, $"/api/u-vision/scenarios/demo/training/{run.GetProperty("run_id").GetString()}");
+    }
+
+    [Fact]
+    public async Task Cancel_StaysActiveUntilTheLearnerStops_ThenReadsCancelled_WithoutACandidate_AndFreesTheScenario()
+    {
+        using var factory = new PinFactory();
+        var trainer = new CancellableTrainer();
+        var (client, path) = await StartedAsync(factory, trainer);
+
+        var cancel = await client.PostAsJsonAsync(path + "/cancel", new { by = "kim" });
+        Assert.Equal(HttpStatusCode.OK, cancel.StatusCode);
+        var stopping = await cancel.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal("running", stopping.GetProperty("state").GetString()); // 도는 잡은 안전 지점까지 돈다
+        Assert.True(stopping.TryGetProperty("cancel_requested_at", out _));
+        Assert.Equal("kim", stopping.GetProperty("cancelled_by").GetString());
+        Assert.Equal(["job-1"], trainer.Cancelled);
+        Assert.Empty(trainer.Released); // 잡이 아직 데이터를 쥐고 있다
+        Assert.Equal(HttpStatusCode.Conflict, (await client.PostAsync("/api/u-vision/scenarios/demo/training", null)).StatusCode);
+
+        trainer.State = TrainingStates.Cancelled;
+        var ended = await (await client.GetAsync(path)).Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal("cancelled", ended.GetProperty("state").GetString());
+        Assert.True(ended.TryGetProperty("completed_at", out _));
+        Assert.Equal(["upload-1"], trainer.Released);
+        var models = await (await client.GetAsync("/api/u-vision/scenarios/demo/models")).Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Empty(models.GetProperty("versions").EnumerateArray());
+
+        Assert.Equal(HttpStatusCode.Conflict, (await client.PostAsync(path + "/cancel", null)).StatusCode); // 끝난 학습에는 취소할 것이 없다
+        Assert.Equal(HttpStatusCode.Accepted, (await client.PostAsync("/api/u-vision/scenarios/demo/training", null)).StatusCode);
+    }
+
+    [Fact]
+    public async Task Cancel_TheLearnerRefuses_Is502_AndTheRunKeepsNoCancelMark()
+    {
+        using var factory = new PinFactory();
+        var (client, path) = await StartedAsync(factory, new CancellableTrainer { Refusal = "no cancel here" });
+
+        var cancel = await client.PostAsync(path + "/cancel", null);
+        var run = await (await client.GetAsync(path)).Content.ReadFromJsonAsync<JsonElement>();
+
+        Assert.Equal(HttpStatusCode.BadGateway, cancel.StatusCode);
+        Assert.Contains("no cancel here", await cancel.Content.ReadAsStringAsync());
+        Assert.Equal("running", run.GetProperty("state").GetString());
+        Assert.False(run.TryGetProperty("cancel_requested_at", out _));
+    }
+
+    [Fact]
+    public async Task Cancel_RequiresThePin_AndAnUnknownRunIs404()
+    {
+        using var factory = new PinFactory();
+        var anon = factory.WithWebHostBuilder(b => b.UseSetting("UVision:Training:Provider", "mock")).CreateClient();
+        const string path = "/api/u-vision/scenarios/demo/training/20260101-000000-aaaaaa/cancel";
+
+        Assert.Equal(HttpStatusCode.Unauthorized, (await anon.PostAsync(path, null)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await MockProviderClient(factory).PostAsync(path, null)).StatusCode);
     }
 
     [Fact]

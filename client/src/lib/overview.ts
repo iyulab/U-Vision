@@ -76,6 +76,7 @@ function trainingCell(t: TrainingList | undefined): OverviewCell {
   const latest = t.runs[0]
   if (!latest) return { ...base, detail: '아직 학습한 적이 없습니다', chip: '없음', tone: 'wait' }
   if (latest.state === 'failed') return { ...base, detail: `최근 학습 실패${latest.message ? ` — ${latest.message}` : ''}`, chip: '실패', tone: 'warn' }
+  if (latest.state === 'cancelled') return { ...base, detail: '최근 학습을 취소했습니다', chip: '취소됨', tone: 'wait' }
   if (latest.state !== 'completed') return { ...base, detail: '학습 중', chip: '학습 중', tone: 'wait' }
   return { ...base, detail: `마지막 완료${latest.registered_version ? ` · 후보 ${latest.registered_version}` : ''}`, chip: '완료', tone: 'ok' }
 }
@@ -121,7 +122,7 @@ function authorityCell(a: AuthorityState | undefined, signal: OverviewInput['sig
 function nextStep({ readiness: r, training: t, models: m, nameOf = (id) => id }: OverviewInput): OverviewNext | null {
   if (!r || !t || !m) return null
   const latest = t.enabled ? t.runs[0] : undefined
-  if (latest && latest.state !== 'completed' && latest.state !== 'failed')
+  if (latest && latest.state !== 'completed' && latest.state !== 'failed' && latest.state !== 'cancelled')
     return { text: '학습 중입니다 — 끝나면 후보 판이 «모델 판» 목록에 올라오고, 서빙에는 아직 쓰이지 않습니다.', action: { target: 'training', label: '학습 보기' } }
 
   {

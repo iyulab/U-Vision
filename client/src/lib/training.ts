@@ -76,7 +76,14 @@ export function trainingLine(
   const latest = runs[0]
   if (!latest) return null
   if (latest.state === 'queued' || latest.state === 'running')
-    return { tone: 'active', text: latest.state === 'queued' ? '학습 대기 중…' : '학습 중…', active: true, candidate: null }
+    return {
+      tone: 'active',
+      text: latest.cancel_requested_at ? '취소 요청됨 — 학습기가 멈추기를 기다립니다…' : latest.state === 'queued' ? '학습 대기 중…' : '학습 중…',
+      active: true,
+      candidate: null,
+    }
+  if (latest.state === 'cancelled')
+    return { tone: 'done', text: `최근 학습을 취소했습니다${latest.cancelled_by ? ` (${latest.cancelled_by})` : ''}`, active: false, candidate: null }
   if (latest.state === 'failed' && latest.abandoned_by !== undefined)
     return {
       tone: 'failed',

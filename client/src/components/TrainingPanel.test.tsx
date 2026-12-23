@@ -6,6 +6,7 @@ import type { DatasetSummary, TrainingList, TrainingRun } from '../lib/types'
 
 const getTraining = vi.fn<(id: string) => Promise<TrainingList>>()
 const startTraining = vi.fn<(id: string, pin: string, by?: string, exportId?: string) => Promise<TrainingRun>>()
+const cancelTraining = vi.fn<(id: string, runId: string, pin: string) => Promise<TrainingRun>>()
 const abandonTraining = vi.fn<(id: string, runId: string, pin: string) => Promise<TrainingRun>>()
 const promoteModel = vi.fn<(id: string, version: string, pin: string, by?: string, acknowledge?: boolean) => Promise<void>>()
 
@@ -25,6 +26,7 @@ vi.mock('../lib/api', () => ({
   ApiError,
   getTraining: (id: string) => getTraining(id),
   abandonTraining: (id: string, runId: string, pin: string) => abandonTraining(id, runId, pin),
+  cancelTraining: (id: string, runId: string, pin: string) => cancelTraining(id, runId, pin),
   // 데이터셋을 고르지 않으면 인자 셋 그대로 — 고른 export 가 있을 때만 넷째가 붙는다.
   startTraining: (id: string, pin: string, by?: string, exportId?: string) =>
     exportId === undefined ? startTraining(id, pin, by) : startTraining(id, pin, by, exportId),
@@ -80,6 +82,7 @@ beforeEach(() => {
   startTraining.mockReset()
   promoteModel.mockReset()
   abandonTraining.mockReset()
+  cancelTraining.mockReset()
 })
 afterEach(cleanup)
 
@@ -167,6 +170,34 @@ describe('TrainingPanel', () => {
 
     fireEvent.click(screen.getAllByRole('button', { name: '멈춘 것으로 처리' }).at(-1)!)
     await waitFor(() => expect(abandonTraining).toHaveBeenCalledWith('s1', 'r1', '1234'))
+  })
+
+  it('확인 상자를 거쳐 학습을 취소하고, 학습기가 멈추는 동안은 취소 단추 대신 요청됨을 보인다', async () => {
+    const running = run({ state: 'running', experiment: undefined, registered_version: undefined, metrics: undefined })
+    getTraining.mockResolvedValue(list(true, [running]))
+    cancelTraining.mockImplementation(async () => {
+      const requested = { ...running, cancel_requested_at: running.updated_at, cancelled_by: '' }
+      getTraining.mockResolvedValue(list(true, [requested]))
+      return requested
+    })
+    render(<TrainingPanel scenarioId="s1" activeVersion={undefined} runWithPin={runWithPin} />)
+
+    fireEvent.click(await screen.findByRole('button', { name: '학습 취소' }))
+    expect(screen.getByTestId('training-cancel-box')).toBeTruthy()
+    expect(cancelTraining).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: '취소한다' }))
+
+    await waitFor(() => expect(cancelTraining).toHaveBeenCalledWith('s1', 'r1', '1234'))
+    expect(await screen.findByText(/취소 요청됨/)).toBeTruthy()
+    expect(screen.queryByRole('button', { name: '학습 취소' })).toBeNull()
+    expect((screen.getByRole('button', { name: '학습 시작' }) as HTMLButtonElement).disabled).toBe(true)
+  })
+
+  it('취소한 학습은 실패가 아니라 취소로 보이고 새 학습을 시작할 수 있다', async () => {
+    getTraining.mockResolvedValue(list(true, [run({ state: 'cancelled', cancelled_by: 'kim', experiment: undefined, registered_version: undefined, metrics: undefined })]))
+    render(<TrainingPanel scenarioId="s1" activeVersion={undefined} runWithPin={runWithPin} />)
+    expect(await screen.findByText(/최근 학습을 취소했습니다 \(kim\)/)).toBeTruthy()
+    expect((screen.getByRole('button', { name: '학습 시작' }) as HTMLButtonElement).disabled).toBe(false)
   })
 
   it('경과 · 응답 없음은 기기 시계가 아니라 서버가 읽은 시각에 견준다', async () => {

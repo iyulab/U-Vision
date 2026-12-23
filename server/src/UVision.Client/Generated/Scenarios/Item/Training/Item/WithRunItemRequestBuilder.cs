@@ -10,6 +10,7 @@ using System.Threading;
 using System;
 using UVision.Client.Models;
 using UVision.Client.Scenarios.Item.Training.Item.Abandon;
+using UVision.Client.Scenarios.Item.Training.Item.Cancel;
 namespace UVision.Client.Scenarios.Item.Training.Item
 {
     /// <summary>
@@ -22,6 +23,11 @@ namespace UVision.Client.Scenarios.Item.Training.Item
         public global::UVision.Client.Scenarios.Item.Training.Item.Abandon.AbandonRequestBuilder Abandon
         {
             get => new global::UVision.Client.Scenarios.Item.Training.Item.Abandon.AbandonRequestBuilder(PathParameters, RequestAdapter);
+        }
+        /// <summary>The cancel property</summary>
+        public global::UVision.Client.Scenarios.Item.Training.Item.Cancel.CancelRequestBuilder Cancel
+        {
+            get => new global::UVision.Client.Scenarios.Item.Training.Item.Cancel.CancelRequestBuilder(PathParameters, RequestAdapter);
         }
         /// <summary>
         /// Instantiates a new <see cref="global::UVision.Client.Scenarios.Item.Training.Item.WithRunItemRequestBuilder"/> and sets the default values.

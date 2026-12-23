@@ -19,6 +19,7 @@ public sealed class DisabledModelTrainer : IModelTrainer
     public Task<StagedData> StageAsync(string classFoldersRoot, string folderName, CancellationToken cancellationToken = default) => throw Off();
     public Task ReleaseAsync(string uploadId, CancellationToken cancellationToken = default) => throw Off();
     public Task<string> StartAsync(string modelSlot, string dataLocation, CancellationToken cancellationToken = default) => throw Off();
+    public Task CancelAsync(string jobId, CancellationToken cancellationToken = default) => throw Off();
     public Task<TrainingProgress> GetAsync(string jobId, CancellationToken cancellationToken = default) => throw Off();
 }
 
@@ -38,6 +39,8 @@ public sealed class MockModelTrainer : IModelTrainer
 
     public Task<string> StartAsync(string modelSlot, string dataLocation, CancellationToken cancellationToken = default) =>
         Task.FromResult("mock-" + Guid.NewGuid().ToString("N")[..8]);
+
+    public Task CancelAsync(string jobId, CancellationToken cancellationToken = default) => Task.CompletedTask; // 곧바로 끝나 멈출 것이 없다
 
     public Task<TrainingProgress> GetAsync(string jobId, CancellationToken cancellationToken = default) =>
         Task.FromResult(new TrainingProgress(
@@ -121,6 +124,22 @@ public sealed partial class MloopModelTrainer(IMLoopClient client, IMLoopClient?
         }
     }
 
+    public async Task CancelAsync(string jobId, CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            await client.CancelJobAsync(jobId, cancellationToken); // null = 모르는 잡 — 다음 GetAsync 가 실패로 접는다
+        }
+        catch (MLoopClientException ex) when (ex.StatusCode == System.Net.HttpStatusCode.MethodNotAllowed)
+        {
+            throw new InvalidOperationException("이 학습기에는 학습 취소가 없다(MLoop 0.55 이상이 필요하다)", ex);
+        }
+        catch (MLoopClientException ex)
+        {
+            throw new InvalidOperationException(Scrub(ex.Message), ex);
+        }
+    }
+
     public async Task<TrainingProgress> GetAsync(string jobId, CancellationToken cancellationToken = default)
     {
         // 학습기가 그 잡을 모르면 null 이다(MLoop 를 다시 띄우면 잡을 잊을 수 있다) — 끝난 것도 진행 중인 것도 아니므로 실패로 접어
@@ -133,6 +152,7 @@ public sealed partial class MloopModelTrainer(IMLoopClient client, IMLoopClient?
         {
             "completed" => TrainingStates.Completed,
             "failed" => TrainingStates.Failed,
+            "cancelled" => TrainingStates.Cancelled,
             "running" => TrainingStates.Running,
             _ => TrainingStates.Queued,
         };
