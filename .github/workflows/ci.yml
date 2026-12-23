@@ -33,6 +33,21 @@ jobs:
             echo "$changes"
             exit 1
           fi
+      # 배포물에 싣는 제3자 고지(public/third-party-notices.txt)는 실제로 받은 의존성에서 만든 커밋된 산출물이다 — 의존성을
+      # 올리고 다시 만들지 않았으면 여기서 멈춘다.
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: '10.0.x'
+      - run: dotnet restore ../server/src/UVision.Api
+      - run: npm run generate:notices
+      - name: Third-party notices match the dependencies
+        run: |
+          changes=$(git status --porcelain -- public)
+          if [ -n "$changes" ]; then
+            echo "::error::client/public/third-party-notices.txt is stale - run 'npm run generate:notices' in client/ (after 'dotnet restore src/UVision.Api' in server/), then 'npm run build:embed', and commit the result"
+            echo "$changes"
+            exit 1
+          fi
       - run: npm run typecheck
       - run: npm run lint
       - run: npm run test

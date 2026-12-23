@@ -4,6 +4,11 @@ Changes to the `UVision.Hosting` and `UVision.Client` NuGet packages. Versions 0
 
 ## [Unreleased]
 
+### Added
+- `GET /health` gains `version`, the version of the running engine.
+- The console footer shows the running version, the license, a link to that version's source code and the third-party notices. The license and the notices are files the engine serves itself, so they open without internet access.
+- The `UVision.Hosting` package and the engine image carry `LICENSE.txt` and `THIRD-PARTY-NOTICES.txt`; the edge agent image carries `LICENSE.txt`.
+
 ## [0.11.0] - 2026-12-23
 
 ### Added

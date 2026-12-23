@@ -24,6 +24,9 @@ RUN dotnet publish src/UVision.Api/UVision.Api.csproj -c Release --no-restore -r
 FROM mcr.microsoft.com/dotnet/aspnet:10.0
 WORKDIR /app
 COPY --from=build /app ./
+# Readable without starting the server; the web app serves the same two files.
+COPY src/UVision.Hosting/wwwroot/license.txt LICENSE.txt
+COPY src/UVision.Hosting/wwwroot/third-party-notices.txt THIRD-PARTY-NOTICES.txt
 # The image's non-root user owns the data directory; the server never runs as root.
 RUN mkdir /data && chown "$APP_UID" /data
 USER $APP_UID

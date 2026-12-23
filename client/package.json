@@ -12,7 +12,8 @@
     "test": "vitest run",
     "build:embed": "cross-env VITE_BASE=/u-vision/ vite build --outDir ../server/src/UVision.Hosting/wwwroot --emptyOutDir",
     "lint": "oxlint --deny-warnings",
-    "generate:types": "node scripts/generate-types.mjs"
+    "generate:types": "node scripts/generate-types.mjs",
+    "generate:notices": "node scripts/generate-notices.mjs"
   },
   "dependencies": {
     "@uplatform/brand": "^0.5.0",

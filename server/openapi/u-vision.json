@@ -6654,6 +6654,9 @@
           "provider": {
             "type": "string"
           },
+          "version": {
+            "type": "string"
+          },
           "data_volume": {
             "$ref": "#/components/schemas/DataVolumeStatus"
           },

@@ -46,6 +46,14 @@ namespace UVision.Client.Models
 #else
         public string Status { get; set; }
 #endif
+        /// <summary>The version property</summary>
+#if NETSTANDARD2_1_OR_GREATER || NETCOREAPP3_1_OR_GREATER
+#nullable enable
+        public string? Version { get; set; }
+#nullable restore
+#else
+        public string Version { get; set; }
+#endif
         /// <summary>
         /// Instantiates a new <see cref="global::UVision.Client.Models.HealthResponse"/> and sets the default values.
         /// </summary>
@@ -75,6 +83,7 @@ namespace UVision.Client.Models
                 { "provider", n => { Provider = n.GetStringValue(); } },
                 { "simulated", n => { Simulated = n.GetCollectionOfPrimitiveValues<string>()?.AsList(); } },
                 { "status", n => { Status = n.GetStringValue(); } },
+                { "version", n => { Version = n.GetStringValue(); } },
             };
         }
         /// <summary>
@@ -88,6 +97,7 @@ namespace UVision.Client.Models
             writer.WriteStringValue("provider", Provider);
             writer.WriteCollectionOfPrimitiveValues<string>("simulated", Simulated);
             writer.WriteStringValue("status", Status);
+            writer.WriteStringValue("version", Version);
             writer.WriteAdditionalData(AdditionalData);
         }
     }

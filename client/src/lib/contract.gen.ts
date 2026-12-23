@@ -1021,6 +1021,7 @@ export interface FlywheelReport {
 export interface HealthResponse {
   status: string
   provider: string
+  version?: string
   data_volume?: DataVolumeStatus
   simulated?: string[]
 }

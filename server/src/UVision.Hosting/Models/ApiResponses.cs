@@ -11,6 +11,11 @@ public sealed record HealthResponse
     [JsonPropertyName("status")] public required string Status { get; init; }
     [JsonPropertyName("provider")] public required string Provider { get; init; }
 
+    /// <summary>도는 엔진의 판(<c>UVision.Hosting</c> 의 판, 예 <c>1.2.3</c>) — 화면이 그 판의 소스를 가리키는 데 쓴다(additive).</summary>
+    [JsonPropertyName("version")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Version { get; init; }
+
     /// <summary>데이터 볼륨 여유 — 읽을 수 없는 환경이면 생략한다(additive).</summary>
     [JsonPropertyName("data_volume")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]

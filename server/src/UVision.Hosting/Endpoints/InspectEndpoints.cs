@@ -39,7 +39,7 @@ public static class InspectEndpoints
                 ];
                 return Results.Ok(new HealthResponse
                 {
-                    Status = "ok", Provider = provider.Name, DataVolume = volume.Read(),
+                    Status = "ok", Provider = provider.Name, Version = EngineVersion.Current, DataVolume = volume.Read(),
                     Simulated = simulated.Length > 0 ? simulated : null,
                 });
             })

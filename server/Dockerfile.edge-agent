@@ -30,6 +30,8 @@ RUN dotnet publish src/UVision.Edge.Agent.Host/UVision.Edge.Agent.Host.csproj -c
 FROM mcr.microsoft.com/dotnet/runtime:10.0
 WORKDIR /app
 COPY --from=build /app ./
+# The agent has no third-party packages; the runtime base image carries its own notices.
+COPY src/UVision.Hosting/wwwroot/license.txt LICENSE.txt
 # The image's non-root user owns the data directory; the agent never runs as root.
 RUN mkdir /data && chown "$APP_UID" /data
 USER $APP_UID

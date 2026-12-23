@@ -7,6 +7,7 @@ import { usePin, type PinRunResult } from '../hooks/usePin'
 import { useResource } from '../hooks/useResource'
 import { AdminSetup } from './AdminSetup'
 import { PinChangePanel } from './PinChangePanel'
+import { ProductNotice } from './ProductNotice'
 import { countDraftOf, countLine, EMPTY_COUNT_DRAFT, EXTRA_POLICIES, parseCountDraft, type CountDraft } from '../lib/counting'
 import { defectsOf } from '../lib/defectClasses'
 import {
@@ -261,7 +262,8 @@ export function Console({ onClose, onChanged, activeScenarioId }: ConsoleProps) 
       </main>
 
       {/* 우산 브랜드 소속 표시 — 횡단 제품이 패밀리와 닿는 유일한 자리. 네트워크·쿠키 없음(목록은 패키지에 내장). */}
-      <footer className="flex justify-end border-t border-slate-700 px-6 py-3">
+      <footer className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-700 px-6 py-3">
+        <ProductNotice />
         <uplatform-affiliation product="u-vision" lang="ko" theme="dark" />
       </footer>
 

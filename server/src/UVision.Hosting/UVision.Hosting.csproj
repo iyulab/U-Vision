@@ -22,6 +22,9 @@
 
   <ItemGroup>
     <None Include="README.md" Pack="true" PackagePath="\" />
+    <!-- 임베드 클라에도 같은 파일이 들어 있다 — 패키지를 풀지 않고도 읽히게 뿌리에 한 벌 더 싣는다. -->
+    <None Include="wwwroot\license.txt" Pack="true" PackagePath="LICENSE.txt" />
+    <None Include="wwwroot\third-party-notices.txt" Pack="true" PackagePath="THIRD-PARTY-NOTICES.txt" />
   </ItemGroup>
 
   <!-- Web SDK implicit global usings 재현: Hosting은 Microsoft.NET.Sdk(라이브러리)이므로 Web SDK가 주입하는 ASP.NET/Extensions using을 수동 선언. -->
