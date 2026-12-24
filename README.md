@@ -51,7 +51,7 @@
 |---|---|
 | 프론트엔드 | React 19 (SPA) + PWA (Vite 8 + Service Worker) + Tailwind v4 |
 | 정지 감지 | OffscreenCanvas 픽셀 차분 — Web Worker 분리 |
-| 서버 | ASP.NET Core (.NET 10, Minimal API) |
+| 서버 | ASP.NET Core (.NET 11, Minimal API) |
 | VLM 백엔드 | ironhive — OpenAI 호환 셀프호스트 서버(GPUStack · vLLM · Ollama 등) · openai · google |
 | 전용 ML | MLoop image-classification(`mloop serve` 0.45.0+ HTTP 경계 — 이미지 내용 입력, 호출 시간 제한) |
 | 저장소 | 순수 파일시스템 (DB 없음) |
@@ -62,7 +62,7 @@
 git clone https://github.com/iyulab/U-Vision.git
 cd U-Vision
 
-# 엔진 서버 (.NET 10) — 기본 mock provider 라 키 없이 기동, PWA 는 빌드돼 서버에 들어 있다
+# 엔진 서버 (.NET 11) — 기본 mock provider 라 키 없이 기동, PWA 는 빌드돼 서버에 들어 있다
 cd server
 dotnet run --project src/UVision.Api --urls http://0.0.0.0:8000
 # → http://localhost:8000/u-vision/   (작업자 · 관리 화면)

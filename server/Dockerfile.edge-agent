@@ -10,7 +10,7 @@
 
 # The SDK runs on the build machine's platform and cross-publishes for the target one (framework-dependent output needs
 # no target-platform toolchain), so a multi-platform build never runs the SDK under emulation.
-FROM --platform=$BUILDPLATFORM mcr.microsoft.com/dotnet/sdk:10.0 AS build
+FROM --platform=$BUILDPLATFORM mcr.microsoft.com/dotnet/sdk:11.0 AS build
 ARG TARGETARCH
 # The version the agent reports to the engine (uvision-edge-agent version). A build without it says 0.0.0-dev.
 ARG VERSION=0.0.0-dev
@@ -27,7 +27,7 @@ RUN dotnet publish src/UVision.Edge.Agent.Host/UVision.Edge.Agent.Host.csproj -c
     -r "$(cat /tmp/rid)" --self-contained false -p:Version="$VERSION" -o /app
 
 # No web stack: the agent opens no port.
-FROM mcr.microsoft.com/dotnet/runtime:10.0
+FROM mcr.microsoft.com/dotnet/runtime:11.0
 WORKDIR /app
 COPY --from=build /app ./
 # The agent has no third-party packages; the runtime base image carries its own notices.

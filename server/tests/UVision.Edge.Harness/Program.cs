@@ -161,7 +161,7 @@ static class Evidence
         for (var d = new DirectoryInfo(dir); d is not null; d = d.Parent)
             foreach (var cfg in new[] { "Release", "Debug" })
             {
-                var candidate = Path.Combine(d.FullName, "src", "UVision.Api", "bin", cfg, "net10.0", "UVision.Api.dll");
+                var candidate = Path.Combine(d.FullName, "src", "UVision.Api", "bin", cfg, "net11.0", "UVision.Api.dll");
                 if (File.Exists(candidate)) return candidate;
             }
         throw new FileNotFoundException("UVision.Api.dll 을 찾지 못했다 — 먼저 빌드하거나 --engine-dll 을 준다");
@@ -227,7 +227,7 @@ static class Evidence
         for (var d = new DirectoryInfo(AppContext.BaseDirectory); d is not null; d = d.Parent)
             foreach (var cfg in new[] { "Release", "Debug" })
             {
-                var candidate = Path.Combine(d.FullName, "src", "UVision.Edge.Agent.Host", "bin", cfg, "net10.0", "uvision-edge-agent.dll");
+                var candidate = Path.Combine(d.FullName, "src", "UVision.Edge.Agent.Host", "bin", cfg, "net11.0", "uvision-edge-agent.dll");
                 if (File.Exists(candidate)) return candidate;
             }
         throw new FileNotFoundException("uvision-edge-agent.dll(에이전트 호스트)을 찾지 못했다 — 솔루션을 먼저 빌드한다");

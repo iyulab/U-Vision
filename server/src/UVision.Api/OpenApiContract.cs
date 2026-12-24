@@ -14,6 +14,9 @@ public static class OpenApiContract
 {
     public static OpenApiOptions AddUVisionContract(this OpenApiOptions options)
     {
+        // 문서 형식의 판은 계약의 일부다 — 고정하지 않으면 런타임을 올릴 때 기본값을 따라 바뀌고(.NET 11 은 3.2), 계약을 읽는 쪽의 도구가 못 읽을 수 있다.
+        options.OpenApiVersion = OpenApiSpecVersion.OpenApi3_1;
+
         // (스키마 id, 속성) — null 이면 wire 에서 빠지는 속성. 참조 타입이면 문서에서 oneOf 를 풀고, 어느 쪽이든 required 가 아니다.
         var omitted = new System.Collections.Concurrent.ConcurrentDictionary<(string SchemaId, string Property), bool>();
 

@@ -14,6 +14,8 @@ Changes to the `UVision.Hosting` and `UVision.Client` NuGet packages. Versions 0
 ### Changed
 - **Behaviour change: the engine may start training on its own.** With a trainer configured, installs that upgrade get automatic retraining unless they set `UVision:Training:AutoRetrain` to `false`. It only adds candidates; no version is promoted without a person.
 - A training start that fails (the trainer cannot be reached or refuses, or the data is too thin) no longer leaves behind the dataset that request created; it leaves nothing.
+- The engine and the edge agent now run on .NET 11 (their images are based on `11.0`, Ubuntu 26.04). `UVision.Hosting` and `UVision.Client` still target `net10.0`, so hosts on .NET 10 are not affected; building the repository needs the .NET 11 SDK (`server/global.json`).
+- The contract stays OpenAPI 3.1. `GET /admin/judges` now lists the `503` body for an admin PIN that has not been set, which the document left out; `UVision.Client` throws it as `AdminSetupRequiredResponse` instead of `ProblemDetails`.
 
 ## [0.11.0] - 2026-12-23
 

@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <TargetFramework>net10.0</TargetFramework>
+    <TargetFramework>net11.0</TargetFramework>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <!-- 엣지 에이전트 코어 — 엔진과 같은 리포 · 같은 판 · AGPL. 별개 컨테이너 이미지로 나갈 것이라 NuGet 패키지는 아니다.
