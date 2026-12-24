@@ -4,6 +4,8 @@ Changes to the `UVision.Hosting` and `UVision.Client` NuGet packages. Versions 0
 
 ## [Unreleased]
 
+## [0.12.0] - 2026-12-24
+
 ### Added
 - Exam questions. While a trainer is configured, a share of the photos (`UVision:Questions:ExamShare`, 0.2 by default) is set aside by a hash of the photo id: the queue never asks them for learning, and asks one of them at random at that rate, without showing the prediction. The answers are marked `stream: "measure"` and stay out of every training set, even after a correction, so that two model versions can later be compared on photos neither has learned from. The comparison itself is not built yet.
 - `held_for_exam` in the selection record of `GET /datasets/readiness` and of a dataset's manifest: how many labels were left out as exam photos.
