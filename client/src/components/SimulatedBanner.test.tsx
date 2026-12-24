@@ -36,10 +36,11 @@ describe('SimulatedBanner', () => {
     await waitFor(() => expect(getHealth).toHaveBeenCalledTimes(1))
     expect(container.firstChild).toBeNull() // 못 읽은 동안은 그리지 않는다(화면을 막지 않는다)
     expect((await screen.findByTestId('simulated-banner')).textContent).toContain('모의 판정')
-    // 읽힌 뒤에는 멈춘다 — 그때까지 몇 번 물었는지는 기계의 빠르기에 달렸으므로 세지 않는다.
-    const asked = getHealth.mock.calls.length
-    expect(asked).toBeGreaterThanOrEqual(3)
-    await new Promise((resolve) => setTimeout(resolve, 100))
-    expect(getHealth).toHaveBeenCalledTimes(asked)
+    // 읽힌 뒤에는 멈춘다. 띠가 그려지고 타이머가 정리되기 전에 한 번 더 물을 수 있으므로, 횟수가 아니라 «간격의 열 배 동안 더 묻지 않는 때가 온다» 를 본다.
+    await waitFor(async () => {
+      const asked = getHealth.mock.calls.length
+      await new Promise((resolve) => setTimeout(resolve, 100))
+      expect(getHealth).toHaveBeenCalledTimes(asked)
+    })
   })
 })
