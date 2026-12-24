@@ -3844,6 +3844,56 @@
         }
       }
     },
+    "/api/u-vision/scenarios/{id}/models/duel": {
+      "get": {
+        "tags": [
+          "U-Vision"
+        ],
+        "operationId": "GetModelDuel",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ModelDuelStatus"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/u-vision/scenarios/{id}/models/{version}/promote": {
       "post": {
         "tags": [
@@ -5804,6 +5854,92 @@
           }
         }
       },
+      "DuelAttempt": {
+        "required": [
+          "candidate",
+          "champion",
+          "at",
+          "detail"
+        ],
+        "type": "object",
+        "properties": {
+          "candidate": {
+            "type": "string"
+          },
+          "champion": {
+            "type": "string"
+          },
+          "at": {
+            "type": "string"
+          },
+          "detail": {
+            "type": "string"
+          }
+        }
+      },
+      "DuelItem": {
+        "required": [
+          "date",
+          "image_id",
+          "truth",
+          "candidate",
+          "champion"
+        ],
+        "type": "object",
+        "properties": {
+          "date": {
+            "type": "string"
+          },
+          "image_id": {
+            "type": "string"
+          },
+          "truth": {
+            "type": "string"
+          },
+          "candidate": {
+            "type": "string"
+          },
+          "champion": {
+            "type": "string"
+          }
+        }
+      },
+      "DuelRule": {
+        "required": [
+          "rule",
+          "passed",
+          "value",
+          "limit"
+        ],
+        "type": "object",
+        "properties": {
+          "rule": {
+            "type": "string"
+          },
+          "passed": {
+            "type": "boolean"
+          },
+          "value": {
+            "type": "number",
+            "format": "double"
+          },
+          "limit": {
+            "type": "number",
+            "format": "double"
+          },
+          "low": {
+            "type": "number",
+            "format": "double"
+          },
+          "class": {
+            "type": "string"
+          },
+          "photos": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
       "EdgeConfig": {
         "required": [
           "node_id",
@@ -7606,6 +7742,110 @@
           },
           "model_version": {
             "type": "string"
+          }
+        }
+      },
+      "ModelDuel": {
+        "required": [
+          "candidate",
+          "champion",
+          "passed",
+          "at",
+          "photos",
+          "candidate_wrong",
+          "champion_wrong",
+          "rules",
+          "items"
+        ],
+        "type": "object",
+        "properties": {
+          "candidate": {
+            "type": "string"
+          },
+          "champion": {
+            "type": "string"
+          },
+          "passed": {
+            "type": "boolean"
+          },
+          "at": {
+            "type": "string"
+          },
+          "photos": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "candidate_wrong": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "champion_wrong": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "rules": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DuelRule"
+            }
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DuelItem"
+            }
+          },
+          "skipped": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "learned": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "unknown_training_data": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "ModelDuelStatus": {
+        "required": [
+          "state",
+          "photos_needed"
+        ],
+        "type": "object",
+        "properties": {
+          "state": {
+            "type": "string"
+          },
+          "candidate": {
+            "type": "string"
+          },
+          "champion": {
+            "type": "string"
+          },
+          "photos": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "photos_needed": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "missing_classes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "last_attempt": {
+            "$ref": "#/components/schemas/DuelAttempt"
+          },
+          "duel": {
+            "$ref": "#/components/schemas/ModelDuel"
           }
         }
       },

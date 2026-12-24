@@ -47,4 +47,16 @@ public sealed class TrainingOptions
     /// </summary>
     public int AutoRetrainCheckMinutes { get; set; } = 10;
 
+    /// <summary>
+    /// 새 판과 쓰는 판을 겨루는 데 필요한 시험지 장수(1 이상). 모자라면 후보는 버리지 않고 기다린다. 시험지는 시험 문제(<c>UVision:Questions:ExamShare</c>)로
+    /// 답한 사진 가운데 두 판이 모두 배우지 않은 것이다.
+    /// </summary>
+    public int DuelMinPhotos { get; set; } = 30;
+
+    /// <summary>
+    /// 겨루기에서 새 판의 오답률이 쓰는 판보다 높을 수 있는 한도(0 이상 1 미만, 0.02 = 2%p) — 차이의 95% 구간 위 끝이 이 안이어야 통과한다.
+    /// 0 이면 «나쁘지 않은 것이 분명할» 때만 통과한다.
+    /// </summary>
+    public double DuelMargin { get; set; } = 0.02;
+
 }

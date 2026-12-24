@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import { overview } from './overview'
-import type { AuthorityState, ModelList, TrainingList, TrainingReadiness, TrainingRun } from './types'
+import type { AuthorityState, ModelDuel, ModelList, TrainingList, TrainingReadiness, TrainingRun } from './types'
 
 const readiness = (over: Partial<TrainingReadiness> = {}): TrainingReadiness => ({
   scenario_id: 's1',
@@ -120,6 +120,21 @@ describe('개요 — 다음 걸음 하나', () => {
     })
     expect(next?.text).toBe('후보 v4 가 승격을 기다립니다(학습기 보고 정확도 0.95 · 서빙 중 v3 는 0.93 · 근거 데이터셋 ds-4). 서빙에는 아직 쓰이지 않습니다.')
     expect(next?.action).toEqual({ target: 'models', label: '모델 판 보기' })
+  })
+
+  it('후보와 서빙 판이 겨뤘으면 그 결과가 근거이고, 다른 짝의 결과는 쓰지 않는다', () => {
+    const say = (over: Partial<ModelDuel>) =>
+      overview({
+        readiness: readiness({ active_version: 'v3' }),
+        datasets: undefined,
+        training: training([run({ registered_version: 'v4' })]),
+        models: models({ active_version: 'v3', versions: [], roles: { v4: 'candidate', v3: 'serving' } } as unknown as Partial<ModelList>),
+        authority: undefined,
+        duel: { candidate: 'v4', champion: 'v3', photos: 57, candidate_wrong: 2, champion_wrong: 8, passed: true, ...over } as ModelDuel,
+      }).next?.text
+    expect(say({})).toBe('후보 v4 가 겨루기를 통과해 승격을 기다립니다(같은 시험지 57장에서 2장 틀림, 서빙 중 v3 는 8장). 서빙에는 아직 쓰이지 않습니다.')
+    expect(say({ passed: false, candidate_wrong: 9 })).toContain('겨루기에서 탈락했습니다(같은 시험지 57장에서 9장 틀림')
+    expect(say({ champion: 'v2' })).not.toContain('겨루기')
   })
 
   it('학습 중이면 그것이 다음 걸음이다(후보보다 먼저)', () => {

@@ -23,6 +23,11 @@ public static class ModelEndpoints
             .WithName("ListModels")
             .Produces<ModelListResponse>()
             .ProducesProblem(400);
+        group.MapGet("/duel", DuelAsync)
+            .WithName("GetModelDuel")
+            .Produces<ModelDuelStatus>()
+            .ProducesProblem(400)
+            .ProducesProblem(404);
         group.MapPost("", RegisterAsync).RequireAdminPin()
             .WithName("RegisterModel")
             .Produces<ModelRegisteredResponse>(201)
@@ -41,6 +46,20 @@ public static class ModelEndpoints
             .ProducesProblem(400)
             .ProducesProblem(404)
             .ProducesProblem(409);
+    }
+
+    private static async Task<IResult> DuelAsync(string id, Services.Training.ModelDuels duels, CancellationToken ct)
+    {
+        try
+        {
+            return await duels.StatusAsync(id, ct) is { } status
+                ? Results.Ok(status)
+                : Results.Problem(statusCode: 404, detail: $"시나리오 없음: {id}");
+        }
+        catch (ArgumentException)
+        {
+            return Results.Problem(statusCode: 400, detail: $"유효하지 않은 시나리오 id: {id}");
+        }
     }
 
     private static async Task<IResult> ListAsync(

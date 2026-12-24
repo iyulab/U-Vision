@@ -5,6 +5,8 @@ Changes to the `UVision.Hosting` and `UVision.Client` NuGet packages. Versions 0
 ## [Unreleased]
 
 ### Added
+- Model duels. When a version newer than the serving one is registered, the training check asks both the exam photos that neither has trained on and records a verdict: enough photos (`UVision:Training:DuelMinPhotos`, 30), an error rate shown to be at most `UVision:Training:DuelMargin` (0.02) worse by the upper end of a 95% paired interval, and no more misses on any must-catch class. Too few exam photos, or none of a must-catch class, keeps the candidate waiting. Each pair is judged once. A passing version is not promoted; that stays with a person. Needs `mloop` for both `UVision:Training:Provider` and `UVision:Ml:Provider`; simulated versions never duel. Each duel costs two predictions per exam photo on the serving `mloop serve`.
+- `GET /scenarios/{id}/models/duel` returns where the duel stands and its result: every rule with its value and limit, and the two answers for each photo. The «학습 · 모델» tab shows it, with the photos the two versions disagree on.
 - `--env-file <path>` tells the engine which settings file to read. Without it the engine still looks for `.env` from the working folder upward. A path that does not exist stops the start with exit code 2.
 
 ### Changed

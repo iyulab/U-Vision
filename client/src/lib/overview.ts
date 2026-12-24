@@ -1,6 +1,6 @@
 import { stageLabel, nextStageUp, givesMlAuthority } from './authority'
 import { accuracyText } from './models'
-import type { AuthorityState, DatasetSummaryList, ModelList, TrainingList, TrainingReadiness } from './types'
+import type { AuthorityState, DatasetSummaryList, ModelDuel, ModelList, TrainingList, TrainingReadiness } from './types'
 
 /**
  * 학습 · 모델 탭 맨 위의 개요(시안 `flywheel-console.html` ①) — 플라이휠 다섯 칸(라벨 · 데이터셋 · 학습 · 모델 판 · 권한)의 상태 칩과,
@@ -32,6 +32,8 @@ export interface OverviewInput {
   training: TrainingList | undefined
   models: ModelList | undefined
   authority: AuthorityState | undefined
+  /** 마지막 겨루기 결과 — 지금 후보와 서빙 판의 것일 때만 근거로 쓴다. */
+  duel?: ModelDuel
   /** 격상 신호(권한 탭의 근거와 같은 창 집계) — 읽지 못했으면 undefined. */
   signal?: 'eligible' | 'unmet' | 'insufficient'
   /** 클래스 id → 이름(없으면 id 그대로). */
@@ -119,7 +121,7 @@ function authorityCell(a: AuthorityState | undefined, signal: OverviewInput['sig
  * 다음 걸음 하나 — 위에서부터 처음 맞는 것. 학습 준비 · 학습 기록 · 모델 판 셋을 다 읽기 전에는 말하지 않는다: 하나라도 비면 «학습기가
  * 꺼졌다» · «할 일 없음» 같은 말을 읽지 않은 값으로 지어내게 된다(그 사이 후보가 기다리고 있을 수 있다).
  */
-function nextStep({ readiness: r, training: t, models: m, nameOf = (id) => id }: OverviewInput): OverviewNext | null {
+function nextStep({ readiness: r, training: t, models: m, duel: d, nameOf = (id) => id }: OverviewInput): OverviewNext | null {
   if (!r || !t || !m) return null
   const latest = t.enabled ? t.runs[0] : undefined
   if (latest && latest.state !== 'completed' && latest.state !== 'failed' && latest.state !== 'cancelled')
@@ -128,6 +130,16 @@ function nextStep({ readiness: r, training: t, models: m, nameOf = (id) => id }:
   {
     const candidate = candidatesOf(m).sort((a, b) => versionNumber(b) - versionNumber(a))[0]
     if (candidate) {
+      // 겨룬 뒤에는 그 결과가 근거다 — 학습기가 보고한 정확도는 판마다 다른 사진으로 잰 값이라 두 판을 견주지 못한다.
+      if (d && d.candidate === candidate && d.champion === m.active_version) {
+        const score = `같은 시험지 ${d.photos}장에서 ${d.candidate_wrong}장 틀림, 서빙 중 ${d.champion} 는 ${d.champion_wrong}장`
+        return {
+          text: d.passed
+            ? `후보 ${candidate} 가 겨루기를 통과해 승격을 기다립니다(${score}). 서빙에는 아직 쓰이지 않습니다.`
+            : `후보 ${candidate} 는 겨루기에서 탈락했습니다(${score}). 서빙은 ${d.champion} 그대로 두는 것을 권합니다.`,
+          action: { target: 'models', label: '모델 판 보기' },
+        }
+      }
       const c = m.versions.find((v) => v.version === candidate)
       const s = m.versions.find((v) => v.version === m.active_version)
       const evidence = [

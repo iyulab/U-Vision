@@ -327,6 +327,16 @@ public sealed partial class StoragePaths
     public string TrainingAutoAttemptFile(string scenarioId) =>
         Path.Combine(TrainingDir(scenarioId), "auto", "attempt.json");
 
+    /// <summary>두 판의 겨루기 결과 폴더 <c>{scenario}/training/duels</c> — 학습 기록 목록에 섞이지 않게 하위 폴더에 둔다.</summary>
+    public string ModelDuelsDir(string scenarioId) => Path.Combine(TrainingDir(scenarioId), "duels");
+
+    /// <summary>한 짝의 겨루기 <c>{scenario}/training/duels/{candidate}-vs-{champion}.json</c>.</summary>
+    public string ModelDuelFile(string scenarioId, string candidate, string champion) =>
+        Path.Combine(ModelDuelsDir(scenarioId), $"{Id(candidate)}-vs-{Id(champion)}.json");
+
+    /// <summary>마지막으로 겨루지 못한 시도 <c>{scenario}/training/duels/attempt.json</c>.</summary>
+    public string ModelDuelAttemptFile(string scenarioId) => Path.Combine(ModelDuelsDir(scenarioId), "attempt.json");
+
     // --- 권한 이양 단계 (신뢰성 플라이휠 A1) --------------------------------
 
     /// <summary>권한 이양 단계 상태 <c>{scenario}/authority.json</c>(가변·atomic 교체, A1).</summary>

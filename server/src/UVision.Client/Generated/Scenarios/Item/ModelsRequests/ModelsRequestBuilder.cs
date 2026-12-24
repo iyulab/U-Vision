@@ -9,6 +9,7 @@ using System.Threading.Tasks;
 using System.Threading;
 using System;
 using UVision.Client.Models;
+using UVision.Client.Scenarios.Item.ModelsRequests.Duel;
 using UVision.Client.Scenarios.Item.ModelsRequests.Item;
 using UVision.Client.Scenarios.Item.ModelsRequests.Rollback;
 namespace UVision.Client.Scenarios.Item.ModelsRequests
@@ -19,6 +20,11 @@ namespace UVision.Client.Scenarios.Item.ModelsRequests
     [global::System.CodeDom.Compiler.GeneratedCode("Kiota", "1.0.0")]
     public partial class ModelsRequestBuilder : BaseRequestBuilder
     {
+        /// <summary>The duel property</summary>
+        public global::UVision.Client.Scenarios.Item.ModelsRequests.Duel.DuelRequestBuilder Duel
+        {
+            get => new global::UVision.Client.Scenarios.Item.ModelsRequests.Duel.DuelRequestBuilder(PathParameters, RequestAdapter);
+        }
         /// <summary>The rollback property</summary>
         public global::UVision.Client.Scenarios.Item.ModelsRequests.Rollback.RollbackRequestBuilder Rollback
         {

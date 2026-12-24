@@ -1,4 +1,4 @@
-import type { AdminStatus, Ambiguity, AnomalyMap, AuthorityState, DatasetExportManifest, DatasetSummaryList, DecisionEvidence, EdgeNode, EdgeNodeEvents, EdgeTokenInput, EdgeTokenIssued, RejudgeResponse, EventsStatus, FlywheelReport, HealthStatus, InspectResultV2, JudgeSources, JudgesStatus, ModelList, MemoryReport, MetricsSummary, MlResult, Question, QuestionAnswer, Reference, RetentionPurgeInput, RetentionPurgeResponse, Scenario, ScenarioTypeInfo, SolverTrust, ScenarioInput, StoredLabel, StoredResult, TrainingList, TrainingReadiness, TrainingRun } from './types'
+import type { AdminStatus, Ambiguity, AnomalyMap, AuthorityState, DatasetExportManifest, DatasetSummaryList, DecisionEvidence, EdgeNode, EdgeNodeEvents, EdgeTokenInput, EdgeTokenIssued, RejudgeResponse, EventsStatus, FlywheelReport, HealthStatus, InspectResultV2, JudgeSources, JudgesStatus, ModelDuelStatus, ModelList, MemoryReport, MetricsSummary, MlResult, Question, QuestionAnswer, Reference, RetentionPurgeInput, RetentionPurgeResponse, Scenario, ScenarioTypeInfo, SolverTrust, ScenarioInput, StoredLabel, StoredResult, TrainingList, TrainingReadiness, TrainingRun } from './types'
 import type { QuestionAnswerInput } from './contract.gen'
 import type { AuthorityStage } from './authority'
 import { resolveApiBase } from './runtimeConfig'
@@ -367,6 +367,13 @@ export async function listScenarioTypes(): Promise<ScenarioTypeInfo[]> {
   const res = await fetch(`${API_BASE}/scenario-types`)
   await ensureOk(res, '시나리오 유형 조회')
   return (await res.json()) as ScenarioTypeInfo[]
+}
+
+/** 새 모델 판과 쓰는 판의 겨루기 — 지금 상태와 결과(무인증). */
+export async function getModelDuel(scenarioId: string): Promise<ModelDuelStatus> {
+  const res = await fetch(`${API_BASE}/scenarios/${encodeURIComponent(scenarioId)}/models/duel`)
+  await ensureOk(res, '겨루기 조회')
+  return (await res.json()) as ModelDuelStatus
 }
 
 export async function getTraining(scenarioId: string): Promise<TrainingList> {

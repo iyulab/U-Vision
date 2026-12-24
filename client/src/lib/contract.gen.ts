@@ -68,6 +68,9 @@ export interface Contract {
   DecisionEvidence?: DecisionEvidence
   DemoteAuthorityInput?: DemoteAuthorityInput
   DetectionUnavailableResponse?: DetectionUnavailableResponse
+  DuelAttempt?: DuelAttempt
+  DuelItem?: DuelItem
+  DuelRule?: DuelRule
   EdgeConfig?: EdgeConfig
   EdgeCurrentAlarm?: EdgeCurrentAlarm
   EdgeCurrentCount?: EdgeCurrentCount
@@ -114,6 +117,8 @@ export interface Contract {
   MetricsLatency?: MetricsLatency
   MetricsSummary?: MetricsSummary
   MlResult?: MlResult
+  ModelDuel?: ModelDuel
+  ModelDuelStatus?: ModelDuelStatus
   ModelListResponse?: ModelListResponse
   ModelPointerResponse?: ModelPointerResponse
   ModelRegisteredResponse?: ModelRegisteredResponse
@@ -620,6 +625,40 @@ export interface DetectionUnavailableResponse {
   reason: string
   ml_hint?: MlResult
   image_id?: string
+}
+/**
+ * This interface was referenced by `Contract`'s JSON-Schema
+ * via the `definition` "DuelAttempt".
+ */
+export interface DuelAttempt {
+  candidate: string
+  champion: string
+  at: string
+  detail: string
+}
+/**
+ * This interface was referenced by `Contract`'s JSON-Schema
+ * via the `definition` "DuelItem".
+ */
+export interface DuelItem {
+  date: string
+  image_id: string
+  truth: string
+  candidate: string
+  champion: string
+}
+/**
+ * This interface was referenced by `Contract`'s JSON-Schema
+ * via the `definition` "DuelRule".
+ */
+export interface DuelRule {
+  rule: string
+  passed: boolean
+  value: number
+  limit: number
+  low?: number
+  class?: string
+  photos?: number
 }
 /**
  * This interface was referenced by `Contract`'s JSON-Schema
@@ -1320,6 +1359,38 @@ export interface PromotionBasis {
   model: string
   ng_scored: number
   ok_scored: number
+}
+/**
+ * This interface was referenced by `Contract`'s JSON-Schema
+ * via the `definition` "ModelDuel".
+ */
+export interface ModelDuel {
+  candidate: string
+  champion: string
+  passed: boolean
+  at: string
+  photos: number
+  candidate_wrong: number
+  champion_wrong: number
+  rules: DuelRule[]
+  items: DuelItem[]
+  skipped?: number
+  learned?: number
+  unknown_training_data?: string[]
+}
+/**
+ * This interface was referenced by `Contract`'s JSON-Schema
+ * via the `definition` "ModelDuelStatus".
+ */
+export interface ModelDuelStatus {
+  state: string
+  candidate?: string
+  champion?: string
+  photos?: number
+  photos_needed: number
+  missing_classes?: string[]
+  last_attempt?: DuelAttempt
+  duel?: ModelDuel
 }
 /**
  * This interface was referenced by `Contract`'s JSON-Schema

@@ -1,0 +1,209 @@
+using System.Globalization;
+using System.Text.Json;
+using UVision.Api.Configuration;
+using UVision.Api.Models;
+using UVision.Api.Services.Dataset;
+using UVision.Api.Services.Scenarios;
+using UVision.Api.Storage;
+
+namespace UVision.Api.Services.Training;
+
+/// <summary>겨루기의 상태 어휘(wire <c>state</c>).</summary>
+public static class DuelStates
+{
+    public const string Off = "off";
+    public const string Simulated = "simulated";
+    public const string NoChampion = "no_champion";
+    public const string NoCandidate = "no_candidate";
+    public const string Waiting = "waiting";
+    public const string Ready = "ready";
+    public const string Failed = "failed";
+    public const string Decided = "decided";
+}
+
+/// <summary>
+/// 겨루기의 오케스트레이션 — 쓰는 판보다 새 판이 있으면 둘이 배운 적 없는 시험지를 두 판에 물어 판결을 남긴다. 승격은 하지 않는다.
+/// 콘솔(<see cref="StatusAsync"/>)과 점검(<see cref="TickAsync"/>)이 같은 계획을 쓴다.
+/// </summary>
+public sealed class ModelDuels(
+    IVersionPredictor predictor, IModelRegistry registry, IScenarioStore scenarios, IInspectionStore inspections, ILabelStore labels,
+    IDatasetExporter exporter, StoragePaths paths, TrainingOptions options, ILogger<ModelDuels> logger, TimeProvider? clock = null)
+{
+    // 사진은 base64 로 실려 간다 — 한 번에 많이 묶으면 요청 본문과 엔진 메모리가 함께 커진다.
+    private const int BatchSize = 8;
+
+    private readonly TimeProvider _clock = clock ?? TimeProvider.System;
+
+    private sealed record Plan(
+        ModelDuelStatus Status, EffectiveScenario? Scenario = null, ModelVersionManifest? Candidate = null, ModelVersionManifest? Champion = null,
+        IReadOnlyList<TrainingCandidate>? Exam = null, int Learned = 0, IReadOnlyList<string>? UnknownData = null);
+
+    /// <summary>지금의 상태와 결과 — 없는 시나리오면 null.</summary>
+    public async Task<ModelDuelStatus?> StatusAsync(string scenarioId, CancellationToken ct) =>
+        (await PlanAsync(scenarioId, ct))?.Status;
+
+    /// <summary>겨룰 짝과 시험지가 갖춰졌으면 겨룬다 — 끝낸 겨루기 또는 null. 실패하면 사정을 남기고 다음 점검이 다시 한다.</summary>
+    public async Task<ModelDuel?> TickAsync(string scenarioId, CancellationToken ct)
+    {
+        if (predictor.Unavailable is not null) return null;
+        if (await PlanAsync(scenarioId, ct) is not
+            { Status.State: DuelStates.Ready or DuelStates.Failed, Scenario: { } scenario, Candidate: { } candidate, Champion: { } champion, Exam: { } exam } plan)
+            return null;
+
+        try
+        {
+            var (items, skipped) = await AskBothAsync(scenarioId, scenario, candidate, champion, exam, ct);
+            var mustCatch = MustCatch(scenario);
+            if (items.Count < options.DuelMinPhotos || Missing(mustCatch, items.Select(i => i.Truth)).Count > 0)
+                throw new InvalidOperationException($"시험지 {exam.Count}장 가운데 {skipped}장을 모델이 읽지 못해 겨룰 만큼 남지 않았다");
+
+            var rules = DuelJudge.Judge(items, mustCatch, options.DuelMinPhotos, options.DuelMargin);
+            var duel = new ModelDuel
+            {
+                Candidate = candidate.Version,
+                Champion = champion.Version,
+                Passed = rules.All(r => r.Passed),
+                At = Now(),
+                Photos = items.Count,
+                CandidateWrong = items.Count(i => !DuelJudge.Same(i.Candidate, i.Truth)),
+                ChampionWrong = items.Count(i => !DuelJudge.Same(i.Champion, i.Truth)),
+                Rules = rules,
+                Items = items,
+                Skipped = skipped > 0 ? skipped : null,
+                Learned = plan.Learned > 0 ? plan.Learned : null,
+                UnknownTrainingData = plan.UnknownData is { Count: > 0 } unknown ? unknown : null,
+            };
+            await WriteAsync(paths.ModelDuelFile(scenarioId, duel.Candidate, duel.Champion), duel, ct);
+            logger.LogInformation("겨루기 끝 (scenario={ScenarioId}, {Candidate} vs {Champion}, photos={Photos}, wrong={New}/{Old}, passed={Passed})",
+                scenarioId, duel.Candidate, duel.Champion, duel.Photos, duel.CandidateWrong, duel.ChampionWrong, duel.Passed);
+            return duel;
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or HttpRequestException or IOException || ex is TaskCanceledException && !ct.IsCancellationRequested)
+        {
+            var detail = ex is TaskCanceledException ? "모델 서버가 제시간에 답하지 않았다" : MloopModelTrainer.Scrub(ex.Message) ?? ex.GetType().Name;
+            await WriteAsync(paths.ModelDuelAttemptFile(scenarioId),
+                new DuelAttempt { Candidate = candidate.Version, Champion = champion.Version, At = Now(), Detail = detail }, ct);
+            logger.LogWarning(ex, "겨루지 못함 — 다음 점검에서 다시 (scenario={ScenarioId}, {Candidate} vs {Champion})",
+                scenarioId, candidate.Version, champion.Version);
+            return null;
+        }
+    }
+
+    private async Task<Plan?> PlanAsync(string scenarioId, CancellationToken ct)
+    {
+        if (await scenarios.GetAsync(scenarioId, ct) is not { } scenario) return null;
+        ModelDuelStatus Status(string state) => new() { State = state, PhotosNeeded = options.DuelMinPhotos };
+
+        var type = ScenarioTypes.Of(scenario.Type);
+        if (!type.TakesPhotos || type.NotTrainableBecause is not null) return new(Status(DuelStates.Off));
+
+        var done = await ListAsync(scenarioId, ct);
+        var latest = done.MaxBy(d => d.At, StringComparer.Ordinal);
+        if (predictor.Unavailable is { } why) return new(Status(why) with { Duel = latest });
+
+        var versions = await registry.ListVersionsAsync(scenarioId, ct);
+        var active = (await registry.ReadPointerAsync(scenarioId, ct))?.ActiveVersion;
+        var champion = versions.FirstOrDefault(v => v.Version == active);
+        if (champion is null) return new(Status(DuelStates.NoChampion) with { Duel = latest });
+        // 가장 새 판 하나만 — 그보다 앞선 후보는 더 적은 라벨로 배운 판이라 겨룰 까닭이 없다. 쓰는 판이 가장 새 판이면 겨룰 것이 없다.
+        var candidate = versions[^1];
+        if (candidate.Version == champion.Version) return new(Status(DuelStates.NoCandidate) with { Champion = champion.Version, Duel = latest });
+
+        var pair = Status(DuelStates.Decided) with { Candidate = candidate.Version, Champion = champion.Version, Duel = latest };
+        if (done.FirstOrDefault(d => d.Candidate == candidate.Version && d.Champion == champion.Version) is { } decided)
+            return new(pair with { Duel = decided });
+
+        var effective = EffectiveScenario.Resolve(scenario, mlEnabled: false);
+        var learned = new HashSet<string>(StringComparer.Ordinal);
+        var unknown = new List<string>();
+        foreach (var version in new[] { candidate, champion })
+        {
+            var manifest = version.ExportId is { } export ? await exporter.ReadManifestAsync(scenarioId, export, ct) : null;
+            if (manifest is null) unknown.Add(version.Version);
+            else learned.UnionWith(manifest.Items.Select(i => i.ImageId));
+        }
+        var usable = (await new TrainingCandidateSource(inspections, labels).LoadAsync(scenarioId, ct)).Items
+            .Where(c => c.Exam && !c.Conflicted && effective.Declares(c.Label)).ToList();
+        var exam = usable.Where(c => !learned.Contains(c.ImageId)).ToList();
+
+        var missing = Missing(MustCatch(effective), exam.Select(c => c.Label));
+        var attempt = await ReadAsync<DuelAttempt>(paths.ModelDuelAttemptFile(scenarioId), ct);
+        if (attempt?.Candidate != candidate.Version || attempt.Champion != champion.Version) attempt = null;
+        var state = exam.Count < options.DuelMinPhotos || missing.Count > 0 ? DuelStates.Waiting
+            : attempt is not null ? DuelStates.Failed : DuelStates.Ready;
+        return new(
+            pair with { State = state, Photos = exam.Count, MissingClasses = missing.Count > 0 ? missing : null, LastAttempt = attempt },
+            effective, candidate, champion, exam, usable.Count - exam.Count, unknown);
+    }
+
+    private async Task<(List<DuelItem> Items, int Skipped)> AskBothAsync(
+        string scenarioId, EffectiveScenario scenario, ModelVersionManifest candidate, ModelVersionManifest champion,
+        IReadOnlyList<TrainingCandidate> exam, CancellationToken ct)
+    {
+        var items = new List<DuelItem>();
+        foreach (var batch in exam.Chunk(BatchSize))
+        {
+            var photos = new List<(TrainingCandidate Row, ReadOnlyMemory<byte> Data)>();
+            foreach (var row in batch)
+                if (await inspections.ReadImageAsync(scenarioId, row.Date, row.ImageId, ct) is { } image)
+                    photos.Add((row, image.Data));
+            if (photos.Count == 0) continue;
+
+            IReadOnlyList<ReadOnlyMemory<byte>> data = [.. photos.Select(p => p.Data)];
+            var ours = await predictor.PredictAsync(candidate, data, ct);
+            var theirs = await predictor.PredictAsync(champion, data, ct);
+            for (var i = 0; i < photos.Count; i++)
+                if (ours[i] is { } a && theirs[i] is { } b)
+                    items.Add(new DuelItem
+                    {
+                        Date = photos[i].Row.Date,
+                        ImageId = photos[i].Row.ImageId,
+                        // 학습기의 클래스는 폴더 이름(소문자)이다 — 화면이 셋을 같은 글자로 보이게 시나리오의 id 로 맞춘다.
+                        Truth = scenario.ClassFor(photos[i].Row.Label) ?? photos[i].Row.Label,
+                        Candidate = scenario.ClassFor(a) ?? a,
+                        Champion = scenario.ClassFor(b) ?? b,
+                    });
+        }
+        return (items, exam.Count - items.Count);
+    }
+
+    private static List<string> MustCatch(EffectiveScenario scenario) => [.. scenario.Classes.Where(c => c.MustCatch).Select(c => c.Id)];
+
+    private static List<string> Missing(List<string> mustCatch, IEnumerable<string> truths)
+    {
+        var seen = truths.ToHashSet(StringComparer.OrdinalIgnoreCase);
+        return [.. mustCatch.Where(id => !seen.Contains(id))];
+    }
+
+    private async Task<List<ModelDuel>> ListAsync(string scenarioId, CancellationToken ct)
+    {
+        var found = new List<ModelDuel>();
+        var dir = paths.ModelDuelsDir(scenarioId);
+        if (!Directory.Exists(dir)) return found;
+        foreach (var file in Directory.EnumerateFiles(dir, "*-vs-*.json"))
+            if (await ReadAsync<ModelDuel>(file, ct) is { } duel) found.Add(duel);
+        return found;
+    }
+
+    private static async Task<T?> ReadAsync<T>(string file, CancellationToken ct) where T : class
+    {
+        if (!File.Exists(file)) return null;
+        try
+        {
+            await using var stream = await StoragePaths.OpenReadResilientAsync(file, ct);
+            return await JsonSerializer.DeserializeAsync<T>(stream, StoragePaths.Json, ct);
+        }
+        catch (JsonException)
+        {
+            return null; // 잘린 파일 — 없던 것으로(다시 겨룬다)
+        }
+    }
+
+    private static Task WriteAsync<T>(string file, T value, CancellationToken ct)
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+        return StoragePaths.AtomicWriteJsonAsync(file, value, ct);
+    }
+
+    private string Now() => _clock.GetUtcNow().ToString("O", CultureInfo.InvariantCulture);
+}

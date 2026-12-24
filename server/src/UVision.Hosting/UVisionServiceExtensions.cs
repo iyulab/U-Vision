@@ -39,6 +39,9 @@ public static class UVisionServiceExtensions
         services.AddSingleton<ITrainingRunStore, FileTrainingRunStore>();
         services.AddSingleton<Services.Training.TrainingService>();
         services.AddSingleton<Services.Training.AutoRetrainer>();
+        services.AddSingleton<Services.Training.IVersionPredictor>(
+            Services.Training.VersionPredictorFactory.Create(options.Training, options.Ml));
+        services.AddSingleton<Services.Training.ModelDuels>();
         services.AddSingleton<Services.Training.AutoRetrainService>();
         services.AddHostedService(sp => sp.GetRequiredService<Services.Training.AutoRetrainService>());
 

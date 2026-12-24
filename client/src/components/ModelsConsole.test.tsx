@@ -15,6 +15,7 @@ vi.mock('../lib/api', () => ({
   getTraining: () => Promise.resolve({ enabled: false, provider: 'none', runs: [], checked_at: null }),
   listScenarioTypes: () => Promise.resolve(SCENARIO_TYPES),
   getMemory: () => Promise.reject(new Error('기억 꺼짐')),
+  getModelDuel: () => Promise.resolve({ state: 'off', photos_needed: 30 }),
   getJudges: () => getJudges(),
   getDatasetSummary: () => getDatasetSummary(),
   getMetrics: () => getMetrics(),

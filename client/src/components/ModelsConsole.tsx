@@ -2,7 +2,7 @@ import { useState } from 'react'
 
 import type { RunWithPin } from '../hooks/usePin'
 import { useResource } from '../hooks/useResource'
-import { getAuthority, getDatasetSummary, getMemory, getMetrics, getTraining, getTrainingReadiness, listModels, listScenarioTypes } from '../lib/api'
+import { getAuthority, getDatasetSummary, getMemory, getMetrics, getModelDuel, getTraining, getTrainingReadiness, listModels, listScenarioTypes } from '../lib/api'
 import { evidenceSummary } from '../lib/authority'
 import { classNameOf } from '../lib/labels'
 import { overview, type OverviewTarget } from '../lib/overview'
@@ -11,6 +11,7 @@ import { readinessLine } from '../lib/training'
 import type { Scenario } from '../lib/types'
 import { DatasetsPanel } from './DatasetsPanel'
 import { JudgesPanel } from './JudgesPanel'
+import { ModelDuelPanel } from './ModelDuelPanel'
 import { ModelVersionsPanel } from './ModelVersionsPanel'
 import { OverviewPanel } from './OverviewPanel'
 import { TrainingPanel } from './TrainingPanel'
@@ -53,8 +54,9 @@ export function ModelsConsole({
   const models = useResource(scenarioId && trainable ? `models|${scenarioId}` : null, () => listModels(scenarioId), '모델 판 목록 조회 실패')
   // 학습 기록은 학습 칸과 개요가 함께 쓴다 — 진행 중이면 학습 칸이 주기로 다시 읽는다.
   const training = useResource(scenarioId && trainable ? `training|${scenarioId}` : null, () => getTraining(scenarioId), '학습 상태 조회 실패')
+  const duel = useResource(scenarioId && trainable ? `duel|${scenarioId}` : null, () => getModelDuel(scenarioId), '겨루기 조회 실패')
   const authority = useResource(scenarioId && trainable ? `authority|${scenarioId}` : null, () => getAuthority(scenarioId), '권한 단계 조회 실패')
-  const refresh = () => void Promise.all([readiness.reload(), datasets.reload(), models.reload(), training.reload(), authority.reload()])
+  const refresh = () => void Promise.all([readiness.reload(), datasets.reload(), models.reload(), training.reload(), duel.reload(), authority.reload()])
   // 격상 신호 — 권한 탭의 근거와 같은 창(서버가 준 일수)의 집계. 개요의 권한 칩만 쓴다.
   const windowDays = authority.data?.evidence?.window_days ?? null
   const evidence = useResource(
@@ -75,6 +77,7 @@ export function ModelsConsole({
     training: latest(training),
     models: latest(models),
     authority: latest(authority),
+    duel: latest(duel)?.duel,
     signal: evidence.data ? evidenceSummary(evidence.data).signal : undefined,
     nameOf: classNameOf(scenario),
     failed,
@@ -150,6 +153,16 @@ export function ModelsConsole({
       )}
 
       {readiness.data && <ReadinessLine line={readinessLine(readiness.data, classNameOf(scenario))} />}
+
+      {scenarioId && trainable && (
+        <ModelDuelPanel
+          key={scenarioId}
+          scenarioId={scenarioId}
+          duel={duel}
+          activeVersion={models.data?.active_version ?? undefined}
+          nameOf={classNameOf(scenario)}
+        />
+      )}
 
       {scenarioId && trainable && (
         <ModelVersionsPanel
