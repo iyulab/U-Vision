@@ -72,6 +72,7 @@ export function selectionPreview(r: Pick<TrainingReadiness, 'classes' | 'selecti
       ['감사 충돌이 풀리지 않은 라벨', s.dropped_conflicted],
       [`정상 상한 초과(불량 쪽의 ${s.ok_ratio_cap}배까지)`, s.dropped_ok_over_cap],
       ['선언에서 지운 클래스의 라벨', s.dropped_undeclared ?? 0],
+      ['모델을 겨룰 시험지로 뗀 라벨', s.held_for_exam ?? 0],
     ]
     const shown = reasons.filter(([, n]) => n > 0)
     const dropped = shown.reduce((sum, [, n]) => sum + n, 0)

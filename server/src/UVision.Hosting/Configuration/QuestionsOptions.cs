@@ -33,6 +33,13 @@ public sealed class QuestionsOptions
     /// </summary>
     public double PlantRate { get; set; }
 
+    /// <summary>
+    /// 시험 몫(0 이상 1 미만, 기본 0.2) — 사진 가운데 이만큼을 학습용으로 묻지 않고 따로 두었다가, 문제를 낼 때 이 확률로 그 가운데 한 장을
+    /// 무작위로 낸다. 그 답은 학습에 쓰지 않고 새로 배운 모델과 쓰는 모델을 겨루는 시험지로 남긴다. 학습기가 켜져 있을 때만
+    /// (<c>UVision:Training:Provider</c>) 뗀다. 0 이면 떼지 않는다.
+    /// </summary>
+    public double ExamShare { get; set; } = 0.2;
+
     /// <summary>잘못된 값은 기동에서 멈춘다 — 첫 문제 요청이 아니라.</summary>
     public void Validate()
     {
@@ -42,6 +49,8 @@ public sealed class QuestionsOptions
             throw new ArgumentException($"UVision:Questions:RandomFloor 는 0 ~ 1 이어야 한다: {RandomFloor}");
         if (double.IsNaN(PlantRate) || PlantRate is < 0 or > 1)
             throw new ArgumentException($"UVision:Questions:PlantRate 는 0 ~ 1 이어야 한다: {PlantRate}");
+        if (double.IsNaN(ExamShare) || ExamShare is < 0 or >= 1)
+            throw new ArgumentException($"UVision:Questions:ExamShare 는 0 이상 1 미만이어야 한다: {ExamShare}");
         if (WindowDays is < 1 or > 60)
             throw new ArgumentException($"UVision:Questions:WindowDays 는 1 ~ 60 이어야 한다: {WindowDays}");
     }

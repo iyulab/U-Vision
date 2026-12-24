@@ -5577,6 +5577,10 @@
           "dropped_undeclared": {
             "type": "integer",
             "format": "int32"
+          },
+          "held_for_exam": {
+            "type": "integer",
+            "format": "int32"
           }
         }
       },

@@ -93,6 +93,11 @@ public sealed record DatasetSelection
     [JsonPropertyName("dropped_undeclared")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public int? DroppedUndeclared { get; init; }
+
+    /// <summary>모델을 겨룰 시험지로 떼어 학습에서 뺀 라벨 수 — 없으면 생략.</summary>
+    [JsonPropertyName("held_for_exam")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public int? HeldForExam { get; init; }
 }
 
 /// <summary>

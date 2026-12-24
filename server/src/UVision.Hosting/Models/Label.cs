@@ -65,6 +65,13 @@ public sealed record StoredLabel
     public bool IsLearnStream => OperativeStream == LabelStream.Learn;
 
     /// <summary>
+    /// 시험지로 뗀 사진인가 — 측정용(<see cref="LabelStream.Measure"/>) 문제로 라벨을 받은 적이 있다. 효력 있는 라벨이 아니라 이력 전체를 본다:
+    /// 나중에 사람이 고쳐 표식 없는 라벨이 되어도, 거뒀다 다시 붙여도 시험지의 사진은 학습에 들어가지 않는다.
+    /// </summary>
+    [JsonIgnore]
+    public bool IsExam => History?.Any(e => e.Mode == LabelMode.Label && e.Stream == LabelStream.Measure) ?? false;
+
+    /// <summary>
     /// operative 라벨이 시험 데이터셋의 정답인가 — 라벨러가 <see cref="CaptureOrigin.LabelerPrefix"/> 로 시작한다(주입 도구가
     /// 정답을 심을 때 쓰는 표기). 블라인드 감사는 사람 라벨의 일관성을 재는 것이라 이 라벨은 감사 표본에서 빠진다.
     /// </summary>

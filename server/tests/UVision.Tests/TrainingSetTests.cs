@@ -46,6 +46,19 @@ public class TrainingSetTests : IClassFixture<PinFactory>
     }
 
     [Fact]
+    public void Select_HoldsExamLabelsOut_BeforeTheOkCap_AndReportsHowMany()
+    {
+        // 시험지의 불량을 NG 쪽으로 셌다면 OK 상한이 부풀어 OK 를 더 넣는다.
+        var s = TrainingSetSelector.Select(
+            [C("n", "NG"), C("e1", "NG") with { Exam = true }, C("e2", "OK") with { Exam = true }, C("o1", "OK"), C("o2", "OK"), C("o3", "OK")], Scope);
+
+        Assert.DoesNotContain(s.Selected, c => c.ImageId is "e1" or "e2");
+        Assert.Equal(1, s.DroppedOkOverCap);
+        Assert.Equal(2, s.ToRecord(Rules).HeldForExam);
+        Assert.Null(TrainingSetSelector.Select([C("n", "NG")], Scope).ToRecord(Rules).HeldForExam);
+    }
+
+    [Fact]
     public void Select_CapsOkAtRatioOfNgSide_ButKeepsHardNegatives()
     {
         // NG 쪽 2건(유형 둘) → OK 상한 4. 검토 건 OK(h)는 상한 밖에서 늘 넣는다.

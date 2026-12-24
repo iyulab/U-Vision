@@ -34,6 +34,17 @@ describe('selectionPreview — 만들기 전에 무엇이 들고 왜 빠지나',
     expect(p.empty).toBe(false)
   })
 
+  it('시험지로 뗀 라벨도 뺀 이유로 보인다', () => {
+    const p = selectionPreview(
+      {
+        classes: [{ id: 'OK', count: 20 }, { id: 'NG', count: 10 }],
+        selection: { ok_ratio_cap: 3, hard_negatives: 0, dropped_conflicted: 0, dropped_ok_over_cap: 0, held_for_exam: 6 },
+      },
+      nameOf,
+    )
+    expect(p.excluded).toBe('제외 6장: 모델을 겨룰 시험지로 뗀 라벨 6')
+  })
+
   it('뺀 것이 없으면 제외 줄이 없고, 선정이 비면 만들 것이 없다', () => {
     const p = selectionPreview(
       { classes: [{ id: 'OK', count: 0 }], selection: { ok_ratio_cap: 3, hard_negatives: 0, dropped_conflicted: 0, dropped_ok_over_cap: 0 } },

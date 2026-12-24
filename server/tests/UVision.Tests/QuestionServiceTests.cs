@@ -2,6 +2,7 @@ using UVision.Api.Configuration;
 using UVision.Api.Models;
 using UVision.Api.Services.Label;
 using UVision.Api.Services.Questions;
+using UVision.Api.Services.Training;
 using UVision.Api.Storage;
 using Xunit;
 
@@ -35,6 +36,11 @@ public class QuestionServiceTests : IDisposable
 
     private QuestionService Service(QuestionsOptions? options = null, string? type = null, int seed = 1, List<ScenarioClass>? classes = null) =>
         new(new FakeScenarios(type, classes), _labels, _questions, _source, options ?? new QuestionsOptions(), _clock, new Random(seed));
+
+    /// <summary>학습기가 켜진 엔진 — 시험 몫을 뗀다.</summary>
+    private QuestionService Training(double share, string? type = null, int seed = 1, List<ScenarioClass>? classes = null, IModelTrainer? trainer = null) =>
+        new(new FakeScenarios(type, classes), _labels, _questions, _source, new QuestionsOptions { ExamShare = share }, _clock, new Random(seed),
+            trainer: trainer ?? new MockModelTrainer());
 
     private static QuestionCandidate C(string id, double? u = null, string date = "2026-10-31") => new(id, date, u);
 
@@ -540,6 +546,60 @@ public class QuestionServiceTests : IDisposable
     private sealed class FixedClock(DateTimeOffset now) : TimeProvider
     {
         public override DateTimeOffset GetUtcNow() => now;
+    }
+
+    [Fact]
+    public async Task ExamPhotos_AreNeverAskedForLearning_AndTheirAnswersAreMarkedMeasure()
+    {
+        // 불확실도가 있는 후보 — 학습용 출제는 헷갈리는 순으로 가져간다. 시험 몫의 사진은 아무리 헷갈려도 거기 섞이지 않는다.
+        _source.Candidates = Enumerable.Range(0, 200).Select(i => C($"p{i}", i / 200.0)).ToList();
+        var s = Training(0.3);
+
+        var asked = new List<StoredQuestion>();
+        for (var i = 0; i < 200; i++)
+        {
+            var q = await AskedAsync(s);
+            asked.Add(q);
+            await s.AnswerAsync(Scenario, q.QuestionId, "OK", false, "dev", default);
+        }
+
+        var exam = asked.Where(q => q.Reason == QuestionReason.Exam).ToList();
+        Assert.InRange(exam.Count, 40, 80);                   // 200 × 0.3 = 60 근처(해시)
+        Assert.All(asked, q => Assert.Equal(ExamPhotos.Holds(Scenario, q.ImageId, 0.3), q.Reason == QuestionReason.Exam));
+        Assert.All(exam, q => { Assert.Equal(LabelStream.Measure, q.Stream); Assert.Equal(0.3, q.ExamShare); Assert.Null(q.Score); });
+        Assert.All(asked.Except(exam), q => { Assert.Equal(LabelStream.Learn, q.Stream); Assert.Null(q.ExamShare); });
+        Assert.Equal(exam.First().PoolSize, exam.Count);      // 뽑힐 확률을 다시 만들 수 있다
+        Assert.True((await _labels.ReadAsync(Scenario, exam[0].Date, exam[0].ImageId))!.IsExam);
+        Assert.IsType<QuestionOutcome.NothingToAsk>(await s.NextAsync(Scenario, "dev", default));
+    }
+
+    [Fact]
+    public async Task NoExam_WhileTheTrainerIsOff_ThereAreNoModelsToCompare()
+    {
+        _source.Candidates = Enumerable.Range(0, 30).Select(i => C($"p{i}")).ToList();
+        var s = Training(0.9, trainer: new DisabledModelTrainer());
+
+        for (var i = 0; i < 30; i++)
+            Assert.NotEqual(QuestionReason.Exam, (await AskedAsync(s, $"dev{i}")).Reason);
+    }
+
+    [Fact]
+    public async Task AnExamQuestion_HidesThePrediction_AndLooksLikeAnOrdinaryOne()
+    {
+        _source.Candidates = Enumerable.Range(0, 40).Select(i => Cls($"p{i}", "SCRATCH")).ToList();
+        var s = Training(0.9, "classification", classes: Surface);
+
+        for (var i = 0; i < 40; i++)
+        {
+            var asked = Assert.IsType<QuestionOutcome.Asked>(await s.NextAsync(Scenario, $"dev{i}", default));
+            if (asked.Question.Reason != QuestionReason.Exam)
+                continue;
+            Assert.Equal(QuestionForm.Single, asked.Question.Form);
+            Assert.Null(asked.Question.PredictedClass);
+            Assert.Equal(QuestionReason.Abstained, asked.ShownReason);
+            return;
+        }
+        Assert.Fail("시험 문제가 나오지 않았다");
     }
 
     private sealed class FakeScenarios(string? type, List<ScenarioClass>? classes = null) : IScenarioStore

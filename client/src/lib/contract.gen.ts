@@ -466,6 +466,7 @@ export interface DatasetSelection {
   dropped_conflicted: number
   dropped_ok_over_cap: number
   dropped_undeclared?: number
+  held_for_exam?: number
 }
 /**
  * This interface was referenced by `Contract`'s JSON-Schema

@@ -4,6 +4,7 @@ using UVision.Api.Configuration;
 using UVision.Api.Models;
 using UVision.Api.Services.Label;
 using UVision.Api.Services.Scenarios;
+using UVision.Api.Services.Training;
 using UVision.Api.Storage;
 
 namespace UVision.Api.Services.Questions;
@@ -105,6 +106,7 @@ public sealed class QuestionService
     private readonly TimeProvider _clock;
     private readonly Random _rng;
     private readonly PlantFlow? _plants;
+    private readonly IModelTrainer? _trainer;
 
     // 문제를 내는 일과 답을 적는 일을 한 줄로 세운다 — 두 풀이자가 같은 사진을 받거나 같은 문제에 두 번 답하지 않게.
     // 저장소는 한 프로세스가 연다(라벨 저장소와 같은 전제).
@@ -112,7 +114,8 @@ public sealed class QuestionService
 
     public QuestionService(
         IScenarioStore scenarios, ILabelStore labels, IQuestionStore questions, IQuestionCandidateSource candidates,
-        QuestionsOptions options, TimeProvider? clock = null, Random? rng = null, PlantFlow? plants = null)
+        QuestionsOptions options, TimeProvider? clock = null, Random? rng = null, PlantFlow? plants = null,
+        IModelTrainer? trainer = null)
     {
         _scenarios = scenarios;
         _labels = labels;
@@ -122,6 +125,7 @@ public sealed class QuestionService
         _clock = clock ?? TimeProvider.System;
         _rng = rng ?? Random.Shared;
         _plants = plants;
+        _trainer = trainer;
     }
 
     public async Task<QuestionOutcome> NextAsync(string scenarioId, string by, CancellationToken cancellationToken)
@@ -182,39 +186,30 @@ public sealed class QuestionService
                 pool = pool.Where(c => c.Abstained || (c.PredictedClass is { } p && effective.Declares(p))).ToList();
             if (pool.Count == 0)
                 return new QuestionOutcome.NothingToAsk();
+
+            // 시험 몫의 사진은 학습용으로 묻지 않는다. 이번이 시험 차례이면(또는 학습용으로 물을 것이 없으면) 그 가운데 하나를 균등하게 낸다.
+            // 문제를 낼 수 있는 유형(검사 · 선별)은 모두 학습하는 유형이라 학습기가 켜졌는지만 본다.
+            var examShare = _trainer?.IsEnabled == true ? _options.ExamShare : 0;
+            var examPool = pool.Where(c => ExamPhotos.Holds(scenarioId, c.ImageId, examShare)).ToList();
+            pool = pool.Except(examPool).ToList();
             pool = effective.IsClassification
                 ? WithClassMemoryUncertainty(pool, candidates, asked, effective)
                 : WithOperatingJudgeUncertainty(pool, candidates, asked);
 
-            // 라벨이 이미 붙은 사진을 거르려고 라벨 목록을 읽지 않는다(사진마다 파일 하나라 공유에서 수 초~수십 초) —
-            // 고른 사진 하나만 확인하고, 이미 라벨이 있으면 빼고 다시 고른다. 낡은 정보로 낸 문제도 답할 때 한 번 더 막힌다.
-            QuestionPick? pick = null;
-            for (var attempt = 0; attempt < MaxPickAttempts && pool.Count > 0; attempt++)
-            {
-                var tried = Pick(pool, effective.IsClassification);
-                if (!await IsLabeledAsync(scenarioId, tried.Candidate, cancellationToken))
-                {
-                    pick = tried;
-                    break;
-                }
-                pool.Remove(tried.Candidate);
-            }
-            if (pick is null && pool.Count > 0)
-            {
-                // 라벨이 붙은 사진이 순위 위쪽에 몰렸다 — 한 번 목록으로 거른다(드문 경로).
-                var labeled = new HashSet<(string Date, string Image)>();
-                foreach (var date in dates)
-                    foreach (var l in await _labels.ListAsync(scenarioId, date, cancellationToken))
-                        if (l.OperativeLabel is not null || l.AbstainCount > 0)
-                            labeled.Add((date, l.ImageId));
-                pool = pool.Where(c => !labeled.Contains((c.Date, c.ImageId))).ToList();
-                if (pool.Count > 0)
-                    pick = Pick(pool, effective.IsClassification);
-            }
+            QuestionPick PickExam(IReadOnlyList<QuestionCandidate> from) => new(from[_rng.Next(from.Count)], QuestionReason.Exam, null, from.Count);
+            QuestionPick PickLearn(IReadOnlyList<QuestionCandidate> from) => Pick(from, effective.IsClassification);
+            var examFirst = examPool.Count > 0 && _rng.NextDouble() < examShare;
+            var pick = examFirst
+                ? await PickUnlabeledAsync(scenarioId, examPool, dates, PickExam, cancellationToken)
+                    ?? await PickUnlabeledAsync(scenarioId, pool, dates, PickLearn, cancellationToken)
+                : await PickUnlabeledAsync(scenarioId, pool, dates, PickLearn, cancellationToken)
+                    ?? await PickUnlabeledAsync(scenarioId, examPool, dates, PickExam, cancellationToken);
             if (pick is null)
                 return new QuestionOutcome.NothingToAsk();
+            var exam = pick.Reason == QuestionReason.Exam;
             // 결정된 클래스가 있는 선별 사진은 «○○가 맞나요?», 기권한 사진(클래스 없음)과 선별이 아닌 시나리오는 «무엇인가요?».
-            var confirm = effective.IsClassification && !pick.Candidate.Abstained && pick.Candidate.PredictedClass is not null;
+            // 시험 문제는 언제나 예측을 가린다 — 보이면 «맞다» 로 쏠려 그 판정원에게 유리한 시험지가 된다.
+            var confirm = !exam && effective.IsClassification && !pick.Candidate.Abstained && pick.Candidate.PredictedClass is not null;
             var question = new StoredQuestion
             {
                 QuestionId = Guid.NewGuid().ToString("N"),
@@ -223,11 +218,12 @@ public sealed class QuestionService
                 ImageId = pick.Candidate.ImageId,
                 Form = confirm ? QuestionForm.Confirm : QuestionForm.Single,
                 PredictedClass = confirm ? pick.Candidate.PredictedClass : null,
-                Stream = LabelStream.Learn,
+                Stream = exam ? LabelStream.Measure : LabelStream.Learn,
                 Reason = pick.Reason,
                 Score = pick.Score,
                 PoolSize = pick.PoolSize,
                 RandomFloor = pick.RandomFloor,
+                ExamShare = exam ? examShare : null,
                 CreatedAt = _clock.GetUtcNow().UtcDateTime.ToString("o", CultureInfo.InvariantCulture),
                 AskedTo = by,
                 State = QuestionState.Open,
@@ -236,6 +232,35 @@ public sealed class QuestionService
             return new QuestionOutcome.Asked(question, effective.Labels, ShownReason(question, effective, asked));
         }
         finally { _gate.Release(); }
+    }
+
+    /// <summary>
+    /// 후보에서 아직 라벨이 없는 사진 하나를 고른다. 라벨이 이미 붙은 사진을 거르려고 라벨 목록을 읽지 않는다(사진마다 파일 하나라 공유에서
+    /// 수 초~수십 초) — 고른 사진 하나만 확인하고, 이미 라벨이 있으면 빼고 다시 고른다. 낡은 정보로 낸 문제도 답할 때 한 번 더 막힌다.
+    /// </summary>
+    private async Task<QuestionPick?> PickUnlabeledAsync(
+        string scenarioId, List<QuestionCandidate> pool, IReadOnlyList<string> dates,
+        Func<IReadOnlyList<QuestionCandidate>, QuestionPick> pick, CancellationToken cancellationToken)
+    {
+        pool = [.. pool];
+        for (var attempt = 0; attempt < MaxPickAttempts && pool.Count > 0; attempt++)
+        {
+            var tried = pick(pool);
+            if (!await IsLabeledAsync(scenarioId, tried.Candidate, cancellationToken))
+                return tried;
+            pool.Remove(tried.Candidate);
+        }
+        if (pool.Count == 0)
+            return null;
+
+        // 라벨이 붙은 사진이 순위 위쪽에 몰렸다 — 한 번 목록으로 거른다(드문 경로).
+        var labeled = new HashSet<(string Date, string Image)>();
+        foreach (var date in dates)
+            foreach (var l in await _labels.ListAsync(scenarioId, date, cancellationToken))
+                if (l.OperativeLabel is not null || l.AbstainCount > 0)
+                    labeled.Add((date, l.ImageId));
+        pool = pool.Where(c => !labeled.Contains((c.Date, c.ImageId))).ToList();
+        return pool.Count > 0 ? pick(pool) : null;
     }
 
     public async Task<AnswerOutcome> AnswerAsync(
@@ -352,12 +377,12 @@ public sealed class QuestionService
     }
 
     /// <summary>
-    /// 풀이자에게 보일 이유 — 심은 문제는 같은 모양의 일반 문제가 지금 가질 무작위 쪽 이유로 가린다. 선별의 single 일반 문제는 기권 사진뿐이다.
+    /// 풀이자에게 보일 이유 — 심은 문제와 시험 문제는 같은 모양의 일반 문제가 지금 가질 무작위 쪽 이유로 가린다. 선별의 single 일반 문제는 기권 사진뿐이다.
     /// 검사는 규칙을 따른다: 무작위 규칙이면 <c>random</c>, 불확실 규칙이면 문턱이 선 뒤(불확실로 낸 문제가 있다)는 <c>random_floor</c>, 그 전은
     /// <c>cold_start</c> — 그 규칙의 일반 문제가 갖지 않는 <c>random</c> 을 보이면 심은 문제가 드러난다.
     /// </summary>
     private string ShownReason(StoredQuestion q, EffectiveScenario effective, IReadOnlyList<StoredQuestion> asked) =>
-        q.Source is not null
+        q.Source is not null || q.Reason == QuestionReason.Exam
             ? effective.IsClassification ? QuestionReason.Abstained
             : _options.Rule != QuestionsOptions.UncertainRule ? QuestionReason.Random
             : asked.Any(a => a.Reason == QuestionReason.Uncertain) ? QuestionReason.RandomFloor

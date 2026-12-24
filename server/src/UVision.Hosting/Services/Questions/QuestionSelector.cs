@@ -1,4 +1,6 @@
 using System.Globalization;
+using HoneAI;
+using HoneAI.Learning;
 
 namespace UVision.Api.Services.Questions;
 
@@ -44,6 +46,9 @@ public static class QuestionReason
 
     /// <summary>판정원이 기권해 결정된 클래스가 없는 사진 — 어려운 사진이라 먼저 묻는다(선별). 어려운 쪽에 치우친 표본이다.</summary>
     public const string Abstained = "abstained";
+
+    /// <summary>시험 몫의 사진에서 무작위로 골랐다 — 답은 학습에 쓰지 않고 모델을 겨루는 시험지가 된다. 보이는 응답은 이 값을 가린다.</summary>
+    public const string Exam = "exam";
 
     /// <summary>정답을 아는 기준 이미지를 심었다 — 풀이자의 정답률을 재는 문제. 풀이자에게 보이는 응답은 이 값을 <see cref="Random"/> 으로 가린다.</summary>
     public const string Plant = "plant";
@@ -94,6 +99,19 @@ public static class QuestionSelector
 }
 
 /// <summary>
+/// 시험 몫 — 어느 사진을 학습용으로 묻지 않고 시험지로 남기는가. 묻기 <b>전에</b> 사진 id 의 해시로 정한다(HoneAI <see cref="LabelSplit"/>):
+/// 낼 때마다 추첨하면 학습용 출제가 헷갈리는 사진을 먼저 가져가 시험지에 쉬운 사진만 남는다.
+/// </summary>
+public static class ExamPhotos
+{
+    // 바꾸면 모든 사진의 몫이 다시 갈린다 — 이미 배운 사진이 시험 몫이 될 수 있어 바꾸지 않는다.
+    private const string Salt = "u-vision-exam";
+
+    public static bool Holds(string scenarioId, string imageId, double share) =>
+        share > 0 && new LabelSplit { EvaluationShare = share, Salt = Salt }.Assign(imageId, scenarioId).Share == LabelShare.Evaluation;
+}
+
+/// <summary>
 /// 패치 판정자의 문턱 τ — 순수 함수. 문턱은 <b>대표 표본</b>(출제 이유가 무작위인 문제)에서 정상으로 답한 사진의 패치 점수로만 잡는다.
 /// 불확실한 항목으로 모은 라벨은 어려운 정상이 몰려 문턱을 끌어올리므로 쓰지 않는다.
 /// </summary>
@@ -105,9 +123,9 @@ public static class QuestionThreshold
     /// <summary>문턱 = 대표 정상 점수의 이 백분위(0 ~ 1) — 정상의 95 % 를 정상쪽에 두는 합격선.</summary>
     public const double Percentile = 0.95;
 
-    /// <summary>대표 표본으로 보는 출제 이유 — 후보 전체에서 균등하게(무작위 규칙 · 바닥 · 콜드스타트) 고른 것.</summary>
+    /// <summary>대표 표본으로 보는 출제 이유 — 후보 전체에서 균등하게(무작위 규칙 · 바닥 · 콜드스타트) 고른 것과 시험 몫에서 고른 것.</summary>
     public static bool IsRepresentative(string reason) =>
-        reason is QuestionReason.Random or QuestionReason.RandomFloor or QuestionReason.ColdStart;
+        reason is QuestionReason.Random or QuestionReason.RandomFloor or QuestionReason.ColdStart or QuestionReason.Exam;
 
     /// <summary>선형 보간 백분위. 점수가 <see cref="MinSamples"/> 미만이면 null.</summary>
     public static double? Calibrate(IReadOnlyCollection<double> representativeOkScores)

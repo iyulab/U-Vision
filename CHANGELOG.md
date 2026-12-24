@@ -5,6 +5,8 @@ Changes to the `UVision.Hosting` and `UVision.Client` NuGet packages. Versions 0
 ## [Unreleased]
 
 ### Added
+- Exam questions. While a trainer is configured, a share of the photos (`UVision:Questions:ExamShare`, 0.2 by default) is set aside by a hash of the photo id: the queue never asks them for learning, and asks one of them at random at that rate, without showing the prediction. The answers are marked `stream: "measure"` and stay out of every training set, even after a correction, so that two model versions can later be compared on photos neither has learned from. The comparison itself is not built yet.
+- `held_for_exam` in the selection record of `GET /datasets/readiness` and of a dataset's manifest: how many labels were left out as exam photos.
 - `U-Vision-<version>-win-x64.zip`, an asset of each release: the engine with the .NET runtime inside, for a Windows server without Docker. `install.ps1` sets it up as `LOCAL SERVICE` in a scheduled task that starts with the machine and again if it ends; settings use the same names as the container, and the data folder has the same format (`samples/WindowsServer`).
 - On Windows under a service account, a setting that keeps the engine from starting is also written to the event log.
 - `GET /health` gains `version`, the version of the running engine.
@@ -14,6 +16,7 @@ Changes to the `UVision.Hosting` and `UVision.Client` NuGet packages. Versions 0
 - The training check also refreshes runs under way and registers finished ones as candidates without anyone opening the console, whether or not automatic retraining is on.
 
 ### Changed
+- **Behaviour change: with a trainer configured, about a fifth of the answers in the question queue no longer go into training.** Set `UVision:Questions:ExamShare` to `0` to keep them all.
 - When a `.env` file names a setting twice, the last line now wins, as in a container's `env_file`. Before, the first one did, so a value added below the sample's `VLM_PROVIDER=mock` was ignored without a word. A real environment variable still wins over the file.
 - **Behaviour change: the engine may start training on its own.** With a trainer configured, installs that upgrade get automatic retraining unless they set `UVision:Training:AutoRetrain` to `false`. It only adds candidates; no version is promoted without a person.
 - A training start that fails (the trainer cannot be reached or refuses, or the data is too thin) no longer leaves behind the dataset that request created; it leaves nothing.

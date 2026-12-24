@@ -22,6 +22,8 @@ namespace UVision.Client.Models
         public int? DroppedUndeclared { get; set; }
         /// <summary>The hard_negatives property</summary>
         public int? HardNegatives { get; set; }
+        /// <summary>The held_for_exam property</summary>
+        public int? HeldForExam { get; set; }
         /// <summary>The ok_ratio_cap property</summary>
         public double? OkRatioCap { get; set; }
         /// <summary>
@@ -53,6 +55,7 @@ namespace UVision.Client.Models
                 { "dropped_ok_over_cap", n => { DroppedOkOverCap = n.GetIntValue(); } },
                 { "dropped_undeclared", n => { DroppedUndeclared = n.GetIntValue(); } },
                 { "hard_negatives", n => { HardNegatives = n.GetIntValue(); } },
+                { "held_for_exam", n => { HeldForExam = n.GetIntValue(); } },
                 { "ok_ratio_cap", n => { OkRatioCap = n.GetDoubleValue(); } },
             };
         }
@@ -67,6 +70,7 @@ namespace UVision.Client.Models
             writer.WriteIntValue("dropped_ok_over_cap", DroppedOkOverCap);
             writer.WriteIntValue("dropped_undeclared", DroppedUndeclared);
             writer.WriteIntValue("hard_negatives", HardNegatives);
+            writer.WriteIntValue("held_for_exam", HeldForExam);
             writer.WriteDoubleValue("ok_ratio_cap", OkRatioCap);
             writer.WriteAdditionalData(AdditionalData);
         }

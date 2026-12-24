@@ -56,10 +56,10 @@ public sealed record StoredQuestion
     /// <summary><see cref="QuestionForm"/>.</summary>
     [JsonPropertyName("form")] public required string Form { get; init; }
 
-    /// <summary>이 문제로 모은 라벨의 출제 흐름(<c>learn</c>) — 라벨 이벤트의 표식과 같은 값.</summary>
+    /// <summary>이 문제로 모은 라벨의 출제 흐름(<c>learn</c> · 시험 문제는 <c>measure</c>) — 라벨 이벤트의 표식과 같은 값.</summary>
     [JsonPropertyName("stream")] public required string Stream { get; init; }
 
-    /// <summary>출제 이유(<c>random</c> · <c>uncertain</c> · <c>random_floor</c> · <c>cold_start</c>).</summary>
+    /// <summary>출제 이유(<c>random</c> · <c>uncertain</c> · <c>random_floor</c> · <c>cold_start</c> · <c>exam</c>).</summary>
     [JsonPropertyName("reason")] public required string Reason { get; init; }
 
     /// <summary>선택 점수(불확실도 — 확률이 아니다). 무작위로 골랐으면 없다.</summary>
@@ -79,6 +79,11 @@ public sealed record StoredQuestion
     [JsonPropertyName("random_floor")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public double? RandomFloor { get; init; }
+
+    /// <summary>시험 문제(<c>exam</c>)를 내던 때의 시험 몫 — <c>pool_size</c> 와 함께 그 사진이 뽑힐 확률을 다시 만든다. 다른 문제에는 없다.</summary>
+    [JsonPropertyName("exam_share")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public double? ExamShare { get; init; }
 
     [JsonPropertyName("created_at")] public required string CreatedAt { get; init; }
 

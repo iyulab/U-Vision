@@ -14,13 +14,15 @@ namespace UVision.Api.Services.Training;
 /// <param name="Conflicted">블라인드 감사에서 직전 라벨과 어긋나 아직 풀리지 않았다 — 정답으로 쓰지 않는다.</param>
 /// <param name="HardNegative">판정원이 엇갈렸거나 검토가 필요했던 건(<c>requires_review</c> · 불일치) — 가장 값진 표본이라 늘 넣는다.</param>
 /// <param name="Stream">라벨의 출제 흐름 표식(<see cref="Services.Label.LabelStream"/>) — 없으면 표식 없는 라벨. 선정에는 쓰지 않고 export 가 그대로 싣는다.</param>
+/// <param name="Exam">시험지로 뗀 사진(<see cref="StoredLabel.IsExam"/>) — 학습에 넣지 않는다.</param>
 public sealed record TrainingCandidate(
-    string ImageId, string Date, string Label, string LabeledAt, bool Conflicted, bool HardNegative, string? Stream = null);
+    string ImageId, string Date, string Label, string LabeledAt, bool Conflicted, bool HardNegative, string? Stream = null, bool Exam = false);
 
 /// <summary>선정 결과 — 학습에 넣는 건과 뺀 이유별 수.</summary>
 /// <param name="DroppedUndeclared">시나리오가 지금 선언하지 않은 클래스의 라벨(지운 클래스) — 사이드카는 그대로라 다시 선언하면 돌아온다.</param>
+/// <param name="HeldForExam">두 모델을 겨룰 시험지라 뺀 라벨 — 배운 사진으로 시험을 치면 점수가 부풀어 오른다.</param>
 public sealed record TrainingSelection(
-    IReadOnlyList<TrainingCandidate> Selected, int DroppedConflicted, int DroppedOkOverCap, int DroppedUndeclared)
+    IReadOnlyList<TrainingCandidate> Selected, int DroppedConflicted, int DroppedOkOverCap, int DroppedUndeclared, int HeldForExam = 0)
 {
     /// <summary>기록용 모양 — export manifest 가 남기고, 학습 준비가 «지금 만들면» 으로 미리 보인다(같은 값).</summary>
     public DatasetSelection ToRecord(ScenarioTraining rules) => new()
@@ -30,6 +32,7 @@ public sealed record TrainingSelection(
         DroppedConflicted = DroppedConflicted,
         DroppedOkOverCap = DroppedOkOverCap,
         DroppedUndeclared = DroppedUndeclared > 0 ? DroppedUndeclared : null,
+        HeldForExam = HeldForExam > 0 ? HeldForExam : null,
     };
 }
 
@@ -46,7 +49,7 @@ public sealed record TrainingScope(ScenarioTraining Rules, IReadOnlyList<string>
 }
 
 /// <summary>
-/// 학습 데이터 선정 규칙 — 순수 함수. 선언 밖 라벨(지운 클래스)과 열린 감사 충돌이 있는 라벨은 빼고, NG 쪽(불량 유형 전부)과 검토 건은
+/// 학습 데이터 선정 규칙 — 순수 함수. 선언 밖 라벨(지운 클래스) · 시험지로 뗀 라벨 · 열린 감사 충돌이 있는 라벨은 빼고, NG 쪽(불량 유형 전부)과 검토 건은
 /// 전량 넣고, 나머지 OK 는 NG 쪽 건수 × <see cref="ScenarioTraining.OkRatioCap"/> 까지만 넣는다(희소한 NG 가 묻히지 않게).
 /// OK 표본은 image_id 해시 순이라 결정론적이고 날짜에 치우치지 않는다.
 /// </summary>
@@ -57,6 +60,7 @@ public static class TrainingSetSelector
         var rules = scope.Rules;
         var usable = candidates.ToList();
         var undeclared = usable.RemoveAll(c => !scope.Declares(c.Label));
+        var exam = usable.RemoveAll(c => c.Exam);
         var conflicted = usable.RemoveAll(c => c.Conflicted);
 
         var cappedOk = usable.Where(c => IsOk(c.Label) && !c.HardNegative).ToList();
@@ -71,7 +75,7 @@ public static class TrainingSetSelector
             .OrderBy(c => c.Date, StringComparer.Ordinal)
             .ThenBy(c => c.ImageId, StringComparer.Ordinal)
             .ToList();
-        return new TrainingSelection(selected, conflicted, cappedOk.Count - keptOk.Count, undeclared);
+        return new TrainingSelection(selected, conflicted, cappedOk.Count - keptOk.Count, undeclared, exam);
     }
 
     /// <summary>좋은 쪽 라벨인가 — 검사 · 오투입 확인 모두 사람 라벨의 좋은 쪽은 <c>OK</c> 다.</summary>

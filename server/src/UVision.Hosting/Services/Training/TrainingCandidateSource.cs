@@ -48,7 +48,8 @@ public sealed class TrainingCandidateSource(IInspectionStore inspections, ILabel
                     label.OperativeEvent?.At ?? label.Timestamp,
                     label.Audit?.Status == LabelAuditStatus.Conflicted,
                     result.RequiresReview == true || result.Agreement == false,
-                    label.OperativeStream));
+                    label.OperativeStream,
+                    label.IsExam));
             }
         }
         return new TrainingCandidates(candidates, orphans);

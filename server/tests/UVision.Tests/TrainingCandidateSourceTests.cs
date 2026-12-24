@@ -54,6 +54,22 @@ public class TrainingCandidateSourceTests : IDisposable
     }
 
     [Fact]
+    public async Task Load_KeepsAnExamPhotoMarked_EvenAfterAPersonCorrectsItsLabel()
+    {
+        await SaveAsync("a");
+        await SaveAsync("b");
+        await _labels.AppendLabelAsync(Scenario, Date, "a", "OK", "dev", default, LabelStream.Measure);
+        await _labels.AppendLabelAsync(Scenario, Date, "a", "NG", "dev"); // 결과 조회에서 고침 — 효력 있는 라벨에는 표식이 없다
+        await _labels.AppendLabelAsync(Scenario, Date, "b", "NG", "dev");
+
+        var loaded = await new TrainingCandidateSource(_inspections, _labels).LoadAsync(Scenario, default);
+
+        Assert.True(loaded.Items[0].Exam);
+        Assert.Equal("NG", loaded.Items[0].Label);
+        Assert.False(loaded.Items[1].Exam);
+    }
+
+    [Fact]
     public async Task Load_CountsARecordWhosePhotoIsGone_AsAnOrphan_NotACandidate()
     {
         await SaveAsync("a");
