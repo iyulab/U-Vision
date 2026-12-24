@@ -4,12 +4,18 @@ namespace UVision.Api;
 internal static class StandaloneEnv
 {
     /// <summary>
-    /// 작업 폴더에서 위로 올라가며 처음 만나는 <c>.env</c> 를 환경변수로 올린다. 이미 있는 환경변수가 우선하고, 파일 안에서 같은 이름이 두 번
+    /// <c>--env-file &lt;경로&gt;</c> 로 받은 파일, 없으면 작업 폴더에서 위로 올라가며 처음 만나는 <c>.env</c> 를 환경변수로 올린다. 이미 있는 환경변수가 우선하고, 파일 안에서 같은 이름이 두 번
     /// 나오면 <b>뒤에 적은 줄</b>이 이긴다(컨테이너의 env_file 과 같다) — 앞줄이 이기면 새 값을 덧붙인 설정이 아무 말 없이 무시된다.
     /// </summary>
-    public static void LoadFile()
+    /// <remarks>Windows 서비스의 작업 폴더는 <c>system32</c> 라 찾아 올라갈 수 없어 경로를 받는다. 지정한 파일이 없으면 기본값으로 뜨지 않고 멈춘다.</remarks>
+    public static void LoadFile(string[] args)
     {
-        foreach (var values in DotNetEnv.Env.TraversePath().NoEnvVars().Load().GroupBy(v => v.Key, StringComparer.Ordinal))
+        var path = new ConfigurationBuilder().AddCommandLine(args).Build()["env-file"];
+        if (path is not null && !File.Exists(path))
+            throw new InvalidOperationException($"--env-file 로 지정한 설정 파일이 없거나 읽을 수 없습니다: {path}");
+
+        var file = path is null ? DotNetEnv.Env.TraversePath().NoEnvVars().Load() : DotNetEnv.Env.NoEnvVars().Load(path);
+        foreach (var values in file.GroupBy(v => v.Key, StringComparer.Ordinal))
             if (Environment.GetEnvironmentVariable(values.Key) is null)
                 Environment.SetEnvironmentVariable(values.Key, values.Last().Value);
     }

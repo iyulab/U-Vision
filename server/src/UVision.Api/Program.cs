@@ -1,4 +1,5 @@
 using System.Text;
+using Microsoft.Extensions.Logging.EventLog;
 using UVision.Api;
 using UVision.Api.Endpoints;
 
@@ -9,9 +10,20 @@ try { Console.OutputEncoding = new UTF8Encoding(encoderShouldEmitUTF8Identifier:
 catch (IOException) { }
 
 // `.env` 로딩(존재 시) — 이미 설정된 실제 환경변수가 우선한다.
-StandaloneEnv.LoadFile();
+try { StandaloneEnv.LoadFile(args); }
+catch (Exception ex) when (IsConfigurationError(ex))
+{
+    ReportConfigurationError(ex);
+    return 2;
+}
 
 var builder = WebApplication.CreateBuilder(args);
+
+// Windows 서비스로 시작됐을 때만 서비스 관리자에 붙는다(시작 · 멈춤 신호). 그 밖에는 아무것도 바꾸지 않는다.
+builder.Services.AddWindowsService();
+// 이벤트 로그의 새 원본은 관리자만 만들 수 있다. 앱 이름을 원본으로 쓰면 서비스 계정의 기록이 버려지므로, .NET 이 이미 등록해 둔 원본을 쓴다.
+if (OperatingSystem.IsWindows())
+    builder.Services.Configure<EventLogSettings>(s => { if (OperatingSystem.IsWindows()) s.SourceName = ".NET Runtime"; });
 
 // .env/환경변수 → UVision 섹션 매핑(standalone dev 의 평면 키 UX 보존).
 builder.Configuration.AddInMemoryCollection(StandaloneEnv.ToConfig());

@@ -18,12 +18,12 @@ public sealed class StartupFailureTests : IDisposable
     }
 
     private async Task<(int ExitCode, string Stderr)> RunEngineAsync(params (string Key, string Value)[] env) =>
-        await RunEngineInAsync(null, env);
+        await RunEngineInAsync(null, [], env);
 
-    private async Task<(int ExitCode, string Stderr)> RunEngineInAsync(string? workingDirectory, params (string Key, string Value)[] env)
+    private async Task<(int ExitCode, string Stderr)> RunEngineInAsync(string? workingDirectory, string[] args, params (string Key, string Value)[] env)
     {
         var dll = typeof(Program).Assembly.Location;
-        var psi = new ProcessStartInfo("dotnet", $"\"{dll}\"")
+        var psi = new ProcessStartInfo("dotnet", [dll, .. args])
         {
             RedirectStandardError = true,
             RedirectStandardOutput = true,
@@ -71,13 +71,32 @@ public sealed class StartupFailureTests : IDisposable
         Directory.CreateDirectory(_data);
         await File.WriteAllTextAsync(Path.Combine(_data, ".env"), "VLM_PROVIDER=mock\nVLM_PROVIDER=from-the-last-line\n");
 
-        var (code, stderr) = await RunEngineInAsync(_data);
+        var (code, stderr) = await RunEngineInAsync(_data, []);
         Assert.Equal(2, code);
         Assert.Contains("'from-the-last-line'", stderr);
 
-        (code, stderr) = await RunEngineInAsync(_data, ("VLM_PROVIDER", "from-the-environment"));
+        (code, stderr) = await RunEngineInAsync(_data, [], ("VLM_PROVIDER", "from-the-environment"));
         Assert.Equal(2, code);
         Assert.Contains("'from-the-environment'", stderr);
+    }
+
+    [Fact]
+    public async Task EnvFileArgument_IsReadInsteadOfTheWorkingFolders_AndAMissingOneStopsTheStart()
+    {
+        // Windows 서비스는 system32 에서 시작한다 — 찾아 올라갈 수 없어 경로로 받는다.
+        Directory.CreateDirectory(_data);
+        await File.WriteAllTextAsync(Path.Combine(_data, ".env"), "VLM_PROVIDER=from-the-working-folder\n");
+        var given = Path.Combine(_data, "given file.env");
+        await File.WriteAllTextAsync(given, "VLM_PROVIDER=from-the-argument\n");
+
+        var (code, stderr) = await RunEngineInAsync(_data, ["--env-file", given]);
+        Assert.Equal(2, code);
+        Assert.Contains("'from-the-argument'", stderr);
+
+        var missing = Path.Combine(_data, "missing.env");
+        (code, stderr) = await RunEngineInAsync(_data, ["--env-file", missing]);
+        Assert.Equal(2, code);
+        Assert.Contains(missing, stderr);
     }
 
     [Fact]

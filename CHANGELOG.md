@@ -4,6 +4,12 @@ Changes to the `UVision.Hosting` and `UVision.Client` NuGet packages. Versions 0
 
 ## [Unreleased]
 
+### Added
+- `--env-file <path>` tells the engine which settings file to read. Without it the engine still looks for `.env` from the working folder upward. A path that does not exist stops the start with exit code 2.
+
+### Changed
+- The Windows package installs the engine as a Windows service (`U-Vision`, shown as «U-Vision engine») instead of a scheduled task. It can be started and stopped in the Services window, comes back a few seconds after a crash, and stays stopped when an administrator stops it. `install.ps1` replaces the scheduled task of 0.12.0 and keeps the data and settings; its `-TaskName` parameter is now `-ServiceName`.
+
 ## [0.12.0] - 2026-12-24
 
 ### Added

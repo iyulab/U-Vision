@@ -7,7 +7,7 @@ with the .NET runtime inside. Nothing else has to be installed. This folder hold
 |---|---|
 | `app\` (zip only) | the engine, `UVision.Api.exe` |
 | `install.ps1` | installs or upgrades |
-| `uninstall.ps1` | removes the program and the task, keeps the data |
+| `uninstall.ps1` | removes the program and the service, keeps the data |
 
 ## Install
 
@@ -21,20 +21,20 @@ Set-ExecutionPolicy -Scope Process Bypass
 It ends with `U-Vision <version> answers at http://127.0.0.1:8080/u-vision/`. The first admin PIN is set in the admin screen with the token
 in `C:\ProgramData\U-Vision\data\admin-setup-token.txt`.
 
-The engine runs as `LOCAL SERVICE` from the scheduled task `U-Vision engine`: it starts with the machine, before anyone signs in, and is
-started again within a minute if it ends.
+The engine runs as the Windows service `U-Vision` (shown as «U-Vision engine») under `LOCAL SERVICE`: it starts with the machine, before
+anyone signs in, and again a few seconds after a crash. Start and stop it in the Services window or with `Start-Service` and `Stop-Service`.
 
 ## Settings
 
 `C:\ProgramData\U-Vision\.env` holds the settings, with the same names as the container's environment variables (`VLM_PROVIDER`,
 `VLM_ENDPOINT`, `VLM_MODEL`, `VLM_API_KEY`, `ADMIN_PIN`, ...). Only administrators and the engine can read it. A machine-wide environment
-variable with the same name wins over the file, and the last line wins when a name is in the file twice. After a change, restart the task:
+variable with the same name wins over the file, and the last line wins when a name is in the file twice. After a change, restart the service:
 
 ```powershell
-Stop-ScheduledTask 'U-Vision engine'; Start-ScheduledTask 'U-Vision engine'
+Restart-Service U-Vision
 ```
 
-To keep the engine stopped, disable the task as well (`Disable-ScheduledTask 'U-Vision engine'`), or it comes back within a minute.
+A stopped engine stays stopped until the machine restarts. To keep it off after that too: `Set-Service U-Vision -StartupType Disabled`.
 
 If it does not start, the reason is in the event log: `Application`, source `.NET Runtime`.
 
@@ -48,7 +48,9 @@ Request Routing or the YARP proxy of your own application, forward only `/u-visi
 ## Upgrade, go back, back up
 
 - **Upgrade**: extract the new zip and run its `install.ps1` with the same parameters. Data and `.env` stay as they are.
-- **Go back**: disable and stop the task, rename `app.previous` to `app` in the program folder, enable and start the task.
-- **Back up**: disable and stop the task (one process owns the data folder), copy `C:\ProgramData\U-Vision`, enable and start it.
+  Version 0.12.0 ran the engine from a scheduled task; the upgrade replaces that task with the service.
+- **Go back**: stop the service, rename `app.previous` to `app` in the program folder, start the service. To go back to 0.12.0, which cannot run as a
+  service, run `uninstall.ps1` and then the `install.ps1` of 0.12.0; the data stays.
+- **Back up**: stop the service (one process owns the data folder), copy `C:\ProgramData\U-Vision`, start it again.
 - **Move to or from the container**: the data folder has the same format. Copy `data\` into the container's `/data` volume, or the other way
   round, with both engines stopped and at the same version.
