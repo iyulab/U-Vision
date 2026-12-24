@@ -3,6 +3,17 @@ namespace UVision.Api;
 /// <summary>standalone dev 의 평면 환경변수(.env)를 UVision 섹션 키로 매핑. 임베드 호스트는 미사용.</summary>
 internal static class StandaloneEnv
 {
+    /// <summary>
+    /// 작업 폴더에서 위로 올라가며 처음 만나는 <c>.env</c> 를 환경변수로 올린다. 이미 있는 환경변수가 우선하고, 파일 안에서 같은 이름이 두 번
+    /// 나오면 <b>뒤에 적은 줄</b>이 이긴다(컨테이너의 env_file 과 같다) — 앞줄이 이기면 새 값을 덧붙인 설정이 아무 말 없이 무시된다.
+    /// </summary>
+    public static void LoadFile()
+    {
+        foreach (var values in DotNetEnv.Env.TraversePath().NoEnvVars().Load().GroupBy(v => v.Key, StringComparer.Ordinal))
+            if (Environment.GetEnvironmentVariable(values.Key) is null)
+                Environment.SetEnvironmentVariable(values.Key, values.Last().Value);
+    }
+
     public static Dictionary<string, string?> ToConfig()
     {
         var map = new Dictionary<string, string?>();

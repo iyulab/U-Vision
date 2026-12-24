@@ -59,7 +59,7 @@ Stop-ScheduledTask $task
 Add-Content (Join-Path $dataRoot '.env') "`nVLM_PROVIDER=no-such-provider"
 Start-ScheduledTask $task
 $explained = Wait-For { Get-WinEvent -FilterHashtable @{ LogName = 'Application'; ProviderName = '.NET Runtime'; StartTime = $since } -ErrorAction SilentlyContinue |
-        Where-Object { $_.Message -match 'no-such-provider' } } 60
+        Where-Object { $_.Message -match 'no-such-provider' } } 120   # the task may only start again at its next minute
 Check $explained 'a wrong setting is written to the event log'
 
 # Uninstall

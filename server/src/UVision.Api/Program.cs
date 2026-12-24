@@ -8,8 +8,8 @@ using UVision.Api.Endpoints;
 try { Console.OutputEncoding = new UTF8Encoding(encoderShouldEmitUTF8Identifier: false); }
 catch (IOException) { }
 
-// 개발 편의: server/.env 로딩(존재 시). NoClobber — 이미 설정된 실제 환경변수가 .env 보다 우선.
-DotNetEnv.Env.TraversePath().NoClobber().Load();
+// `.env` 로딩(존재 시) — 이미 설정된 실제 환경변수가 우선한다.
+StandaloneEnv.LoadFile();
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -73,7 +73,7 @@ static void ReportConfigurationError(Exception ex)
     // Windows 에서 서비스 계정으로 돌면 콘솔을 보는 사람이 없다 — 다른 경고 · 오류가 가는 곳(이벤트 로그)에도 같은 문장을 남긴다.
     if (OperatingSystem.IsWindows() && !Environment.UserInteractive)
     {
-        using var log = LoggerFactory.Create(l => l.AddEventLog());
+        using var log = LoggerFactory.Create(l => { if (OperatingSystem.IsWindows()) l.AddEventLog(); });
         log.CreateLogger("UVision.Api").LogError("{Message}", message);
     }
 }

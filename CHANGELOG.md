@@ -14,6 +14,7 @@ Changes to the `UVision.Hosting` and `UVision.Client` NuGet packages. Versions 0
 - The training check also refreshes runs under way and registers finished ones as candidates without anyone opening the console, whether or not automatic retraining is on.
 
 ### Changed
+- When a `.env` file names a setting twice, the last line now wins, as in a container's `env_file`. Before, the first one did, so a value added below the sample's `VLM_PROVIDER=mock` was ignored without a word. A real environment variable still wins over the file.
 - **Behaviour change: the engine may start training on its own.** With a trainer configured, installs that upgrade get automatic retraining unless they set `UVision:Training:AutoRetrain` to `false`. It only adds candidates; no version is promoted without a person.
 - A training start that fails (the trainer cannot be reached or refuses, or the data is too thin) no longer leaves behind the dataset that request created; it leaves nothing.
 - The engine and the edge agent now run on .NET 11 (their images are based on `11.0`, Ubuntu 26.04). `UVision.Hosting` and `UVision.Client` still target `net10.0`, so hosts on .NET 10 are not affected; building the repository needs the .NET 11 SDK (`server/global.json`).

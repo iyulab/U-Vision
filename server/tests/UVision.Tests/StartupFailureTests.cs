@@ -17,7 +17,10 @@ public sealed class StartupFailureTests : IDisposable
         if (Directory.Exists(_data)) Directory.Delete(_data, recursive: true);
     }
 
-    private async Task<(int ExitCode, string Stderr)> RunEngineAsync(params (string Key, string Value)[] env)
+    private async Task<(int ExitCode, string Stderr)> RunEngineAsync(params (string Key, string Value)[] env) =>
+        await RunEngineInAsync(null, env);
+
+    private async Task<(int ExitCode, string Stderr)> RunEngineInAsync(string? workingDirectory, params (string Key, string Value)[] env)
     {
         var dll = typeof(Program).Assembly.Location;
         var psi = new ProcessStartInfo("dotnet", $"\"{dll}\"")
@@ -27,10 +30,12 @@ public sealed class StartupFailureTests : IDisposable
             StandardErrorEncoding = Encoding.UTF8,
             StandardOutputEncoding = Encoding.UTF8,
             UseShellExecute = false,
+            WorkingDirectory = workingDirectory ?? "",
         };
         psi.Environment["Storage__DataPath"] = _data;
         psi.Environment["ASPNETCORE_URLS"] = "http://127.0.0.1:0"; // 혹시 떠도 고정 포트를 잡지 않는다
         psi.Environment["ASPNETCORE_ENVIRONMENT"] = "Production";
+        psi.Environment.Remove("VLM_PROVIDER"); // 다른 시험이 이 프로세스에 올린 값을 물려받지 않는다
         foreach (var (key, value) in env) psi.Environment[key] = value;
 
         using var process = Process.Start(psi)!;
@@ -57,6 +62,22 @@ public sealed class StartupFailureTests : IDisposable
         Assert.Contains("알 수 없는 VLM provider: 'nonsense'", stderr);
         Assert.DoesNotContain("   at UVision", stderr);   // 스택 프레임이 아니다
         Assert.DoesNotContain("Unhandled exception", stderr);
+    }
+
+    [Fact]
+    public async Task EnvFile_TheLastLineOfARepeatedNameWins_AndARealEnvironmentVariableWinsOverBoth()
+    {
+        // 견본의 mock 줄을 남긴 채 아래에 새 값을 적은 설정 — 앞줄이 이기면 엔진이 아무 말 없이 mock 으로 뜬다.
+        Directory.CreateDirectory(_data);
+        await File.WriteAllTextAsync(Path.Combine(_data, ".env"), "VLM_PROVIDER=mock\nVLM_PROVIDER=from-the-last-line\n");
+
+        var (code, stderr) = await RunEngineInAsync(_data);
+        Assert.Equal(2, code);
+        Assert.Contains("'from-the-last-line'", stderr);
+
+        (code, stderr) = await RunEngineInAsync(_data, ("VLM_PROVIDER", "from-the-environment"));
+        Assert.Equal(2, code);
+        Assert.Contains("'from-the-environment'", stderr);
     }
 
     [Fact]

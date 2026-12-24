@@ -28,7 +28,7 @@ started again within a minute if it ends.
 
 `C:\ProgramData\U-Vision\.env` holds the settings, with the same names as the container's environment variables (`VLM_PROVIDER`,
 `VLM_ENDPOINT`, `VLM_MODEL`, `VLM_API_KEY`, `ADMIN_PIN`, ...). Only administrators and the engine can read it. A machine-wide environment
-variable with the same name wins over the file. After a change, restart the task:
+variable with the same name wins over the file, and the last line wins when a name is in the file twice. After a change, restart the task:
 
 ```powershell
 Stop-ScheduledTask 'U-Vision engine'; Start-ScheduledTask 'U-Vision engine'
