@@ -27,7 +27,7 @@ try
 }
 catch (Exception ex) when (IsConfigurationError(ex))
 {
-    Console.Error.WriteLine($"설정이 잘못되어 시작하지 않습니다: {ex.Message}");
+    ReportConfigurationError(ex);
     return 2;
 }
 
@@ -54,7 +54,7 @@ app.MapUVisionEndpoints(
 try { await app.StartAsync(); }
 catch (Exception ex) when (IsConfigurationError(ex))
 {
-    Console.Error.WriteLine($"설정이 잘못되어 시작하지 않습니다: {ex.Message}");
+    ReportConfigurationError(ex);
     return 2;
 }
 await app.WaitForShutdownAsync();
@@ -64,6 +64,19 @@ return 0;
 // 기동 검증이 던지는 종류: 모르는/겹치는/범위 밖 값(ArgumentException · InvalidOperationException — 설정 바인딩 실패 포함), 형식 오류(FormatException —
 // 예: base64 가 아닌 웹훅 비밀).
 static bool IsConfigurationError(Exception ex) => ex is ArgumentException or InvalidOperationException or FormatException;
+
+static void ReportConfigurationError(Exception ex)
+{
+    var message = $"설정이 잘못되어 시작하지 않습니다: {ex.Message}";
+    Console.Error.WriteLine(message);
+
+    // Windows 에서 서비스 계정으로 돌면 콘솔을 보는 사람이 없다 — 다른 경고 · 오류가 가는 곳(이벤트 로그)에도 같은 문장을 남긴다.
+    if (OperatingSystem.IsWindows() && !Environment.UserInteractive)
+    {
+        using var log = LoggerFactory.Create(l => l.AddEventLog());
+        log.CreateLogger("UVision.Api").LogError("{Message}", message);
+    }
+}
 
 // WebApplicationFactory(통합 테스트)용 진입점 노출.
 public partial class Program;

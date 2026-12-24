@@ -44,3 +44,6 @@ Thumbs.db
 
 # 브라우저 자동화 검증 스크래치(playwright MCP)
 .playwright-mcp/
+
+# Built packages (server/scripts/package-windows.ps1)
+server/artifacts/

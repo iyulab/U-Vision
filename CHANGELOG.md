@@ -5,6 +5,8 @@ Changes to the `UVision.Hosting` and `UVision.Client` NuGet packages. Versions 0
 ## [Unreleased]
 
 ### Added
+- `U-Vision-<version>-win-x64.zip`, an asset of each release: the engine with the .NET runtime inside, for a Windows server without Docker. `install.ps1` sets it up as `LOCAL SERVICE` in a scheduled task that starts with the machine and again if it ends; settings use the same names as the container, and the data folder has the same format (`samples/WindowsServer`).
+- On Windows under a service account, a setting that keeps the engine from starting is also written to the event log.
 - `GET /health` gains `version`, the version of the running engine.
 - The console footer shows the running version, the license, a link to that version's source code and the third-party notices. The license and the notices are files the engine serves itself, so they open without internet access.
 - The `UVision.Hosting` package and the engine image carry `LICENSE.txt` and `THIRD-PARTY-NOTICES.txt`; the edge agent image carries `LICENSE.txt`.

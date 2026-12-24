@@ -2,7 +2,8 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    # next/** 는 다음 판을 모으는 가지 — main 은 사이트를 배포하므로 게시 때까지 그 가지에서 검사한다. 게시 잡은 v* 태그에서만 돈다.
+    branches: [main, 'next/**']
     tags: ['v*']
   pull_request:
 
@@ -204,6 +205,57 @@ jobs:
             echo "$changes"
             exit 1
           fi
+
+  # Windows 묶음(self-contained zip) — push 마다 짓고, 깨끗한 Windows 에 설치 · 되살아남 · 판 올림 · 제거를 돌려 본다.
+  # v* 태그에서는 그 zip 을 다음 잡이 릴리스 초안에 붙인다.
+  windows-package:
+    needs: [client, server]
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-dotnet@v5
+        with:
+          global-json-file: server/global.json
+      - name: Build the package
+        shell: pwsh
+        run: server/scripts/package-windows.ps1 -Output "$env:RUNNER_TEMP/package"
+      # 고객 서버에 기본으로 있는 Windows PowerShell 5.1 로, 받은 zip 을 풀어서 돌린다.
+      - name: Install it on this machine
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          Expand-Archive (Get-Item "$env:RUNNER_TEMP/package/*.zip").FullName "$env:RUNNER_TEMP/extracted"
+          & server/tests/windows-package-smoke.ps1 -Package (Get-ChildItem "$env:RUNNER_TEMP/extracted" -Directory).FullName
+      - if: startsWith(github.ref, 'refs/tags/v')
+        uses: actions/upload-artifact@v7
+        with:
+          name: windows-package
+          path: ${{ runner.temp }}/package/*.zip
+          if-no-files-found: error
+          retention-days: 1
+
+  # 릴리스 초안 — 초안은 공개되지 않는다. 공개는 사람이 한다.
+  windows-release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: windows-package
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: windows-package
+          path: package
+      - name: Attach the package to a draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          (cd package && sha256sum *.zip > SHA256SUMS.txt)
+          gh release create "$GITHUB_REF_NAME" package/* --draft --verify-tag --title "U-Vision ${GITHUB_REF_NAME#v}" \
+            --notes "Changes: https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_REF_NAME/CHANGELOG.md"
 
   # nuget 게시 — v* 태그에서만, client · server 검사가 모두 통과한 뒤(UVision.Hosting 은 client 잡이 대조하는 임베드
   # 클라를 싣는다). 이 리포는 NuGet 키를 갖지 않는다: 여기서는 짓고 묶어 artifact 로 올릴 뿐이고, 실제 push 는 조직의

@@ -78,6 +78,7 @@ dotnet run --project src/UVision.Api --urls http://0.0.0.0:8000
 
 - **게시 이미지** — `ghcr.io/iyulab/u-vision:<판>`(0.4.0 부터, 판마다 `X.Y.Z` · `X.Y` 태그 · linux/amd64 · linux/arm64). 설치에는 판 태그를 쓴다 — `latest` 는 편의 태그라 다음 판이 나오면 다른 이미지가 된다.
 - **직접 짓기** — `server/Dockerfile`(`cd server && docker build -t u-vision:dev .`). 인터넷이 닿지 않는 현장은 `docker save` 로 만든 tarball 을 옮겨 `docker load` 한다.
+- **Docker 없는 Windows 서버** — 판마다 릴리스에 붙는 `U-Vision-<판>-win-x64.zip`(0.11.0 다음 판부터). .NET 이 함께 들어 있어 따로 설치할 것이 없고, 부팅과 함께 뜨게 하는 설치 스크립트가 같이 있다 — [`samples/WindowsServer`](./samples/WindowsServer).
 
 ```bash
 docker run -d -p 8080:8080 -v u-vision-data:/data   -e VLM_PROVIDER=openai-compatible -e VLM_ENDPOINT=http://<vlm-server> -e VLM_MODEL=<model>   ghcr.io/iyulab/u-vision:<판>
