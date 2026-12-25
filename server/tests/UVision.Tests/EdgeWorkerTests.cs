@@ -313,6 +313,7 @@ public class EdgeWorkerTests
     private sealed class FailingDetector(int failFrom, int failUntil) : IDetector
     {
         private int _calls;
+        public int Calls => _calls;
         public Task<IReadOnlyList<Detection>> DetectAsync(Frame frame, CancellationToken ct)
         {
             var n = Interlocked.Increment(ref _calls);
@@ -321,13 +322,16 @@ public class EdgeWorkerTests
         }
     }
 
-    private sealed class Frames(int count, TimeSpan every, bool endless = false, Exception? failAfter = null) : IFrameSource
+    /// <param name="taken">How many frames the detector has taken. The runner drops a frame that a newer one overtakes, so a test that counts
+    /// frames passes this: the next one waits until the last was taken, however slow the machine is.</param>
+    private sealed class Frames(int count, TimeSpan every, bool endless = false, Exception? failAfter = null, Func<int>? taken = null) : IFrameSource
     {
         public async IAsyncEnumerable<Frame> ReadAsync([System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken ct)
         {
             for (var i = 0; i < count; i++)
             {
                 await Task.Delay(every, ct);
+                while (taken is not null && taken() < i) await Task.Delay(1, ct);
                 yield return new Frame([1], 100, 100);
             }
             if (failAfter is not null) throw failAfter;
@@ -358,7 +362,7 @@ public class EdgeWorkerTests
         var detector = new ScriptedDetector(n => n == 2 ? [] : [D("box", 0.1, 0.1)]);
         var runner = new CameraRunner("dock-1", sink, detector, TimeProvider.System);
 
-        var end = await runner.RunAsync(new Frames(3, TimeSpan.FromMilliseconds(30)), CancellationToken.None);
+        var end = await runner.RunAsync(new Frames(3, TimeSpan.Zero, taken: () => detector.Calls), CancellationToken.None);
 
         Assert.Equal(RunEnd.Ended, end);
         Assert.Equal(3, sink.TrackFrames());
@@ -371,9 +375,10 @@ public class EdgeWorkerTests
     public async Task Runner_DoesNotReportZeroObjectsWhenDetectionFailed_AndTurnsDegradedThenBackToOk()
     {
         var sink = new Sink();
-        var runner = new CameraRunner("dock-1", sink, new FailingDetector(failFrom: 2, failUntil: 4), TimeProvider.System);
+        var detector = new FailingDetector(failFrom: 2, failUntil: 4);
+        var runner = new CameraRunner("dock-1", sink, detector, TimeProvider.System);
 
-        await runner.RunAsync(new Frames(6, TimeSpan.FromMilliseconds(40)), CancellationToken.None);
+        await runner.RunAsync(new Frames(6, TimeSpan.Zero, taken: () => detector.Calls), CancellationToken.None);
 
         // Frame 1 ok, frames 2-4 failed (no line for them - a made-up zero would pass for "nothing there"), frames 5-6 ok again.
         Assert.Equal(3, sink.TrackFrames());
