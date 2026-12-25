@@ -47,6 +47,9 @@ export default defineConfig({
         // 기본 폴백과 디렉터리 색인(`…/` → index.html)을 끈다.
         navigateFallback: null,
         directoryIndex: null,
+        // 선캐시 목록의 순서를 파일 시스템이 아니라 이름의 코드 값으로 정한다 — 폴더를 읽는 순서는 운영체제마다 달라(대소문자)
+        // 같은 소스가 다른 sw.js 를 내고, 커밋한 임베드 클라와 CI 의 재빌드가 어긋난다.
+        manifestTransforms: [(entries) => ({ manifest: entries.toSorted((a, b) => (a.url < b.url ? -1 : a.url > b.url ? 1 : 0)), warnings: [] })],
         runtimeCaching: [{ urlPattern: ({ request }) => request.mode === 'navigate', handler: navigationShell }],
       },
       // dev 에서 SW 비활성 — 카메라/디버깅 방해 방지. 프로덕션 빌드에서만 SW.
