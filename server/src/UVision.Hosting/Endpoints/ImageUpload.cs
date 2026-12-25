@@ -22,9 +22,25 @@ public static class ImageUpload
             return Results.Problem(statusCode: 413, detail: $"이미지가 너무 큼(>{maxUploadSizeMb}MB)");
         if (image.Length == 0)
             return Results.Problem(statusCode: 400, detail: "빈 이미지");
+        if (!LooksLikeImage(image))
+            return Results.Problem(statusCode: 415, detail: "JPEG 이나 PNG 사진이 아닙니다(내용이 선언한 형식과 다름)");
 
         return null;
     }
+
+    /// <summary>
+    /// 첫 바이트가 JPEG 이나 PNG 인가. 둘 가운데 어느 쪽으로 선언했는지는 따지지 않는다 — PNG 를 JPEG 로 적어 보내는 앱의 사진은 판정할 수 있다.
+    /// </summary>
+    private static bool LooksLikeImage(IFormFile image)
+    {
+        Span<byte> head = stackalloc byte[8];
+        using var stream = image.OpenReadStream();
+        head = head[..stream.ReadAtLeast(head, head.Length, throwOnEndOfStream: false)];
+        return head.StartsWith(Jpeg) || head.SequenceEqual(Png);
+    }
+
+    private static ReadOnlySpan<byte> Jpeg => [0xFF, 0xD8, 0xFF];
+    private static ReadOnlySpan<byte> Png => [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A];
 
     /// <summary><see cref="Validate"/> 가 낼 수 있는 응답을 엔드포인트 메타데이터(OpenAPI)에 적는다 — 상태 목록을 검증과 한곳에 둔다.</summary>
     public static RouteHandlerBuilder ProducesUploadProblems(this RouteHandlerBuilder builder) =>

@@ -98,6 +98,17 @@ public class InspectTests : IClassFixture<UVisionApiFactory>
     }
 
     [Fact]
+    public async Task Inspect_LooksAtTheBytes_NotJustTheDeclaredType()
+    {
+        var client = _factory.CreateClient();
+        byte[] png = [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0, 0];
+        Assert.Equal(HttpStatusCode.UnsupportedMediaType,
+            (await client.PostAsync("/api/u-vision/inspect", Form(Encoding.UTF8.GetBytes("<html>login</html>"), "image/jpeg", "demo"))).StatusCode);
+        // PNG 를 JPEG 로 적어 보내던 앱은 그대로 된다.
+        Assert.Equal(HttpStatusCode.OK, (await client.PostAsync("/api/u-vision/inspect", Form(png, "image/jpeg", "demo"))).StatusCode);
+    }
+
+    [Fact]
     public async Task Inspect_RejectsUnknownScenario()
     {
         var client = _factory.CreateClient();

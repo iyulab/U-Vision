@@ -97,7 +97,7 @@ public sealed class ModelJudgmentCounterTests : IDisposable
         for (var i = 0; i < 3; i++)
         {
             using var form = new MultipartFormDataContent();
-            var img = new ByteArrayContent([1, 2, 3, (byte)i]);
+            var img = new ByteArrayContent([0xFF, 0xD8, 0xFF, (byte)i]);
             img.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue("image/jpeg");
             form.Add(img, "image", "p.jpg");
             form.Add(new StringContent("demo"), "scenario_id");

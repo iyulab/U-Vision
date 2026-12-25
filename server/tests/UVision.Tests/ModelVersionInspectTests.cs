@@ -26,7 +26,7 @@ public sealed class ModelVersionInspectTests
     private static MultipartFormDataContent Multipart()
     {
         var content = new MultipartFormDataContent();
-        var img = new ByteArrayContent(new byte[] { 1, 2, 3, 4 });
+        var img = new ByteArrayContent(new byte[] { 0xFF, 0xD8, 0xFF, 0xE0 });
         img.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue("image/jpeg");
         content.Add(img, "image", "test.jpg");
         content.Add(new StringContent("demo"), "scenario_id");

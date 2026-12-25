@@ -83,6 +83,8 @@ public sealed class EdgeEventStore(
                 // 같은 배치 안의 되풀이도 중복이다.
                 if (!seenInBatch.Add(id) || File.Exists(paths.EdgeSeenFile(node.NodeId, id)))
                 {
+                    // 앞선 배치가 번호를 적기 전에 끊겼을 수 있다 — 다시 온 것도 번호에 더하지 않으면 그 구멍이 영영 남는다.
+                    rangesChanged |= Add(ranges, input.Seq!.Value);
                     results.Add(new EdgeEventResult { EventId = id, Status = "duplicate" });
                     continue;
                 }
@@ -99,18 +101,19 @@ public sealed class EdgeEventStore(
                         : null,
                     Data = input.Data,
                 };
-                await AppendAsync(record, received, ct);
+                // 여기부터는 요청이 끊겨도 끝까지 쓴다 — 사건만 남고 «받았다» 표지가 없으면 다시 온 사건이 두 번 기록된다.
+                await AppendAsync(record, received, CancellationToken.None);
                 var seenFile = paths.EdgeSeenFile(node.NodeId, id);
-                await StoragePaths.AtomicWriteJsonAsync(seenFile, new SeenMark { ReceivedAt = record.ReceivedAt, Seq = record.Seq }, ct);
+                await StoragePaths.AtomicWriteJsonAsync(seenFile, new SeenMark { ReceivedAt = record.ReceivedAt, Seq = record.Seq }, CancellationToken.None);
                 // 정리는 파일의 수정 시각으로 나이를 센다 — 그 시각을 «받은 때» 로 못 박아 주입된 시계와 한 시계로 센다.
                 File.SetLastWriteTimeUtc(seenFile, received.UtcDateTime);
                 rangesChanged |= Add(ranges, record.Seq);
-                await ForwardAsync(record, ct);
+                await ForwardAsync(record, CancellationToken.None);
                 results.Add(new EdgeEventResult { EventId = id, Status = "accepted" });
             }
 
             if (rangesChanged)
-                await StoragePaths.AtomicWriteJsonAsync(paths.EdgeSeqFile(node.NodeId), new SeqFile { Ranges = ranges }, ct);
+                await StoragePaths.AtomicWriteJsonAsync(paths.EdgeSeqFile(node.NodeId), new SeqFile { Ranges = ranges }, CancellationToken.None);
             SweepSeenIfDue(node.NodeId);
             var gaps = Holes(ranges);
             return new EdgeEventsResponse { Results = results, MissingSeq = gaps.Count > 0 ? gaps : null };

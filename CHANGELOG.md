@@ -19,6 +19,8 @@ Changes to the `UVision.Hosting` and `UVision.Client` NuGet packages. Versions 0
 ### Fixed
 - The results table draws the newest 100 rows and more on request. It used to draw every row of the day, which took a slow tablet many seconds on days with thousands of inspections. The summary and the CSV export still cover the whole day.
 - «오늘 이력» on the operator screen shows the device's local day. It used to show one server date folder, which is a UTC date, so in Korea the records from before 9 a.m. vanished from it at 9. The date pickers of the admin screens still choose a server folder and now say «날짜 (UTC)».
+- `POST /inspect`, `/v2/inspect` and the reference upload answer 415 when the bytes are neither JPEG nor PNG, whatever content type was declared. Such a file used to be stored and sent to the model.
+- An edge event batch cut off halfway no longer leaves its sequence numbers in `missing_seq` for good: resending the events fills them in, and a disconnected request no longer stops an event halfway through being recorded.
 - A dataset that a running training is learning from can no longer be deleted or trimmed. Deleting it left the finished version without its training data, so new labels could not be counted and automatic training stopped. `GET /datasets/summary` marks such a dataset with `training: true`.
 
 ### Changed

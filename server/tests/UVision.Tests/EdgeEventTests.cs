@@ -215,6 +215,23 @@ public class EdgeEventTests
     }
 
     [Fact]
+    public async Task ASeqLostBeforeItWasRecorded_IsFilledWhenTheEventComesAgain()
+    {
+        using var f = new EdgeFactory();
+        var (node, _) = await NodeAsync(f);
+        var one = Evt(1);
+        await PostAsync(node, null, Evt(0), one, Evt(2));
+        // 사건과 «받았다» 표지는 남고 번호는 적히기 전에 멈춘 상태를 만든다.
+        var seqFile = Directory.GetFiles(f.DataPath, "seq.json", SearchOption.AllDirectories).Single();
+        await File.WriteAllTextAsync(seqFile, "{\"ranges\":[[0,0],[2,2]]}");
+
+        var again = await PostAsync(node, null, one);
+
+        Assert.Equal("duplicate", again.GetProperty("results")[0].GetProperty("status").GetString());
+        Assert.False(again.TryGetProperty("missing_seq", out _));
+    }
+
+    [Fact]
     public async Task SeqHoles_AreReported_AndFilledByLateArrivals()
     {
         using var f = new EdgeFactory();
