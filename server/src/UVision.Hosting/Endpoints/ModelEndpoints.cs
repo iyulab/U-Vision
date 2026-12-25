@@ -33,6 +33,16 @@ public static class ModelEndpoints
             .Produces<ModelSwapStatus>()
             .ProducesProblem(400)
             .ProducesProblem(404);
+        group.MapGet("/history", HistoryAsync)
+            .WithName("GetModelHistory")
+            .Produces<ModelHistoryResponse>()
+            .ProducesProblem(400)
+            .ProducesProblem(404);
+        group.MapGet("/duels/{candidate}/{champion}", ProofAsync)
+            .WithName("GetModelDuelResult")
+            .Produces<ModelDuel>()
+            .ProducesProblem(400)
+            .ProducesProblem(404);
         group.MapPost("/swap/hold", (string id, ModelSwapNote body, Services.Training.ModelSwaps swaps, CancellationToken ct) =>
                 SetHoldAsync(id, body, swaps, hold: true, ct)).RequireAdminPin()
             .WithName("HoldModelSwap")
@@ -92,6 +102,35 @@ public static class ModelEndpoints
         catch (ArgumentException)
         {
             return Results.Problem(statusCode: 400, detail: $"유효하지 않은 시나리오 id: {id}");
+        }
+    }
+
+    private static async Task<IResult> HistoryAsync(string id, Services.Training.ModelHistory history, CancellationToken ct)
+    {
+        try
+        {
+            return await history.ReadAsync(id, ct) is { } read
+                ? Results.Ok(read)
+                : Results.Problem(statusCode: 404, detail: $"시나리오 없음: {id}");
+        }
+        catch (ArgumentException)
+        {
+            return Results.Problem(statusCode: 400, detail: $"유효하지 않은 시나리오 id: {id}");
+        }
+    }
+
+    private static async Task<IResult> ProofAsync(
+        string id, string candidate, string champion, Services.Training.ModelHistory history, CancellationToken ct, [FromQuery(Name = "watch")] bool? watch = null)
+    {
+        try
+        {
+            return await history.ProofAsync(id, candidate, champion, watch == true, ct) is { } duel
+                ? Results.Ok(duel)
+                : Results.Problem(statusCode: 404, detail: $"두 판을 견준 기록 없음: {candidate} · {champion}");
+        }
+        catch (ArgumentException)
+        {
+            return Results.Problem(statusCode: 400, detail: "유효하지 않은 시나리오 id 또는 버전");
         }
     }
 
@@ -174,7 +213,7 @@ public static class ModelEndpoints
 
     private static async Task<IResult> PromoteAsync(
         string id, string version, IModelRegistry registry, IScenarioStore scenarioStore, IAuthorityStore authorityStore,
-        CancellationToken ct,
+        Services.Training.ModelHistory history, CancellationToken ct,
         [FromQuery(Name = "by")] string? by = null,
         [FromQuery(Name = "acknowledge_unverified")] bool? acknowledgeUnverified = null)
     {
@@ -186,13 +225,15 @@ public static class ModelEndpoints
             // 받고 그 사실을 포인터에 남긴다. 권한이 없는 단계에서는 판을 바꿔도 판정이 바뀌지 않으므로 묻지 않는다.
             // TODO: 후보가 그림자 판으로 신뢰를 번 뒤 승격하는 관문이 서면 이 확인을 그 관문으로 바꾼다.
             var stage = AuthorityResolver.Resolve(await authorityStore.ReadAsync(id, ct));
-            var changes = (await registry.ReadPointerAsync(id, ct))?.ActiveVersion != version;
+            var before = (await registry.ReadPointerAsync(id, ct))?.ActiveVersion;
+            var changes = before != version;
             var unverified = changes && AuthorityPromotionGuard.GivesMlAuthority(stage);
             if (unverified && acknowledgeUnverified != true)
                 return Results.Problem(statusCode: 409, detail:
                     $"이 시나리오는 ML 이 판정 권한을 가진 단계({AuthorityStageJsonConverter.ToWire(stage)})입니다 — 판을 바꾸면 이 단계의 근거로 확인하지 않은 판이 다음 판정부터 판정합니다. "
                     + "알고 승격하려면 요청에 acknowledge_unverified=true 를 더하세요 — 확인한 사실이 포인터에 남습니다.");
             await registry.PromoteAsync(id, version, by ?? "", ct, acknowledgedUnverified: unverified);
+            if (changes) await history.PromotedAsync(id, version, before, by ?? "");
         }
         catch (KeyNotFoundException)
         {
@@ -207,7 +248,7 @@ public static class ModelEndpoints
     }
 
     private static async Task<IResult> RollbackAsync(
-        string id, IModelRegistry registry, IScenarioStore scenarioStore, CancellationToken ct,
+        string id, IModelRegistry registry, IScenarioStore scenarioStore, Services.Training.ModelHistory history, CancellationToken ct,
         [FromQuery(Name = "by")] string? by = null)
     {
         if (await PhotoSurface.RejectMissingOrMonitoringAsync(scenarioStore, id, "모델 버전", ct) is { } rejected)
@@ -224,6 +265,7 @@ public static class ModelEndpoints
         if (!ok)
             return Results.Problem(statusCode: 409, detail: "되돌릴 이전 버전이 없습니다.");
         var pointer = await registry.ReadPointerAsync(id, ct);
-        return Results.Ok(new ModelPointerResponse { ActiveVersion = pointer!.ActiveVersion, PreviousVersion = pointer.PreviousVersion });
+        await history.PromotedAsync(id, pointer!.ActiveVersion, pointer.PreviousVersion, by ?? "");
+        return Results.Ok(new ModelPointerResponse { ActiveVersion = pointer.ActiveVersion, PreviousVersion = pointer.PreviousVersion });
     }
 }

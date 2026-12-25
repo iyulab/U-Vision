@@ -9,12 +9,12 @@ namespace UVision.Api.Services.Dataset;
 /// <list type="bullet">
 /// <item>기본(0)은 지우지 않는다.</item>
 /// <item>방금 만든 export 와, 모델 레지스트리의 어느 버전이든 <c>export_id</c> 로 가리키는 export 는 상한과 무관하게 남긴다 —
-/// 모델이 어느 데이터셋을 배웠는지(학습 준비 신호의 근거)를 잃지 않는다.</item>
+/// 모델이 어느 데이터셋을 배웠는지(학습 준비 신호의 근거)를 잃지 않는다. 끝나지 않은 학습이 배우는 중인 것도 같은 이유로 남긴다.</item>
 /// <item>정리는 집안일이라 실패해도 export 요청을 실패시키지 않는다(로그만).</item>
 /// </list>
 /// </summary>
 public sealed class DatasetExportTrimmer(
-    StoragePaths paths, IDatasetExporter exporter, IModelRegistry registry, StorageOptions options,
+    StoragePaths paths, IDatasetExporter exporter, IModelRegistry registry, ITrainingRunStore runs, StorageOptions options,
     ILogger<DatasetExportTrimmer> logger)
 {
     /// <returns>지운 export 수.</returns>
@@ -28,6 +28,7 @@ public sealed class DatasetExportTrimmer(
             var newestFirst = await exporter.ListExportsAsync(scenarioId, ct);
             var keep = newestFirst.Take(options.DatasetExportKeep).ToHashSet(StringComparer.Ordinal);
             keep.Add(justCreatedExportId);
+            keep.UnionWith(await runs.LearningFromAsync(scenarioId, ct));
             foreach (var version in await registry.ListVersionsAsync(scenarioId, ct))
                 if (version.ExportId is { } trainedOn)
                     keep.Add(trainedOn);

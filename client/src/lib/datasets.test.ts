@@ -7,6 +7,7 @@ describe('데이터셋 칸 문구', () => {
   it('쓰인 모델은 판과 자격을 함께 말한다', () => {
     expect(usedByText({ used_by: [] })).toBe('쓰이지 않음')
     expect(usedByText({ used_by: [{ version: 'v3', role: 'serving' }, { version: 'v4', role: 'candidate' }] })).toBe('v3 (서빙) · v4 (후보)')
+    expect(usedByText({ used_by: [], training: true })).toBe('지금 배우는 중')
   })
 
   it('지울 수 없는 이유는 근거로 쓰는 판(지난 판 제외)을 댄다', () => {
@@ -14,6 +15,7 @@ describe('데이터셋 칸 문구', () => {
     const reason = deleteBlockedReason({ deletable: false, used_by: [{ version: 'v1', role: 'past' }, { version: 'v2', role: 'previous' }] })
     expect(reason).toContain('v2(되돌리기 대상)')
     expect(reason).not.toContain('v1')
+    expect(deleteBlockedReason({ deletable: false, used_by: [], training: true })).toContain('배우는 중')
   })
 })
 

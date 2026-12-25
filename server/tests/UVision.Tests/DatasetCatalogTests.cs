@@ -81,7 +81,7 @@ public class DatasetCatalogTests
         var paths = new StoragePaths(new StorageOptions { DataPath = root }, AppContext.BaseDirectory);
         var exporter = new FileDatasetExporter(paths, new FileInspectionStore(paths), new FileLabelStore(paths));
         var registry = new FileModelRegistry(paths);
-        return (new DatasetCatalog(paths, exporter, registry), exporter, registry, paths);
+        return (new DatasetCatalog(paths, exporter, registry, new FileTrainingRunStore(paths)), exporter, registry, paths);
     }
 
     private static Task<string> Register(FileModelRegistry r, string name, string? exportId) =>
@@ -118,6 +118,27 @@ public class DatasetCatalogTests
 
         Assert.Equal(DatasetDeleteOutcome.Deleted, outcome.Outcome);
         Assert.False(Directory.Exists(paths.DatasetDir(Scenario, "20260101-000001-aaaaaa")));
+    }
+
+    [Theory]
+    [InlineData(TrainingStates.Queued, false)]
+    [InlineData(TrainingStates.Running, false)]
+    [InlineData(TrainingStates.Failed, true)]
+    [InlineData(TrainingStates.Cancelled, true)]
+    public async Task ADatasetBeingLearnedFrom_IsKeptUntilTheTrainingEnds(string state, bool deletable)
+    {
+        var (catalog, exporter, _, paths) = New();
+        const string id = "20260101-000001-aaaaaa";
+        await exporter.ExportAsync(Scenario, id, Scope);
+        await new FileTrainingRunStore(paths).WriteAsync(DatasetExportTrimmerTests.Run(Scenario, id, state));
+
+        var entry = Assert.Single(await catalog.ListAsync(Scenario));
+        var outcome = await catalog.DeleteAsync(Scenario, id);
+
+        Assert.Equal(!deletable, entry.Training);
+        Assert.Equal(deletable, entry.Deletable);
+        Assert.Equal(deletable ? DatasetDeleteOutcome.Deleted : DatasetDeleteOutcome.InUse, outcome.Outcome);
+        Assert.Equal(!deletable, Directory.Exists(paths.DatasetDir(Scenario, id)));
     }
 
     [Fact]

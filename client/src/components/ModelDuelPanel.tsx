@@ -65,6 +65,8 @@ export function DuelResult({
   activeVersion,
   swap,
   watch,
+  afterSwap = watch !== undefined,
+  verdict: said,
   nameOf,
 }: {
   scenarioId: string
@@ -72,6 +74,10 @@ export function DuelResult({
   activeVersion?: string
   swap?: ModelSwapStatus
   watch?: ModelWatch
+  /** 바꾼 뒤 지켜보며 물은 답인가 — `watch` 를 주면 그렇다. */
+  afterSwap?: boolean
+  /** 지난 일의 근거로 열었을 때의 결론 — 없으면 지금 상태로 짓는다. */
+  verdict?: string
   nameOf: (id: string) => string
 }) {
   const [picked, setPicked] = useState<DuelSide | null>(null)
@@ -89,7 +95,7 @@ export function DuelResult({
   return (
     <>
       <header className="flex flex-wrap items-baseline justify-between gap-2">
-        {!watch && (
+        {!afterSwap && (
           <h3 className="text-base font-semibold text-white">
             겨루기 — {duel.candidate} 와 {duel.champion}
           </h3>
@@ -97,7 +103,7 @@ export function DuelResult({
         <span className="text-xs text-slate-500">{shortTime(duel.at)}</span>
       </header>
       <p className="text-xs text-slate-400">
-        {watch ? '바꾼 뒤 답한 시험지로 두 모델에게 같은 사진' : '두 모델에게 같은 시험지'} {duel.photos.toLocaleString()}장을 물었습니다.{duel.photos <= MAX_DOTS ? ' 점 하나가 사진 한 장입니다.' : ''}
+        {afterSwap ? '바꾼 뒤 답한 시험지로 두 모델에게 같은 사진' : '두 모델에게 같은 시험지'} {duel.photos.toLocaleString()}장을 물었습니다.{duel.photos <= MAX_DOTS ? ' 점 하나가 사진 한 장입니다.' : ''}
       </p>
 
       <div className="grid gap-5 md:grid-cols-2">
@@ -137,11 +143,11 @@ export function DuelResult({
 
         <div className="min-w-0 space-y-2">
           <Wrong color={COLOR.candidate} version={duel.candidate} role="새 모델" wrong={duel.candidate_wrong} />
-          <Wrong color={COLOR.champion} version={duel.champion} role={watch ? '앞 모델' : '쓰던 모델'} wrong={duel.champion_wrong} />
+          <Wrong color={COLOR.champion} version={duel.champion} role={afterSwap ? '앞 모델' : '쓰던 모델'} wrong={duel.champion_wrong} />
           <ul className="space-y-1 border-t border-slate-700 pt-2 text-xs">
             {duel.rules.map((rule) => (
               <li key={`${rule.rule}|${rule.class ?? ''}`} className="flex gap-2">
-                <span className={`shrink-0 ${rule.passed ? 'text-emerald-300' : 'text-red-300'}`}>{rule.passed ? (watch ? '괜찮음' : '통과') : watch ? '나빠짐' : '탈락'}</span>
+                <span className={`shrink-0 ${rule.passed ? 'text-emerald-300' : 'text-red-300'}`}>{rule.passed ? (afterSwap ? '괜찮음' : '통과') : afterSwap ? '나빠짐' : '탈락'}</span>
                 <span>{ruleText(rule, duel, nameOf)}</span>
               </li>
             ))}
@@ -150,7 +156,7 @@ export function DuelResult({
       </div>
 
       <p data-testid="duel-verdict" className={`rounded-lg px-3 py-2 font-semibold ${duel.passed ? 'bg-emerald-500/15 text-emerald-300' : 'bg-slate-700/50 text-slate-200'}`}>
-        {watch ? watchVerdict(duel, watch) : verdict(duel, activeVersion, swap)}
+        {said ?? (watch ? watchVerdict(duel, watch) : verdict(duel, activeVersion, swap))}
       </p>
       {(duel.unknown_training_data || duel.learned || duel.skipped) && (
         <div className="space-y-1 text-xs text-slate-400">
@@ -219,6 +225,9 @@ function watchVerdict(duel: ModelDuel, watch: ModelWatch): string {
 
 function verdict(duel: ModelDuel, activeVersion: string | undefined, swap: ModelSwapStatus | undefined): string {
   if (activeVersion === duel.candidate) return duel.passed ? `통과한 ${duel.candidate} 를 지금 쓰고 있습니다.` : `탈락한 ${duel.candidate} 를 지금 쓰고 있습니다 — 관리자가 승격했습니다.`
+  const undone = swap?.events.find((e) => e.version === duel.candidate || e.other === duel.candidate)
+  if (duel.passed && undone?.kind === 'rolled_back' && undone.other === duel.candidate)
+    return `${duel.candidate} 통과해 바꿨지만, 바꾼 뒤 더 많이 틀려 ${undone.version} 로 되돌렸습니다.`
   const winner = swap?.winner?.version === duel.candidate ? swap.winner : null
   if (duel.passed && winner) return `${duel.candidate} 통과 — ${whyNotText(winner.why_not, duel.candidate) ?? '다음 점검에서 스스로 바꿉니다.'}`
   return duel.passed

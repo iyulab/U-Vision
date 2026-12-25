@@ -1,28 +1,29 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 
 import type { RunWithPin } from '../hooks/usePin'
 import { useResource } from '../hooks/useResource'
-import { getAuthority, getDatasetSummary, getMemory, getMetrics, getModelDuel, getModelSwap, getTraining, getTrainingReadiness, listModels, listScenarioTypes } from '../lib/api'
+import { getAuthority, getDatasetSummary, getMemory, getMetrics, getModelDuel, getModelHistory, getModelSwap, getTraining, getTrainingReadiness, listModels, listScenarioTypes, startTraining } from '../lib/api'
 import { evidenceSummary } from '../lib/authority'
+import { modelsNow, type NowAction, type NowTarget } from '../lib/modelsNow'
 import { classNameOf } from '../lib/labels'
-import { overview, type OverviewTarget } from '../lib/overview'
 import { typeOf } from '../lib/scenarioTypes'
-import { readinessLine } from '../lib/training'
 import type { Scenario } from '../lib/types'
 import { DatasetsPanel } from './DatasetsPanel'
+import { ModelsNowPanel } from './ModelsNowPanel'
 import { JudgesPanel } from './JudgesPanel'
 import { ModelDuelPanel } from './ModelDuelPanel'
+import { ModelHistoryPanel } from './ModelHistoryPanel'
 import { ModelSwapPanel } from './ModelSwapPanel'
 import { ModelVersionsPanel } from './ModelVersionsPanel'
-import { OverviewPanel } from './OverviewPanel'
+import { QuestionCard } from './QuestionCard'
 import { TrainingPanel } from './TrainingPanel'
 
-/** 겨루기 · 교체는 엔진의 점검이 한다 — 곧 바뀔 것이 있는 동안만 다시 읽는다. */
+/** 학습의 시작 · 겨루기 · 교체는 엔진의 점검이 한다 — 곧 바뀔 것이 있는 동안만 다시 읽는다. */
 const POLL_MS = 30_000
 
 /**
- * 학습 · 모델 탭 — 플라이휠 한 바퀴 가운데 «라벨 다음» 을 한 자리에서 본다(시안 `flywheel-console.html` ① ~ ⑤):
- * 개요(다음 걸음 하나 + 다섯 칸) · 판정원 연결 상태 · 데이터셋 · 학습 · 모델 판. 권한 근거(⑥)와 PIN(⑦)은 이미 각자의 탭에 있다.
+ * 학습 · 모델 탭 — 위에는 스스로 도는 플라이휠(시안 `auto-flywheel.html`: 지금 한 문장 + 내가 할 일 · 교체 · 겨루기 · 한 일 · 규칙), 아래에는
+ * 사람이 손대는 칸(시안 `flywheel-console.html`: 판정원 연결 상태 · 데이터셋 · 학습 · 모델 판). 권한 근거(⑥)와 PIN(⑦)은 이미 각자의 탭에 있다.
  * 메트릭(관측)과 나눈 이유: 이 탭은 관리자가 무언가를 바꾸는 곳이고(PIN), 메트릭 탭은 날짜별로 읽는 곳이다.
  */
 export function ModelsConsole({
@@ -35,7 +36,7 @@ export function ModelsConsole({
   initialScenarioId: string | null
   /** 있으면 학습 시작 · 승격 같은 변경 단추가 보인다(관리 PIN). 없으면 읽기만. */
   runWithPin?: RunWithPin
-  /** 개요의 권한 칸을 누르면 — 이 시나리오의 권한 탭으로(없으면 칸이 아무 데도 가지 않는다). */
+  /** 이 시나리오의 권한 탭으로 — «내가 할 일» 이 권한 단계일 때. */
   onOpenAuthority?: (scenarioId: string) => void
 }) {
   const [scenarioId, setScenarioId] = useState(() => initialScenarioId ?? scenarios[0]?.scenario_id ?? '')
@@ -60,46 +61,71 @@ export function ModelsConsole({
   const training = useResource(scenarioId && trainable ? `training|${scenarioId}` : null, () => getTraining(scenarioId), '학습 상태 조회 실패')
   const duel = useResource(scenarioId && trainable ? `duel|${scenarioId}` : null, () => getModelDuel(scenarioId), '겨루기 조회 실패')
   const swap = useResource(scenarioId && trainable ? `swap|${scenarioId}` : null, () => getModelSwap(scenarioId), '모델 교체 조회 실패')
+  const history = useResource(scenarioId && trainable ? `history|${scenarioId}` : null, () => getModelHistory(scenarioId), '한 일 조회 실패')
   const authority = useResource(scenarioId && trainable ? `authority|${scenarioId}` : null, () => getAuthority(scenarioId), '권한 단계 조회 실패')
-  const refresh = () => void Promise.all([readiness.reload(), datasets.reload(), models.reload(), training.reload(), duel.reload(), swap.reload(), authority.reload()])
+  const refresh = () => void Promise.all([readiness.reload(), datasets.reload(), models.reload(), training.reload(), duel.reload(), swap.reload(), history.reload(), authority.reload()])
   const watching = swap.data?.watch !== undefined && !swap.data.watch.outcome
-  const moving = duel.data?.state === 'ready' || duel.data?.state === 'failed' || watching || (swap.data?.winner !== undefined && !swap.data.winner.why_not)
-  const [reloadDuel, reloadSwap, reloadModels, reloadReadiness] = [duel.reload, swap.reload, models.reload, readiness.reload]
+  const auto = training.data?.auto
+  const learnsSoon = auto?.enabled === true && (auto.why === 'new_labels' || auto.why === 'first_build')
+  const moving = learnsSoon || duel.data?.state === 'ready' || duel.data?.state === 'failed' || watching || (swap.data?.winner !== undefined && !swap.data.winner.why_not)
+  const [reloadDuel, reloadSwap, reloadHistory, reloadModels, reloadReadiness, reloadTraining] = [duel.reload, swap.reload, history.reload, models.reload, readiness.reload, training.reload]
   useEffect(() => {
     if (!moving) return
-    const timer = setInterval(() => void Promise.all([reloadDuel(), reloadSwap(), reloadModels(), reloadReadiness()]), POLL_MS)
+    const timer = setInterval(() => void Promise.all([reloadDuel(), reloadSwap(), reloadHistory(), reloadModels(), reloadReadiness(), reloadTraining()]), POLL_MS)
     return () => clearInterval(timer)
-  }, [moving, reloadDuel, reloadSwap, reloadModels, reloadReadiness])
-  // 격상 신호 — 권한 탭의 근거와 같은 창(서버가 준 일수)의 집계. 개요의 권한 칩만 쓴다.
+  }, [moving, reloadDuel, reloadSwap, reloadHistory, reloadModels, reloadReadiness, reloadTraining])
+  // 학습의 시작 · 끝과 서빙 판은 엔진도 바꾼다 — 바뀐 것을 보면 데이터셋의 «쓰인 모델» 도 다시 읽는다.
+  const basis = `${training.data?.enabled ? `${training.data.runs[0]?.run_id}:${training.data.runs[0]?.state}` : ''}|${models.data?.active_version ?? ''}`
+  const settled = training.data !== undefined && models.data !== undefined
+  const seenBasis = useRef<string | null>(null)
+  const reloadDatasets = datasets.reload
+  useEffect(() => {
+    if (!settled) return
+    if (seenBasis.current !== null && seenBasis.current !== basis) void reloadDatasets()
+    seenBasis.current = basis
+  }, [settled, basis, reloadDatasets])
+  // 격상 신호 — 권한 탭의 근거와 같은 창(서버가 준 일수)의 집계. 맨 위 «내가 할 일» 만 쓴다.
   const windowDays = authority.data?.evidence?.window_days ?? null
   const evidence = useResource(
     scenarioId && trainable && windowDays !== null ? `evidence|${scenarioId}|${windowDays}` : null,
     () => getMetrics(scenarioId, new Date().toISOString().slice(0, 10), windowDays ?? 1),
     '격상 근거 조회 실패',
   )
-  // 다시 읽기가 실패한 칸은 마지막으로 읽은 값으로 — 개요 전체를 흐리게 하고 그 사실을 말한다.
+  // 다시 읽기가 실패한 것은 마지막으로 읽은 값으로 — 맨 위를 흐리게 하고 언제 읽은 값인지 말한다.
   const latest = <T,>(r: { data: T | undefined; stale: { data: T } | null }) => r.data ?? r.stale?.data
-  const anyStale = [readiness, datasets, models, training, authority].some((r) => r.stale !== null)
-  const read = { labels: readiness, datasets, training, models, authority } as const
-  const failed = new Set(
-    (Object.keys(read) as (keyof typeof read)[]).filter((k) => read[k].error !== null && read[k].stale === null),
-  )
-  const summary = overview({
+  const read = { readiness, training, models, duel, swap } as const
+  const staleTimes = Object.values(read).flatMap((r) => (r.stale ? [r.stale.at.getTime()] : []))
+  const failed = new Set((Object.keys(read) as (keyof typeof read)[]).filter((k) => read[k].error !== null && read[k].stale === null))
+  const top = modelsNow({
     readiness: latest(readiness),
-    datasets: latest(datasets),
     training: latest(training),
     models: latest(models),
-    authority: latest(authority),
     duel: latest(duel),
     swap: latest(swap),
+    authority: latest(authority),
     signal: evidence.data ? evidenceSummary(evidence.data).signal : undefined,
     nameOf: classNameOf(scenario),
     failed,
   })
-  const go = (target: OverviewTarget) => {
+  const [asking, setAsking] = useState(false)
+  const [actionError, setActionError] = useState<string | null>(null)
+  const go = (target: NowTarget) => {
     if (target === 'authority') return onOpenAuthority?.(scenarioId)
     document.querySelector(`section[aria-label="${SECTION[target]}"]`)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
   }
+  const act = async (action: NowAction) => {
+    if (action.do === 'go') return go(action.target)
+    if (action.do === 'questions') return setAsking(true)
+    setActionError(null)
+    try {
+      const result = await runWithPin?.(async (pin) => void (await startTraining(scenarioId, pin)))
+      if (result === 'unauthorized') setActionError('PIN 이 올바르지 않습니다.')
+      if (result === 'ok') refresh()
+    } catch (e) {
+      setActionError(e instanceof Error ? e.message : '학습 시작 실패')
+    }
+  }
+  const photosOf = (exportId: string) => datasets.data?.datasets.find((d) => d.export_id === exportId)?.total
   // 기억은 이 시나리오의 것 — 사례 수 · 인코더 · 지은 때만 쓴다(날짜는 재생 칸의 것이라 오늘 아무 날이어도 같다).
   const memory = useResource(
     scenarioId ? `${scenarioId}|memory` : null,
@@ -122,7 +148,38 @@ export function ModelsConsole({
         ))}
       </select>
 
-      {scenarioId && trainable && <OverviewPanel cells={summary.cells} next={summary.next} onGo={go} stale={anyStale} failed={failed.size > 0} onRetry={refresh} />}
+      {scenarioId && trainable && (
+        <ModelsNowPanel
+          now={top.now}
+          cells={top.cells}
+          onGo={go}
+          onAct={(action) => void act(action)}
+          canTrain={runWithPin !== undefined}
+          staleSince={staleTimes.length > 0 ? new Date(Math.min(...staleTimes)) : null}
+          failed={failed.size > 0}
+          onRetry={refresh}
+        />
+      )}
+      {actionError && <p className="rounded-lg bg-red-500/15 px-4 py-2 text-sm text-red-300">{actionError}</p>}
+
+      {scenarioId && trainable && (
+        <ModelSwapPanel key={`swap|${scenarioId}`} scenarioId={scenarioId} swap={swap} nameOf={classNameOf(scenario)} runWithPin={runWithPin} onChanged={refresh} />
+      )}
+
+      {scenarioId && trainable && (
+        <ModelDuelPanel
+          key={scenarioId}
+          scenarioId={scenarioId}
+          duel={duel}
+          swap={latest(swap)}
+          activeVersion={models.data?.active_version ?? undefined}
+          nameOf={classNameOf(scenario)}
+        />
+      )}
+
+      {scenarioId && trainable && (
+        <ModelHistoryPanel key={`history|${scenarioId}`} scenarioId={scenarioId} history={history} photosOf={photosOf} nameOf={classNameOf(scenario)} />
+      )}
 
       {runWithPin && (
         <JudgesPanel
@@ -166,24 +223,6 @@ export function ModelsConsole({
         />
       )}
 
-      {/* 자동 재학습이 켜져 있으면 «언제 배우나» 는 학습 칸의 자동 판정이 말한다 — 서빙 판 기준의 이 줄은 이미 배운 라벨로 재학습을 권할 수 있다. */}
-      {readiness.data && !training.data?.auto?.enabled && <ReadinessLine line={readinessLine(readiness.data, classNameOf(scenario))} />}
-
-      {scenarioId && trainable && (
-        <ModelSwapPanel key={`swap|${scenarioId}`} scenarioId={scenarioId} swap={swap} nameOf={classNameOf(scenario)} runWithPin={runWithPin} onChanged={refresh} />
-      )}
-
-      {scenarioId && trainable && (
-        <ModelDuelPanel
-          key={scenarioId}
-          scenarioId={scenarioId}
-          duel={duel}
-          swap={latest(swap)}
-          activeVersion={models.data?.active_version ?? undefined}
-          nameOf={classNameOf(scenario)}
-        />
-      )}
-
       {scenarioId && trainable && (
         <ModelVersionsPanel
           scenarioId={scenarioId}
@@ -193,27 +232,37 @@ export function ModelsConsole({
           onChanged={refresh}
         />
       )}
+
+      {asking && scenario && (
+        <div role="dialog" aria-label="문제 풀기" className="fixed inset-0 z-50 flex flex-col bg-slate-900 text-slate-100">
+          <header className="flex items-center justify-between border-b border-slate-700 px-6 py-4">
+            <h1 className="text-lg font-semibold">사진 확인 — {scenario.name}</h1>
+            <button
+              type="button"
+              onClick={() => {
+                setAsking(false)
+                refresh()
+              }}
+              className="rounded-lg bg-slate-700 px-4 py-2 text-sm font-medium hover:bg-slate-600"
+            >
+              학습 · 모델로
+            </button>
+          </header>
+          <main className="flex-1 overflow-y-auto p-6">
+            <QuestionCard key={scenario.scenario_id} scenario={scenario} />
+          </main>
+        </div>
+      )}
     </div>
   )
 }
 
-/** 개요 칸이 가리키는 같은 탭의 칸(섹션의 aria-label). */
-const SECTION: Record<Exclude<OverviewTarget, 'authority'>, string> = {
+/** 맨 위의 칸이 가리키는 같은 탭의 칸(섹션의 aria-label). */
+const SECTION: Record<Exclude<NowTarget, 'authority'>, string> = {
   judges: '판정원 연결 상태',
   datasets: '학습 데이터셋',
   training: '전용 모델 학습',
+  duel: '모델 겨루기',
   models: '모델 판',
   swap: '모델 교체',
-}
-
-function ReadinessLine({ line }: { line: ReturnType<typeof readinessLine> }) {
-  return (
-    <p
-      className={`rounded-lg px-4 py-2 text-sm ${
-        line.tone === 'ready' ? 'bg-emerald-500/15 font-semibold text-emerald-300' : 'bg-slate-800/60 text-slate-400'
-      }`}
-    >
-      학습 준비 · {line.text}
-    </p>
-  )
 }

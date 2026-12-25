@@ -34,8 +34,26 @@ public sealed class DatasetExportTrimmerTests : IDisposable
     private bool Has(string id) => Directory.Exists(_paths.DatasetDir("demo", id));
 
     private DatasetExportTrimmer Trimmer(int keep, params string[] trainedOn) =>
-        new(_paths, new DirListingExporter(_paths), new FakeRegistry(trainedOn),
+        new(_paths, new DirListingExporter(_paths), new FakeRegistry(trainedOn), new FileTrainingRunStore(_paths),
             new StorageOptions { DataPath = _root, DatasetExportKeep = keep }, NullLogger<DatasetExportTrimmer>.Instance);
+
+    internal static TrainingRun Run(string scenarioId, string exportId, string state) => new()
+    {
+        RunId = "20260101-000009-bbbbbb", ScenarioId = scenarioId, State = state, ExportId = exportId, ModelName = "uv-" + scenarioId,
+        StartedBy = "t", StartedAt = "2026-01-01T00:00:09.0000000Z", UpdatedAt = "2026-01-01T00:00:09.0000000Z",
+    };
+
+    [Fact]
+    public async Task TheOneATrainingIsStillLearningFrom_IsNotTrimmed()
+    {
+        MakeFive();
+        await new FileTrainingRunStore(_paths).WriteAsync(Run("demo", "20260101-000001-aaaaaa", TrainingStates.Running));
+
+        await Trimmer(keep: 1).TrimAsync("demo", "20260101-000005-aaaaaa");
+
+        Assert.True(Has("20260101-000001-aaaaaa"));
+        Assert.False(Has("20260101-000002-aaaaaa"));
+    }
 
     private void MakeFive()
     {

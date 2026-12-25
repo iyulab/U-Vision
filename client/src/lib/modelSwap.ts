@@ -1,4 +1,4 @@
-import type { ModelSwapEvent, ModelSwapStatus } from './types'
+import type { ModelSwapStatus } from './types'
 
 /** 이긴 판으로 엔진이 바꾸지 않는 까닭 — 바꿀 것이면(까닭 없음) `null`. */
 export function whyNotText(why: string | undefined, version: string): string | null {
@@ -45,27 +45,3 @@ export function swapText(s: ModelSwapStatus): { tone: 'calm' | 'go' | 'warn'; te
   if (watch?.outcome === 'rolled_back') return { tone: 'warn', text: `${watch.version} 가 더 많이 틀려 ${watch.previous} 로 되돌렸습니다. ${watch.version} 는 스스로 다시 쓰지 않습니다.` }
   return { tone: 'calm', text: '겨루기를 이긴 판이 나오면 스스로 바꾸고, 바꾼 뒤 나빠지면 되돌립니다. 전용 모델은 의견만 내는 단계라 바뀌어도 OK/NG 는 그대로입니다.' }
 }
-
-const wrong = (e: ModelSwapEvent) =>
-  e.photos === undefined ? '' : ` — 같은 시험지 ${e.photos}장에서 ${e.version} ${e.version_wrong}장, ${e.other} ${e.other_wrong}장 틀림`
-
-/** 한 일 한 줄. */
-export function eventText(e: ModelSwapEvent): string {
-  switch (e.kind) {
-    case 'swapped':
-      return `${e.version} 로 교체${wrong(e)}`
-    case 'kept':
-      return `${e.version} 를 계속 쓰기로 함${wrong(e)}`
-    case 'rolled_back':
-      return `${e.version} 로 되돌림${wrong(e)}`
-    case 'held':
-      return e.auto ? '되돌림이 잇따라 교체를 멈춤' : `교체를 멈춤 — ${e.note}`
-    case 'reopened':
-      return `교체를 다시 엶 — ${e.note}`
-    default:
-      return e.kind
-  }
-}
-
-/** 누가 했는가. */
-export const eventBy = (e: ModelSwapEvent): string => (e.auto ? '엔진' : e.by || '관리자')

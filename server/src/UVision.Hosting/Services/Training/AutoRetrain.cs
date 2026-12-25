@@ -112,7 +112,7 @@ public static class AutoRetrainPlanner
 /// </summary>
 public sealed class AutoRetrainer(
     TrainingService training, ITrainingRunStore runs, IScenarioStore scenarios, IInspectionStore inspections, ILabelStore labels,
-    IModelRegistry registry, IDatasetExporter exporter, StoragePaths paths, TrainingOptions options, ILogger<AutoRetrainer> logger,
+    IModelRegistry registry, IDatasetExporter exporter, StoragePaths paths, TrainingOptions options, ModelHistory history, ILogger<AutoRetrainer> logger,
     TimeProvider? clock = null)
 {
     private readonly TimeProvider _clock = clock ?? TimeProvider.System;
@@ -168,6 +168,7 @@ public sealed class AutoRetrainer(
         {
             // 사람이 막 시작한 학습과 겹친 409 도 여기로 온다 — 시도로 적어 두면 최소 간격 동안 다시 묻지 않는다(진행 중인 학습이 어차피 막는다).
             await WriteAttemptAsync(scenarioId, new TrainingAutoAttempt { At = at, Outcome = "failed", Detail = ex.Message }, ct);
+            await history.NotStartedAsync(scenarioId, at, ex.Message);
             logger.LogWarning("자동 학습을 시작하지 못함 (scenario={ScenarioId}, status={Status}): {Detail}", scenarioId, ex.StatusCode, ex.Message);
             return null;
         }

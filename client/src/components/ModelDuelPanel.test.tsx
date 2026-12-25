@@ -52,6 +52,10 @@ describe('ModelDuelPanel', () => {
     show(data, 'v1', { mode: 'auto', events: [], winner: { version: 'v2', why_not: 'served_before' } })
     expect(screen.getByTestId('duel-verdict').textContent).toContain('쓰다가 물러난 판')
     cleanup()
+    const swapped = { at: '2026-12-25T02:42:00Z', kind: 'swapped', auto: true, by: 'engine', version: 'v2', other: 'v1' } as const
+    show(data, 'v1', { mode: 'auto', events: [{ ...swapped, kind: 'rolled_back', version: 'v1', other: 'v2' }, swapped] })
+    expect(screen.getByTestId('duel-verdict').textContent).toContain('v1 로 되돌렸습니다')
+    cleanup()
     show(data, 'v2')
     expect(screen.getByTestId('duel-verdict').textContent).toContain('지금 쓰고 있습니다')
   })

@@ -31,17 +31,16 @@ function show(data: ModelSwapStatus) {
 const now = () => screen.getByTestId('swap-now').textContent
 
 describe('ModelSwapPanel', () => {
-  it('지켜보는 중이면 몇 장까지 봤는지, 되돌렸으면 두 판의 틀린 수와 함께 말한다', () => {
+  it('지켜보는 중이면 몇 장까지 봤는지, 되돌렸으면 어느 판으로인지 말한다', () => {
     show({ mode: 'auto', events: [], watch: { version: 'v2', previous: 'v1', since: '', photos: 9, photos_target: 120, judged: 0 } })
     expect(now()).toContain('9 / 120장')
     cleanup()
     show({
       mode: 'auto',
       watch: { version: 'v2', previous: 'v1', since: '', photos: 60, photos_target: 120, judged: 60, outcome: 'rolled_back' },
-      events: [{ at: '2026-12-25T00:00:00Z', kind: 'rolled_back', auto: true, by: 'engine', version: 'v1', other: 'v2', photos: 60, version_wrong: 3, other_wrong: 9 }],
+      events: [],
     })
     expect(now()).toContain('v1 로 되돌렸습니다')
-    expect(screen.getByText(/v1 3장, v2 9장 틀림/).textContent).toContain('엔진')
   })
 
   it('멈춘 교체는 메모를 적어야 다시 연다', async () => {

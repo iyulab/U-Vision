@@ -3944,6 +3944,129 @@
         }
       }
     },
+    "/api/u-vision/scenarios/{id}/models/history": {
+      "get": {
+        "tags": [
+          "U-Vision"
+        ],
+        "operationId": "GetModelHistory",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ModelHistoryResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/u-vision/scenarios/{id}/models/duels/{candidate}/{champion}": {
+      "get": {
+        "tags": [
+          "U-Vision"
+        ],
+        "operationId": "GetModelDuelResult",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "candidate",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "champion",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "watch",
+            "in": "query",
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ModelDuel"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/u-vision/scenarios/{id}/models/swap/hold": {
       "post": {
         "tags": [
@@ -5923,6 +6046,9 @@
             "items": {
               "$ref": "#/components/schemas/DatasetUseResponse"
             }
+          },
+          "training": {
+            "type": "boolean"
           },
           "deletable": {
             "type": "boolean"
@@ -7995,6 +8121,66 @@
           }
         }
       },
+      "ModelAutomationRules": {
+        "required": [
+          "min_per_class",
+          "rebuild_min_new_labels",
+          "auto_retrain",
+          "auto_swap",
+          "check_minutes",
+          "min_interval_hours",
+          "duel_min_photos",
+          "duel_margin",
+          "watch_photos",
+          "hold_after_rollbacks",
+          "hold_window_days"
+        ],
+        "type": "object",
+        "properties": {
+          "min_per_class": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "rebuild_min_new_labels": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "auto_retrain": {
+            "type": "boolean"
+          },
+          "auto_swap": {
+            "type": "boolean"
+          },
+          "check_minutes": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "min_interval_hours": {
+            "type": "number",
+            "format": "double"
+          },
+          "duel_min_photos": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "duel_margin": {
+            "type": "number",
+            "format": "double"
+          },
+          "watch_photos": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "hold_after_rollbacks": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "hold_window_days": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
       "ModelDuel": {
         "required": [
           "candidate",
@@ -8061,6 +8247,25 @@
           }
         }
       },
+      "ModelDuelRef": {
+        "required": [
+          "candidate",
+          "champion",
+          "watch"
+        ],
+        "type": "object",
+        "properties": {
+          "candidate": {
+            "type": "string"
+          },
+          "champion": {
+            "type": "string"
+          },
+          "watch": {
+            "type": "boolean"
+          }
+        }
+      },
       "ModelDuelStatus": {
         "required": [
           "state",
@@ -8096,6 +8301,84 @@
           },
           "duel": {
             "$ref": "#/components/schemas/ModelDuel"
+          }
+        }
+      },
+      "ModelHistoryEvent": {
+        "required": [
+          "at",
+          "kind",
+          "auto",
+          "by"
+        ],
+        "type": "object",
+        "properties": {
+          "at": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "auto": {
+            "type": "boolean"
+          },
+          "by": {
+            "type": "string"
+          },
+          "version": {
+            "type": "string"
+          },
+          "other": {
+            "type": "string"
+          },
+          "photos": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "version_wrong": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "other_wrong": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "note": {
+            "type": "string"
+          },
+          "run_id": {
+            "type": "string"
+          },
+          "export_id": {
+            "type": "string"
+          },
+          "start": {
+            "$ref": "#/components/schemas/TrainingAutoStart"
+          },
+          "minutes": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "proof": {
+            "$ref": "#/components/schemas/ModelDuelRef"
+          }
+        }
+      },
+      "ModelHistoryResponse": {
+        "required": [
+          "events",
+          "rules"
+        ],
+        "type": "object",
+        "properties": {
+          "events": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ModelHistoryEvent"
+            }
+          },
+          "rules": {
+            "$ref": "#/components/schemas/ModelAutomationRules"
           }
         }
       },

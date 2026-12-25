@@ -15,6 +15,17 @@ public interface ITrainingRunStore
     Task<IReadOnlyList<TrainingRun>> ListAsync(string scenarioId, CancellationToken ct = default);
 }
 
+public static class TrainingRunStoreExtensions
+{
+    /// <summary>끝나지 않은 학습이 배우는 중인 데이터셋 export — 끝나면 등록될 판의 학습 근거라 그때까지 지우지 않는다.</summary>
+    public static async Task<IReadOnlySet<string>> LearningFromAsync(
+        this ITrainingRunStore runs, string scenarioId, CancellationToken ct = default) =>
+        (await runs.ListAsync(scenarioId, ct))
+            .Where(r => !TrainingStates.IsTerminal(r.State))
+            .Select(r => r.ExportId)
+            .ToHashSet(StringComparer.Ordinal);
+}
+
 public sealed class FileTrainingRunStore(StoragePaths paths) : ITrainingRunStore
 {
     public Task WriteAsync(TrainingRun run, CancellationToken ct = default) =>

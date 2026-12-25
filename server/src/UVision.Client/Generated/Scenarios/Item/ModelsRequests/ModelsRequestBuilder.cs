@@ -10,6 +10,8 @@ using System.Threading;
 using System;
 using UVision.Client.Models;
 using UVision.Client.Scenarios.Item.ModelsRequests.Duel;
+using UVision.Client.Scenarios.Item.ModelsRequests.Duels;
+using UVision.Client.Scenarios.Item.ModelsRequests.History;
 using UVision.Client.Scenarios.Item.ModelsRequests.Item;
 using UVision.Client.Scenarios.Item.ModelsRequests.Rollback;
 using UVision.Client.Scenarios.Item.ModelsRequests.Swap;
@@ -25,6 +27,16 @@ namespace UVision.Client.Scenarios.Item.ModelsRequests
         public global::UVision.Client.Scenarios.Item.ModelsRequests.Duel.DuelRequestBuilder Duel
         {
             get => new global::UVision.Client.Scenarios.Item.ModelsRequests.Duel.DuelRequestBuilder(PathParameters, RequestAdapter);
+        }
+        /// <summary>The duels property</summary>
+        public global::UVision.Client.Scenarios.Item.ModelsRequests.Duels.DuelsRequestBuilder Duels
+        {
+            get => new global::UVision.Client.Scenarios.Item.ModelsRequests.Duels.DuelsRequestBuilder(PathParameters, RequestAdapter);
+        }
+        /// <summary>The history property</summary>
+        public global::UVision.Client.Scenarios.Item.ModelsRequests.History.HistoryRequestBuilder History
+        {
+            get => new global::UVision.Client.Scenarios.Item.ModelsRequests.History.HistoryRequestBuilder(PathParameters, RequestAdapter);
         }
         /// <summary>The rollback property</summary>
         public global::UVision.Client.Scenarios.Item.ModelsRequests.Rollback.RollbackRequestBuilder Rollback

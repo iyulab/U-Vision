@@ -1,4 +1,4 @@
-import type { AdminStatus, Ambiguity, AnomalyMap, AuthorityState, DatasetExportManifest, DatasetSummaryList, DecisionEvidence, EdgeNode, EdgeNodeEvents, EdgeTokenInput, EdgeTokenIssued, RejudgeResponse, EventsStatus, FlywheelReport, HealthStatus, InspectResultV2, JudgeSources, JudgesStatus, ModelDuelStatus, ModelSwapStatus, ModelList, MemoryReport, MetricsSummary, MlResult, Question, QuestionAnswer, Reference, RetentionPurgeInput, RetentionPurgeResponse, Scenario, ScenarioTypeInfo, SolverTrust, ScenarioInput, StoredLabel, StoredResult, TrainingList, TrainingReadiness, TrainingRun } from './types'
+import type { AdminStatus, Ambiguity, AnomalyMap, AuthorityState, DatasetExportManifest, DatasetSummaryList, DecisionEvidence, EdgeNode, EdgeNodeEvents, EdgeTokenInput, EdgeTokenIssued, RejudgeResponse, EventsStatus, FlywheelReport, HealthStatus, InspectResultV2, JudgeSources, JudgesStatus, ModelDuel, ModelDuelStatus, ModelHistory, ModelSwapStatus, ModelList, MemoryReport, MetricsSummary, MlResult, Question, QuestionAnswer, Reference, RetentionPurgeInput, RetentionPurgeResponse, Scenario, ScenarioTypeInfo, SolverTrust, ScenarioInput, StoredLabel, StoredResult, TrainingList, TrainingReadiness, TrainingRun } from './types'
 import type { QuestionAnswerInput } from './contract.gen'
 import type { AuthorityStage } from './authority'
 import { resolveApiBase } from './runtimeConfig'
@@ -381,6 +381,21 @@ export async function getModelSwap(scenarioId: string): Promise<ModelSwapStatus>
   const res = await fetch(`${API_BASE}/scenarios/${encodeURIComponent(scenarioId)}/models/swap`)
   await ensureOk(res, '모델 교체 조회')
   return (await res.json()) as ModelSwapStatus
+}
+
+/** 전용 모델에 지금까지 일어난 일과 스스로 움직이는 규칙(무인증). */
+export async function getModelHistory(scenarioId: string): Promise<ModelHistory> {
+  const res = await fetch(`${API_BASE}/scenarios/${encodeURIComponent(scenarioId)}/models/history`)
+  await ensureOk(res, '한 일 조회')
+  return (await res.json()) as ModelHistory
+}
+
+/** 두 판이 같은 사진에 낸 답 — 겨루기의 것, `watch` 면 바꾼 뒤 지켜보며 물은 것(무인증). */
+export async function getModelDuelResult(scenarioId: string, candidate: string, champion: string, watch: boolean): Promise<ModelDuel> {
+  const pair = `${encodeURIComponent(candidate)}/${encodeURIComponent(champion)}`
+  const res = await fetch(`${API_BASE}/scenarios/${encodeURIComponent(scenarioId)}/models/duels/${pair}${watch ? '?watch=true' : ''}`)
+  await ensureOk(res, '근거 조회')
+  return (await res.json()) as ModelDuel
 }
 
 /** 모델 교체를 멈추거나(`hold`) 다시 연다(PIN) — 메모는 꼭 있어야 한다. 409=이미 그 상태. */

@@ -44,6 +44,8 @@ namespace UVision.Client.Models
         public long? SizeBytes { get; set; }
         /// <summary>The total property</summary>
         public int? Total { get; set; }
+        /// <summary>The training property</summary>
+        public bool? Training { get; set; }
         /// <summary>The used_by property</summary>
 #if NETSTANDARD2_1_OR_GREATER || NETCOREAPP3_1_OR_GREATER
 #nullable enable
@@ -91,6 +93,7 @@ namespace UVision.Client.Models
                 { "export_id", n => { ExportId = n.GetStringValue(); } },
                 { "size_bytes", n => { SizeBytes = n.GetLongValue(); } },
                 { "total", n => { Total = n.GetIntValue(); } },
+                { "training", n => { Training = n.GetBoolValue(); } },
                 { "used_by", n => { UsedBy = n.GetCollectionOfObjectValues<global::UVision.Client.Models.DatasetUseResponse>(global::UVision.Client.Models.DatasetUseResponse.CreateFromDiscriminatorValue)?.AsList(); } },
                 { "warnings", n => { Warnings = n.GetCollectionOfPrimitiveValues<string>()?.AsList(); } },
             };
@@ -108,6 +111,7 @@ namespace UVision.Client.Models
             writer.WriteStringValue("export_id", ExportId);
             writer.WriteLongValue("size_bytes", SizeBytes);
             writer.WriteIntValue("total", Total);
+            writer.WriteBoolValue("training", Training);
             writer.WriteCollectionOfObjectValues<global::UVision.Client.Models.DatasetUseResponse>("used_by", UsedBy);
             writer.WriteCollectionOfPrimitiveValues<string>("warnings", Warnings);
             writer.WriteAdditionalData(AdditionalData);

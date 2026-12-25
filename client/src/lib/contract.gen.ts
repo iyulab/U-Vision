@@ -117,8 +117,12 @@ export interface Contract {
   MetricsLatency?: MetricsLatency
   MetricsSummary?: MetricsSummary
   MlResult?: MlResult
+  ModelAutomationRules?: ModelAutomationRules
   ModelDuel?: ModelDuel
+  ModelDuelRef?: ModelDuelRef
   ModelDuelStatus?: ModelDuelStatus
+  ModelHistoryEvent?: ModelHistoryEvent
+  ModelHistoryResponse?: ModelHistoryResponse
   ModelListResponse?: ModelListResponse
   ModelPointerResponse?: ModelPointerResponse
   ModelRegisteredResponse?: ModelRegisteredResponse
@@ -490,6 +494,7 @@ export interface DatasetSummary {
   classes: DatasetClassCount[]
   warnings: string[]
   used_by: DatasetUseResponse[]
+  training?: boolean
   deletable: boolean
   size_bytes?: number
 }
@@ -1368,6 +1373,23 @@ export interface PromotionBasis {
 }
 /**
  * This interface was referenced by `Contract`'s JSON-Schema
+ * via the `definition` "ModelAutomationRules".
+ */
+export interface ModelAutomationRules {
+  min_per_class: number
+  rebuild_min_new_labels: number
+  auto_retrain: boolean
+  auto_swap: boolean
+  check_minutes: number
+  min_interval_hours: number
+  duel_min_photos: number
+  duel_margin: number
+  watch_photos: number
+  hold_after_rollbacks: number
+  hold_window_days: number
+}
+/**
+ * This interface was referenced by `Contract`'s JSON-Schema
  * via the `definition` "ModelDuel".
  */
 export interface ModelDuel {
@@ -1386,6 +1408,15 @@ export interface ModelDuel {
 }
 /**
  * This interface was referenced by `Contract`'s JSON-Schema
+ * via the `definition` "ModelDuelRef".
+ */
+export interface ModelDuelRef {
+  candidate: string
+  champion: string
+  watch: boolean
+}
+/**
+ * This interface was referenced by `Contract`'s JSON-Schema
  * via the `definition` "ModelDuelStatus".
  */
 export interface ModelDuelStatus {
@@ -1397,6 +1428,44 @@ export interface ModelDuelStatus {
   missing_classes?: string[]
   last_attempt?: DuelAttempt
   duel?: ModelDuel
+}
+/**
+ * This interface was referenced by `Contract`'s JSON-Schema
+ * via the `definition` "ModelHistoryEvent".
+ */
+export interface ModelHistoryEvent {
+  at: string
+  kind: string
+  auto: boolean
+  by: string
+  version?: string
+  other?: string
+  photos?: number
+  version_wrong?: number
+  other_wrong?: number
+  note?: string
+  run_id?: string
+  export_id?: string
+  start?: TrainingAutoStart
+  minutes?: number
+  proof?: ModelDuelRef
+}
+/**
+ * This interface was referenced by `Contract`'s JSON-Schema
+ * via the `definition` "TrainingAutoStart".
+ */
+export interface TrainingAutoStart {
+  why: string
+  new_labels: number
+  threshold: number
+}
+/**
+ * This interface was referenced by `Contract`'s JSON-Schema
+ * via the `definition` "ModelHistoryResponse".
+ */
+export interface ModelHistoryResponse {
+  events: ModelHistoryEvent[]
+  rules: ModelAutomationRules
 }
 /**
  * This interface was referenced by `Contract`'s JSON-Schema
@@ -1869,15 +1938,6 @@ export interface TrainingAutoAttempt {
   outcome: string
   run_id?: string
   detail?: string
-}
-/**
- * This interface was referenced by `Contract`'s JSON-Schema
- * via the `definition` "TrainingAutoStart".
- */
-export interface TrainingAutoStart {
-  why: string
-  new_labels: number
-  threshold: number
 }
 /**
  * This interface was referenced by `Contract`'s JSON-Schema

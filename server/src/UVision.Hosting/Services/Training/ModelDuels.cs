@@ -199,7 +199,7 @@ public sealed class ModelDuels(
         return [.. mustCatch.Where(id => !seen.Contains(id))];
     }
 
-    private async Task<List<ModelDuel>> ListAsync(string scenarioId, CancellationToken ct)
+    internal async Task<List<ModelDuel>> ListAsync(string scenarioId, CancellationToken ct)
     {
         var found = new List<ModelDuel>();
         var dir = paths.ModelDuelsDir(scenarioId);

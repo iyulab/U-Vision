@@ -56,8 +56,8 @@ public sealed class ModelSwaps(
     StoragePaths paths, TrainingOptions options, ILogger<ModelSwaps> logger, TimeProvider? clock = null)
 {
     public const string Engine = "engine";
-    private const int Looks = 4; // 지켜보기는 겨루기 한 번의 장수마다 한 번, 네 번까지
-    private static readonly TimeSpan HoldWindow = TimeSpan.FromDays(90);
+    internal const int Looks = 4; // 지켜보기는 겨루기 한 번의 장수마다 한 번, 네 번까지
+    internal static readonly TimeSpan HoldWindow = TimeSpan.FromDays(90);
 
     private readonly TimeProvider _clock = clock ?? TimeProvider.System;
 
@@ -299,7 +299,7 @@ public sealed class ModelSwaps(
     }
 
     // 읽을 수 없는 파일을 «없음» 으로 보지 않는다 — 사람이 건 멈춤을 잊고 바꾸게 된다. 예외는 그 시나리오의 점검만 멈춘다.
-    private async Task<ModelSwapState> ReadAsync(string scenarioId, CancellationToken ct)
+    internal async Task<ModelSwapState> ReadAsync(string scenarioId, CancellationToken ct)
     {
         var file = paths.ModelSwapsFile(scenarioId);
         if (!File.Exists(file)) return new();

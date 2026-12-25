@@ -344,6 +344,9 @@ public sealed partial class StoragePaths
     /// <summary>스스로 바꾸고 되돌린 상태와 한 일 <c>{scenario}/training/swap/state.json</c> — 학습 기록 목록에 섞이지 않게 하위 폴더에 둔다.</summary>
     public string ModelSwapsFile(string scenarioId) => Path.Combine(TrainingDir(scenarioId), "swap", "state.json");
 
+    /// <summary>다른 기록에 남지 않는 일 — 줄 추가: <c>{scenario}/training/history/log.jsonl</c>.</summary>
+    public string ModelHistoryLog(string scenarioId) => Path.Combine(TrainingDir(scenarioId), "history", "log.jsonl");
+
     // --- 권한 이양 단계 (신뢰성 플라이휠 A1) --------------------------------
 
     /// <summary>권한 이양 단계 상태 <c>{scenario}/authority.json</c>(가변·atomic 교체, A1).</summary>

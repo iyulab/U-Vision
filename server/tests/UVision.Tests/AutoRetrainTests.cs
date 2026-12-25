@@ -223,6 +223,8 @@ public class AutoRetrainTests
         var auto = list.GetProperty("auto");
         Assert.Equal(("interval", "failed"), (auto.GetProperty("why").GetString(), auto.GetProperty("last_attempt").GetProperty("outcome").GetString()));
         Assert.Contains("시작하지 못했다", auto.GetProperty("last_attempt").GetProperty("detail").GetString());
+        var history = await client.GetFromJsonAsync<JsonElement>("/api/u-vision/scenarios/auto-demo/models/history");
+        Assert.Equal("train_not_started", Assert.Single(history.GetProperty("events").EnumerateArray()).GetProperty("kind").GetString());
         // 그 시도가 만든 데이터셋은 남지 않는다 — 다음 시도마다 쌓이지 않게.
         var pin = factory.CreateClient();
         pin.DefaultRequestHeaders.Add("X-Admin-Pin", PinFactory.Pin);

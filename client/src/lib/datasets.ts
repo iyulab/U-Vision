@@ -17,14 +17,16 @@ export function roleText(role: string): string {
 }
 
 /** «쓰인 모델» 칸 — «v3 (서빙) · v4 (후보)», 없으면 «쓰이지 않음». */
-export function usedByText(d: Pick<DatasetSummary, 'used_by'>): string {
+export function usedByText(d: Pick<DatasetSummary, 'used_by' | 'training'>): string {
+  if (d.training) return ['지금 배우는 중', ...d.used_by.map((u) => `${u.version} (${roleText(u.role)})`)].join(' · ')
   if (d.used_by.length === 0) return '쓰이지 않음'
   return d.used_by.map((u) => `${u.version} (${roleText(u.role)})`).join(' · ')
 }
 
 /** 지울 수 없을 때의 이유 — 지울 수 있으면 null. */
-export function deleteBlockedReason(d: Pick<DatasetSummary, 'used_by' | 'deletable'>): string | null {
+export function deleteBlockedReason(d: Pick<DatasetSummary, 'used_by' | 'deletable' | 'training'>): string | null {
   if (d.deletable) return null
+  if (d.training) return '이 데이터셋으로 배우는 중이라 지울 수 없습니다 — 학습이 끝나거나 취소된 뒤에 지웁니다.'
   const keeping = d.used_by.filter((u) => u.role !== 'past').map((u) => `${u.version}(${roleText(u.role)})`)
   return `${keeping.join(' · ')} 의 학습 근거라 지울 수 없습니다 — 그 판이 무엇으로 배웠는지 되돌아가 재현할 수 있어야 합니다.`
 }

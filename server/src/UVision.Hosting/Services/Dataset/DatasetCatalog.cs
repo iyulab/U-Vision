@@ -48,30 +48,33 @@ public static class DatasetUsage
 }
 
 /// <param name="SizeBytes">디스크에서 차지하는 바이트(사진 · manifest 전부) — 지울 때 무엇이 비는지 보이려고.</param>
-public sealed record DatasetEntry(DatasetExportManifest Manifest, IReadOnlyList<DatasetUse> UsedBy, long SizeBytes)
+/// <param name="Training">끝나지 않은 학습이 이 데이터셋으로 배우는 중 — 아직 가리키는 판이 없을 뿐 곧 후보의 학습 근거가 된다.</param>
+public sealed record DatasetEntry(DatasetExportManifest Manifest, IReadOnlyList<DatasetUse> UsedBy, long SizeBytes, bool Training = false)
 {
-    public bool Deletable => !DatasetUsage.KeepsBasis(UsedBy);
+    public bool Deletable => !Training && !DatasetUsage.KeepsBasis(UsedBy);
 }
 
 public enum DatasetDeleteOutcome { Deleted, NotFound, InUse }
 
-public sealed record DatasetDeleteResult(DatasetDeleteOutcome Outcome, IReadOnlyList<DatasetUse> UsedBy);
+public sealed record DatasetDeleteResult(DatasetDeleteOutcome Outcome, IReadOnlyList<DatasetUse> UsedBy, bool Training = false);
 
 /// <summary>
-/// 콘솔 «데이터셋» 의 읽기와 지우기. 데이터셋은 라벨 정본에서 다시 만들 수 있는 <b>파생물</b>이지만, 서빙 · 되돌리기 대상 · 후보 판이 배운 것은
+/// 콘솔 «데이터셋» 의 읽기와 지우기. 데이터셋은 라벨 정본에서 다시 만들 수 있는 <b>파생물</b>이지만, 서빙 · 되돌리기 대상 · 후보 판이 배운 것과
+/// 끝나지 않은 학습이 배우는 중인 것은
 /// 지우지 않는다 — 그 판이 무엇으로 배웠는지 되돌아가 재현할 수 있어야 하고 «학습 준비» 신호의 근거이기도 하다(자동 정리 <see cref="DatasetExportTrimmer"/> 와 같은 이유).
 /// </summary>
-public sealed class DatasetCatalog(StoragePaths paths, IDatasetExporter exporter, IModelRegistry registry)
+public sealed class DatasetCatalog(StoragePaths paths, IDatasetExporter exporter, IModelRegistry registry, ITrainingRunStore runs)
 {
     /// <summary>최신 먼저. manifest 를 못 읽는 디렉터리(만들다 만 것)는 목록에 올리지 않는다.</summary>
     public async Task<IReadOnlyList<DatasetEntry>> ListAsync(string scenarioId, CancellationToken ct = default)
     {
         var versions = await registry.ListVersionsAsync(scenarioId, ct);
         var pointer = await registry.ReadPointerAsync(scenarioId, ct);
+        var learning = await runs.LearningFromAsync(scenarioId, ct);
         var entries = new List<DatasetEntry>();
         foreach (var id in await exporter.ListExportsAsync(scenarioId, ct))
             if (await exporter.ReadManifestAsync(scenarioId, id, ct) is { } manifest)
-                entries.Add(new DatasetEntry(manifest, DatasetUsage.UsedBy(id, versions, pointer), SizeOf(paths.DatasetDir(scenarioId, id))));
+                entries.Add(new DatasetEntry(manifest, DatasetUsage.UsedBy(id, versions, pointer), SizeOf(paths.DatasetDir(scenarioId, id)), learning.Contains(id)));
         return entries;
     }
 
@@ -98,8 +101,9 @@ public sealed class DatasetCatalog(StoragePaths paths, IDatasetExporter exporter
             return new DatasetDeleteResult(DatasetDeleteOutcome.NotFound, []);
 
         var use = DatasetUsage.UsedBy(exportId, await registry.ListVersionsAsync(scenarioId, ct), await registry.ReadPointerAsync(scenarioId, ct));
-        if (DatasetUsage.KeepsBasis(use))
-            return new DatasetDeleteResult(DatasetDeleteOutcome.InUse, use);
+        var training = (await runs.LearningFromAsync(scenarioId, ct)).Contains(exportId);
+        if (training || DatasetUsage.KeepsBasis(use))
+            return new DatasetDeleteResult(DatasetDeleteOutcome.InUse, use, training);
 
         Directory.Delete(dir, recursive: true);
         return new DatasetDeleteResult(DatasetDeleteOutcome.Deleted, use);

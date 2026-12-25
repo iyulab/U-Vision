@@ -95,6 +95,7 @@ public static class DatasetEndpoints
                     Classes = e.Manifest.Classes,
                     Warnings = e.Manifest.Warnings,
                     UsedBy = e.UsedBy.Select(u => new DatasetUseResponse { Version = u.Version, Role = u.Role }).ToList(),
+                    Training = e.Training ? true : null,
                     Deletable = e.Deletable,
                     SizeBytes = e.SizeBytes,
                 }).ToList(),
@@ -106,7 +107,7 @@ public static class DatasetEndpoints
         }
     }
 
-    /// <summary>서빙 · 되돌리기 대상 · 후보 판이 배운 데이터셋은 지우지 않는다(409) — 그 판이 무엇으로 배웠는지 되돌아가 재현할 수 있어야 한다.</summary>
+    /// <summary>서빙 · 되돌리기 대상 · 후보 판이 배운 데이터셋과 학습이 배우는 중인 데이터셋은 지우지 않는다(409) — 그 판이 무엇으로 배웠는지 되돌아가 재현할 수 있어야 한다.</summary>
     private static async Task<IResult> DeleteAsync(
         string exportId,
         [FromQuery(Name = "scenario_id")] string scenarioId,
@@ -120,6 +121,8 @@ public static class DatasetEndpoints
             {
                 DatasetDeleteOutcome.Deleted => Results.NoContent(),
                 DatasetDeleteOutcome.NotFound => Results.Problem(statusCode: 404, detail: "export 없음"),
+                _ when result.Training => Results.Problem(statusCode: 409, detail:
+                    "이 데이터셋으로 배우는 중이라 지울 수 없다 — 학습이 끝나거나 취소된 뒤에 지운다"),
                 _ => Results.Problem(statusCode: 409, detail:
                     "이 데이터셋으로 배운 모델 판이 쓰이고 있어 지울 수 없다: "
                     + string.Join(", ", result.UsedBy.Where(u => u.Role != DatasetUsage.Past).Select(u => $"{u.Version}({u.Role})"))),

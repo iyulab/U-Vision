@@ -27,7 +27,7 @@ export function TrainingPanel({
   freshCount,
 }: {
   scenarioId: string
-  /** 학습 기록 — 탭이 읽어 넘긴다(개요의 «다음 걸음» 과 함께 쓴다). 진행 중이면 이 칸이 주기로 다시 읽는다. */
+  /** 학습 기록 — 탭이 읽어 넘긴다(맨 위 «지금» 칸과 함께 쓴다). 진행 중이면 이 칸이 주기로 다시 읽는다. */
   training: Resource<TrainingList>
   /** 지금 판정에 쓰는 판(없으면 undefined) — 후보가 이미 그 판이면 승격 단추를 보이지 않는다. */
   activeVersion: string | undefined
@@ -295,7 +295,7 @@ export function TrainingPanel({
         </div>
       )}
       {belowRecommended && !active && (
-        <p className="text-xs text-amber-300">권장 라벨 수에 못 미친 데이터로 학습합니다 — 아래 «학습 준비» 줄을 보세요.</p>
+        <p className="text-xs text-amber-300">권장 라벨 수에 못 미친 데이터로 학습합니다 — 맨 위 «라벨» 칸을 보세요.</p>
       )}
       {training.error && stale && <StaleNote error={training.error} at={stale.at} onRetry={() => void reload()} />}
       {(actionError ?? (stale ? null : training.error)) && <p className="text-red-300">{actionError ?? training.error}</p>}

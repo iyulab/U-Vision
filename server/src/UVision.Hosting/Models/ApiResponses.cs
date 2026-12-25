@@ -61,7 +61,12 @@ public sealed record DatasetSummary
     /// <summary>이 데이터셋으로 배운 모델 판들(없으면 빈 목록).</summary>
     [JsonPropertyName("used_by")] public required IReadOnlyList<DatasetUseResponse> UsedBy { get; init; }
 
-    /// <summary>서빙 · 되돌리기 대상 · 후보 판이 배운 것이 아니면 <c>true</c> — 그렇지 않은 것은 <c>DELETE</c> 가 409 로 거절한다.</summary>
+    /// <summary>끝나지 않은 학습이 이 데이터셋으로 배우는 중이면 <c>true</c>(아니면 없음) — 끝나면 그 판이 <c>used_by</c> 에 오른다.</summary>
+    [JsonPropertyName("training")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public bool? Training { get; init; }
+
+    /// <summary>서빙 · 되돌리기 대상 · 후보 판이 배운 것도, 학습이 배우는 중인 것도 아니면 <c>true</c> — 그렇지 않은 것은 <c>DELETE</c> 가 409 로 거절한다.</summary>
     [JsonPropertyName("deletable")] public required bool Deletable { get; init; }
 
     /// <summary>디스크에서 차지하는 바이트(사진 · manifest 전부). 지우면 비는 크기다.</summary>
