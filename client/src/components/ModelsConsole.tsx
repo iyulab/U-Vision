@@ -1,8 +1,8 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 
 import type { RunWithPin } from '../hooks/usePin'
 import { useResource } from '../hooks/useResource'
-import { getAuthority, getDatasetSummary, getMemory, getMetrics, getModelDuel, getTraining, getTrainingReadiness, listModels, listScenarioTypes } from '../lib/api'
+import { getAuthority, getDatasetSummary, getMemory, getMetrics, getModelDuel, getModelSwap, getTraining, getTrainingReadiness, listModels, listScenarioTypes } from '../lib/api'
 import { evidenceSummary } from '../lib/authority'
 import { classNameOf } from '../lib/labels'
 import { overview, type OverviewTarget } from '../lib/overview'
@@ -12,9 +12,13 @@ import type { Scenario } from '../lib/types'
 import { DatasetsPanel } from './DatasetsPanel'
 import { JudgesPanel } from './JudgesPanel'
 import { ModelDuelPanel } from './ModelDuelPanel'
+import { ModelSwapPanel } from './ModelSwapPanel'
 import { ModelVersionsPanel } from './ModelVersionsPanel'
 import { OverviewPanel } from './OverviewPanel'
 import { TrainingPanel } from './TrainingPanel'
+
+/** 겨루기 · 교체는 엔진의 점검이 한다 — 곧 바뀔 것이 있는 동안만 다시 읽는다. */
+const POLL_MS = 30_000
 
 /**
  * 학습 · 모델 탭 — 플라이휠 한 바퀴 가운데 «라벨 다음» 을 한 자리에서 본다(시안 `flywheel-console.html` ① ~ ⑤):
@@ -55,8 +59,17 @@ export function ModelsConsole({
   // 학습 기록은 학습 칸과 개요가 함께 쓴다 — 진행 중이면 학습 칸이 주기로 다시 읽는다.
   const training = useResource(scenarioId && trainable ? `training|${scenarioId}` : null, () => getTraining(scenarioId), '학습 상태 조회 실패')
   const duel = useResource(scenarioId && trainable ? `duel|${scenarioId}` : null, () => getModelDuel(scenarioId), '겨루기 조회 실패')
+  const swap = useResource(scenarioId && trainable ? `swap|${scenarioId}` : null, () => getModelSwap(scenarioId), '모델 교체 조회 실패')
   const authority = useResource(scenarioId && trainable ? `authority|${scenarioId}` : null, () => getAuthority(scenarioId), '권한 단계 조회 실패')
-  const refresh = () => void Promise.all([readiness.reload(), datasets.reload(), models.reload(), training.reload(), duel.reload(), authority.reload()])
+  const refresh = () => void Promise.all([readiness.reload(), datasets.reload(), models.reload(), training.reload(), duel.reload(), swap.reload(), authority.reload()])
+  const watching = swap.data?.watch !== undefined && !swap.data.watch.outcome
+  const moving = duel.data?.state === 'ready' || duel.data?.state === 'failed' || watching || (swap.data?.winner !== undefined && !swap.data.winner.why_not)
+  const [reloadDuel, reloadSwap, reloadModels, reloadReadiness] = [duel.reload, swap.reload, models.reload, readiness.reload]
+  useEffect(() => {
+    if (!moving) return
+    const timer = setInterval(() => void Promise.all([reloadDuel(), reloadSwap(), reloadModels(), reloadReadiness()]), POLL_MS)
+    return () => clearInterval(timer)
+  }, [moving, reloadDuel, reloadSwap, reloadModels, reloadReadiness])
   // 격상 신호 — 권한 탭의 근거와 같은 창(서버가 준 일수)의 집계. 개요의 권한 칩만 쓴다.
   const windowDays = authority.data?.evidence?.window_days ?? null
   const evidence = useResource(
@@ -77,7 +90,8 @@ export function ModelsConsole({
     training: latest(training),
     models: latest(models),
     authority: latest(authority),
-    duel: latest(duel)?.duel,
+    duel: latest(duel),
+    swap: latest(swap),
     signal: evidence.data ? evidenceSummary(evidence.data).signal : undefined,
     nameOf: classNameOf(scenario),
     failed,
@@ -152,13 +166,19 @@ export function ModelsConsole({
         />
       )}
 
-      {readiness.data && <ReadinessLine line={readinessLine(readiness.data, classNameOf(scenario))} />}
+      {/* 자동 재학습이 켜져 있으면 «언제 배우나» 는 학습 칸의 자동 판정이 말한다 — 서빙 판 기준의 이 줄은 이미 배운 라벨로 재학습을 권할 수 있다. */}
+      {readiness.data && !training.data?.auto?.enabled && <ReadinessLine line={readinessLine(readiness.data, classNameOf(scenario))} />}
+
+      {scenarioId && trainable && (
+        <ModelSwapPanel key={`swap|${scenarioId}`} scenarioId={scenarioId} swap={swap} nameOf={classNameOf(scenario)} runWithPin={runWithPin} onChanged={refresh} />
+      )}
 
       {scenarioId && trainable && (
         <ModelDuelPanel
           key={scenarioId}
           scenarioId={scenarioId}
           duel={duel}
+          swap={latest(swap)}
           activeVersion={models.data?.active_version ?? undefined}
           nameOf={classNameOf(scenario)}
         />
@@ -183,6 +203,7 @@ const SECTION: Record<Exclude<OverviewTarget, 'authority'>, string> = {
   datasets: '학습 데이터셋',
   training: '전용 모델 학습',
   models: '모델 판',
+  swap: '모델 교체',
 }
 
 function ReadinessLine({ line }: { line: ReturnType<typeof readinessLine> }) {

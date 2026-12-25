@@ -14,7 +14,7 @@ public sealed record ModelDuel
     /// <summary>겨룰 때 쓰던 판.</summary>
     [JsonPropertyName("champion")] public required string Champion { get; init; }
 
-    /// <summary>모든 규칙을 지켰는가 — 참이어도 승격은 하지 않는다(사람이 한다).</summary>
+    /// <summary>모든 규칙을 지켰는가 — 쓰는 판으로 바꾸는 것은 따로 정한다(<c>GET …/models/swap</c>).</summary>
     [JsonPropertyName("passed")] public required bool Passed { get; init; }
 
     [JsonPropertyName("at")] public required string At { get; init; }
@@ -64,7 +64,8 @@ public sealed record DuelRule
 {
     /// <summary>
     /// <c>photos</c>(<c>value</c> 장 ≥ <c>limit</c>) · <c>error_margin</c>(새 판의 오답률이 쓰던 판보다 높더라도 많아야 <c>value</c> ≤ <c>limit</c>,
-    /// 95% 구간의 위 끝) · <c>must_catch</c>(놓치면 안 되는 <c>class</c> 를 새 판이 <c>value</c> 장, 쓰던 판이 <c>limit</c> 장 잡음).
+    /// 95% 구간의 위 끝) · <c>must_catch</c>(놓치면 안 되는 <c>class</c> 를 새 판이 <c>value</c> 장, 쓰던 판이 <c>limit</c> 장 잡음). 바꾼 뒤 지켜보기의
+    /// <c>worse</c> · <c>worse_miss</c> 는 새 판만 틀린(놓친) 수가 <c>value</c>, 앞 판만 틀린(놓친) 수가 <c>limit</c>.
     /// </summary>
     [JsonPropertyName("rule")] public required string Rule { get; init; }
 

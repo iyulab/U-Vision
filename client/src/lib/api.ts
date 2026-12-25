@@ -1,4 +1,4 @@
-import type { AdminStatus, Ambiguity, AnomalyMap, AuthorityState, DatasetExportManifest, DatasetSummaryList, DecisionEvidence, EdgeNode, EdgeNodeEvents, EdgeTokenInput, EdgeTokenIssued, RejudgeResponse, EventsStatus, FlywheelReport, HealthStatus, InspectResultV2, JudgeSources, JudgesStatus, ModelDuelStatus, ModelList, MemoryReport, MetricsSummary, MlResult, Question, QuestionAnswer, Reference, RetentionPurgeInput, RetentionPurgeResponse, Scenario, ScenarioTypeInfo, SolverTrust, ScenarioInput, StoredLabel, StoredResult, TrainingList, TrainingReadiness, TrainingRun } from './types'
+import type { AdminStatus, Ambiguity, AnomalyMap, AuthorityState, DatasetExportManifest, DatasetSummaryList, DecisionEvidence, EdgeNode, EdgeNodeEvents, EdgeTokenInput, EdgeTokenIssued, RejudgeResponse, EventsStatus, FlywheelReport, HealthStatus, InspectResultV2, JudgeSources, JudgesStatus, ModelDuelStatus, ModelSwapStatus, ModelList, MemoryReport, MetricsSummary, MlResult, Question, QuestionAnswer, Reference, RetentionPurgeInput, RetentionPurgeResponse, Scenario, ScenarioTypeInfo, SolverTrust, ScenarioInput, StoredLabel, StoredResult, TrainingList, TrainingReadiness, TrainingRun } from './types'
 import type { QuestionAnswerInput } from './contract.gen'
 import type { AuthorityStage } from './authority'
 import { resolveApiBase } from './runtimeConfig'
@@ -374,6 +374,23 @@ export async function getModelDuel(scenarioId: string): Promise<ModelDuelStatus>
   const res = await fetch(`${API_BASE}/scenarios/${encodeURIComponent(scenarioId)}/models/duel`)
   await ensureOk(res, '겨루기 조회')
   return (await res.json()) as ModelDuelStatus
+}
+
+/** 쓰는 모델 판을 엔진이 스스로 바꾸고 · 지켜보고 · 되돌린 일(무인증). */
+export async function getModelSwap(scenarioId: string): Promise<ModelSwapStatus> {
+  const res = await fetch(`${API_BASE}/scenarios/${encodeURIComponent(scenarioId)}/models/swap`)
+  await ensureOk(res, '모델 교체 조회')
+  return (await res.json()) as ModelSwapStatus
+}
+
+/** 모델 교체를 멈추거나(`hold`) 다시 연다(PIN) — 메모는 꼭 있어야 한다. 409=이미 그 상태. */
+export async function holdModelSwap(scenarioId: string, hold: boolean, note: string, pin: string, by?: string): Promise<void> {
+  const res = await fetch(`${API_BASE}/scenarios/${encodeURIComponent(scenarioId)}/models/swap/${hold ? 'hold' : 'reopen'}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', [PIN_HEADER]: pin },
+    body: JSON.stringify({ note, by }),
+  })
+  await ensureOk(res, hold ? '교체 멈추기' : '교체 다시 열기')
 }
 
 export async function getTraining(scenarioId: string): Promise<TrainingList> {

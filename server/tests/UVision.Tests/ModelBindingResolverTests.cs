@@ -75,6 +75,7 @@ public sealed class ModelBindingResolverTests : IDisposable
             throw new InvalidOperationException("simulated I/O failure");
         public Task PromoteAsync(string scenarioId, string version, string by, CancellationToken ct = default, bool acknowledgedUnverified = false) =>
             throw new NotSupportedException();
+        public Task<bool> MoveAsync(string scenarioId, string from, string to, string by, CancellationToken ct = default) => throw new NotSupportedException();
         public Task<bool> RollbackAsync(string scenarioId, string by, CancellationToken ct = default) =>
             throw new NotSupportedException();
     }

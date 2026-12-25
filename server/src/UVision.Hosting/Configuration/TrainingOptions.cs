@@ -1,11 +1,10 @@
 namespace UVision.Api.Configuration;
 
 /// <summary>
-/// 전용 ML 학습의 호출 경계 설정 — 관리자가 «학습 시작» 을 누르면 엔진이 <c>mloop serve</c> 의 <c>POST /train</c> 으로
+/// 전용 ML 학습의 호출 경계 설정 — 관리자가 «학습 시작» 을 누르거나 새 라벨이 기준만큼 쌓이면(<see cref="AutoRetrain"/>) 엔진이 <c>mloop serve</c> 의 <c>POST /train</c> 으로
 /// 이미지 분류 학습을 시작한다. 호스트 config 섹션 <c>UVision:Training</c>.
 /// <para>
 /// 기본 <c>none</c> = 꺼짐 — 학습 시작은 409 이고 다른 동작은 그대로다(엔진은 «빌드 권고» 와 데이터셋 export 까지).
-/// 엔진은 혼자 학습을 시작하지 않는다: 시작은 관리자 PIN 이 있는 요청뿐이다.
 /// </para>
 /// </summary>
 public sealed class TrainingOptions
@@ -34,7 +33,7 @@ public sealed class TrainingOptions
     /// 재학습을 엔진이 스스로 시작하는가(기본 켜짐 — 학습기가 꺼져 있으면 아무것도 하지 않는다). 켜져 있으면 <see cref="AutoRetrainCheckMinutes"/>
     /// 마다 시나리오별로 «마지막으로 완료한 학습이 배운 데이터 뒤 새 확정 라벨이 시나리오의 재학습 기준(<c>rebuild_min_new_labels</c>)에 닿았고,
     /// 마지막 학습(실패 포함) 뒤 <see cref="AutoRetrainMinIntervalHours"/> 가 지났고, 진행 중인 학습이 없다» 면 학습을 시작한다. 첫 모델은
-    /// 클래스마다 기준(<c>min_per_class</c>)을 채웠을 때. 끝난 학습은 후보로 올라갈 뿐 승격은 그대로 사람이 한다.
+    /// 클래스마다 기준(<c>min_per_class</c>)을 채웠을 때. 끝난 학습은 후보로 올라가고, 쓰는 판으로 바뀌는 것은 겨루기 뒤다(<see cref="AutoSwap"/>).
     /// </summary>
     public bool AutoRetrain { get; set; } = true;
 
@@ -59,4 +58,13 @@ public sealed class TrainingOptions
     /// </summary>
     public double DuelMargin { get; set; } = 0.02;
 
+    /// <summary>
+    /// 겨루기를 통과한 판으로 엔진이 스스로 바꾸는가(기본 켜짐) — 전용 ML 이 판정 권한을 갖지 않은 단계(<c>shadow</c> · <c>advisory</c>)에서만이라
+    /// 바뀌어도 OK/NG 는 그대로다. 바꾼 뒤에는 시험지 답이 <see cref="DuelMinPhotos"/> 장 쌓일 때마다 네 번까지 앞 판과 견주어, 나빠진 것이 분명하면
+    /// 되돌린다. 끄면 둘 다 하지 않고 사람이 승격한다.
+    /// </summary>
+    public bool AutoSwap { get; set; } = true;
+
+    /// <summary>스스로 되돌리는 일이 이만큼 잇따르면(90일 안, 그 사이 끝까지 지켜보고 남긴 판 없이) 교체를 멈추고 사람을 기다린다(0 이면 멈추지 않는다).</summary>
+    public int AutoSwapHoldAfterRollbacks { get; set; } = 2;
 }

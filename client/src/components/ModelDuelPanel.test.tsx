@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import type { DuelItem, ModelDuel, ModelDuelStatus } from '../lib/types'
+import type { DuelItem, ModelDuel, ModelDuelStatus, ModelSwapStatus } from '../lib/types'
 
 vi.mock('../lib/api', () => ({ resultImageUrl: (_s: string, _d: string, id: string) => `about:blank#${id}` }))
 
@@ -20,9 +20,9 @@ function duelOf(items: DuelItem[], over: Partial<ModelDuel> = {}): ModelDuel {
   }
 }
 
-function show(data: ModelDuelStatus, activeVersion = 'v1') {
+function show(data: ModelDuelStatus, activeVersion = 'v1', swap?: ModelSwapStatus) {
   return render(
-    <ModelDuelPanel scenarioId="s1" activeVersion={activeVersion} nameOf={(id) => id} duel={{ data, error: null, loading: false, stale: null, reload: () => Promise.resolve() }} />,
+    <ModelDuelPanel scenarioId="s1" activeVersion={activeVersion} swap={swap} nameOf={(id) => id} duel={{ data, error: null, loading: false, stale: null, reload: () => Promise.resolve() }} />,
   )
 }
 
@@ -45,6 +45,12 @@ describe('ModelDuelPanel', () => {
     const data: ModelDuelStatus = { state: 'decided', photos_needed: 30, duel: duelOf(many(30, 'a', 'OK', 'OK', 'OK')) }
     show(data)
     expect(screen.getByTestId('duel-verdict').textContent).toContain('관리자가 승격합니다')
+    cleanup()
+    show(data, 'v1', { mode: 'auto', events: [], winner: { version: 'v2' } })
+    expect(screen.getByTestId('duel-verdict').textContent).toContain('다음 점검에서 스스로 바꿉니다')
+    cleanup()
+    show(data, 'v1', { mode: 'auto', events: [], winner: { version: 'v2', why_not: 'served_before' } })
+    expect(screen.getByTestId('duel-verdict').textContent).toContain('쓰다가 물러난 판')
     cleanup()
     show(data, 'v2')
     expect(screen.getByTestId('duel-verdict').textContent).toContain('지금 쓰고 있습니다')

@@ -38,6 +38,10 @@ export function ruleText(rule: DuelRule, duel: ModelDuel, nameOf: (id: string) =
       return rule.photos
         ? `놓치면 안 되는 «${nameOf(rule.class ?? '')}» ${rule.photos}장 중 ${duel.candidate} ${rule.value}장, ${duel.champion} ${rule.limit}장 잡음`
         : `놓치면 안 되는 «${nameOf(rule.class ?? '')}» 사진이 시험지에 없음`
+    case 'worse':
+      return `${duel.candidate} 만 틀린 사진 ${rule.value}장, ${duel.champion} 만 틀린 사진 ${rule.limit}장${rule.passed ? '' : ' — 우연으로 보기 어렵습니다'}`
+    case 'worse_miss':
+      return `놓치면 안 되는 «${nameOf(rule.class ?? '')}» ${rule.photos ?? 0}장: ${duel.candidate} 만 놓침 ${rule.value}장, ${duel.champion} 만 놓침 ${rule.limit}장${rule.passed ? '' : ' — 우연으로 보기 어렵습니다'}`
     default:
       return rule.rule
   }

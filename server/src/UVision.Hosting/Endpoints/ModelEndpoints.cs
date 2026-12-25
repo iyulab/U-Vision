@@ -28,6 +28,25 @@ public static class ModelEndpoints
             .Produces<ModelDuelStatus>()
             .ProducesProblem(400)
             .ProducesProblem(404);
+        group.MapGet("/swap", SwapAsync)
+            .WithName("GetModelSwap")
+            .Produces<ModelSwapStatus>()
+            .ProducesProblem(400)
+            .ProducesProblem(404);
+        group.MapPost("/swap/hold", (string id, ModelSwapNote body, Services.Training.ModelSwaps swaps, CancellationToken ct) =>
+                SetHoldAsync(id, body, swaps, hold: true, ct)).RequireAdminPin()
+            .WithName("HoldModelSwap")
+            .Produces<ModelSwapStatus>()
+            .ProducesProblem(400)
+            .ProducesProblem(404)
+            .ProducesProblem(409);
+        group.MapPost("/swap/reopen", (string id, ModelSwapNote body, Services.Training.ModelSwaps swaps, CancellationToken ct) =>
+                SetHoldAsync(id, body, swaps, hold: false, ct)).RequireAdminPin()
+            .WithName("ReopenModelSwap")
+            .Produces<ModelSwapStatus>()
+            .ProducesProblem(400)
+            .ProducesProblem(404)
+            .ProducesProblem(409);
         group.MapPost("", RegisterAsync).RequireAdminPin()
             .WithName("RegisterModel")
             .Produces<ModelRegisteredResponse>(201)
@@ -55,6 +74,39 @@ public static class ModelEndpoints
             return await duels.StatusAsync(id, ct) is { } status
                 ? Results.Ok(status)
                 : Results.Problem(statusCode: 404, detail: $"시나리오 없음: {id}");
+        }
+        catch (ArgumentException)
+        {
+            return Results.Problem(statusCode: 400, detail: $"유효하지 않은 시나리오 id: {id}");
+        }
+    }
+
+    private static async Task<IResult> SwapAsync(string id, Services.Training.ModelSwaps swaps, CancellationToken ct)
+    {
+        try
+        {
+            return await swaps.StatusAsync(id, ct) is { } status
+                ? Results.Ok(status)
+                : Results.Problem(statusCode: 404, detail: $"시나리오 없음: {id}");
+        }
+        catch (ArgumentException)
+        {
+            return Results.Problem(statusCode: 400, detail: $"유효하지 않은 시나리오 id: {id}");
+        }
+    }
+
+    private static async Task<IResult> SetHoldAsync(string id, ModelSwapNote body, Services.Training.ModelSwaps swaps, bool hold, CancellationToken ct)
+    {
+        if (string.IsNullOrWhiteSpace(body.Note))
+            return Results.Problem(statusCode: 400, detail: hold ? "note 필수 — 왜 멈추는지" : "note 필수 — 무엇을 확인했는지");
+        try
+        {
+            if (await swaps.StatusAsync(id, ct) is null)
+                return Results.Problem(statusCode: 404, detail: $"시나리오 없음: {id}");
+            var (note, by) = (body.Note.Trim(), body.By?.Trim() ?? "");
+            if (!(hold ? await swaps.HoldAsync(id, note, by, ct) : await swaps.ReopenAsync(id, note, by, ct)))
+                return Results.Problem(statusCode: 409, detail: hold ? "이미 교체를 멈췄습니다." : "교체가 멈춰 있지 않습니다.");
+            return Results.Ok(await swaps.StatusAsync(id, ct));
         }
         catch (ArgumentException)
         {

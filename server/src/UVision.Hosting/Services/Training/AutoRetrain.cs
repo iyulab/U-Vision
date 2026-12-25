@@ -108,7 +108,7 @@ public static class AutoRetrainPlanner
 /// <summary>
 /// 자동 재학습의 오케스트레이션 — 판정의 입력을 저장소에서 모으고(<see cref="PlanAsync"/>), 판정이 «시작» 이면 <see cref="TrainingService"/>
 /// 로 시작한다(<see cref="TickAsync"/>). 같은 판정을 콘솔(학습 목록의 <c>auto</c>)과 점검이 함께 쓴다 — 두 곳이 다른 말을 하지 않게.
-/// 승격은 하지 않는다: 끝난 학습은 후보로 올라가고 사람이 승격한다.
+/// 끝난 학습은 후보로 올라갈 뿐이다 — 쓰는 판으로 바뀌는 것은 겨루기 뒤다(<see cref="ModelSwaps"/>).
 /// </summary>
 public sealed class AutoRetrainer(
     TrainingService training, ITrainingRunStore runs, IScenarioStore scenarios, IInspectionStore inspections, ILabelStore labels,
@@ -211,11 +211,11 @@ public sealed class AutoRetrainer(
 
 /// <summary>
 /// 학습 점검 타이머 — 학습기가 켜져 있으면 <see cref="TrainingOptions.AutoRetrainCheckMinutes"/> 마다 학습하는 시나리오마다 진행 중인 학습을
-/// 당겨 와 끝난 것을 후보로 올리고(콘솔을 열지 않아도), 자동 재학습이 켜져 있으면 시작할지 보고, 새 판이 있으면 쓰는 판과 겨룬다. 학습기가 꺼져 있으면 바로 끝난다(부수효과 0).
+/// 당겨 와 끝난 것을 후보로 올리고(콘솔을 열지 않아도), 자동 재학습이 켜져 있으면 시작할지 보고, 새 판이 있으면 쓰는 판과 겨루고, 이긴 판으로 바꾸거나 바꾼 판을 지켜본다. 학습기가 꺼져 있으면 바로 끝난다(부수효과 0).
 /// 한 시나리오의 실패는 그 시나리오만 — 다음 시나리오 · 다음 주기는 그대로 돈다.
 /// </summary>
 public sealed class AutoRetrainService(
-    AutoRetrainer auto, TrainingService training, ModelDuels duels, IScenarioStore scenarios, TrainingOptions options, ILogger<AutoRetrainService> log)
+    AutoRetrainer auto, TrainingService training, ModelDuels duels, ModelSwaps swaps, IScenarioStore scenarios, TrainingOptions options, ILogger<AutoRetrainService> log)
     : BackgroundService
 {
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
@@ -248,6 +248,7 @@ public sealed class AutoRetrainService(
                 if (auto.Enabled) await auto.TickAsync(scenario.ScenarioId, ct);
                 else await training.ListAsync(scenario.ScenarioId, ct);
                 await duels.TickAsync(scenario.ScenarioId, ct); // 방금 올라온 후보도 이 점검에서 겨룬다
+                await swaps.TickAsync(scenario.ScenarioId, ct);
             }
             // 종료 신호만 점검을 끝낸다 — 학습기 호출의 시간 초과도 OperationCanceledException 이다.
             catch (OperationCanceledException) when (ct.IsCancellationRequested) { return; }

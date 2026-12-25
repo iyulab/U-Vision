@@ -201,22 +201,25 @@ public class ModelDuelTests
     private static ModelVersionManifest Version(string version, string? export) => new()
     { Version = version, ScenarioId = "duel-demo", ModelName = "uv-duel", ExportId = export, CreatedAt = "2026-12-01T00:00:00Z" };
 
-    /// <summary>사진의 마지막 바이트가 정답(1 = NG)이다. 새 판은 늘 맞히고 쓰던 판은 늘 양품이라 한다.</summary>
-    private sealed class ScriptedPredictor : IVersionPredictor
+    /// <summary>사진의 마지막 바이트가 정답(1 = NG)이다. 기본은 새 판(v2)이 늘 맞히고 다른 판은 늘 양품이라 한다.</summary>
+    internal sealed class ScriptedPredictor : IVersionPredictor
     {
         public string? Unavailable { get; init; }
         public bool Down { get; set; }
         public int Asked { get; private set; }
 
+        /// <summary>(판, 불량 사진인가) → 답.</summary>
+        public Func<string, bool, string> Answer { get; set; } = (version, ng) => version == "v2" && ng ? "ng" : "ok";
+
         public Task<IReadOnlyList<string?>> PredictAsync(ModelVersionManifest version, IReadOnlyList<ReadOnlyMemory<byte>> images, CancellationToken ct)
         {
             if (Down) throw new InvalidOperationException("connection refused");
             Asked += images.Count;
-            return Task.FromResult<IReadOnlyList<string?>>([.. images.Select(i => version.Version == "v2" && i.Span[^1] == 1 ? "ng" : "ok")]);
+            return Task.FromResult<IReadOnlyList<string?>>([.. images.Select(i => Answer(version.Version, i.Span[^1] == 1))]);
         }
     }
 
-    private sealed class Bench : IDisposable
+    internal sealed class Bench : IDisposable
     {
         private readonly PinFactory _factory = new();
         private readonly WebApplicationFactory<Program> _app;
@@ -260,7 +263,7 @@ public class ModelDuelTests
     private static string State(JsonElement status) => status.GetProperty("state").GetString()!;
 
     [Fact]
-    public async Task ACandidateWaitsForExamPhotos_ThenDuelsOnce_AndIsNotPromoted()
+    public async Task ACandidateWaitsForExamPhotos_ThenDuelsOnce()
     {
         using var bench = new Bench();
         Assert.Equal("no_champion", State(await bench.StatusAsync()));
@@ -293,7 +296,7 @@ public class ModelDuelTests
         await bench.CheckAsync(); // 시험지가 늘어도 같은 짝은 다시 겨루지 않는다
         Assert.Equal(asked, bench.Predictor.Asked);
         var models = await bench.Client.GetFromJsonAsync<JsonElement>("/api/u-vision/scenarios/duel-demo/models");
-        Assert.Equal("v1", models.GetProperty("active_version").GetString()); // 이겨도 승격은 사람
+        Assert.Equal("v1", models.GetProperty("active_version").GetString()); // 무엇으로 배웠는지 모르는 판은 이겨도 스스로 바꾸지 않는다
 
         await bench.PromoteAsync("v2");
         var after = await bench.StatusAsync();

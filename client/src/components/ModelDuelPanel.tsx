@@ -1,47 +1,41 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 
 import type { Resource } from '../hooks/useResource'
 import { resultImageUrl } from '../lib/api'
 import { shortTime } from '../lib/judges'
 import { bySide, DUEL_SIDES, duelWaitText, ruleText, type DuelSide } from '../lib/modelDuel'
-import type { ModelDuel, ModelDuelStatus } from '../lib/types'
+import { whyNotText } from '../lib/modelSwap'
+import type { ModelDuel, ModelDuelStatus, ModelSwapStatus, ModelWatch } from '../lib/types'
 import { StaleNote } from './StaleNote'
 
 /** 이보다 많으면 한 장에 점 하나 대신 비율 막대(시안 S8). */
 const MAX_DOTS = 400
 /** 한 번에 펼치는 사진 수. */
 const PAGE = 12
-/** 겨루기는 엔진의 점검이 돌린다 — 기다리는 동안만 다시 읽는다. */
-const POLL_MS = 30_000
 
 const COLOR: Record<DuelSide, string> = { candidate: 'bg-sky-400', champion: 'bg-amber-400', none: 'bg-red-400', both: 'bg-slate-500' }
 
 /**
  * 겨루기(시안 `auto-flywheel.html` F3 · F4 · S5 · S7) — 새 판과 쓰는 판이 배운 적 없는 같은 사진에 낸 답과 판결의 이유. 판결은 서버가 내고
- * 이 칸은 옮기기만 한다. 이겨도 승격은 사람이 하므로 단추가 없다(승격은 «학습» · «모델 판» 칸에).
+ * 이 칸은 옮기기만 한다. 이긴 판으로 바꾸는 일은 «모델 교체» 칸에, 사람의 승격은 «학습» · «모델 판» 칸에 있다.
  */
 export function ModelDuelPanel({
   scenarioId,
   duel: status,
+  swap,
   activeVersion,
   nameOf,
 }: {
   scenarioId: string
   duel: Resource<ModelDuelStatus>
+  /** 이긴 판을 엔진이 어떻게 하는지 — 판결 문장이 쓴다. */
+  swap?: ModelSwapStatus
   /** 지금 쓰는 판 — 이긴 판이 이미 쓰이는지 가른다. */
   activeVersion: string | undefined
   nameOf: (id: string) => string
 }) {
   const stale = status.stale
   const data = status.data ?? stale?.data
-  const waiting = data?.state === 'ready' || data?.state === 'failed'
-  const { reload } = status
-  useEffect(() => {
-    if (!waiting) return
-    const timer = setInterval(() => void reload(), POLL_MS)
-    return () => clearInterval(timer)
-  }, [waiting, reload])
-
   if (!data) return status.error ? <p className="rounded-lg bg-red-500/15 px-4 py-2 text-sm text-red-300">겨루기 · {status.error}</p> : null
   const wait = duelWaitText(data, nameOf)
   if (!wait && !data.duel) return null
@@ -57,14 +51,29 @@ export function ModelDuelPanel({
         </p>
       )}
       {data.duel && (
-        <Result key={`${data.duel.candidate}|${data.duel.champion}`} scenarioId={scenarioId} duel={data.duel} activeVersion={activeVersion} nameOf={nameOf} />
+        <DuelResult key={`${data.duel.candidate}|${data.duel.champion}`} scenarioId={scenarioId} duel={data.duel} activeVersion={activeVersion} swap={swap} nameOf={nameOf} />
       )}
-      {status.error && stale && <StaleNote error={status.error} at={stale.at} onRetry={() => void reload()} />}
+      {status.error && stale && <StaleNote error={status.error} at={stale.at} onRetry={() => void status.reload()} />}
     </section>
   )
 }
 
-function Result({ scenarioId, duel, activeVersion, nameOf }: { scenarioId: string; duel: ModelDuel; activeVersion: string | undefined; nameOf: (id: string) => string }) {
+/** 두 판의 답을 네 갈래로 — 겨루기와 바꾼 뒤 지켜보기(`watch`)가 같은 그림을 쓴다. */
+export function DuelResult({
+  scenarioId,
+  duel,
+  activeVersion,
+  swap,
+  watch,
+  nameOf,
+}: {
+  scenarioId: string
+  duel: ModelDuel
+  activeVersion?: string
+  swap?: ModelSwapStatus
+  watch?: ModelWatch
+  nameOf: (id: string) => string
+}) {
   const [picked, setPicked] = useState<DuelSide | null>(null)
   const [shown, setShown] = useState(PAGE)
   const sides = bySide(duel.items)
@@ -80,13 +89,15 @@ function Result({ scenarioId, duel, activeVersion, nameOf }: { scenarioId: strin
   return (
     <>
       <header className="flex flex-wrap items-baseline justify-between gap-2">
-        <h3 className="text-base font-semibold text-white">
-          겨루기 — {duel.candidate} 와 {duel.champion}
-        </h3>
+        {!watch && (
+          <h3 className="text-base font-semibold text-white">
+            겨루기 — {duel.candidate} 와 {duel.champion}
+          </h3>
+        )}
         <span className="text-xs text-slate-500">{shortTime(duel.at)}</span>
       </header>
       <p className="text-xs text-slate-400">
-        두 모델에게 같은 시험지 {duel.photos.toLocaleString()}장을 물었습니다.{duel.photos <= MAX_DOTS ? ' 점 하나가 사진 한 장입니다.' : ''}
+        {watch ? '바꾼 뒤 답한 시험지로 두 모델에게 같은 사진' : '두 모델에게 같은 시험지'} {duel.photos.toLocaleString()}장을 물었습니다.{duel.photos <= MAX_DOTS ? ' 점 하나가 사진 한 장입니다.' : ''}
       </p>
 
       <div className="grid gap-5 md:grid-cols-2">
@@ -126,11 +137,11 @@ function Result({ scenarioId, duel, activeVersion, nameOf }: { scenarioId: strin
 
         <div className="min-w-0 space-y-2">
           <Wrong color={COLOR.candidate} version={duel.candidate} role="새 모델" wrong={duel.candidate_wrong} />
-          <Wrong color={COLOR.champion} version={duel.champion} role="쓰던 모델" wrong={duel.champion_wrong} />
+          <Wrong color={COLOR.champion} version={duel.champion} role={watch ? '앞 모델' : '쓰던 모델'} wrong={duel.champion_wrong} />
           <ul className="space-y-1 border-t border-slate-700 pt-2 text-xs">
             {duel.rules.map((rule) => (
               <li key={`${rule.rule}|${rule.class ?? ''}`} className="flex gap-2">
-                <span className={`shrink-0 ${rule.passed ? 'text-emerald-300' : 'text-red-300'}`}>{rule.passed ? '통과' : '탈락'}</span>
+                <span className={`shrink-0 ${rule.passed ? 'text-emerald-300' : 'text-red-300'}`}>{rule.passed ? (watch ? '괜찮음' : '통과') : watch ? '나빠짐' : '탈락'}</span>
                 <span>{ruleText(rule, duel, nameOf)}</span>
               </li>
             ))}
@@ -139,7 +150,7 @@ function Result({ scenarioId, duel, activeVersion, nameOf }: { scenarioId: strin
       </div>
 
       <p data-testid="duel-verdict" className={`rounded-lg px-3 py-2 font-semibold ${duel.passed ? 'bg-emerald-500/15 text-emerald-300' : 'bg-slate-700/50 text-slate-200'}`}>
-        {verdict(duel, activeVersion)}
+        {watch ? watchVerdict(duel, watch) : verdict(duel, activeVersion, swap)}
       </p>
       {(duel.unknown_training_data || duel.learned || duel.skipped) && (
         <div className="space-y-1 text-xs text-slate-400">
@@ -193,8 +204,23 @@ function Wrong({ color, version, role, wrong }: { color: string; version: string
   )
 }
 
-function verdict(duel: ModelDuel, activeVersion: string | undefined): string {
+function watchVerdict(duel: ModelDuel, watch: ModelWatch): string {
+  switch (watch.outcome) {
+    case 'rolled_back':
+      return `${duel.champion} 로 되돌렸습니다.`
+    case 'kept':
+      return `${watch.photos}장을 보고도 나빠진 것이 분명하지 않아 ${duel.candidate} 를 계속 씁니다.`
+    case 'replaced':
+      return '지켜보는 사이 쓰는 판이 바뀌어 여기서 끝냈습니다.'
+    default:
+      return `나빠진 것이 분명하지 않습니다 — ${watch.photos_target}장까지 지켜봅니다.`
+  }
+}
+
+function verdict(duel: ModelDuel, activeVersion: string | undefined, swap: ModelSwapStatus | undefined): string {
   if (activeVersion === duel.candidate) return duel.passed ? `통과한 ${duel.candidate} 를 지금 쓰고 있습니다.` : `탈락한 ${duel.candidate} 를 지금 쓰고 있습니다 — 관리자가 승격했습니다.`
+  const winner = swap?.winner?.version === duel.candidate ? swap.winner : null
+  if (duel.passed && winner) return `${duel.candidate} 통과 — ${whyNotText(winner.why_not, duel.candidate) ?? '다음 점검에서 스스로 바꿉니다.'}`
   return duel.passed
     ? `${duel.candidate} 통과 — 쓰는 모델은 그대로이고, 바꾸려면 관리자가 승격합니다.`
     : `${duel.candidate} 탈락 — ${duel.champion} 를 그대로 두는 것을 권합니다. ${duel.candidate} 는 목록에 남습니다.`

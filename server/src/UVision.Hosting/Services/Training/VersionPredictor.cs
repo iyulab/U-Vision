@@ -81,6 +81,9 @@ public static class VersionPredictorFactory
         if (!(training.DuelMargin is >= 0 and < 1))
             throw new ArgumentException("UVision:Training:DuelMargin 은 0 이상 1 미만이어야 합니다");
 
+        if (training.AutoSwapHoldAfterRollbacks < 0)
+            throw new ArgumentException("UVision:Training:AutoSwapHoldAfterRollbacks 는 0 이상이어야 합니다");
+
         string trainer = training.Provider.ToLowerInvariant(), judge = ml.Provider.ToLowerInvariant();
         if (trainer == "none" || judge == "none") return new UnavailableVersionPredictor(DuelStates.Off);
         if (trainer == "mock" || judge == "mock") return new UnavailableVersionPredictor(DuelStates.Simulated);

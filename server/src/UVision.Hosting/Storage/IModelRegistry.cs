@@ -26,6 +26,9 @@ public interface IModelRegistry
     /// <summary>지정 버전을 active 로 격상(previous ← 현 active). 버전 없으면 KeyNotFoundException.</summary>
     Task PromoteAsync(string scenarioId, string version, string by, CancellationToken ct = default, bool acknowledgedUnverified = false);
 
+    /// <summary>현 active 가 <paramref name="from"/> 일 때만 <paramref name="to"/> 로 옮긴다 — 그 사이 다른 판으로 바뀌었으면 false.</summary>
+    Task<bool> MoveAsync(string scenarioId, string from, string to, string by, CancellationToken ct = default);
+
     /// <summary>active↔previous 스왑(직전 promote 취소). previous 없으면 false.</summary>
     Task<bool> RollbackAsync(string scenarioId, string by, CancellationToken ct = default);
 }

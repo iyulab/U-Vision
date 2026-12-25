@@ -12,6 +12,7 @@ using UVision.Client.Models;
 using UVision.Client.Scenarios.Item.ModelsRequests.Duel;
 using UVision.Client.Scenarios.Item.ModelsRequests.Item;
 using UVision.Client.Scenarios.Item.ModelsRequests.Rollback;
+using UVision.Client.Scenarios.Item.ModelsRequests.Swap;
 namespace UVision.Client.Scenarios.Item.ModelsRequests
 {
     /// <summary>
@@ -29,6 +30,11 @@ namespace UVision.Client.Scenarios.Item.ModelsRequests
         public global::UVision.Client.Scenarios.Item.ModelsRequests.Rollback.RollbackRequestBuilder Rollback
         {
             get => new global::UVision.Client.Scenarios.Item.ModelsRequests.Rollback.RollbackRequestBuilder(PathParameters, RequestAdapter);
+        }
+        /// <summary>The swap property</summary>
+        public global::UVision.Client.Scenarios.Item.ModelsRequests.Swap.SwapRequestBuilder Swap
+        {
+            get => new global::UVision.Client.Scenarios.Item.ModelsRequests.Swap.SwapRequestBuilder(PathParameters, RequestAdapter);
         }
         /// <summary>Gets an item from the UVision.Client.scenarios.item.modelsRequests.item collection</summary>
         /// <param name="position">Unique identifier of the item</param>

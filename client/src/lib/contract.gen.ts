@@ -122,7 +122,13 @@ export interface Contract {
   ModelListResponse?: ModelListResponse
   ModelPointerResponse?: ModelPointerResponse
   ModelRegisteredResponse?: ModelRegisteredResponse
+  ModelSwapEvent?: ModelSwapEvent
+  ModelSwapHold?: ModelSwapHold
+  ModelSwapNote?: ModelSwapNote
+  ModelSwapStatus?: ModelSwapStatus
+  ModelSwapWinner?: ModelSwapWinner
   ModelVersionManifest?: ModelVersionManifest
+  ModelWatch?: ModelWatch
   MqttStatus?: MqttStatus
   OpcUaStatus?: OpcUaStatus
   PathStepV2?: PathStepV2
@@ -1440,6 +1446,74 @@ export interface ModelPointerResponse {
  */
 export interface ModelRegisteredResponse {
   version: string
+}
+/**
+ * This interface was referenced by `Contract`'s JSON-Schema
+ * via the `definition` "ModelSwapEvent".
+ */
+export interface ModelSwapEvent {
+  at: string
+  kind: string
+  auto: boolean
+  by: string
+  version?: string
+  other?: string
+  photos?: number
+  version_wrong?: number
+  other_wrong?: number
+  note?: string
+}
+/**
+ * This interface was referenced by `Contract`'s JSON-Schema
+ * via the `definition` "ModelSwapHold".
+ */
+export interface ModelSwapHold {
+  at: string
+  by: string
+  auto: boolean
+  note: string
+}
+/**
+ * This interface was referenced by `Contract`'s JSON-Schema
+ * via the `definition` "ModelSwapNote".
+ */
+export interface ModelSwapNote {
+  note?: null | string
+  by?: null | string
+}
+/**
+ * This interface was referenced by `Contract`'s JSON-Schema
+ * via the `definition` "ModelSwapStatus".
+ */
+export interface ModelSwapStatus {
+  mode: string
+  winner?: ModelSwapWinner
+  hold?: ModelSwapHold
+  watch?: ModelWatch
+  live?: ModelDuel
+  events: ModelSwapEvent[]
+}
+/**
+ * This interface was referenced by `Contract`'s JSON-Schema
+ * via the `definition` "ModelSwapWinner".
+ */
+export interface ModelSwapWinner {
+  version: string
+  why_not?: string
+}
+/**
+ * This interface was referenced by `Contract`'s JSON-Schema
+ * via the `definition` "ModelWatch".
+ */
+export interface ModelWatch {
+  version: string
+  previous: string
+  since: string
+  photos: number
+  photos_target: number
+  judged: number
+  outcome?: string
+  last_error?: string
 }
 /**
  * This interface was referenced by `Contract`'s JSON-Schema

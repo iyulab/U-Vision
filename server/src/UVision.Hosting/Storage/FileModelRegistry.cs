@@ -122,6 +122,27 @@ public sealed class FileModelRegistry : IModelRegistry
         }
     }
 
+    public async Task<bool> MoveAsync(string scenarioId, string from, string to, string by, CancellationToken ct = default)
+    {
+        await _writeLock.WaitAsync(ct);
+        try
+        {
+            if ((await ReadPointerAsync(scenarioId, ct))?.ActiveVersion != from) return false;
+            await StoragePaths.AtomicWriteJsonAsync(_paths.ModelPointerFile(scenarioId), new ModelPointer
+            {
+                ActiveVersion = to,
+                PreviousVersion = from,
+                UpdatedAt = DateTime.UtcNow.ToString("o", CultureInfo.InvariantCulture),
+                UpdatedBy = by,
+            }, ct);
+            return true;
+        }
+        finally
+        {
+            _writeLock.Release();
+        }
+    }
+
     public async Task<bool> RollbackAsync(string scenarioId, string by, CancellationToken ct = default)
     {
         await _writeLock.WaitAsync(ct);

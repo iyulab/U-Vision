@@ -337,6 +337,13 @@ public sealed partial class StoragePaths
     /// <summary>마지막으로 겨루지 못한 시도 <c>{scenario}/training/duels/attempt.json</c>.</summary>
     public string ModelDuelAttemptFile(string scenarioId) => Path.Combine(ModelDuelsDir(scenarioId), "attempt.json");
 
+    /// <summary>바꾼 판을 앞 판과 견준 답 <c>{scenario}/training/duels/{version}-after-{previous}.json</c>.</summary>
+    public string ModelWatchFile(string scenarioId, string version, string previous) =>
+        Path.Combine(ModelDuelsDir(scenarioId), $"{Id(version)}-after-{Id(previous)}.json");
+
+    /// <summary>스스로 바꾸고 되돌린 상태와 한 일 <c>{scenario}/training/swap/state.json</c> — 학습 기록 목록에 섞이지 않게 하위 폴더에 둔다.</summary>
+    public string ModelSwapsFile(string scenarioId) => Path.Combine(TrainingDir(scenarioId), "swap", "state.json");
+
     // --- 권한 이양 단계 (신뢰성 플라이휠 A1) --------------------------------
 
     /// <summary>권한 이양 단계 상태 <c>{scenario}/authority.json</c>(가변·atomic 교체, A1).</summary>
