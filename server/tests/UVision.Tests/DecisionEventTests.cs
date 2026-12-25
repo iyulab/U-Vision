@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Http.Headers;
+using System.Net.Http.Json;
 using System.Text.Json;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -150,6 +151,40 @@ public class DecisionEventTests : IDisposable
         Assert.Equal(1, afterDead.Dead);
 
         Assert.False(new EventStatusReader(Paths, new EventsOptions()).Read().Enabled);
+    }
+
+    [Fact]
+    public async Task Dead_Events_Go_Back_In_Line_And_Get_One_More_Try()
+    {
+        var handler = new RecordingHandler(HttpStatusCode.ServiceUnavailable);
+        var options = Options(maxAttempts: 1);
+        await new DecisionEventPublisher(Paths, options, new EventDeliverySignal()).PublishAsync(Decision("img_a"), CancellationToken.None);
+        var dispatcher = Dispatcher(options, handler);
+        await dispatcher.DeliverDueAsync(_now, CancellationToken.None);
+        var retry = new DeadEventRetry(Paths, new EventTransports(options, new StubFactory(handler)), new EventDeliverySignal());
+
+        Assert.Null(retry.Requeue("nobody"));
+        // 아직 고쳐지지 않았다 — 한 번 만에 다시 포기(새 사건을 몇 시간 막지 않는다).
+        Assert.Equal(1, retry.Requeue("mes"));
+        await dispatcher.DeliverDueAsync(_now.AddSeconds(1), CancellationToken.None);
+        Assert.Single(Directory.GetFiles(Paths.EventDeadDir("demo", "mes"), "*.json"));
+
+        handler.Status = HttpStatusCode.OK;
+        Assert.Equal(1, retry.Requeue("mes"));
+        Assert.Equal(1, await dispatcher.DeliverDueAsync(_now.AddSeconds(2), CancellationToken.None));
+        Assert.Equal(0, Assert.Single(new EventStatusReader(Paths, options).Read().Webhooks).Dead);
+        Assert.Equal(0, retry.Requeue("mes"));
+    }
+
+    [Fact]
+    public async Task Retry_Endpoint_Needs_The_Pin_And_A_Known_Receiver()
+    {
+        using var factory = new PinFactory();
+        var url = "/api/u-vision/events/retry";
+        Assert.Equal(HttpStatusCode.Unauthorized, (await factory.CreateClient().PostAsJsonAsync(url, new { name = "mes" })).StatusCode);
+        var admin = factory.CreateClient();
+        admin.DefaultRequestHeaders.Add("X-Admin-Pin", PinFactory.Pin);
+        Assert.Equal(HttpStatusCode.NotFound, (await admin.PostAsJsonAsync(url, new { name = "mes" })).StatusCode);
     }
 
     [Fact]

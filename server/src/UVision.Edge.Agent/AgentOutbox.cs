@@ -78,6 +78,7 @@ public sealed class AgentOutbox : IDisposable
     private string ItemsDir => Path.Combine(_root, "items");
     private string CropsDir => Path.Combine(_root, "crops");
     private string ParkedDir => Path.Combine(_root, "parked");
+    private static string RetryRequestFile(string root) => Path.Combine(root, "retry-parked");
     private string StateFile => Path.Combine(_root, "state.json");
 
     /// <summary>outbox 를 연다 — 디스크가 정본이다. 없으면 만든다.</summary>
@@ -178,7 +179,7 @@ public sealed class AgentOutbox : IDisposable
         }
     }
 
-    /// <summary>영구 거절된 항목을 <c>parked/</c> 로 옮긴다 — 다시 보내지 않고 사람이 볼 수 있게 남긴다.</summary>
+    /// <summary>영구 거절된 항목을 <c>parked/</c> 로 옮긴다 — 다시 보내지 않고 사람이 볼 수 있게 남긴다(되돌리기는 <see cref="RequestRetryParked"/>).</summary>
     public void Park(OutboxItem item, string reason)
     {
         lock (_gate)
@@ -192,6 +193,49 @@ public sealed class AgentOutbox : IDisposable
             }
         }
     }
+
+    /// <summary>
+    /// 따로 둔 항목을 다시 보내 달라고 남긴다 — 다른 프로세스(호스트의 <c>retry-parked</c> 명령)가 부른다. outbox 를 고치는 것은 늘 도는
+    /// 에이전트 하나뿐이라, 여기서는 표지 파일만 쓰고 에이전트가 다음 사이클에 <see cref="TakeRetryRequest"/> 로 처리한다.
+    /// </summary>
+    /// <returns>지금 따로 둔 항목 수. 0 이면 표지를 남기지 않는다.</returns>
+    public static int RequestRetryParked(string directory)
+    {
+        var parked = Path.Combine(directory, "parked");
+        var count = Directory.Exists(parked) ? Retryable(parked).Count() : 0;
+        if (count > 0) File.WriteAllText(RetryRequestFile(directory), "");
+        return count;
+    }
+
+    /// <summary>
+    /// 다시 보내기 요청이 있으면 따로 둔 항목을 원래 순서의 자리로 되돌린다. 엔진이 또 거절하면 다시 따로 둔다. 깨진 파일(<c>corrupt_</c>)은
+    /// 보낼 내용이 없으므로 그대로 둔다.
+    /// </summary>
+    /// <returns>되돌린 항목 수(요청이 없으면 0).</returns>
+    public int TakeRetryRequest()
+    {
+        lock (_gate)
+        {
+            if (!File.Exists(RetryRequestFile(_root))) return 0;
+            var moved = 0;
+            foreach (var file in Retryable(ParkedDir).ToList())
+            {
+                if (Read(file) is not { } item) continue;
+                var path = ItemPath(item);
+                Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+                File.Move(file, path, overwrite: true);
+                TryDelete(file + ".reason");
+                _bytes += new FileInfo(path).Length;
+                moved++;
+            }
+            // 표지는 끝에 지운다 — 도중에 멈추면 다음 사이클이 이어서 한다.
+            TryDelete(RetryRequestFile(_root));
+            return moved;
+        }
+    }
+
+    private static IEnumerable<string> Retryable(string parked) =>
+        Directory.EnumerateFiles(parked, "*.json").Where(f => !Path.GetFileName(f).StartsWith("corrupt_", StringComparison.Ordinal));
 
     /// <summary>크롭 파일의 바이트. 상한 때문에 버려졌으면 null.</summary>
     public byte[]? ReadCrop(OutboxItem item)

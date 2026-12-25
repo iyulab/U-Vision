@@ -217,7 +217,7 @@ export function Console({ onClose, onChanged, activeScenarioId }: ConsoleProps) 
         ) : tab === 'metrics' ? (
           <>
             <DataVolumePanel />
-            <EventsStatusPanel />
+            <EventsStatusPanel runWithPin={runWithPin} />
             <MetricsDashboard
               scenarios={scenarios}
               initialScenarioId={activeScenarioId}

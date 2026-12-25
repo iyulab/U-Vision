@@ -556,6 +556,17 @@ export async function getEventsStatus(): Promise<EventsStatus> {
   return (await res.json()) as EventsStatus
 }
 
+/** 포기한 사건을 다시 보낼 줄로 되돌린다(관리자 PIN) — 되돌린 수. 받는 곳이 또 거절하면 한 번 만에 포기로 돌아온다. */
+export async function retryDeadEvents(name: string, pin: string): Promise<number> {
+  const res = await fetch(`${API_BASE}/events/retry`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', [PIN_HEADER]: pin },
+    body: JSON.stringify({ name }),
+  })
+  await ensureOk(res, '사건 다시 보내기')
+  return ((await res.json()) as { requeued: number }).requeued
+}
+
 // --- 관리자 PIN 최초 설정 (first-run bootstrap — 서버 /admin/* 계약) ----------
 // 계정 시스템 없는 셀프호스트에서 신규 설치가 서버 파일 수정·재시작 없이 PIN 을 정하게 한다.
 // status 는 무인증, setup 은 서버 데이터 폴더의 일회용 setup-token(파일시스템 = 신뢰 루트)으로 게이트.

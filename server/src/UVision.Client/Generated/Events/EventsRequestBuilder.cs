@@ -6,6 +6,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Threading.Tasks;
 using System;
+using UVision.Client.Events.Retry;
 using UVision.Client.Events.Status;
 namespace UVision.Client.Events
 {
@@ -15,6 +16,11 @@ namespace UVision.Client.Events
     [global::System.CodeDom.Compiler.GeneratedCode("Kiota", "1.0.0")]
     public partial class EventsRequestBuilder : BaseRequestBuilder
     {
+        /// <summary>The retry property</summary>
+        public global::UVision.Client.Events.Retry.RetryRequestBuilder Retry
+        {
+            get => new global::UVision.Client.Events.Retry.RetryRequestBuilder(PathParameters, RequestAdapter);
+        }
         /// <summary>The status property</summary>
         public global::UVision.Client.Events.Status.StatusRequestBuilder Status
         {

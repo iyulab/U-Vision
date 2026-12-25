@@ -92,6 +92,8 @@ export interface Contract {
   EdgeTokenRequest?: EdgeTokenRequest
   EdgeTokenResponse?: EdgeTokenResponse
   EdgeWorkerStatus?: EdgeWorkerStatus
+  EventsRetryRequest?: EventsRetryRequest
+  EventsRetryResponse?: EventsRetryResponse
   EventsStatusResponse?: EventsStatusResponse
   EvidenceStep?: EvidenceStep
   FlywheelPoint?: FlywheelPoint
@@ -992,6 +994,21 @@ export interface EdgeTokenRequest {
 export interface EdgeTokenResponse {
   token: string
   expires_at: string
+}
+/**
+ * This interface was referenced by `Contract`'s JSON-Schema
+ * via the `definition` "EventsRetryRequest".
+ */
+export interface EventsRetryRequest {
+  name: string
+}
+/**
+ * This interface was referenced by `Contract`'s JSON-Schema
+ * via the `definition` "EventsRetryResponse".
+ */
+export interface EventsRetryResponse {
+  name: string
+  requeued: number
 }
 /**
  * This interface was referenced by `Contract`'s JSON-Schema

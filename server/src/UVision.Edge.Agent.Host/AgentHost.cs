@@ -94,6 +94,7 @@ public static class AgentHost
             string? wasBlocked = null;
             while (!ct.IsCancellationRequested)
             {
+                if (outbox.TakeRetryRequest() is > 0 and var requeued) Log($"따로 둔 {requeued}건을 다시 보냅니다");
                 CycleReport report;
                 try { report = await agent.RunOnceAsync(ct); }
                 catch (OperationCanceledException) when (ct.IsCancellationRequested) { break; }   // 요청 도중 종료 신호 — 정상 종료다

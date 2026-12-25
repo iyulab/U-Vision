@@ -12,6 +12,8 @@ Changes to the `UVision.Hosting` and `UVision.Client` NuGet packages. Versions 0
 - `GET /scenarios/{id}/models/history` lists everything that happened to the dedicated model, newest first: training runs, automatic starts that failed, duels, swaps, rollbacks, holds and the versions a person chose, plus the current value of every automation rule. `GET /scenarios/{id}/models/duels/{candidate}/{champion}` opens the answers behind an entry. Versions a person chose before this release appear only as the latest one.
 - The «학습 · 모델» tab opens with one sentence about the current state and the one thing that is waiting for a person (often nothing), then four steps: labels, training, duel, serving. Below are the history with its evidence and the rules. This replaces the five overview cells and the «학습 준비» line of that tab. Questions can be answered on top of the console.
 - The label audit has a skip button for photos that cannot be judged. Nothing is saved, and the photo comes up again next time.
+- `POST /events/retry` (admin PIN) puts the events the engine gave up on (`dead`) for one receiver back in line, and the events panel has a button for it. Each gets one more try; if the receiver still refuses, it returns to `dead` at once.
+- `uvision-edge-agent retry-parked` makes the running edge agent resend the items the engine had refused and it had set aside.
 - `--env-file <path>` tells the engine which settings file to read. Without it the engine still looks for `.env` from the working folder upward. A path that does not exist stops the start with exit code 2.
 
 ### Fixed

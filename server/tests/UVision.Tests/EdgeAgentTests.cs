@@ -505,6 +505,27 @@ public sealed class EdgeAgentTests : IDisposable
     }
 
     [Fact]
+    public void ParkedItems_GoBackToTheirPlace_WhenARetryIsRequested_AndCorruptFilesStay()
+    {
+        var dir = Dir("retry");
+        using var box = AgentOutbox.Open(dir);
+        var at = DateTimeOffset.UtcNow;
+        var first = box.EnqueueEvent("demo", "count_changed", at);
+        var second = box.EnqueueEvent("demo", "count_changed", at);
+        box.Park(first, "scenario_not_assigned");
+        File.WriteAllText(Path.Combine(dir, "parked", "corrupt_x.json"), "{");
+
+        Assert.Equal(0, box.TakeRetryRequest());                           // 청하지 않으면 그대로
+        Assert.Equal(1, AgentOutbox.RequestRetryParked(dir));
+        Assert.Equal(1, box.TakeRetryRequest());
+
+        Assert.Equal([first.Id, second.Id], box.Peek(10).Select(i => i.Id));
+        Assert.Equal(1, box.Stats().Parked);                               // 깨진 파일만 남는다
+        Assert.Empty(Directory.GetFiles(Path.Combine(dir, "parked"), "*.reason"));
+        Assert.Equal(0, box.TakeRetryRequest());                           // 한 번 청하면 한 번
+    }
+
+    [Fact]
     public async Task ARejectionOfTheWholeRequest_ParksNothing_KeepsTheQueue_AndDeliversOnceTheCauseIsGone()
     {
         // 요청 전체의 4xx(앞단 프록시의 403, 범위 밖 시계 오프셋의 400)는 어느 한 사건의 잘못이 아니다 — 사건을 따로 두면 쌓인 큐가

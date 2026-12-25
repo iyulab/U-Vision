@@ -137,6 +137,7 @@ public static class UVisionServiceExtensions
         services.AddSingleton<Services.Events.EventTransports>();
         services.AddSingleton<Services.Events.EventDispatcher>();
         services.AddSingleton<Services.Events.EventStatusReader>();
+        services.AddSingleton<Services.Events.DeadEventRetry>();
         services.AddHostedService<Services.Events.EventDeliveryService>();
 
         // 데이터셋 export(신뢰성 플라이휠 ② — 전용 ML 빌드 데이터 준비).
