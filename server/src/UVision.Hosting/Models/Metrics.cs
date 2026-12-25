@@ -407,6 +407,14 @@ public sealed record MetricsSummary
     public PromotionBasis? PromotionBasis { get; init; }
 
     /// <summary>
+    /// 격상 신호의 기준마다 지금 값 · 설정값 · 충족 여부 — <c>promotion_eligible</c> 은 이 목록에서만 나온다(전부 충족이면 true, 표본이
+    /// 모자라거나 잴 수 없는 기준이 있으면 부재). <c>promotion_basis</c> 가 있으면 그 판의 행만 잰 값이다. ML 을 물은 판정이 없으면 생략.
+    /// </summary>
+    [JsonPropertyName("promotion_checks")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyList<PromotionCheck>? PromotionChecks { get; init; }
+
+    /// <summary>
     /// 집계 창의 날 수 — <c>days</c> 를 2 이상으로 부른 응답에만 나온다(날짜 하나 응답은 바이트 그대로). <c>date</c> 가 창의 마지막 날이고,
     /// 모든 비율 · 격상 신호가 그 창 전체의 행과 라벨로 계산된다. 사람 라벨된 불량이 날마다 몇 건씩만 쌓이는 현장에서 신호가 날짜 하나로는
     /// 영영 표본 하한에 닿지 못하는 것을 막는 길이다.
@@ -568,4 +576,31 @@ public sealed record JudgeLatencySummary
         long At(double q) => sorted[Math.Max(1, (int)Math.Ceiling(q * sorted.Length)) - 1];
         return new JudgeLatencySummary { N = sorted.Length, P50Ms = At(0.5), P95Ms = At(0.95), MaxMs = sorted[^1] };
     }
+}
+
+/// <summary>격상 신호의 기준 하나.</summary>
+public sealed record PromotionCheck
+{
+    /// <summary>
+    /// <c>judged</c>(ML 이 답한 판정 수) · <c>defect_samples</c> · <c>ok_samples</c>(ML 점수와 사람 라벨이 함께 있는 불량 · 정상 수) ·
+    /// <c>recall</c>(정상 오경보를 상한으로 묶었을 때 잡은 불량의 비율) · <c>recall_vs_vlm</c>(같은 값을 VLM 의 불량 재현율과 견줌) ·
+    /// <c>false_alarm</c>(정상을 불량으로 부른 비율) · <c>agreement</c>(VLM 과의 일치율). <c>false_alarm</c> 만 <c>value</c> ≤ <c>limit</c>,
+    /// 나머지는 <c>value</c> ≥ <c>limit</c> 이어야 충족이다.
+    /// </summary>
+    [JsonPropertyName("rule")] public required string Rule { get; init; }
+
+    /// <summary>지금 값 — 잴 표본이 없으면 생략.</summary>
+    [JsonPropertyName("value")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public double? Value { get; init; }
+
+    /// <summary>넘어야(넘지 말아야) 하는 값 — 설치 설정값이고, <c>recall_vs_vlm</c> 은 VLM 의 재현율이다(잴 수 없으면 생략).</summary>
+    [JsonPropertyName("limit")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public double? Limit { get; init; }
+
+    /// <summary>충족했는가 — 잴 수 없으면 생략(미달과 가른다).</summary>
+    [JsonPropertyName("met")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public bool? Met { get; init; }
 }

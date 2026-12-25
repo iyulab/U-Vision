@@ -140,6 +140,14 @@ namespace UVision.Client.Models
 #else
         public global::UVision.Client.Models.PromotionBasis PromotionBasis { get; set; }
 #endif
+        /// <summary>The promotion_checks property</summary>
+#if NETSTANDARD2_1_OR_GREATER || NETCOREAPP3_1_OR_GREATER
+#nullable enable
+        public List<global::UVision.Client.Models.PromotionCheck>? PromotionChecks { get; set; }
+#nullable restore
+#else
+        public List<global::UVision.Client.Models.PromotionCheck> PromotionChecks { get; set; }
+#endif
         /// <summary>The promotion_eligible property</summary>
         public bool? PromotionEligible { get; set; }
         /// <summary>The review_rate property</summary>
@@ -237,6 +245,7 @@ namespace UVision.Client.Models
                 { "oracle_evaluated", n => { OracleEvaluated = n.GetIntValue(); } },
                 { "oracle_pending", n => { OraclePending = n.GetIntValue(); } },
                 { "promotion_basis", n => { PromotionBasis = n.GetObjectValue<global::UVision.Client.Models.PromotionBasis>(global::UVision.Client.Models.PromotionBasis.CreateFromDiscriminatorValue); } },
+                { "promotion_checks", n => { PromotionChecks = n.GetCollectionOfObjectValues<global::UVision.Client.Models.PromotionCheck>(global::UVision.Client.Models.PromotionCheck.CreateFromDiscriminatorValue)?.AsList(); } },
                 { "promotion_eligible", n => { PromotionEligible = n.GetBoolValue(); } },
                 { "review_rate", n => { ReviewRate = n.GetDoubleValue(); } },
                 { "reviews_required", n => { ReviewsRequired = n.GetIntValue(); } },
@@ -303,6 +312,7 @@ namespace UVision.Client.Models
             writer.WriteIntValue("oracle_evaluated", OracleEvaluated);
             writer.WriteIntValue("oracle_pending", OraclePending);
             writer.WriteObjectValue<global::UVision.Client.Models.PromotionBasis>("promotion_basis", PromotionBasis);
+            writer.WriteCollectionOfObjectValues<global::UVision.Client.Models.PromotionCheck>("promotion_checks", PromotionChecks);
             writer.WriteBoolValue("promotion_eligible", PromotionEligible);
             writer.WriteDoubleValue("review_rate", ReviewRate);
             writer.WriteIntValue("reviews_required", ReviewsRequired);

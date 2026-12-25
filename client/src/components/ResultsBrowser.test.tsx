@@ -73,6 +73,20 @@ describe('ResultsBrowser — 현지 하루', () => {
   })
 })
 
+describe('ResultsBrowser — 검토 대기', () => {
+  it('전용 모델이 없어도 기권한 판정을 세고 그것만 거른다', async () => {
+    const held = { ...record('held', '2026-12-25T02:00:00Z'), verdict: 'NG', abstained: true, requires_review: true, posture: 'review_block' } as StoredResult
+    vi.mocked(api.listResults).mockResolvedValue([record('plain', '2026-12-25T01:00:00Z'), held])
+    render(<ResultsBrowser scenarios={[scenario]} initialScenarioId="flange" />)
+    await waitFor(() => expect(shownImages()).toHaveLength(2))
+    expect(screen.getByText('검토 대기 1건')).toBeTruthy()
+    expect(screen.getByTestId('review-reasons').textContent).toBe('기권 1')
+    fireEvent.click(screen.getByLabelText('검토 대기만 보기'))
+    expect(shownImages()).toHaveLength(1)
+    expect(shownImages()[0]).toContain('held')
+  })
+})
+
 describe('ResultsBrowser — 날짜 고르기', () => {
   it('서버의 날짜 폴더 하나를 거르지 않고 보이고, 그 날짜가 UTC 임을 적는다', async () => {
     render(<ResultsBrowser scenarios={[scenario]} initialScenarioId="flange" />)

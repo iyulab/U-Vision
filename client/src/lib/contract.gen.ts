@@ -141,6 +141,7 @@ export interface Contract {
   ProblemDetails?: ProblemDetails
   PromoteAuthorityInput?: PromoteAuthorityInput
   PromotionBasis?: PromotionBasis
+  PromotionCheck?: PromotionCheck
   QuestionAnswerInput?: QuestionAnswerInput
   QuestionAnswerResponse?: QuestionAnswerResponse
   QuestionResponse?: QuestionResponse
@@ -1374,6 +1375,7 @@ export interface MetricsSummary {
   oracle_coverage_rate: null | number
   promotion_eligible?: boolean
   promotion_basis?: PromotionBasis
+  promotion_checks?: PromotionCheck[]
   window_days?: number
   counting?: CountingMetrics
   latency?: MetricsLatency
@@ -1387,6 +1389,16 @@ export interface PromotionBasis {
   model: string
   ng_scored: number
   ok_scored: number
+}
+/**
+ * This interface was referenced by `Contract`'s JSON-Schema
+ * via the `definition` "PromotionCheck".
+ */
+export interface PromotionCheck {
+  rule: string
+  value?: number
+  limit?: number
+  met?: boolean
 }
 /**
  * This interface was referenced by `Contract`'s JSON-Schema

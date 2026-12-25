@@ -8184,6 +8184,12 @@
           "promotion_basis": {
             "$ref": "#/components/schemas/PromotionBasis"
           },
+          "promotion_checks": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PromotionCheck"
+            }
+          },
           "window_days": {
             "type": "integer",
             "format": "int32"
@@ -8919,6 +8925,28 @@
           "ok_scored": {
             "type": "integer",
             "format": "int32"
+          }
+        }
+      },
+      "PromotionCheck": {
+        "required": [
+          "rule"
+        ],
+        "type": "object",
+        "properties": {
+          "rule": {
+            "type": "string"
+          },
+          "value": {
+            "type": "number",
+            "format": "double"
+          },
+          "limit": {
+            "type": "number",
+            "format": "double"
+          },
+          "met": {
+            "type": "boolean"
           }
         }
       },

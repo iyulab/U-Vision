@@ -6,7 +6,7 @@ import { deleteLabel, listLabels, listResultDates, listResults, listSources, put
 import { getDeviceId } from '../lib/deviceIdentity'
 import { localDayOf, utcDatesOfLocalDay } from '../lib/localDay'
 import { classNameOf, labelMapOf, labelsOf, labelToneOf } from '../lib/labels'
-import { pendingReviewCount, reviewStateOf } from '../lib/review'
+import { hasReviewQueue, pendingReasons, pendingReviewCount, reviewStateOf } from '../lib/review'
 import { classDistribution, percent, summarizeResults } from '../lib/resultSummary'
 import { AnomalyImage } from './AnomalyImage'
 import { CountImage } from './CountImage'
@@ -155,14 +155,13 @@ export function ResultsBrowser({
     )
   }
 
-  // ③ ML 교차검증이 켜진 레코드가 있을 때만 ④-A 검토 큐를 노출(ML 비활성 = 기존 동작).
   const labelMap = labelMapOf(labels)
-  const hasMl = results.some((r) => r.ml != null)
+  const hasQueue = hasReviewQueue(results)
   const pending = pendingReviewCount(results, labelMap)
-  // hasMl 가드: ML 비활성 날짜로 전환되면 토글 UI 가 사라지므로(끌 방법 없음) 필터를 무시해
+  // 검토할 것이 없던 날짜로 전환되면 토글 UI 가 사라지므로(끌 방법 없음) 필터를 무시해
   // 정상 결과가 "검토 대기 없음"에 가려지지 않게 한다.
   const shown =
-    reviewOnly && hasMl
+    reviewOnly && hasQueue
       ? results.filter((r) => reviewStateOf(r, labelMap.get(r.image_id)) === 'pending')
       : results
 
@@ -226,9 +225,9 @@ export function ResultsBrowser({
         />
       )}
 
-      {/* ④-A 검토 큐 — ③ 2중체크가 불일치/저신뢰로 표면화한 건을 사람이 라벨로 해소한다. */}
-      {hasMl && (
-        <div className="flex items-center gap-3 text-sm">
+      {/* ④-A 검토 큐 — 전용 모델이 없어도 기권 · 충돌은 사람을 기다린다. 사람이 라벨로 해소한다. */}
+      {hasQueue && (
+        <div className="flex flex-wrap items-center gap-3 text-sm">
           <span
             className={`inline-flex items-center rounded-full px-3 py-1 text-xs font-bold ${
               pending > 0 ? 'bg-amber-500/20 text-amber-300' : 'bg-slate-700 text-slate-400'
@@ -245,6 +244,13 @@ export function ResultsBrowser({
             />
             검토 대기만 보기
           </label>
+          {pending > 0 && (
+            <span data-testid="review-reasons" className="text-xs text-slate-400">
+              {pendingReasons(results, labelMap)
+                .map(([why, n]) => `${why} ${n}`)
+                .join(' · ')}
+            </span>
+          )}
         </div>
       )}
 

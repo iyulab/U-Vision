@@ -110,6 +110,24 @@ describe('AuthorityPanel', () => {
     expect(getMetrics).toHaveBeenCalledWith('photo', expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/), 30)
   })
 
+  it('기준마다 설정값 · 지금 · 충족을 보이고, 표본 부족 · 미달 · 잴 수 없음을 가른다', async () => {
+    getAuthority.mockResolvedValue({ stage: 'advisory', history: [], evidence: EVIDENCE })
+    getMetrics.mockResolvedValue({
+      promotion_checks: [
+        { rule: 'defect_samples', value: 26, limit: 59, met: false },
+        { rule: 'recall', value: 0.88, limit: 0.95, met: false },
+        { rule: 'false_alarm', value: 0.04, limit: 0.1, met: true },
+        { rule: 'agreement', limit: 0.9 },
+      ],
+    })
+    render(<AuthorityPanel scenarios={scenarios} initialScenarioId="photo" runWithPin={vi.fn()} />)
+
+    expect((await screen.findByTestId('check-defect_samples')).textContent).toMatch(/≥ 59건26건부족$/)
+    expect(screen.getByTestId('check-recall').textContent).toMatch(/≥ 95\.0 %88\.0 %미달$/)
+    expect(screen.getByTestId('check-false_alarm').textContent).toMatch(/≤ 10\.0 %4\.0 %충족$/)
+    expect(screen.getByTestId('check-agreement').textContent).toMatch(/≥ 90\.0 %—아직 모름$/)
+  })
+
   it('신호가 읽는 모델 판과 그 표본을 보이고, 신호가 비어 있으면 모델을 다시 지었을 때의 정상 상태임을 말한다', async () => {
     getAuthority.mockResolvedValue({ stage: 'advisory', history: [], evidence: EVIDENCE })
     getMetrics.mockResolvedValue({

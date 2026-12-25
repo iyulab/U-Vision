@@ -90,6 +90,8 @@ export type EvidenceMetrics = {
   ml_ranked_ng?: number | null
   ml_ranked_ok?: number | null
   promotion_eligible?: boolean | null
+  /** 신호의 기준마다 지금 값 · 설정값 · 충족 — 옛 서버 · ML 을 물은 판정이 없는 창에는 없다. */
+  promotion_checks?: PromotionCheck[] | null
   /** 신호가 읽은 ML 모델 판과 그 판의 사람 라벨 표본 — 행이 모델 신원을 싣지 않으면 생략. */
   promotion_basis?: { model: string; ng_scored: number; ok_scored: number } | null
 }
@@ -100,6 +102,31 @@ export type EvidenceSummary = {
   /** 신호가 읽은 모델 판의 표본 — 서버가 준 것만(없으면 null). 모델을 다시 지으면 새 판이 표본을 채울 때까지 신호가 비는 이유다. */
   basis: { model: string; ngScored: number; okScored: number } | null
   rows: { label: string; value: string }[]
+}
+
+export type PromotionCheck = { rule: string; value?: number; limit?: number; met?: boolean }
+
+const CHECK_NAME: Record<string, string> = {
+  judged: '전용 모델이 답한 판정',
+  defect_samples: '불량 표본 (사람 라벨 + 모델 점수)',
+  ok_samples: '정상 표본 (사람 라벨 + 모델 점수)',
+  recall: '불량을 잡은 비율 (오경보를 상한으로 묶었을 때)',
+  recall_vs_vlm: 'VLM 보다 못하지 않은가 (잡은 비율)',
+  false_alarm: '정상을 불량으로 부른 비율',
+  agreement: 'VLM 과의 일치율',
+}
+const SAMPLE_CHECKS = ['judged', 'defect_samples', 'ok_samples']
+
+/** 기준 한 줄 — 서버의 값과 판정을 그대로 옮긴다. 표본 미달은 «부족», 잴 수 없으면 «아직 모름»(미달과 가른다). */
+export function checkRow(c: PromotionCheck): { name: string; limit: string; now: string; state: 'met' | 'missed' | 'short' | 'unknown' } {
+  const sample = SAMPLE_CHECKS.includes(c.rule)
+  const show = (v: number | undefined) => (v === undefined ? '—' : sample ? `${v.toLocaleString()}건` : pct(v))
+  return {
+    name: CHECK_NAME[c.rule] ?? c.rule,
+    limit: c.limit === undefined ? '—' : `${c.rule === 'false_alarm' ? '≤' : '≥'} ${show(c.limit)}`,
+    now: show(c.value),
+    state: c.met === undefined ? 'unknown' : c.met ? 'met' : sample ? 'short' : 'missed',
+  }
 }
 
 const pct = (r: number | null | undefined) => (r == null ? '—' : `${(r * 100).toFixed(1)} %`)

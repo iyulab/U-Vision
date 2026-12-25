@@ -118,4 +118,36 @@ public class PromotionBasisModelTests
         Assert.DoesNotContain("ml_model", System.Text.Json.JsonSerializer.Serialize(row));
         Assert.Contains("\"ml_model\":\"sha-x\"", System.Text.Json.JsonSerializer.Serialize(row with { MlModel = "sha-x" }));
     }
+
+    [Fact]
+    public void TheChecksSayWhichCriterionHoldsTheSignalBack_MeasuredOnTheBasisModelOnly()
+    {
+        var (rows, labels) = GoodOldThenBadNew();
+        var s = MetricsAggregator.Summarize("demo", "2026-11-08", rows, labels, new AuthorityOptions());
+
+        var checks = s.PromotionChecks!.ToDictionary(c => c.Rule);
+        Assert.Equal(60, checks["defect_samples"].Value);   // 옛 판의 1200 이 아니다
+        Assert.True(checks["defect_samples"].Met);
+        Assert.Equal(0, checks["recall"].Value);
+        Assert.Equal(new AuthorityOptions().RecallFloor, checks["recall"].Limit);
+        Assert.False(checks["recall"].Met);
+        Assert.Equal(1, checks["false_alarm"].Value);
+        Assert.False(checks["false_alarm"].Met);
+        Assert.True(checks["agreement"].Met);
+    }
+
+    [Fact]
+    public void ACriterionThatCannotBeMeasured_IsNeitherMetNorMissed_AndNoMlMeansNoChecks()
+    {
+        var rows = new List<MetricsRow>();
+        var labels = new List<StoredLabel>();
+        for (int i = 0; i < 5; i++) Add(rows, labels, $"ok{i}", false, New, "OK", 0.1); // 불량 라벨이 없다
+        var checks = MetricsAggregator.Summarize("demo", "2026-11-08", rows, labels, new AuthorityOptions()).PromotionChecks!
+            .ToDictionary(c => c.Rule);
+        Assert.False(checks["defect_samples"].Met);
+        Assert.Null(checks["recall"].Met);
+        Assert.Null(checks["recall_vs_vlm"].Limit);
+
+        Assert.Null(MetricsAggregator.Summarize("demo", "2026-11-08", [], [], new AuthorityOptions()).PromotionChecks);
+    }
 }

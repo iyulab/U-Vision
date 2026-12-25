@@ -14,6 +14,8 @@ Changes to the `UVision.Hosting` and `UVision.Client` NuGet packages. Versions 0
 - The label audit has a skip button for photos that cannot be judged. Nothing is saved, and the photo comes up again next time.
 - `POST /events/retry` (admin PIN) puts the events the engine gave up on (`dead`) for one receiver back in line, and the events panel has a button for it. Each gets one more try; if the receiver still refuses, it returns to `dead` at once.
 - `uvision-edge-agent retry-parked` makes the running edge agent resend the items the engine had refused and it had set aside.
+- `GET /metrics` lists every criterion of the promotion signal in `promotion_checks`: its current value, the configured limit and whether it is met, measured on the model version the signal reads. `promotion_eligible` is derived from this list. The authority tab shows it as a table.
+- The results screens show the «검토 대기» count and filter without a dedicated model too, and say why each photo waits: the judge abstained, the judges disagree, a must-catch answer was overruled, or the count was unstable.
 - `--env-file <path>` tells the engine which settings file to read. Without it the engine still looks for `.env` from the working folder upward. A path that does not exist stops the start with exit code 2.
 
 ### Fixed

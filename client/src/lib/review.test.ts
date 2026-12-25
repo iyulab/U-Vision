@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import { labelMapOf } from './labels'
-import { pendingReviewCount, reviewStateOf } from './review'
+import { hasReviewQueue, pendingReasons, pendingReviewCount, reviewReasonOf, reviewStateOf } from './review'
 import type { StoredLabel, StoredResult } from './types'
 
 function result(over: Partial<StoredResult>): StoredResult {
@@ -53,6 +53,28 @@ describe('review', () => {
   it('pendingReviewCount is 0 when nothing is flagged', () => {
     const results = [result({ image_id: 'a' }), result({ image_id: 'b' })]
     expect(pendingReviewCount(results, labelMapOf([]))).toBe(0)
+  })
+
+  it('대기 사유는 레코드에 남은 것만으로 — 가르지 못하면 지어내지 않는다', () => {
+    const ml = { label: 'ok', confidence: 0.5 }
+    expect(reviewReasonOf(result({ abstained: true }))).toBe('기권')
+    expect(reviewReasonOf(result({ ml, agreement: false, posture: 'review_block' }))).toBe('불일치')
+    expect(reviewReasonOf(result({ posture: 'review_block' }))).toBe('충돌')
+    expect(reviewReasonOf(result({ ml, agreement: true }))).toBe('확신 낮음')
+    expect(reviewReasonOf(result({ ml, agreement: true, posture: 'review_block' }))).toBe('확인 필요')
+  })
+
+  it('사유별로 대기만 세고, 전용 모델이 없어도 기다리는 판정이 있으면 큐가 있다', () => {
+    const results = [
+      result({ image_id: 'a', requires_review: true, abstained: true }),
+      result({ image_id: 'b', requires_review: true, abstained: true }),
+      result({ image_id: 'c', requires_review: true, posture: 'review_block' }),
+      result({ image_id: 'd', requires_review: true, abstained: true }), // 라벨로 해소
+    ]
+    const labels = labelMapOf([{ image_id: 'd', label: 'OK', timestamp: 't' }])
+    expect(pendingReasons(results, labels)).toEqual([['기권', 2], ['충돌', 1]])
+    expect(hasReviewQueue(results)).toBe(true)
+    expect(hasReviewQueue([result({})])).toBe(false)
   })
 
   it('oracle-only sidecar(operative 라벨 없음)는 여전히 pending', () => {

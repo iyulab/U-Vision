@@ -3,10 +3,17 @@ import { useState } from 'react'
 import { demoteAuthority, getAuthority, getMetrics, listScenarioTypes, promoteAuthority } from '../lib/api'
 import type { PinRunResult } from '../hooks/usePin'
 import { useResource } from '../hooks/useResource'
-import { criteriaLine, evidenceSummary, givesMlAuthority, needsAcknowledgement, nextStageUp, stageLabel, unverifiedMark } from '../lib/authority'
+import { checkRow, criteriaLine, evidenceSummary, givesMlAuthority, needsAcknowledgement, nextStageUp, stageLabel, unverifiedMark } from '../lib/authority'
 import type { AuthorityStage } from '../lib/authority'
 import { typeOf } from '../lib/scenarioTypes'
 import type { Scenario } from '../lib/types'
+
+const CHECK_STATE = {
+  met: { text: '충족', style: 'text-emerald-300' },
+  missed: { text: '미달', style: 'text-red-300' },
+  short: { text: '부족', style: 'text-amber-300' },
+  unknown: { text: '아직 모름', style: 'text-slate-400' },
+} as const
 
 /**
  * 권한 이양 단계 제어(A1) — 관심사 분리: 대시보드는 격상 *신호*(promotion_eligible), 여기서 *변경*.
@@ -37,6 +44,7 @@ export function AuthorityPanel({
     '격상 근거 로드 실패',
   )
   const ev = evidence.data ? evidenceSummary(evidence.data) : null
+  const checks = evidence.data?.promotion_checks ?? []
   // 변경 실패는 조회 실패와 따로 둔다 — 다시 읽기가 성공해도 방금 거절된 이유가 지워지지 않게.
   const [actionError, setActionError] = useState<string | null>(null)
   const error = actionError ?? authority.error ?? types.error
@@ -167,6 +175,31 @@ export function AuthorityPanel({
                 <p data-testid="evidence-criteria" className="text-xs text-slate-500">
                   {criteriaLine(auth.evidence)}
                 </p>
+              )}
+              {checks.length > 0 && (
+                <table data-testid="promotion-checks" className="w-full text-left text-sm">
+                  <thead className="text-xs text-slate-400">
+                    <tr>
+                      <th className="py-1 pr-3 font-normal">기준</th>
+                      <th className="py-1 pr-3 font-normal">설정값</th>
+                      <th className="py-1 pr-3 font-normal">지금</th>
+                      <th className="py-1 font-normal" />
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {checks.map((c) => {
+                      const row = checkRow(c)
+                      return (
+                        <tr key={c.rule} data-testid={`check-${c.rule}`} className="border-t border-slate-700">
+                          <td className="py-1 pr-3 text-slate-300">{row.name}</td>
+                          <td className="whitespace-nowrap py-1 pr-3 font-mono text-slate-400">{row.limit}</td>
+                          <td className="whitespace-nowrap py-1 pr-3 font-mono text-slate-200">{row.now}</td>
+                          <td className={`whitespace-nowrap py-1 text-xs font-semibold ${CHECK_STATE[row.state].style}`}>{CHECK_STATE[row.state].text}</td>
+                        </tr>
+                      )
+                    })}
+                  </tbody>
+                </table>
               )}
               <dl className="space-y-1">
                 {ev.rows.map((r) => (

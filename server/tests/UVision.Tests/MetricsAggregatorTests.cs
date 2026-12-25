@@ -66,7 +66,10 @@ public class MetricsAggregatorTests
 
         Assert.Null(alone.Counting);
         Assert.NotNull(mixed.Counting);
-        Assert.Equal(alone with { Counting = null }, mixed with { Counting = null }); // VLM · ML 쪽은 한 필드도 안 변한다
+        // VLM · ML 쪽은 한 필드도 안 변한다 — 목록 칸은 record 비교가 참조로 견주므로 응답 바이트로 견준다.
+        Assert.Equal(
+            System.Text.Json.JsonSerializer.Serialize(alone with { Counting = null }),
+            System.Text.Json.JsonSerializer.Serialize(mixed with { Counting = null }));
         Assert.Equal(2, mixed.Inspections);
         Assert.Equal(1, mixed.VlmNgHits);
         Assert.Equal(1, mixed.LabeledNg);

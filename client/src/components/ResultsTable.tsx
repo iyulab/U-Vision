@@ -2,7 +2,7 @@ import { useState } from 'react'
 
 import { resultImageUrl } from '../lib/api'
 import { agreementOf, decidedClassOf, latestOracleOpinion, sameClass } from '../lib/labels'
-import { reviewStateOf, type ReviewState } from '../lib/review'
+import { hasReviewQueue, reviewReasonOf, reviewStateOf, type ReviewState } from '../lib/review'
 import { channelText, judgeCell, judgeColumns, judgeTitle, scoreText } from '../lib/judgeSources'
 import type { JudgeSources, Scenario, StoredLabel, StoredResult } from '../lib/types'
 import { verdictPillText } from '../lib/verification'
@@ -57,7 +57,7 @@ export function ResultsTable({
   const hasMl = results.some((r) => r.ml != null)
   // ④-A 검토 컬럼 — 검토를 요구한 판정이 하나라도 있을 때(ML 교차검증 · 코드와 맞섬 · 기권 · 계수 흔들림). ML 이 있을 때만 두면
   // ML 없이 멈춘 판정(코드와 맞섬 · 기권)이 표에서 «검토 대기» 로 보이지 않는다.
-  const hasReview = hasMl || results.some((r) => r.requires_review === true)
+  const hasReview = hasReviewQueue(results)
   // 판정원 열 — 그 날 근거에 나온 단만(꺼진 판정원은 열이 없다). 근거가 하나도 없으면(옛 기록 · 읽는 중 · 실패) VLM 열 하나와,
   // 레코드에 ML 답이 있으면 전용 모델 열을 둔다 — 칸은 «이 열이 생기기 전 기록» 으로 정직하게.
   const fromSources = sources ? judgeColumns(sources.values()) : []
@@ -133,7 +133,7 @@ export function ResultsTable({
                 )}
                 {hasReview && (
                   <td className="px-2 py-2">
-                    <ReviewBadge state={review} />
+                    <ReviewBadge state={review} reason={reviewReasonOf(r)} />
                   </td>
                 )}
                 <td className="px-2 py-2 text-slate-400">{r.device_label || '—'}</td>
@@ -310,11 +310,11 @@ function OracleCell({ opinion, decided }: { opinion: string | undefined; decided
 }
 
 /** ④-A 검토 상태 배지 — 대기(amber)/검토됨(emerald)/자동확정(—). */
-function ReviewBadge({ state }: { state: ReviewState }) {
+function ReviewBadge({ state, reason }: { state: ReviewState; reason: string }) {
   if (state === 'pending')
     return (
       <span className="inline-flex items-center rounded bg-amber-500/20 px-2 py-0.5 text-xs font-bold text-amber-300">
-        검토 대기
+        검토 대기 · {reason}
       </span>
     )
   if (state === 'reviewed')

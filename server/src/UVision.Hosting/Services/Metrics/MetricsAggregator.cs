@@ -242,21 +242,29 @@ public static class MetricsAggregator
         // 신호의 ML 쪽 입력은 기준 판의 몫(b*)이다 — 창 전체 값(mlRecallAtFar 등)은 응답의 다른 지표로만 나간다.
         var signalRecallAtFar = RankScoring.RecallAtFalseAlarm(bRankedNormal, bRankedDefect, options.FalseAlarmCeiling);
         var signalAgreementRate = Rate(bAgreements, bNonDegraded);
-        bool enough = bChecked >= options.MinWindow
-            && labeledNg >= options.MinNgSamples && bNgScored >= options.MinNgSamples
-            && bOkScored >= options.MinOkSamples
-            && bRankedDefect.Count >= options.MinNgSamples && bRankedNormal.Count >= options.MinOkSamples;
         // 재현율만으로는 모든 사진을 불량으로 모는 모델도 통과한다 — ML 의 정상 오경보율 상한(FalseAlarmCeiling)도 조건이다
         // (실제로 라벨을 정하는 argmax 의 오경보율이다 — 격상 뒤의 운영 작동점).
         var mlFalseAlarmRate = Rate(mlFalseAlarms, mlOkScored);
         var signalFalseAlarmRate = Rate(bFalseAlarms, bOkScored);
-        bool? eligible = (enough
-            && vlmRecall is { } vr && signalRecallAtFar is { } mr && signalAgreementRate is { } ar && signalFalseAlarmRate is { } fa
-            && mr >= vr && mr >= options.RecallFloor && ar >= options.AgreementFloor && fa <= options.FalseAlarmCeiling)
-            ? true
-            : (enough && vlmRecall is not null && signalRecallAtFar is not null && signalAgreementRate is not null && signalFalseAlarmRate is not null
-                ? false      // 표본 충분·계산 가능하나 조건 미달 → 명시 false
-                : null);     // 데이터 불충분 → null(위장 금지)
+        // 신호는 이 기준들에서만 나온다 — 화면이 보이는 «무엇이 모자란가» 와 신호가 갈라질 수 없게. 표본 셋은 점수 표본 하나로 센다
+        // (점수 표본 ⊆ 그 판이 답한 라벨 ⊆ 사람 라벨이라 가장 좁은 것이 하한을 채우면 나머지도 채운다).
+        PromotionCheck[] samples =
+        [
+            AtLeast("judged", bChecked, options.MinWindow),
+            AtLeast("defect_samples", bRankedDefect.Count, options.MinNgSamples),
+            AtLeast("ok_samples", bRankedNormal.Count, options.MinOkSamples),
+        ];
+        PromotionCheck[] quality =
+        [
+            AtLeast("recall", signalRecallAtFar, options.RecallFloor),
+            AtLeast("recall_vs_vlm", signalRecallAtFar, vlmRecall),
+            AtMost("false_alarm", signalFalseAlarmRate, options.FalseAlarmCeiling),
+            AtLeast("agreement", signalAgreementRate, options.AgreementFloor),
+        ];
+        // 표본 미달이거나 잴 수 없는 기준이 있으면 null(위장 금지), 다 잴 수 있으면 전부 충족인지가 곧 신호다.
+        bool? eligible = samples.All(c => c.Met == true) && quality.All(c => c.Met is not null)
+            ? quality.All(c => c.Met == true)
+            : null;
 
         return new MetricsSummary
         {
@@ -313,12 +321,19 @@ public static class MetricsAggregator
             OracleCoverageRate = Rate(reviews - oraclePending, reviews),
             PromotionEligible = eligible,
             PromotionBasis = basisModel is null ? null : new PromotionBasis { Model = basisModel, NgScored = bNgScored, OkScored = bOkScored },
+            PromotionChecks = mlChecked > 0 ? [.. samples, .. quality] : null,
             WindowDays = windowDays,
             Counting = counting.ToMetrics(),
             Classification = classification.ToMetrics(),
             Latency = LatencyOf(rows),
         };
     }
+
+    private static PromotionCheck AtLeast(string rule, double? value, double? limit) =>
+        new() { Rule = rule, Value = value, Limit = limit, Met = value is { } v && limit is { } l ? v >= l : null };
+
+    private static PromotionCheck AtMost(string rule, double? value, double? limit) =>
+        new() { Rule = rule, Value = value, Limit = limit, Met = value is { } v && limit is { } l ? v <= l : null };
 
     /// <summary>
     /// 판정원 호출 소요 시간의 분포 — 실패 · 기권한 호출도 행에 시간이 있으면 센다(fail-closed 행도 건너뛰지 않는다: 그 시간이 현장에서
