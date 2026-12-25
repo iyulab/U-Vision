@@ -33,6 +33,7 @@ export function LabelAudit({
   )
   const queue = sample.data ?? []
   const [idx, setIdx] = useState(0)
+  const [skipped, setSkipped] = useState(0)
   const [result, setResult] = useState<{ status: string; prior_label: string } | null>(null)
   const [submitError, setSubmitError] = useState<string | null>(null)
   const error = submitError ?? sample.error
@@ -43,6 +44,7 @@ export function LabelAudit({
     if (next.scenarioId !== undefined) setScenarioId(next.scenarioId)
     if (next.date !== undefined) setDate(next.date)
     setIdx(0)
+    setSkipped(0)
     setResult(null)
     setSubmitError(null)
   }
@@ -68,6 +70,13 @@ export function LabelAudit({
     setIdx((i) => i + 1)
   }
 
+  // 사진으로 가를 수 없으면 답을 지어내지 않고 넘어간다 — 아무것도 저장하지 않으므로 다음에 이 표본을 열면 다시 나온다.
+  function skip() {
+    setSubmitError(null)
+    setSkipped((n) => n + 1)
+    setIdx((i) => i + 1)
+  }
+
   if (scenarios.length === 0) return <p className="text-slate-400">시나리오가 없습니다.</p>
 
   return (
@@ -88,7 +97,7 @@ export function LabelAudit({
           </select>
         </label>
         <label className="space-y-1">
-          <span className="block text-xs text-slate-400">날짜</span>
+          <span className="block text-xs text-slate-400">날짜 (UTC)</span>
           <input
             type="date"
             value={date}
@@ -105,7 +114,10 @@ export function LabelAudit({
       ) : queue.length === 0 ? (
         <p className="text-slate-400">감사할 표본이 없습니다(라벨 부족 또는 전부 감사됨).</p>
       ) : idx >= queue.length ? (
-        <p className="text-emerald-400">감사 완료 — {queue.length}건.</p>
+        <p className="text-emerald-400">
+          감사 완료 — {queue.length - skipped}건.
+          {skipped > 0 && <span className="text-slate-400"> 건너뛴 {skipped}건은 저장하지 않았고 다음에 다시 나옵니다.</span>}
+        </p>
       ) : (
         <div className="space-y-3">
           <p className="text-xs text-slate-400">
@@ -129,7 +141,7 @@ export function LabelAudit({
               </button>
             </div>
           ) : (
-            <div className="flex gap-3">
+            <div className="flex flex-wrap gap-3">
               {labelsOf(scenario).map((l) => (
                 <button
                   key={l}
@@ -142,6 +154,13 @@ export function LabelAudit({
                   {nameOf(l)}
                 </button>
               ))}
+              <button
+                disabled={busy}
+                onClick={skip}
+                className="rounded-lg bg-slate-700 px-4 py-3 text-sm font-medium text-slate-200 hover:bg-slate-600 disabled:opacity-50"
+              >
+                건너뛰기
+              </button>
             </div>
           )}
         </div>

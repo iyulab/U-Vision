@@ -35,7 +35,7 @@ function renderTable(props: {
       labels={props.labels ?? new Map()}
       labelSet={['OK', 'NG']}
       nameOf={(v) => names[v] ?? v}
-      date="2026-11-28"
+      dateOf={() => '2026-11-28'}
       onLabel={() => {}}
       onSelect={() => {}}
     />,

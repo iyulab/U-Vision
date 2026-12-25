@@ -15,7 +15,7 @@ export function ResultsTable({
   sources,
   sourcesFailed = false,
   labels,
-  date,
+  dateOf,
   onLabel,
   onSelect,
   scenarioType,
@@ -40,7 +40,8 @@ export function ResultsTable({
   /** 시나리오 유형 — 오투입 확인이면 OK/NG 를 일치/불일치로 읽는다(저장값은 그대로). */
   scenarioType?: Scenario['type']
   labels: Map<string, StoredLabel>
-  date: string
+  /** 레코드가 든 서버 날짜 폴더 — 사진 주소에 쓴다. 현지 하루를 보일 때는 행마다 다를 수 있다. */
+  dateOf: (imageId: string) => string
   /** label=null → 라벨 해제(삭제). 그 외 → 해당 라벨로 설정/정정. */
   onLabel: (imageId: string, label: string | null) => void
   /** 썸네일 클릭 → 확대 상세(48px 썸네일로는 미세 결함 판단 불가 — 확대 후 라벨). */
@@ -93,7 +94,7 @@ export function ResultsTable({
                 <td className="px-2 py-2">
                   <button onClick={() => onSelect(r)} title="확대">
                     <img
-                      src={resultImageUrl(r.scenario_id, date, r.image_id)}
+                      src={resultImageUrl(r.scenario_id, dateOf(r.image_id), r.image_id)}
                       alt="검사 캡처"
                       loading="lazy"
                       className="h-12 w-12 rounded bg-black object-cover hover:ring-2 hover:ring-emerald-400"

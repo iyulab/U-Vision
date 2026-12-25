@@ -2,7 +2,7 @@ import { useState } from 'react'
 
 import { ApiError, runRetention } from '../lib/api'
 import type { PinRunResult } from '../hooks/usePin'
-import { useUtcToday } from '../hooks/useUtcToday'
+import { useUtcToday } from '../hooks/useToday'
 import {
   RETENTION_KINDS,
   exportAdvice,

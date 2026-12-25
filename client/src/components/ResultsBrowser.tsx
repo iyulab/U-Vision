@@ -4,6 +4,7 @@ import { useResource } from '../hooks/useResource'
 
 import { deleteLabel, listLabels, listResultDates, listResults, listSources, putLabel } from '../lib/api'
 import { getDeviceId } from '../lib/deviceIdentity'
+import { localDayOf, utcDatesOfLocalDay } from '../lib/localDay'
 import { classNameOf, labelMapOf, labelsOf, labelToneOf } from '../lib/labels'
 import { pendingReviewCount, reviewStateOf } from '../lib/review'
 import { classDistribution, percent, summarizeResults } from '../lib/resultSummary'
@@ -18,6 +19,26 @@ import { termOf, verdictPillText } from '../lib/verification'
 import { csvFileName, downloadCsv, resultsToCsv } from '../lib/csvExport'
 
 /**
+ * 한 화면의 결과 — 날짜 폴더 하나, 또는 현지 하루에 걸친 폴더들에서 그 하루만 거른 것. 라벨 · 사진 · 근거는 레코드가 든 폴더로
+ * 찾아야 하므로 어느 폴더의 것인지 함께 둔다.
+ */
+async function loadResults(scenarioId: string, dates: string[], localDay: string | undefined) {
+  const folders = await Promise.all(dates.map((d) => listResults(scenarioId, d)))
+  const dateOf = new Map<string, string>()
+  const results = folders.flatMap((items, i) =>
+    items.filter((r) => {
+      if (localDay !== undefined && localDayOf(r.timestamp) !== localDay) return false
+      dateOf.set(r.image_id, dates[i])
+      return true
+    }),
+  )
+  return { results, dateOf }
+}
+
+const loadLabels = async (scenarioId: string, dates: string[]) =>
+  (await Promise.all(dates.map((d) => listLabels(scenarioId, d)))).flat()
+
+/**
  * 결과 조회 — 영속화된 과거 검사 기록을 시나리오·날짜별로 본다(무인증 읽기).
  * 시나리오 select(활성 시나리오 default) → 날짜 select(최신 먼저) → 결과 목록 → 항목 클릭 → 상세.
  */
@@ -25,7 +46,7 @@ export function ResultsBrowser({
   scenarios,
   initialScenarioId,
   lockedScenarioId,
-  lockedDate,
+  lockedLocalDay,
   runWithPin,
   openImageId,
 }: {
@@ -35,8 +56,8 @@ export function ResultsBrowser({
   initialScenarioId: string | null
   /** 지정 시 시나리오를 이것으로 고정하고 시나리오 select 를 숨긴다(운영 당일 목록). */
   lockedScenarioId?: string
-  /** 지정 시 날짜를 이것으로 고정하고 날짜 select 를 숨긴다(예: 오늘). */
-  lockedDate?: string
+  /** 지정 시 기기의 현지 하루로 고정하고 날짜 select 를 숨긴다(운영 화면의 «오늘»). 날짜 select 는 서버의 날짜 폴더(UTC)를 고른다. */
+  lockedLocalDay?: string
   /** 지정 시 이 결과가 목록에 있으면 열린 채로 시작한다(미결 캡처 장부의 «결과 조회에서 열기»). 목록에 없으면 목록만 보인다. */
   openImageId?: string
 }) {
@@ -48,28 +69,37 @@ export function ResultsBrowser({
   const nameOf = classNameOf(scenario)
   // 날짜 고정이 아니면 목록에서 고른다. 고른 날짜가 목록에 없으면(시나리오를 바꿨거나 아직 안 골랐으면) 최신 날짜.
   const datesRes = useResource(
-    lockedDate || !scenarioId ? null : scenarioId,
+    lockedLocalDay || !scenarioId ? null : scenarioId,
     () => listResultDates(scenarioId),
     '날짜 목록 로드 실패',
   )
   const dates = datesRes.data ?? []
   const [pickedDate, setPickedDate] = useState('')
-  const date = lockedDate ?? (dates.includes(pickedDate) ? pickedDate : (dates[0] ?? ''))
+  const date = lockedLocalDay ?? (dates.includes(pickedDate) ? pickedDate : (dates[0] ?? ''))
+  const folders = lockedLocalDay ? utcDatesOfLocalDay(lockedLocalDay) : [date]
   const viewKey = scenarioId && date ? `${scenarioId}|${date}` : null
   const view = useResource(
     viewKey,
-    () => Promise.all([listResults(scenarioId, date), listLabels(scenarioId, date)]),
+    async () => {
+      const [found, labels] = await Promise.all([loadResults(scenarioId, folders, lockedLocalDay), loadLabels(scenarioId, folders)])
+      return { ...found, labels }
+    },
     '결과 목록 로드 실패',
   )
-  const results: StoredResult[] = view.data?.[0] ?? []
+  const results: StoredResult[] = view.data?.results ?? []
+  const dateOf = (imageId: string) => view.data?.dateOf.get(imageId) ?? date
   // 판정원별 답은 따로 읽는다 — 실패해도 표는 그대로 두고 판정원 칸만 «근거를 읽지 못했습니다».
-  const sourcesRes = useResource(viewKey, () => listSources(scenarioId, date), '판정원 근거 로드 실패')
+  const sourcesRes = useResource(
+    viewKey,
+    async () => (await Promise.all(folders.map((d) => listSources(scenarioId, d)))).flat(),
+    '판정원 근거 로드 실패',
+  )
   const sources = sourcesRes.data ? new Map(sourcesRes.data.map((s) => [s.image_id, s])) : undefined
   // 사람 라벨은 낙관적으로 고친다. 고친 목록은 «어느 뷰의 것인가»와 함께 두어, 저장이 늦게 실패해 다시 읽은 옛 뷰의
   // 라벨이 지금 뷰를 덮지 않게 한다.
   const [labelEdits, setLabelEdits] = useState<{ key: string; labels: StoredLabel[] } | null>(null)
   const labels: StoredLabel[] =
-    labelEdits !== null && labelEdits.key === viewKey ? labelEdits.labels : (view.data?.[1] ?? [])
+    labelEdits !== null && labelEdits.key === viewKey ? labelEdits.labels : (view.data?.labels ?? [])
   const [selected, setSelected] = useState<StoredResult | null>(null)
   // 한 번만 — 목록이 처음 읽혔을 때 그 결과를 열고, 닫은 뒤 다시 열지 않는다(렌더 중에 맞춘다: 읽힌 그 렌더에서 바로 열린다).
   const [opened, setOpened] = useState(false)
@@ -106,12 +136,12 @@ export function ResultsBrowser({
       labels: label === null ? others : [...others, { image_id: imageId, label, timestamp: new Date().toISOString() }],
     })
     try {
-      if (label === null) await deleteLabel(scenarioId, date, imageId, getDeviceId())
-      else await putLabel(scenarioId, date, imageId, label, getDeviceId(), 'results')
+      if (label === null) await deleteLabel(scenarioId, dateOf(imageId), imageId, getDeviceId())
+      else await putLabel(scenarioId, dateOf(imageId), imageId, label, getDeviceId(), 'results')
     } catch (e) {
       // 실패 시 서버 상태로 재동기화 — 뷰가 바뀌었으면 키가 달라 지금 뷰에 보이지 않는다.
       setLabelError(e instanceof Error ? e.message : '라벨 저장 실패')
-      listLabels(scenarioId, date)
+      loadLabels(scenarioId, folders)
         .then((l) => setLabelEdits((prev) => (prev === null || prev.key === key ? { key, labels: l } : prev)))
         .catch(() => {})
     }
@@ -155,9 +185,9 @@ export function ResultsBrowser({
             </select>
           </label>
         )}
-        {!lockedDate && (
+        {!lockedLocalDay && (
           <label className="space-y-1">
-            <span className="block text-xs text-slate-400">날짜</span>
+            <span className="block text-xs text-slate-400">날짜 (UTC)</span>
             <select
               value={date}
               onChange={(e) => changeDate(e.target.value)}
@@ -239,7 +269,7 @@ export function ResultsBrowser({
           sources={sources}
           sourcesFailed={sourcesRes.error !== null}
           labels={labelMap}
-          date={date}
+          dateOf={dateOf}
           onLabel={handleLabel}
           onSelect={setSelected}
         />
@@ -250,7 +280,7 @@ export function ResultsBrowser({
           scenarioType={scenarioType}
           nameOf={nameOf}
           result={selected}
-          date={date}
+          date={dateOf(selected.image_id)}
           runWithPin={runWithPin}
           onClose={() => setSelected(null)}
         />

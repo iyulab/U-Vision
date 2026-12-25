@@ -11,9 +11,11 @@ Changes to the `UVision.Hosting` and `UVision.Client` NuGet packages. Versions 0
 - `GET /scenarios/{id}/models/swap` returns that state and everything done so far; `POST …/models/swap/hold` and `…/reopen` (admin PIN, a note is required) stop and restart the swaps. The «학습 · 모델» tab has a panel for both.
 - `GET /scenarios/{id}/models/history` lists everything that happened to the dedicated model, newest first: training runs, automatic starts that failed, duels, swaps, rollbacks, holds and the versions a person chose, plus the current value of every automation rule. `GET /scenarios/{id}/models/duels/{candidate}/{champion}` opens the answers behind an entry. Versions a person chose before this release appear only as the latest one.
 - The «학습 · 모델» tab opens with one sentence about the current state and the one thing that is waiting for a person (often nothing), then four steps: labels, training, duel, serving. Below are the history with its evidence and the rules. This replaces the five overview cells and the «학습 준비» line of that tab. Questions can be answered on top of the console.
+- The label audit has a skip button for photos that cannot be judged. Nothing is saved, and the photo comes up again next time.
 - `--env-file <path>` tells the engine which settings file to read. Without it the engine still looks for `.env` from the working folder upward. A path that does not exist stops the start with exit code 2.
 
 ### Fixed
+- «오늘 이력» on the operator screen shows the device's local day. It used to show one server date folder, which is a UTC date, so in Korea the records from before 9 a.m. vanished from it at 9. The date pickers of the admin screens still choose a server folder and now say «날짜 (UTC)».
 - A dataset that a running training is learning from can no longer be deleted or trimmed. Deleting it left the finished version without its training data, so new labels could not be counted and automatic training stopped. `GET /datasets/summary` marks such a dataset with `training: true`.
 
 ### Changed
