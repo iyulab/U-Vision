@@ -1,4 +1,4 @@
-import { cleanup, render, screen, within } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, describe, expect, it } from 'vitest'
 
 import type { JudgeSources, StoredLabel, StoredResult } from '../lib/types'
@@ -41,6 +41,17 @@ function renderTable(props: {
     />,
   )
 }
+
+describe('ResultsTable 줄 수', () => {
+  it('많으면 최신 100건만 그리고, 전체 수를 말하며, 누르면 이어서 그린다', () => {
+    renderTable({ results: Array.from({ length: 130 }, (_, i) => record(`r${i}`)) })
+    expect(document.querySelectorAll('tbody tr')).toHaveLength(100)
+    expect(screen.getByText(/130건 중 최신 100건/)).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: '30건 더 보기' }))
+    expect(document.querySelectorAll('tbody tr')).toHaveLength(130)
+    expect(screen.queryByRole('button', { name: /더 보기/ })).toBeNull()
+  })
+})
 
 describe('ResultsTable 판정원별 열', () => {
   const sources = new Map<string, JudgeSources>([

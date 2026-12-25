@@ -1,3 +1,5 @@
+import { useState } from 'react'
+
 import { resultImageUrl } from '../lib/api'
 import { agreementOf, decidedClassOf, latestOracleOpinion, sameClass } from '../lib/labels'
 import { reviewStateOf, type ReviewState } from '../lib/review'
@@ -5,6 +7,9 @@ import { channelText, judgeCell, judgeColumns, judgeTitle, scoreText } from '../
 import type { JudgeSources, Scenario, StoredLabel, StoredResult } from '../lib/types'
 import { verdictPillText } from '../lib/verification'
 import { conflictBadgeLabel } from './conflictBadge'
+
+/** 한 번에 더 그리는 줄 수 — 하루 수천 건을 모두 그리면 태블릿에서 여는 데 수십 초가 걸린다. */
+const ROWS_PER_STEP = 100
 
 /**
  * 결과 표 — 썸네일 + 최종 판정 + 판정원별 열(단 순서, 수치는 뜻과 함께) + 검토 상태(④-A) + 사람 라벨
@@ -47,6 +52,8 @@ export function ResultsTable({
   /** 썸네일 클릭 → 확대 상세(48px 썸네일로는 미세 결함 판단 불가 — 확대 후 라벨). */
   onSelect: (result: StoredResult) => void
 }) {
+  const [limit, setLimit] = useState(ROWS_PER_STEP)
+  const rows = results.slice(0, limit)
   const hasMl = results.some((r) => r.ml != null)
   // ④-A 검토 컬럼 — 검토를 요구한 판정이 하나라도 있을 때(ML 교차검증 · 코드와 맞섬 · 기권 · 계수 흔들림). ML 이 있을 때만 두면
   // ML 없이 멈춘 판정(코드와 맞섬 · 기권)이 표에서 «검토 대기» 로 보이지 않는다.
@@ -81,7 +88,7 @@ export function ResultsTable({
           </tr>
         </thead>
         <tbody>
-          {results.map((r) => {
+          {rows.map((r) => {
             const current = labels.get(r.image_id)?.label
             const review = reviewStateOf(r, labels.get(r.image_id))
             return (
@@ -168,6 +175,19 @@ export function ResultsTable({
           })}
         </tbody>
       </table>
+      {rows.length < results.length && (
+        <div className="flex flex-wrap items-center gap-3 py-3 text-sm text-slate-400">
+          <span>
+            {results.length}건 중 최신 {rows.length}건을 보이고 있습니다.
+          </span>
+          <button
+            onClick={() => setLimit((n) => n + ROWS_PER_STEP)}
+            className="rounded-lg bg-slate-700 px-4 py-2 font-medium text-slate-200 hover:bg-slate-600"
+          >
+            {Math.min(ROWS_PER_STEP, results.length - rows.length)}건 더 보기
+          </button>
+        </div>
+      )}
     </div>
   )
 }

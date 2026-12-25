@@ -260,6 +260,7 @@ export function ResultsBrowser({
         <p className="text-slate-400">검토 대기 중인 검사가 없습니다.</p>
       ) : (
         <ResultsTable
+          key={`${viewKey}|${reviewOnly}`} // 다른 날 · 다른 거르기는 다시 첫 줄들부터
           scenarioType={scenarioType}
           labelSet={labelsOf(scenario)}
           nameOf={nameOf}
