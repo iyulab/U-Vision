@@ -7419,6 +7419,9 @@
           },
           "origin_ref": {
             "type": "string"
+          },
+          "unlisted_anomaly": {
+            "type": "string"
           }
         }
       },
@@ -10248,6 +10251,9 @@
           },
           "abstained": {
             "type": "boolean"
+          },
+          "unlisted_anomaly": {
+            "type": "string"
           }
         }
       },

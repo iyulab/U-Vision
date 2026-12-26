@@ -17,6 +17,7 @@ describe('reviewBandText', () => {
   })
   it('requires_review=true, ML 없음 → 검토만', () => {
     expect(reviewBandText(r({ requires_review: true }))).toBe('🔍 검토 필요')
+    expect(reviewBandText(r({ requires_review: true, unlisted_anomaly: '망이 빠져 있다' }))).toBe('🔍 기준에 없는 이상 · 망이 빠져 있다')
   })
   it('requires_review 아님 → null', () => {
     expect(reviewBandText(r({ requires_review: false }))).toBeNull()

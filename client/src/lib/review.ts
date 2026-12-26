@@ -22,10 +22,11 @@ export function reviewStateOf(result: StoredResult, label: StoredLabel | undefin
  * 왜 사람을 기다리는가 — 레코드에 남은 것만으로 말한다. 전용 모델이 일치했는데도 멈춘 판정은 확신이 낮아서인지 다른 판정원과 맞서서인지
  * 레코드가 가르지 않으므로 이유를 지어내지 않고 «확인 필요» 로 둔다.
  */
-export function reviewReasonOf(r: Pick<StoredResult, 'abstained' | 'count' | 'agreement' | 'ml' | 'posture'>): string {
+export function reviewReasonOf(r: Pick<StoredResult, 'abstained' | 'count' | 'agreement' | 'ml' | 'posture' | 'unlisted_anomaly'>): string {
   if (r.abstained) return '기권'
   if (r.count?.uncertain) return '개수 흔들림'
   if (r.agreement === false) return '불일치'
+  if (r.unlisted_anomaly && r.posture !== 'review_block') return '기준에 없는 이상'
   if (r.ml == null) return '충돌' // 전용 모델 없이 멈추는 나머지 하나 — 놓치면 안 되는 답을 위 판정원이 뒤집었다
   return r.posture === 'review_block' ? '확인 필요' : '확신 낮음'
 }

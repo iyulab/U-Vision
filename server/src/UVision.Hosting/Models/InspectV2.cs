@@ -142,6 +142,14 @@ public sealed record InspectResultV2
     [JsonPropertyName("origin_ref")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? OriginRef { get; init; }
+
+    /// <summary>
+    /// 판정 기준에 없지만 정상이 아닌 것으로 본 것(판정은 OK 그대로, <c>requires_review</c> 로 사람 확인을 기다린다). 묻도록 설정한
+    /// 검사(<c>UVision:Vlm:ReportUnlisted</c>)에서 보였을 때만 — 없으면 칸이 없다.
+    /// </summary>
+    [JsonPropertyName("unlisted_anomaly")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? UnlistedAnomaly { get; init; }
 }
 
 /// <summary>

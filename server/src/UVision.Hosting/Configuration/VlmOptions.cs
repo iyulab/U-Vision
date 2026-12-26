@@ -39,6 +39,12 @@ public sealed class VlmOptions
     /// </summary>
     public string? ThinkingEffort { get; set; }
 
+    /// <summary>
+    /// 검사에서 판정 기준에 없는 이상(부품 빠짐 · 파손 · 이물)을 판정과 따로 묻는다(기본 꺼짐). 판정은 기준대로 두고, OK 인데 그런 것이
+    /// 보였으면 결과에 <c>unlisted_anomaly</c> 를 남기고 검토 대기로 올린다 — 라인은 막지 않는다. 사진마다 모델을 한 번 더 부른다(판정과 나란히).
+    /// </summary>
+    public bool ReportUnlisted { get; set; }
+
     /// <summary>업로드 크기 상한(MB) — DoS 방지.</summary>
     public int MaxUploadSizeMb { get; set; } = 10;
 }

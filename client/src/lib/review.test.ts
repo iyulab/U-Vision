@@ -60,6 +60,8 @@ describe('review', () => {
     expect(reviewReasonOf(result({ abstained: true }))).toBe('기권')
     expect(reviewReasonOf(result({ ml, agreement: false, posture: 'review_block' }))).toBe('불일치')
     expect(reviewReasonOf(result({ posture: 'review_block' }))).toBe('충돌')
+    expect(reviewReasonOf(result({ unlisted_anomaly: '망이 빠짐' }))).toBe('기준에 없는 이상')
+    expect(reviewReasonOf(result({ unlisted_anomaly: '망이 빠짐', posture: 'review_block' }))).toBe('충돌')
     expect(reviewReasonOf(result({ ml, agreement: true }))).toBe('확신 낮음')
     expect(reviewReasonOf(result({ ml, agreement: true, posture: 'review_block' }))).toBe('확인 필요')
   })

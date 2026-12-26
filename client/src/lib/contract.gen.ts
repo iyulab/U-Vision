@@ -1142,6 +1142,7 @@ export interface InspectResultV2 {
   captured_at?: string
   origin?: string
   origin_ref?: string
+  unlisted_anomaly?: string
 }
 /**
  * This interface was referenced by `Contract`'s JSON-Schema
@@ -1957,6 +1958,7 @@ export interface StoredResult {
   alert?: string
   count?: CountInfo
   abstained?: boolean
+  unlisted_anomaly?: string
 }
 /**
  * This interface was referenced by `Contract`'s JSON-Schema

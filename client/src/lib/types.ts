@@ -99,6 +99,8 @@ export type InspectResult = Wire.InspectResponse & {
   class_color?: string
   /** 결정된 클래스의 반응(판정 시점 값, 결과 v2 로 판정했을 때만) — 주의는 알리고 계속, 경보는 확인 전까지 다음 촬영을 막는다. */
   alert?: 'notice' | 'stop'
+  /** 판정 기준에 없지만 정상이 아닌 것으로 본 것 — 판정은 OK 그대로이고 사람 확인을 기다린다(라인은 막지 않는다). */
+  unlisted_anomaly?: string
   /** 큐에 쌓였다가 늦게 판정된 캡처 — 그 사이 다른 캡처가 화면에 있었다. */
   late?: boolean
   /** 늦게 판정된 캡처의 실제 캡처 시각(`timestamp` 는 서버가 받은 시각). */

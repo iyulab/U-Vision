@@ -21,6 +21,20 @@ public static class VlmPrompt
         "이미지에서 판정 기준으로 판단할 수 없으면(검사 대상이 보이지 않음 · 가려지거나 흐림 · 기준이 다루지 않는 대상) OK 나 NG 로 짐작하지 말고 " +
         "verdict 를 null 로 답하고 findings 에 판단할 수 없는 이유를 쓴다.";
 
+    // 기준에 없는 이상 — 판정과 **다른 물음**이다. 판정 물음에 칸으로 끼우면 모델이 기준에 있는 불량까지 이 칸으로 옮기고 OK 를 준다
+    // (같은 사진 300장에서 놓친 불량이 늘었다). 따로 물으면 판정 물음의 글자가 바뀌지 않아 판정이 그대로다.
+    private const string UnlistedSystem =
+        "당신은 제조 현장의 비전 검사 보조다. OK/NG 판정은 다른 검사가 한다. " +
+        "아래 판정 기준이 다루지 않지만 부품 빠짐 · 파손 · 이물처럼 정상이 아닌 것이 보이면 unlisted_anomaly 에 한국어 한 문장으로 쓴다. 없으면 null 이다. " +
+        "조명 · 각도 · 배경의 차이나 기준이 허용한 자국, 확실하지 않은 것은 쓰지 않는다.";
+
+    /// <summary>«기준에 없는 이상» 을 묻는 시스템 프롬프트 — 판정 프롬프트(<see cref="BuildSystemPrompt"/>)와 따로다.</summary>
+    public static string BuildUnlistedPrompt(ScenarioContext scenario) =>
+        $"{UnlistedSystem}\n\n[판정 기준]\n{(string.IsNullOrEmpty(scenario.Criteria) ? "(기준 미지정)" : scenario.Criteria)}" +
+        (scenario.DescribedClasses is { Count: > 0 } described
+            ? "\n\n[클래스 설명]\n" + string.Join("\n", described.Select(c => $"- {Describe(c)}: {c.Description}"))
+            : "");
+
     // 출력 *형식*(verdict/findings/confidence JSON 의 필드명·타입·enum)은 ironhive 구조화 출력
     // (Output=typeof)의 json_schema 가 grammar 로 강제한다 — 프롬프트로 JSON shape 를 지시하지 않는다
     // (ironhive 0.7.4 에서 셀프호스트 호환 정규화 확인). 단 스키마는 타입만 강제하고 *값 범위/스케일*은

@@ -179,6 +179,14 @@ namespace UVision.Client.Models
 #else
         public string Timestamp { get; set; }
 #endif
+        /// <summary>The unlisted_anomaly property</summary>
+#if NETSTANDARD2_1_OR_GREATER || NETCOREAPP3_1_OR_GREATER
+#nullable enable
+        public string? UnlistedAnomaly { get; set; }
+#nullable restore
+#else
+        public string UnlistedAnomaly { get; set; }
+#endif
         /// <summary>The verdict property</summary>
         public global::UVision.Client.Models.Verdict? Verdict { get; set; }
         /// <summary>
@@ -230,6 +238,7 @@ namespace UVision.Client.Models
                 { "scenario_id", n => { ScenarioId = n.GetStringValue(); } },
                 { "settled_by", n => { SettledBy = n.GetObjectValue<global::UVision.Client.Models.SettledBy>(global::UVision.Client.Models.SettledBy.CreateFromDiscriminatorValue); } },
                 { "timestamp", n => { Timestamp = n.GetStringValue(); } },
+                { "unlisted_anomaly", n => { UnlistedAnomaly = n.GetStringValue(); } },
                 { "verdict", n => { Verdict = n.GetEnumValue<global::UVision.Client.Models.Verdict>(); } },
             };
         }
@@ -264,6 +273,7 @@ namespace UVision.Client.Models
             writer.WriteStringValue("scenario_id", ScenarioId);
             writer.WriteObjectValue<global::UVision.Client.Models.SettledBy>("settled_by", SettledBy);
             writer.WriteStringValue("timestamp", Timestamp);
+            writer.WriteStringValue("unlisted_anomaly", UnlistedAnomaly);
             writer.WriteEnumValue<global::UVision.Client.Models.Verdict>("verdict", Verdict);
             writer.WriteAdditionalData(AdditionalData);
         }

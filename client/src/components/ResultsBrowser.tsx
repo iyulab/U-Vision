@@ -417,6 +417,9 @@ function ResultDetail({
           <AnomalyImage scenarioId={result.scenario_id} date={date} imageId={result.image_id} />
         )}
 
+        {result.unlisted_anomaly && (
+          <p className="text-center text-sm font-semibold text-amber-300">🔍 기준에 없는 이상 · {result.unlisted_anomaly}</p>
+        )}
         {ng && result.findings && (
           <div className="rounded-lg bg-red-600/20 p-3 text-sm leading-snug text-red-200">
             {result.findings}

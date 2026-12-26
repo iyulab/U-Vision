@@ -126,7 +126,7 @@ export function VerdictBadge({
         )}
         <ConfidenceLine result={result} />
         {reviewBandText(result) && (
-          <p className="mt-3 rounded-full bg-amber-700 px-4 py-1 text-sm font-semibold text-white">
+          <p className="mt-3 rounded-2xl bg-amber-700 px-4 py-1 text-sm font-semibold text-white">
             {reviewBandText(result)}
           </p>
         )}

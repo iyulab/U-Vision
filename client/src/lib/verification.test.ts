@@ -80,6 +80,13 @@ describe('verification', () => {
     expect(held.contested_by).toEqual([{ tier: 'match', class: 'MISMATCH' }])
   })
 
+  it('기준에 없는 이상은 OK 판정을 바꾸지 않고 글만 옮긴다', () => {
+    const seen = toInspectResult({
+      decision_id: 'img_1', scenario_id: 's', timestamp: 'TS', class: 'OK', requires_review: true, unlisted_anomaly: '망이 빠져 있다',
+    })
+    expect(seen).toMatchObject({ verdict: 'OK', requires_review: true, unlisted_anomaly: '망이 빠져 있다' })
+  })
+
   it('배지 문구 — 오투입은 일치/불일치, 검사는 OK/NG', () => {
     expect(verdictLabel({ verdict: 'OK', class_label: 'MATCH' })).toBe('✅ 일치')
     expect(verdictLabel({ verdict: 'NG', class_label: 'MISMATCH' })).toBe('❌ 불일치')

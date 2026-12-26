@@ -29,5 +29,6 @@ export function reviewBandText(result: InspectResult): string | null {
   // 기권이면 전용 모델의 답이 사람이 볼 유일한 의견이다(판정은 아니다).
   if (result.ml && (result.agreement === false || result.abstained))
     return `🔍 검토 필요 · ML 의견: ${result.ml.label.toUpperCase()}`
+  if (result.unlisted_anomaly) return `🔍 기준에 없는 이상 · ${result.unlisted_anomaly}`
   return '🔍 검토 필요'
 }

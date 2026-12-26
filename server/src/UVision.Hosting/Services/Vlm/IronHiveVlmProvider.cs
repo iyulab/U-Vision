@@ -58,6 +58,52 @@ public sealed class IronHiveVlmProvider : IVlmProvider
         ScenarioContext scenario,
         CancellationToken cancellationToken = default)
     {
+        if (!scenario.ReportUnlisted) return await JudgeAsync(image, scenario, cancellationToken);
+
+        // 판정과 «기준에 없는 이상» 은 나란한 두 물음이다 — 앞의 답과 실패는 뒤의 것에 매이지 않는다.
+        using var asking = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        var unlisted = AskUnlistedAsync(image, scenario, asking.Token);
+        try
+        {
+            var result = await JudgeAsync(image, scenario, cancellationToken);
+            // 표시는 OK 에만 쓴다 — NG · 기권이면 기다리지 않는다.
+            return result is { Verdict: Verdict.OK, Abstained: false } ? result with { UnlistedAnomaly = await unlisted } : result;
+        }
+        finally
+        {
+            await asking.CancelAsync();
+        }
+    }
+
+    /// <summary>기준에 없는 이상을 묻는다. 관찰일 뿐이라 어떤 실패(시간 초과 · 끊긴 답)도 «없음» 이다 — 이미 난 판정을 잃지 않는다.</summary>
+    private async Task<string?> AskUnlistedAsync(
+        ReadOnlyMemory<byte> image, ScenarioContext scenario, CancellationToken cancellationToken)
+    {
+        try
+        {
+            var response = await _messageService.GenerateMessageAsync(new MessageRequest
+            {
+                Provider = Name,
+                Model = _model,
+                System = VlmPrompt.BuildUnlistedPrompt(scenario),
+                Messages = [Message.User([.. BuildContent(image, scenario.References, scenario.DefectClasses)])],
+                OutputFormat = OutputFormat.For(UnlistedSchema()),
+                MaxTokens = _maxOutputTokens,
+                ThinkingEffort = _thinkingEffort,
+            }, cancellationToken);
+            var json = (response.Message?.Content ?? []).OfType<TextMessageContent>().Select(c => c.Value)
+                .FirstOrDefault(v => !string.IsNullOrWhiteSpace(v));
+            return json is null ? null : ParseUnlisted(ExtractJson(json));
+        }
+        catch (Exception)
+        {
+            return null;
+        }
+    }
+
+    private async Task<InspectionResult> JudgeAsync(
+        ReadOnlyMemory<byte> image, ScenarioContext scenario, CancellationToken cancellationToken)
+    {
         var request = new MessageRequest
         {
             Provider = Name,
@@ -130,6 +176,30 @@ public sealed class IronHiveVlmProvider : IVlmProvider
         ["required"] = new JsonArray("verdict", "findings", "confidence"),
         ["additionalProperties"] = false,
     };
+
+    /// <summary>기준에 없는 이상의 출력 스키마 — 본 것 한 문장, 없으면 null.</summary>
+    internal static JsonObject UnlistedSchema() => new()
+    {
+        ["type"] = "object",
+        ["properties"] = new JsonObject
+        {
+            ["unlisted_anomaly"] = new JsonObject { ["type"] = new JsonArray("string", "null") },
+        },
+        ["required"] = new JsonArray("unlisted_anomaly"),
+        ["additionalProperties"] = false,
+    };
+
+    internal static string? ParseUnlisted(string json)
+    {
+        var seen = JsonSerializer.Deserialize<UnlistedAnswer>(json, DeserializeOptions)?.UnlistedAnomaly?.Trim();
+        // 스키마가 null 을 받아도 글자 «null» · «없음» 으로 답하는 모델이 있다 — 본 것이 아니다.
+        return string.IsNullOrEmpty(seen) || seen.TrimEnd('.') is "null" or "없음" ? null : seen;
+    }
+
+    private sealed record UnlistedAnswer
+    {
+        [JsonPropertyName("unlisted_anomaly")] public string? UnlistedAnomaly { get; init; }
+    }
 
     /// <summary>
     /// 유형을 나누는 판정의 출력 스키마 — <c>defect_class</c> 를 선언한 유형 id(OK 면 null)로 구속한다. 유형이

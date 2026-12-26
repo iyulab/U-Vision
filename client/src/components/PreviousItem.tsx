@@ -17,6 +17,9 @@ export function PreviousItem({ item }: { item: JudgedItem }) {
           {verdictLabel(result)}
           {result.alert && <span className="ml-2 text-amber-300">{result.alert === 'stop' ? '⛔ 경보' : '⚠ 주의'}</span>}
         </p>
+        {result.unlisted_anomaly && (
+          <p className="line-clamp-2 text-sm font-semibold text-amber-300">🔍 기준에 없는 이상 · {result.unlisted_anomaly}</p>
+        )}
         {result.findings && <p className="line-clamp-2 text-sm text-slate-200">{result.findings}</p>}
       </div>
     </div>

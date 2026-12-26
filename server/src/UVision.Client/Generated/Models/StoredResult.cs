@@ -158,6 +158,14 @@ namespace UVision.Client.Models
 #else
         public string Timestamp { get; set; }
 #endif
+        /// <summary>The unlisted_anomaly property</summary>
+#if NETSTANDARD2_1_OR_GREATER || NETCOREAPP3_1_OR_GREATER
+#nullable enable
+        public string? UnlistedAnomaly { get; set; }
+#nullable restore
+#else
+        public string UnlistedAnomaly { get; set; }
+#endif
         /// <summary>The verdict property</summary>
         public global::UVision.Client.Models.Verdict? Verdict { get; set; }
         /// <summary>
@@ -206,6 +214,7 @@ namespace UVision.Client.Models
                 { "requires_review", n => { RequiresReview = n.GetBoolValue(); } },
                 { "scenario_id", n => { ScenarioId = n.GetStringValue(); } },
                 { "timestamp", n => { Timestamp = n.GetStringValue(); } },
+                { "unlisted_anomaly", n => { UnlistedAnomaly = n.GetStringValue(); } },
                 { "verdict", n => { Verdict = n.GetEnumValue<global::UVision.Client.Models.Verdict>(); } },
             };
         }
@@ -237,6 +246,7 @@ namespace UVision.Client.Models
             writer.WriteBoolValue("requires_review", RequiresReview);
             writer.WriteStringValue("scenario_id", ScenarioId);
             writer.WriteStringValue("timestamp", Timestamp);
+            writer.WriteStringValue("unlisted_anomaly", UnlistedAnomaly);
             writer.WriteEnumValue<global::UVision.Client.Models.Verdict>("verdict", Verdict);
             writer.WriteAdditionalData(AdditionalData);
         }

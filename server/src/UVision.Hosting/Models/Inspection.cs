@@ -52,6 +52,9 @@ public sealed record ScenarioContext
     /// 검사(<c>inspection</c>)에서 설명이 있는 클래스 — 있으면 프롬프트가 «클래스 설명» 절로 싣는다(OK · 불량 유형). 비어 있으면 null.
     /// </summary>
     public IReadOnlyList<ScenarioClass>? DescribedClasses { get; init; }
+
+    /// <summary>기준에 없는 이상을 판정과 따로 묻는가(<see cref="InspectionResult.UnlistedAnomaly"/>) — 검사만.</summary>
+    public bool ReportUnlisted { get; init; }
 }
 
 /// <summary>
@@ -90,6 +93,12 @@ public sealed record InspectionResult
     /// </summary>
     [JsonIgnore]
     public bool Abstained { get; init; }
+
+    /// <summary>
+    /// 기준이 다루지 않지만 정상이 아닌 것으로 본 것 — 물었을 때만(<see cref="ScenarioContext.ReportUnlisted"/>). 판정을 바꾸지 않는다.
+    /// </summary>
+    [JsonIgnore]
+    public string? UnlistedAnomaly { get; init; }
 }
 
 /// <summary>
@@ -256,6 +265,14 @@ public sealed record StoredResult
     [JsonPropertyName("abstained")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public bool? Abstained { get; init; }
+
+    /// <summary>
+    /// 판정 기준에 없지만 정상이 아닌 것으로 본 것(판정은 OK 그대로, <c>requires_review</c> 로 사람 확인을 기다린다). 묻도록 설정한
+    /// 검사(<c>UVision:Vlm:ReportUnlisted</c>)에서 보였을 때만 — 없으면 칸이 없다.
+    /// </summary>
+    [JsonPropertyName("unlisted_anomaly")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? UnlistedAnomaly { get; init; }
 }
 
 /// <summary>

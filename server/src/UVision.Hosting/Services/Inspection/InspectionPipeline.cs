@@ -154,6 +154,9 @@ public sealed partial class InspectionPipeline(
             requiresReview = true;
             posture = "review_block";
         }
+        // 기준에 없는 이상 — 판정은 기준대로 OK 로 두고 표시만 남겨 검토로 올린다(막아 세우지 않는다).
+        var unlisted = verdict == Verdict.OK ? result?.UnlistedAnomaly : null;
+        if (unlisted is not null) requiresReview = true;
 
         var stored = new StoredResult
         {
@@ -178,6 +181,7 @@ public sealed partial class InspectionPipeline(
             // 불량 유형을 나누는 시나리오만 — 이분 판정 · 오투입 확인의 레코드는 verdict 가 곧 클래스(byte 보존).
             Class = effective.IsMultiClass ? decidedClass : null,
             Alert = alert,
+            UnlistedAnomaly = unlisted,
         };
 
         // must-succeed: system-of-record 이므로 영속화 실패 시 200 위장 금지(→500).
@@ -253,6 +257,7 @@ public sealed partial class InspectionPipeline(
             Ml = mlResult,
             Agreement = agreement,
             Posture = posture,
+            UnlistedAnomaly = unlisted,
             ContestedBy = contests.Count > 0 ? contests : null,
             Path = PathStepV2.From(route),
             DeviceId = NullIfEmpty(capture.DeviceId),
@@ -755,6 +760,7 @@ public sealed partial class InspectionPipeline(
             DefectClasses = effective.IsMultiClass ? effective.DefectTypes : null,
             Classes = effective.PickableClasses,
             DescribedClasses = effective.DescribedInspectionClasses,
+            ReportUnlisted = vlmOptions.ReportUnlisted && !effective.IsClassification && inspectionContext?.ExpectedPart is null,
         };
 
         return (vlmImage, context, loadedReferences);
