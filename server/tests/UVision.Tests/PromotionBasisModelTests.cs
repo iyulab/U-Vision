@@ -136,6 +136,27 @@ public class PromotionBasisModelTests
         Assert.True(checks["agreement"].Met);
     }
 
+    [Theory]
+    [InlineData(59, 0, true)]    // 하한 0.950 — 표본이 «95 % 를 잡는다» 를 받친다
+    [InlineData(59, 1, null)]    // 관측 98 % 지만 하한 0.922
+    [InlineData(100, 5, null)]   // 관측 95 % 가 기준에 닿아도 하한 0.897
+    [InlineData(200, 4, true)]   // 놓침이 있어도 표본이 크면 받친다(하한 0.955)
+    [InlineData(100, 20, false)] // 관측부터 모자라면 «모름» 이 아니라 미달이다
+    public void AnObservedRecallAboveTheFloor_IsNotEligible_UntilTheSampleSupportsTheClaim(int defects, int missed, bool? eligible)
+    {
+        var rows = new List<MetricsRow>();
+        var labels = new List<StoredLabel>();
+        for (int i = 0; i < defects; i++) Add(rows, labels, $"ng{i}", true, New, "NG", i < missed ? 0.05 : 0.9);
+        for (int i = 0; i < 40; i++) Add(rows, labels, $"ok{i}", false, New, "OK", 0.1);
+
+        var s = MetricsAggregator.Summarize("demo", "2026-11-08", rows, labels, new AuthorityOptions());
+
+        Assert.Equal(eligible, s.PromotionEligible);
+        var check = s.PromotionChecks!.Single(c => c.Rule == "recall_confident");
+        Assert.Equal(eligible == true, check.Met);
+        Assert.True(check.Value < 1 - (double)missed / defects);
+    }
+
     [Fact]
     public void ACriterionThatCannotBeMeasured_IsNeitherMetNorMissed_AndNoMlMeansNoChecks()
     {

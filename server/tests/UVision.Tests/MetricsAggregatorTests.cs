@@ -751,7 +751,8 @@ public class MetricsAggregatorTests
     [Fact]
     public void PromotionEligible_NgFloorFollowsOption()
     {
-        // 같은 데이터(NG 3건)라도 설치가 하한을 낮추면 판정이 난다 — 하한은 옵션이다.
+        // 같은 데이터(NG 3건)라도 설치가 하한을 낮추면 판정이 난다 — 하한은 옵션이다. 다만 3건이 받칠 수 있는 재현율은 0.37 까지라,
+        // 건수만 낮추고 «95 % 를 잡는다» 를 그대로 주장할 수는 없다.
         var rows = new List<MetricsRow>();
         var labels = new List<StoredLabel>();
         for (int i = 0; i < 60; i++)
@@ -763,7 +764,8 @@ public class MetricsAggregatorTests
             labels.Add(new StoredLabel { ImageId = id, Label = ng ? "NG" : "OK", Timestamp = "t" });
         }
         Assert.Null(MetricsAggregator.Summarize("demo", "2026-06-23", rows, labels, new AuthorityOptions()).PromotionEligible);
-        Assert.True(MetricsAggregator.Summarize("demo", "2026-06-23", rows, labels, new AuthorityOptions { MinNgSamples = 3 }).PromotionEligible);
+        Assert.Null(MetricsAggregator.Summarize("demo", "2026-06-23", rows, labels, new AuthorityOptions { MinNgSamples = 3 }).PromotionEligible);
+        Assert.True(MetricsAggregator.Summarize("demo", "2026-06-23", rows, labels, new AuthorityOptions { MinNgSamples = 3, RecallFloor = 0.3 }).PromotionEligible);
     }
 
     [Fact]

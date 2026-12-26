@@ -261,9 +261,12 @@ public static class MetricsAggregator
             AtMost("false_alarm", signalFalseAlarmRate, options.FalseAlarmCeiling),
             AtLeast("agreement", signalAgreementRate, options.AgreementFloor),
         ];
+        // 관측 재현율이 바닥을 넘어도 표본이 작으면 우연일 수 있다(59건 중 2건 놓침 = 96.6 % 지만 하한은 0.90). 그래서 같은 재현율의
+        // 단측 95 % 정확 이항 하한도 바닥을 넘어야 «적격» 이다. 하한만 모자라면 미달이 아니라 «아직 모름» — 라벨이 더 쌓이면 갈린다.
+        var recallConfident = AtLeast("recall_confident", RecallLowerBound(signalRecallAtFar, bRankedDefect.Count), options.RecallFloor);
         // 표본 미달이거나 잴 수 없는 기준이 있으면 null(위장 금지), 다 잴 수 있으면 전부 충족인지가 곧 신호다.
         bool? eligible = samples.All(c => c.Met == true) && quality.All(c => c.Met is not null)
-            ? quality.All(c => c.Met == true)
+            ? quality.All(c => c.Met == true) ? (recallConfident.Met == true ? true : null) : false
             : null;
 
         return new MetricsSummary
@@ -321,13 +324,16 @@ public static class MetricsAggregator
             OracleCoverageRate = Rate(reviews - oraclePending, reviews),
             PromotionEligible = eligible,
             PromotionBasis = basisModel is null ? null : new PromotionBasis { Model = basisModel, NgScored = bNgScored, OkScored = bOkScored },
-            PromotionChecks = mlChecked > 0 ? [.. samples, .. quality] : null,
+            PromotionChecks = mlChecked > 0 ? [.. samples, .. quality, recallConfident] : null,
             WindowDays = windowDays,
             Counting = counting.ToMetrics(),
             Classification = classification.ToMetrics(),
             Latency = LatencyOf(rows),
         };
     }
+
+    private static double? RecallLowerBound(double? recall, int defects) =>
+        recall is { } r ? HoneAI.Trust.TeacherLedger.ClopperPearsonLower((int)Math.Round(r * defects), defects, 0.05) : null;
 
     private static PromotionCheck AtLeast(string rule, double? value, double? limit) =>
         new() { Rule = rule, Value = value, Limit = limit, Met = value is { } v && limit is { } l ? v >= l : null };

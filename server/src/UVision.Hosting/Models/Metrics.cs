@@ -584,6 +584,7 @@ public sealed record PromotionCheck
     /// <summary>
     /// <c>judged</c>(ML 이 답한 판정 수) · <c>defect_samples</c> · <c>ok_samples</c>(ML 점수와 사람 라벨이 함께 있는 불량 · 정상 수) ·
     /// <c>recall</c>(정상 오경보를 상한으로 묶었을 때 잡은 불량의 비율) · <c>recall_vs_vlm</c>(같은 값을 VLM 의 불량 재현율과 견줌) ·
+    /// <c>recall_confident</c>(<c>recall</c> 의 단측 95 % 신뢰 하한 — 이것만 모자라면 신호는 미달이 아니라 부재다) ·
     /// <c>false_alarm</c>(정상을 불량으로 부른 비율) · <c>agreement</c>(VLM 과의 일치율). <c>false_alarm</c> 만 <c>value</c> ≤ <c>limit</c>,
     /// 나머지는 <c>value</c> ≥ <c>limit</c> 이어야 충족이다.
     /// </summary>
