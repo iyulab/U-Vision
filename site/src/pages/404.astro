@@ -1,0 +1,32 @@
+---
+// Cloudflare Pages answers an unknown address with this page and status 404; without it, it serves the home page
+// with 200. One page for both languages, because the address says nothing reliable about the visitor's.
+import '../styles/site.css';
+import { PATHS } from '../copy';
+---
+
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex" />
+    <title>없는 주소입니다 — U-Vision</title>
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <meta name="theme-color" content="#1b2229" />
+  </head>
+  <body>
+    <header class="bar">
+      <div class="bar-inner"><a class="mark" href={PATHS.home.ko}>U-Vision</a></div>
+    </header>
+    <main class="missing">
+      <h1>없는 주소입니다</h1>
+      <p>주소가 바뀌었거나 잘못 적힌 링크입니다.</p>
+      <p><a class="button primary" href={PATHS.home.ko}>첫 화면으로</a></p>
+      <section lang="en">
+        <h2>There is no page at this address</h2>
+        <p>The link is mistyped or the page has moved. <a href={PATHS.home.en}>Go to the home page</a></p>
+      </section>
+    </main>
+  </body>
+</html>

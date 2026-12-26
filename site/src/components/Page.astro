@@ -3,7 +3,7 @@
 // the top and the footer. The site sets no cookies and loads no tracking scripts — the only scripts are the
 // U-Platform affiliation element, which makes no network requests, and the home page's video play/pause control.
 import '../styles/site.css';
-import { COPY, PATHS, SITE_URL, SOURCE_URL, API_URL, NUGET_URL, contactUrl, type Locale, type PageId } from '../copy';
+import { COPY, PATHS, SITE_URL, SOURCE_URL, API_URL, NUGET_URL, COMPANY_URL, contactUrl, type Locale, type PageId } from '../copy';
 import { mediaPath } from '../media';
 
 interface Props {
@@ -18,6 +18,19 @@ const c = COPY[locale];
 const other: Locale = locale === 'ko' ? 'en' : 'ko';
 const url = (path: string) => new URL(path, SITE_URL).href;
 const canonical = url(PATHS[page][locale]);
+// Only what the page itself says: no figures, ratings or prices.
+const structured = {
+  '@context': 'https://schema.org',
+  '@type': 'SoftwareApplication',
+  name: 'U-Vision',
+  description,
+  url: canonical,
+  image: url(mediaPath('hero-poster.webp')),
+  inLanguage: locale,
+  applicationCategory: 'BusinessApplication',
+  operatingSystem: 'Web browser',
+  publisher: { '@type': 'Organization', name: 'iyulab', url: COMPANY_URL },
+};
 ---
 
 <!doctype html>
@@ -40,6 +53,7 @@ const canonical = url(PATHS[page][locale]);
     <meta property="og:locale" content={locale === 'ko' ? 'ko_KR' : 'en_US'} />
     <meta property="og:image" content={url(mediaPath('hero-poster.webp'))} />
     <meta name="theme-color" content="#1b2229" />
+    <script is:inline type="application/ld+json" set:html={JSON.stringify(structured).replace(/</g, '\\u003c')} />
   </head>
   <body>
     <header class="bar">
@@ -72,7 +86,7 @@ const canonical = url(PATHS[page][locale]);
         </nav>
         <div class="foot-meta">
           <uplatform-affiliation product="u-vision" lang={locale} theme="light"></uplatform-affiliation>
-          <p>© 2026 iyulab</p>
+          <p>© 2026 <a href={COMPANY_URL}>iyulab</a></p>
         </div>
       </div>
     </footer>

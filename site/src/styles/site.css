@@ -843,3 +843,14 @@ h2:lang(en),
 .foot-meta p {
   margin: 0.5rem 0 0;
 }
+
+/* ── unknown address ─────────────────────────────────────────────────────── */
+.missing {
+  max-width: 40rem;
+  margin: 0 auto;
+  padding: 6rem 1.5rem;
+}
+.missing section {
+  margin-top: 4rem;
+  padding: 0;
+}

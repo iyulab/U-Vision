@@ -19,6 +19,7 @@ export const SITE_URL = 'https://vision.u-platform.kr';
 export const SOURCE_URL = 'https://github.com/iyulab/U-Vision';
 export const API_URL = 'https://github.com/iyulab/U-Vision/blob/main/server/openapi/u-vision.json';
 export const NUGET_URL = 'https://www.nuget.org/packages/UVision.Hosting';
+export const COMPANY_URL = 'https://iyulab.com/';
 export const CONTACT_URL = 'https://u-platform.kr/contact';
 
 /**
@@ -100,14 +101,14 @@ export const COPY: Record<Locale, Copy> = {
     title: 'U-Vision — 셀프호스트 비전 검사',
     description:
       '태블릿 카메라 하나로 시작하는 비전 검사. 부품을 올려놓으면 멈추는 순간 찍고, 직접 운영하는 비전 모델이 우리 기준대로 판정하고 기록합니다. 사진은 공장을 떠나지 않습니다.',
-    nav: { screens: '화면', learning: '학습', scenarios: '시나리오', start: '도입', contact: '도입 상담' },
+    nav: { screens: '화면', learning: '학습', scenarios: '시나리오', start: '도입', contact: '도입 문의' },
     hero: {
       headline: '눈으로 하던 검사를, 기록이 남는 판정으로',
       lede: {
         claim: 'lede',
         text: '검사대에 부품을 올려놓으면 움직임이 멈추는 순간 태블릿이 찍고, 우리 서버의 비전 모델이 시나리오에 적은 기준과 기준 사진으로 OK·NG 와 불량 유형, 소견을 냅니다. 앱 설치 없이 브라우저로 씁니다.',
       },
-      cta: '도입 상담',
+      cta: '도입 문의',
       secondary: '화면으로 보기',
       pause: '영상 멈춤',
       play: '영상 재생',
@@ -284,7 +285,7 @@ export const COPY: Record<Locale, Copy> = {
     demand: {
       heading: '필요한 검사를 알려 주세요',
       body: '여기 없는 검사도 좋습니다. 어떤 부품을, 어떤 기준으로, 하루 몇 건 보는지 알려 주시면 맞는 시작점을 함께 찾습니다. 무엇을 먼저 만들지도 이런 요청으로 정합니다.',
-      cta: '도입 상담 요청',
+      cta: '도입 문의',
     },
     oss: {
       claim: 'license',
