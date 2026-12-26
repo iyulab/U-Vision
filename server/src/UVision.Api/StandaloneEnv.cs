@@ -52,6 +52,7 @@ internal static class StandaloneEnv
         Put("DETECTION_ENDPOINT", "UVision:Detection:Endpoint");
         Put("DETECTION_MODEL", "UVision:Detection:Model");
         Put("DETECTION_TOKEN", "UVision:Detection:Token");
+        Put("CORS_ALLOWED_ORIGINS", CrossOrigin.Key);
         Put("ADMIN_PIN", "UVision:AdminPin");
         // Storage__DataPath: .NET 시절부터 문서화된 기존 override 키(하위호환 보존). VLM_* 는 Python .env 유래.
         Put("Storage__DataPath", "UVision:Storage:DataPath");

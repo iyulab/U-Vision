@@ -34,6 +34,9 @@ try
 {
     builder.Services.AddUVision(builder.Configuration, builder.Environment.ContentRootPath);
 
+    // 다른 출처의 웹 앱 — 기본은 막고 설정에 적은 출처만 허용한다.
+    builder.Services.AddCrossOrigin(builder.Configuration);
+
     // OPC UA 서버(P4 사건 전송) — 기본 꺼짐. 서버 스택은 엔진 호스트에만 있다.
     builder.Services.AddUVisionOpcUa(builder.Configuration, builder.Environment.ContentRootPath);
 }
@@ -45,10 +48,6 @@ catch (Exception ex) when (IsConfigurationError(ex))
 
 // 주의: 전역 ConfigureHttpJsonOptions 를 추가하지 않는다. wire snake_case 는 DTO [JsonPropertyName]
 // 이 보유(Task 4B) — standalone/임베드 모두 동일하게 동작. 재추가 금지(임베드 시 호스트 오염원).
-
-// 단일 조직 셀프호스트 — CORS 는 관대하게(배포 시 reverse proxy 에서 조인다).
-builder.Services.AddCors(o => o.AddDefaultPolicy(p =>
-    p.AllowAnyOrigin().AllowAnyMethod().AllowAnyHeader()));
 
 // API 계약 문서 — `/openapi/v1.json`. 정본 사본은 `server/openapi/u-vision.json`(OpenApiContractTests 가 대조).
 builder.Services.AddOpenApi(o => o.AddUVisionContract());

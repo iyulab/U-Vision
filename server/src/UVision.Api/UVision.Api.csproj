@@ -17,4 +17,7 @@
     <PackageReference Include="OPCFoundation.NetStandard.Opc.Ua.Server" Version="2.0.2" />
   </ItemGroup>
 
+  <ItemGroup>
+    <InternalsVisibleTo Include="UVision.Tests" />
+  </ItemGroup>
 </Project>
