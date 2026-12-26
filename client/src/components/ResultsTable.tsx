@@ -102,7 +102,7 @@ export function ResultsTable({
                 }`}
               >
                 <td className="px-2 py-2">
-                  <button onClick={() => onSelect(r)} title="확대">
+                  <button onClick={() => onSelect(r)} title="확대" className="block h-12 w-12">
                     <img
                       src={resultImageUrl(r.scenario_id, dateOf(r.image_id), r.image_id)}
                       alt="검사 캡처"
