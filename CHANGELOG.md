@@ -4,6 +4,8 @@ Changes to the `UVision.Hosting` and `UVision.Client` NuGet packages. Versions 0
 
 ## [Unreleased]
 
+## [0.13.0] - 2026-12-27
+
 ### Added
 - `UVision:Vlm:ReportUnlisted` (`VLM_REPORT_UNLISTED`, off by default): on inspections the model is also asked whether it sees something abnormal that the criteria do not cover, such as a missing part. The verdict follows the criteria as before; an «OK» with such a sighting carries it in `unlisted_anomaly` (`/v2/inspect` and stored results), sets `requires_review` without blocking the line, and the operator and results screens show it. It is a separate question asked alongside the verdict, so it cannot change the verdict, and it doubles the model calls per photo.
 - Naming a class suggests its id (`grade-a`, or `class-3` for a name without Latin letters). The id stays editable until it is saved.
