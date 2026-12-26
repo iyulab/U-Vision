@@ -95,6 +95,15 @@ describe('CameraView 사진 파일 판정', () => {
     expect(screen.getByTestId('unavailable-reason').textContent).toContain('연결하지 못했')
     expect(screen.queryByText(/신뢰도/)).toBeNull()
   })
+
+  it('판정 불가 뒤에 할 일을 촬영 방식에 맞게 말한다 — 자동은 같은 정지에서 다시 찍지 않는다', () => {
+    h.inspection = state({ phase: 'unavailable', unavailable: { reason: 'vlm_unavailable' } })
+    const { rerender } = render(<CameraView {...props} />)
+    expect(screen.getByTestId('unavailable-next').textContent).toContain('셔터를 다시')
+
+    rerender(<CameraView {...props} captureMode="auto" />)
+    expect(screen.getByTestId('unavailable-next').textContent).toContain('뺐다가 다시 올리세요')
+  })
 })
 
 describe('CameraView 덮개', () => {

@@ -143,11 +143,14 @@ export default function App() {
 
       {/* 우상단 컨트롤: 촬영 모드 + 태블릿 라벨 + 활성 시나리오 선택 + 관리 진입 */}
       <div className="absolute inset-x-4 top-4 z-10 flex flex-wrap items-center justify-end gap-2">
+        {/* 켜고 끄는 스위치 — «자동» 한 낱말로는 지금 상태인지 누르면 될 상태인지 읽히지 않는다. */}
         <button
+          role="switch"
+          aria-checked={captureMode === 'auto'}
           onClick={toggleCaptureMode}
           className="min-h-11 whitespace-nowrap rounded-full bg-black/60 px-4 py-2 text-sm font-medium text-white backdrop-blur hover:bg-black/80"
         >
-          {captureMode === 'auto' ? '자동' : '수동'}
+          자동 촬영 {captureMode === 'auto' ? '켬' : '끔'}
         </button>
         {active && isVerification(active) && (
           <input

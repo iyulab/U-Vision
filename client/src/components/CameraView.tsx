@@ -11,7 +11,7 @@ import { useContinuousCapture } from '../hooks/useContinuousCapture'
 import { useInspection } from '../hooks/useInspection'
 import { useMotionDetection } from '../hooks/useMotionDetection'
 import { useWakeLock } from '../hooks/useWakeLock'
-import { unavailableHintText, unavailableReasonText } from './unavailablePanel'
+import { unavailableHintText, unavailableNextStep, unavailableReasonText } from './unavailablePanel'
 import { InspectionHistory } from './InspectionHistory'
 import { ArrivalToast, LedgerChip, LedgerSheet, MissedChip, PendingPill, StuckChip } from './PendingLedger'
 import { PreviousItem } from './PreviousItem'
@@ -165,6 +165,9 @@ export function CameraView({
             <span className="text-lg font-bold">⚠️ 판정 불가 — 사람 확인 필요</span>
             <span data-testid="unavailable-reason" className="mt-1 text-sm text-white/95">
               {unavailableReasonText(inspection.unavailable?.reason)}
+            </span>
+            <span data-testid="unavailable-next" className="mt-1 text-sm font-semibold">
+              {unavailableNextStep(auto)}
             </span>
             {unavailableHintText(inspection.unavailable?.mlHint) && (
               <span className="mt-1 text-sm text-white/90">{unavailableHintText(inspection.unavailable?.mlHint)}</span>

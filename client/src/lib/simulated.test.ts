@@ -20,4 +20,9 @@ describe('simulatedNotice', () => {
   it('모르는 역할 이름은 그대로 보인다', () => {
     expect(simulatedNotice(['oracle'])).toContain('oracle')
   })
+
+  it('곁의 것만 모의면 실 VLM 의 판정까지 실제가 아니라고 하지 않는다', () => {
+    const notice = simulatedNotice(['ml', 'training'])
+    expect(notice).toBe('일부가 모의입니다 — 이것이 낸 답은 실제가 아닙니다: 전용 모델 · 학습기')
+  })
 })

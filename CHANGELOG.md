@@ -39,6 +39,9 @@ Changes to the `UVision.Hosting` and `UVision.Client` NuGet packages. Versions 0
 - `IModelRegistry` gains `MoveAsync`; hosts with their own implementation must add it.
 - The Windows package installs the engine as a Windows service (`U-Vision`, shown as «U-Vision engine») instead of a scheduled task. It can be started and stopped in the Services window, comes back a few seconds after a crash, and stays stopped when an administrator stops it. `install.ps1` replaces the scheduled task of 0.12.0 and keeps the data and settings; its `-TaskName` parameter is now `-ServiceName`.
 - Correcting a label that someone else has just set asks before replacing it, and undoing such a correction restores the label that was there.
+- When a verdict could not be made, the operator screen says what to do next: check the item, and how to have it judged again in the current capture mode.
+- The banner about mock parts says «실제 검사가 아닙니다» only when the VLM is a mock. If only another part is, it names that part and says its answers are not real.
+- The capture mode button of the operator screen is now a switch that reads «자동 촬영 켬» or «자동 촬영 끔».
 
 ## [0.12.0] - 2026-12-24
 

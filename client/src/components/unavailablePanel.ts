@@ -18,6 +18,13 @@ export function unavailableReasonText(reason: string | undefined): string {
   }
 }
 
+/** 판정 불가 뒤에 할 일 — 자동 촬영은 같은 정지에서 다시 찍지 않으므로(`useContinuousCapture`) 제품을 뺐다 올려야 한다. */
+export function unavailableNextStep(auto: boolean): string {
+  return auto
+    ? '제품을 직접 확인하세요. 다시 판정하려면 제품을 뺐다가 다시 올리세요.'
+    : '제품을 직접 확인하세요. 다시 판정하려면 셔터를 다시 누르세요.'
+}
+
 /** 판정 불가 패널 문구 — mlHint 있으면 참고 의견 부가(③.5 E2). */
 export function unavailableHintText(mlHint: MlResult | undefined): string | null {
   if (!mlHint) return null
