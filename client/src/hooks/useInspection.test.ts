@@ -134,6 +134,7 @@ describe('useInspection — 판정이 제품 간격보다 늦을 때', () => {
     return {
       sent: () => waiting.length,
       answer: async (r: InspectResult) => {
+        await waitFor(() => expect(waiting.length).toBeGreaterThan(0)) // 보내기는 하나씩이다 — 다음 요청이 떠난 뒤에 답한다
         await act(async () => {
           waiting.shift()!(r)
           await new Promise((res) => setTimeout(res, 40))
@@ -207,6 +208,52 @@ describe('useInspection — 판정이 제품 간격보다 늦을 때', () => {
     expect(hook.current.phase).toBe('idle')
     expect(hook.current.latest).toBeNull()
     expect(hook.current.previous?.result.image_id).toBe('a')
+  })
+
+  it('화면이 기다리던 제품의 «경보» 는 지나간 뒤에 와도 촬영을 멈춘다 — 뒤에 온 결과나 다른 경보가 창을 덮지 않는다', async () => {
+    await useRealQueue()
+    const server = slowServer()
+    const { result: hook } = await mounted()
+    await capture(hook, 1)
+    act(() => hook.current.itemLeft())
+    await capture(hook, 2)
+    act(() => hook.current.itemLeft())
+    await capture(hook, 3)
+
+    await server.answer(result('OK', { image_id: 'a', alert: 'stop' }))
+    await waitFor(() => expect(hook.current.phase).toBe('blocked'))
+    expect(hook.current.stopped).toMatchObject({ passed: true, result: { image_id: 'a' } })
+    expect(hook.current.ledger.map((e) => e.imageId)).toEqual(['a']) // 창을 닫지 않고 앱이 꺼져도 남는다
+
+    await server.answer(result('NG', { image_id: 'b', alert: 'stop' }))
+    await server.answer(result('OK', { image_id: 'c' })) // 지금 제품의 결과
+    await waitFor(() => expect(hook.current.history).toHaveLength(3))
+    expect(hook.current.stopped?.result.image_id).toBe('a')
+    expect(hook.current.stoppedMore).toBe(1)
+
+    act(() => hook.current.acknowledge())
+    expect(hook.current.phase).toBe('blocked')
+    expect(hook.current.stopped?.result.image_id).toBe('b')
+    act(() => hook.current.acknowledge())
+    expect(hook.current.phase).toBe('done')
+    expect(hook.current.latest?.image_id).toBe('c')
+    await waitFor(() => expect(hook.current.ledger).toHaveLength(0)) // 창에서 확인한 것을 또 확인하게 하지 않는다
+  })
+
+  it('지나간 제품의 검토 대기 · «주의» 는 멈추지 않는다 — 확인할 캡처로만', async () => {
+    await useRealQueue()
+    const server = slowServer()
+    const { result: hook } = await mounted()
+    await capture(hook, 1)
+    act(() => hook.current.itemLeft())
+    await capture(hook, 2)
+    act(() => hook.current.itemLeft())
+    await server.answer(result('NG', { image_id: 'a', posture: 'review_block' }))
+    await server.answer(result('OK', { image_id: 'b', alert: 'notice' }))
+    await waitFor(() => expect(hook.current.history).toHaveLength(2))
+    expect(hook.current.phase).toBe('idle')
+    expect(hook.current.stopped).toBeNull()
+    expect(hook.current.ledger).toHaveLength(2)
   })
 
   it('지나간 제품의 판정 불가는 지금 화면을 덮지 않고 «판정 못함» 으로 남는다', async () => {

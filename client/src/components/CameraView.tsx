@@ -269,6 +269,8 @@ export function CameraView({
           capturedAt={inspection.stopped.capturedAt}
           auto={auto}
           missed={missed}
+          passed={inspection.stopped.passed}
+          more={inspection.stoppedMore}
           onConfirm={() => {
             setMissed(0) // 창이 지나간 수를 보였고 작업자가 확인했다
             inspection.acknowledge()

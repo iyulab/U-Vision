@@ -25,12 +25,22 @@ export interface JudgedItem {
   capturedAt: string
 }
 
+/** 확인 전까지 촬영을 멈춘 판정 하나. */
+export interface StoppedItem extends JudgedItem {
+  /** 큐 항목 id — 장부 항목과 같은 이름이다. */
+  id: string
+  /** 판정이 늦어 제품이 이미 카메라 앞을 지나갔다 — 라인에서 찾아야 한다. */
+  passed: boolean
+}
+
 export interface InspectionState {
   phase: InspectionPhase
   /** **지금 카메라 앞 품목**의 판정(차단 게이트가 걸려 있으면 게이트를 세운 판정). 품목이 떠나면 null — `previous` 로 간다. */
   latest: InspectResult | null
   /** 차단 게이트를 세운 판정과 그 사진 — 게이트가 걸려 있을 때만. */
-  stopped: JudgedItem | null
+  stopped: StoppedItem | null
+  /** 지금 창 뒤에 확인을 기다리는 멈춤이 몇 건 더 있는가. */
+  stoppedMore: number
   /** 이미 떠난 품목의 가장 최근 판정 — 작게 «앞 제품» 으로 보인다. 큰 판정 카드로 내면 지금 품목의 결과로 읽힌다. */
   previous: JudgedItem | null
   history: InspectResult[]
@@ -97,7 +107,8 @@ const RETRY_INTERVAL_MS = 15_000
  *
  * 촬영과 판정은 따로 간다: 캡처를 큐에 넣으면 바로 다음 품목을 받고, 보내기는 찍은 순서대로 하나씩이다. 화면의 결과는 «자리»
  * (`stage` — 품목이 떠날 때마다 하나 올라간다)에 묶는다. 찍은 자리가 지금 자리일 때만 큰 카드 · 차단 게이트로 내고, 이미 떠난
- * 품목의 결과는 `previous` 와 이력으로, 확인할 것은 장부로 간다.
+ * 품목의 결과는 `previous` 와 이력으로, 확인할 것은 장부로 간다. 예외는 «경보» 하나 — 화면이 기다리던 품목이면 떠난 뒤에 와도
+ * 촬영을 멈춘다(끊겼다 나중에 보낸 것은 장부로만). 멈춤은 결과 카드와 따로 줄을 서서, 뒤에 온 결과나 다른 경보가 덮지 못한다.
  */
 export function useInspection(
   videoRef: RefObject<HTMLVideoElement | null>,
@@ -116,6 +127,8 @@ export function useInspection(
   /** 검사 단계와 그것이 속한 자리 — 떠난 품목의 «판정 중 · 완료» 는 지금 품목의 상태가 아니다. */
   const [view, setView] = useState<{ phase: InspectionPhase; stage: number }>({ phase: 'idle', stage: 0 })
   const [shown, setShown] = useState<(JudgedItem & { stage: number }) | null>(null)
+  /** 확인을 기다리는 멈춤 — 먼저 온 것부터 하나씩 확인한다. 비어 있지 않으면 촬영을 멈춘다(`blocked`). */
+  const [stops, setStops] = useState<StoppedItem[]>([])
   const [passedResult, setPassedResult] = useState<JudgedItem | null>(null)
   const [inProgress, setInProgress] = useState(0)
   const [history, setHistory] = useState<InspectResult[]>([])
@@ -137,6 +150,7 @@ export function useInspection(
     setSeenScenario(scenarioId)
     setView({ phase: 'idle', stage })
     setShown(null)
+    setStops([])
     setPassedResult(null)
     setHistory([])
     setError(null)
@@ -220,11 +234,13 @@ export function useInspection(
 
   /** 지금 자리의 품목이 받은 판정 — 큰 카드 · 차단 게이트. */
   const showResult = useCallback((item: QueuedCapture, result: InspectResult) => {
-    setShown({ result, photo: { bytes: item.bytes, type: item.type }, capturedAt: item.capturedAt, stage: stageRef.current })
+    const judged = { result, photo: { bytes: item.bytes, type: item.type }, capturedAt: item.capturedAt }
+    setShown({ ...judged, stage: stageRef.current })
     // 이력의 시각은 언제나 찍은 때다 — 카드 · «앞 제품» · 결과 조회와 같은 시각이어야 그 제품을 찾는다.
     setHistory((h) => [{ ...result, captured_at: item.capturedAt }, ...h].slice(0, HISTORY_LIMIT))
     // 차단 게이트 — 검토 대기(co-primary 불일치 · must-catch 충돌)나 «경보» 반응 클래스면 명시 확인 전까지 다음 캡처 차단(blocked).
-    setPhase(result.posture === 'review_block' || result.alert === 'stop' ? 'blocked' : 'done')
+    setPhase('done')
+    if (result.posture === 'review_block' || result.alert === 'stop') setStops((s) => [...s, { ...judged, id: item.id, passed: false }])
     if (result.alert) playAlertSound(result.alert)
   }, [setPhase])
 
@@ -259,7 +275,12 @@ export function useInspection(
       if (o.kind === 'sent' && item.scenarioId === scenarioRef.current) {
         const late = { ...o.result, late: true, captured_at: item.capturedAt }
         setHistory((h) => [late, ...h].slice(0, HISTORY_LIMIT))
-        if (passed) setPassedResult({ result: late, photo: { bytes: item.bytes, type: item.type }, capturedAt: item.capturedAt })
+        if (passed) {
+          const judged = { result: late, photo: { bytes: item.bytes, type: item.type }, capturedAt: item.capturedAt }
+          setPassedResult(judged)
+          // 소리는 장부에 오를 때 이미 울렸다.
+          if (late.alert === 'stop') setStops((s) => [...s, { ...judged, id: item.id, passed: true }])
+        }
       }
     },
     [showResult, showFailure, recordLate],
@@ -432,9 +453,12 @@ export function useInspection(
     [submit, setPhase],
   )
 
+  const stopped = stops[0] ?? null
   const acknowledge = useCallback(() => {
-    setView((v) => (v.phase === 'blocked' ? { ...v, phase: 'done' } : v))
-  }, [])
+    if (stopped === null) return
+    setStops((s) => s.filter((x) => x !== stopped))
+    if (stopped.passed) acknowledgeLedger([stopped.id]) // 같은 품목을 «확인할 캡처» 에서 또 확인하지 않게
+  }, [stopped, acknowledgeLedger])
 
   const itemLeft = useCallback(() => {
     stageRef.current += 1
@@ -448,9 +472,10 @@ export function useInspection(
   // 떠난 품목의 «판정 중 · 완료» 는 지금 품목의 상태가 아니다. 차단 게이트 · 오류 · 대기 알림은 품목이 떠나도 남는다.
   // «오프라인 — 저장됨» 도 연결이 돌아오면 내린다(남은 것은 대기 알약이 말한다).
   const left = view.stage !== stage && (view.phase === 'uploading' || view.phase === 'done')
-  const phase: InspectionPhase = left || (view.phase === 'queued' && queueCause === null) ? 'idle' : view.phase
-  const here = shown !== null && (shown.stage === stage || phase === 'blocked')
-  const latest = here ? shown.result : null
+  const phase: InspectionPhase =
+    stopped !== null ? 'blocked' : left || (view.phase === 'queued' && queueCause === null) ? 'idle' : view.phase
+  const here = shown !== null && shown.stage === stage
+  const latest = stopped !== null ? stopped.result : here ? shown.result : null
   const previous = newerOf(here ? null : shown, passedResult)
 
   const ledger = useMemo(() => ledgerAll.filter((e) => e.acknowledgedAt === undefined), [ledgerAll])
@@ -459,7 +484,8 @@ export function useInspection(
   return {
     phase,
     latest,
-    stopped: phase === 'blocked' ? shown : null,
+    stopped,
+    stoppedMore: Math.max(0, stops.length - 1),
     previous,
     history,
     error,

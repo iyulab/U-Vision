@@ -15,6 +15,8 @@ export function StopGate({
   capturedAt,
   auto,
   missed,
+  passed = false,
+  more = 0,
   children,
   onConfirm,
 }: {
@@ -24,6 +26,10 @@ export function StopGate({
   /** 자동 촬영 — 품목이 계속 흘러온다. 수동은 작업자가 셔터를 눌러야 찍히므로 라인을 세우라고 하지 않는다. */
   auto: boolean
   missed: number
+  /** 판정이 늦어 제품이 이미 지나갔다 — 카메라 앞에 있는 것은 다른 제품이다. */
+  passed?: boolean
+  /** 이 창 뒤에 확인을 기다리는 멈춤이 더 있다. */
+  more?: number
   /** 이 자리에서 정하기(기권) — 없으면 그리지 않는다. */
   children?: ReactNode
   onConfirm: () => void
@@ -47,6 +53,11 @@ export function StopGate({
       >
         <p className="text-xl font-bold">{text.title}</p>
         {auto && <p className={`rounded-lg px-3 py-2 text-lg font-bold ${alarm ? 'bg-red-700' : 'bg-amber-700'}`}>라인을 세우세요 — 확인할 때까지 찍지 않습니다</p>}
+        {passed && (
+          <p data-testid="gate-passed" className="rounded-lg bg-slate-700 px-3 py-2 text-base font-bold">
+            이 제품은 이미 지나갔습니다 — 지금 카메라 앞의 제품이 아닙니다. 사진을 보고 라인에서 찾으세요
+          </p>
+        )}
         <div className="flex flex-wrap items-start gap-4">
           <Thumb thumb={photo} size="h-44 w-60" />
           <div className="min-w-48 flex-1">
@@ -64,11 +75,19 @@ export function StopGate({
           </p>
         )}
         {children}
+        {more > 0 && (
+          <p data-testid="gate-more" className="text-base font-bold text-amber-300">
+            확인할 멈춤이 {more}건 더 있습니다
+          </p>
+        )}
         <button
-          onClick={onConfirm}
+          // 두 번 두드리면 뒤에 선 다음 멈춤까지 보지 않고 넘어간다 — 이어진 두 번째 두드림은 받지 않는다.
+          onClick={(e) => {
+            if (e.detail <= 1) onConfirm()
+          }}
           className="min-h-14 rounded-full bg-white px-8 text-lg font-semibold text-slate-900 shadow"
         >
-          확인 — 다음 품목
+          {more > 0 ? '확인 — 다음 멈춤 보기' : '확인 — 다음 품목'}
         </button>
       </div>
     </div>

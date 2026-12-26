@@ -22,7 +22,7 @@ const state = (over: Partial<InspectionState> = {}): InspectionState => ({
   phase: 'idle',
   latest: null,
   previous: null,
-  stopped: null,
+  stopped: null, stoppedMore: 0,
   history: [],
   error: null,
   unavailable: null,
@@ -116,6 +116,8 @@ describe('CameraView 멈춘 창', () => {
     result: { verdict: 'NG' as const, abstained: true, findings: '가운데가 가려져 볼 수 없음', confidence: 0, timestamp: '2026-12-26T01:00:00Z', image_id: 'a', posture: 'review_block' as const },
     photo: { bytes: new ArrayBuffer(3), type: 'image/jpeg' },
     capturedAt: '2026-12-26T01:00:00Z',
+    id: 'q1',
+    passed: false,
   }
 
   it('창 안에 사진 · 이유 · «라인을 세우세요» · 그동안 지나간 수가 있고, 확인하면 게이트와 수가 함께 풀린다', () => {
@@ -131,6 +133,17 @@ describe('CameraView 멈춘 창', () => {
     fireEvent.click(screen.getByText('확인 — 다음 품목'))
     expect(h.inspection.acknowledge).toHaveBeenCalled()
     expect(screen.queryByTestId('gate-missed')).toBeNull()
+  })
+
+  it('늦은 경보는 이미 지나간 제품이라고 말하고, 이어 두드린 두 번째는 다음 멈춤을 넘기지 않는다', () => {
+    h.inspection = state({ phase: 'blocked', latest: stopped.result, stopped: { ...stopped, passed: true }, stoppedMore: 1 })
+    render(<CameraView {...props} captureMode="auto" />)
+    expect(screen.getByTestId('gate-passed').textContent).toContain('이미 지나갔습니다')
+    expect(screen.getByTestId('gate-more').textContent).toContain('1건')
+    const confirm = screen.getByText('확인 — 다음 멈춤 보기')
+    fireEvent.click(confirm, { detail: 1 })
+    fireEvent.click(confirm, { detail: 2 })
+    expect(h.inspection.acknowledge).toHaveBeenCalledTimes(1)
   })
 
   it('수동 촬영에서는 라인을 세우라고 하지 않는다', () => {
