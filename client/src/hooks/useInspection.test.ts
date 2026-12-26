@@ -165,6 +165,9 @@ describe('useInspection — 판정이 제품 간격보다 늦을 때', () => {
     expect(hook.current.phase).toBe('uploading') // 지금 제품은 아직 판정 중이다
     expect(hook.current.previous?.result.image_id).toBe('a')
     expect(hook.current.ledger).toHaveLength(0) // 늦은 OK 는 확인할 것이 없다
+    expect(hook.current.stage - hook.current.previous!.stage).toBe(2) // 지금 제품에서 두 개 앞
+    expect(hook.current.waitingSince).not.toBeNull()
+    expect(hook.current.oldestWaiting).not.toBeNull() // b 가 아직 기다린다
 
     await server.answer(result('NG', { image_id: 'b' }))
     expect(hook.current.latest).toBeNull()
@@ -174,6 +177,8 @@ describe('useInspection — 판정이 제품 간격보다 늦을 때', () => {
     await server.answer(result('OK', { image_id: 'c' }))
     expect(hook.current.latest?.image_id).toBe('c') // 지금 제품의 것만 크게
     expect(hook.current.phase).toBe('done')
+    expect(hook.current.waitingSince).toBeNull()
+    expect(hook.current.oldestWaiting).toBeNull()
     expect(hook.current.history.map((r) => r.image_id)).toEqual(['c', 'b', 'a'])
     expect(await queue.count()).toBe(0)
     expect(h.send).toHaveBeenCalledTimes(3)

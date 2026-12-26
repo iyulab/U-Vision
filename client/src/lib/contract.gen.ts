@@ -163,6 +163,7 @@ export interface Contract {
   ScenarioJudge?: ScenarioJudge
   ScenarioLine?: ScenarioLine
   ScenarioOutput?: ScenarioOutput
+  ScenarioRecords?: ScenarioRecords
   ScenarioRule?: ScenarioRule
   ScenarioSource?: ScenarioSource
   ScenarioTargets?: ScenarioTargets
@@ -1237,6 +1238,7 @@ export interface LabelInput {
   label: string
   by?: null | string
   via?: null | string
+  seen_label?: null | string
 }
 /**
  * This interface was referenced by `Contract`'s JSON-Schema
@@ -1871,6 +1873,15 @@ export interface ScenarioInput {
   sources?: null | ScenarioSource[]
   rules?: null | ScenarioRule[]
   outputs?: null | ScenarioOutput[]
+}
+/**
+ * This interface was referenced by `Contract`'s JSON-Schema
+ * via the `definition` "ScenarioRecords".
+ */
+export interface ScenarioRecords {
+  records: number
+  first_date?: string
+  last_date?: string
 }
 /**
  * This interface was referenced by `Contract`'s JSON-Schema

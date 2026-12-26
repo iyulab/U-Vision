@@ -121,10 +121,13 @@ describe('useContinuousCapture', () => {
     expect(trigger).toHaveBeenCalledTimes(1)
   })
 
-  it('꺼진 자동 촬영에서 지나간 것은 세지 않는다', () => {
-    const { rerender, onMissed } = render({ motion: still, phase: 'blocked', enabled: false })
+  it('꺼진 자동 촬영에서 지나간 것은 놓친 수에 세지 않되 자리는 넘어간다 — «몇 개 앞» 이 어긋나지 않게', () => {
+    const { rerender, onMissed, onLeave } = render({ motion: still, phase: 'blocked', enabled: false })
     rerender({ motion: moving, phase: 'blocked', enabled: false })
     expect(onMissed).not.toHaveBeenCalled()
+    expect(onLeave).toHaveBeenCalledTimes(1)
+    rerender({ motion: moving, phase: 'idle', enabled: true })
+    expect(onLeave).toHaveBeenCalledTimes(1)
   })
 
   it('오프라인으로 큐에 남긴 뒤에도 다음 품목을 받는다', () => {

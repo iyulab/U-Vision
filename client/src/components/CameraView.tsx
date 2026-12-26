@@ -158,6 +158,7 @@ export function CameraView({
           cause={inspection.queueCause}
           retry={inspection.retryInfo}
           storageDurable={inspection.storageDurable}
+          oldestWaiting={inspection.oldestWaiting}
         />
         {inspection.phase === 'unavailable' && (
           <div className="flex w-full flex-col items-center rounded-xl bg-amber-700/95 px-6 py-4 text-center text-white">
@@ -191,9 +192,16 @@ export function CameraView({
           <div className="rounded-full bg-emerald-700/95 px-6 py-3 text-base font-semibold text-white">다음 품목을 올려놓으세요</div>
         )}
 
-        {inspection.previous && inspection.phase !== 'done' && inspection.phase !== 'blocked' && <PreviousItem item={inspection.previous} />}
+        {inspection.previous && inspection.phase !== 'done' && inspection.phase !== 'blocked' && (
+          <PreviousItem item={inspection.previous} ago={inspection.stage - inspection.previous.stage} />
+        )}
 
-        <VerdictBadge result={inspection.latest} phase={inspection.phase} queueCause={inspection.queueCause} />
+        <VerdictBadge
+          result={inspection.latest}
+          phase={inspection.phase}
+          queueCause={inspection.queueCause}
+          waitingSince={inspection.waitingSince}
+        />
 
         {/* 즉시 보정 — 직전 판정에만, 다음 촬영 전까지(판정마다 새로 그린다). 늦게 판정된 지난 캡처는 결과 조회에서 고친다. */}
         {correctable && !correctable.late && labels.length > 0 && (
@@ -270,6 +278,7 @@ export function CameraView({
           auto={auto}
           missed={missed}
           passed={inspection.stopped.passed}
+          ago={inspection.stage - inspection.stopped.stage}
           more={inspection.stoppedMore}
           onConfirm={() => {
             setMissed(0) // 창이 지나간 수를 보였고 작업자가 확인했다

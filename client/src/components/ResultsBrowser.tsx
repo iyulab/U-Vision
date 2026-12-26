@@ -1,14 +1,15 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 
 import { useResource } from '../hooks/useResource'
 
-import { deleteLabel, listLabels, listResultDates, listResults, listSources, putLabel } from '../lib/api'
+import { deleteLabel, LabelConflictError, listLabels, listResultDates, listResults, listSources, putLabel } from '../lib/api'
 import { getDeviceId } from '../lib/deviceIdentity'
 import { localDayOf, utcDatesOfLocalDay } from '../lib/localDay'
 import { classNameOf, labelMapOf, labelsOf, labelToneOf } from '../lib/labels'
 import { hasReviewQueue, pendingReasons, pendingReviewCount, reviewStateOf } from '../lib/review'
 import { classDistribution, percent, summarizeResults } from '../lib/resultSummary'
 import { AnomalyImage } from './AnomalyImage'
+import { ConfirmDialog } from './ConfirmDialog'
 import { CountImage } from './CountImage'
 import { EvidencePanel } from './EvidencePanel'
 import type { RunWithPin } from '../hooks/usePin'
@@ -110,6 +111,10 @@ export function ResultsBrowser({
   }
   const [reviewOnly, setReviewOnly] = useState(false)
   const [labelError, setLabelError] = useState<string | null>(null)
+  /** 라벨 쓰기는 한 번에 하나씩. */
+  const writes = useRef<Promise<void>>(Promise.resolve())
+  /** 보고 있던 라벨이 그 사이 바뀌어 서버가 쓰지 않은 정정 — 사람이 지금 라벨을 보고 정한다. */
+  const [conflict, setConflict] = useState<{ key: string; imageId: string; wanted: string | null; current: string; at: string } | null>(null)
   const viewError = datesRes.error ?? view.error
   const error = labelError ?? viewError
   const loading = view.loading
@@ -127,7 +132,8 @@ export function ResultsBrowser({
     setLabelError(null)
   }
 
-  async function handleLabel(imageId: string, label: string | null) {
+  /** `seen` = 이 쓰기를 정할 때 보고 있던 라벨(없었으면 빈 문자열) — 그 사이 다른 기기가 바꿨으면 서버가 쓰지 않고 알린다. */
+  function handleLabel(imageId: string, label: string | null, seen = labelMapOf(labels).get(imageId)?.label ?? '') {
     if (viewKey === null) return
     const key = viewKey // 호출 시점의 뷰 — 재동기화 가드용
     const others = labels.filter((l) => l.image_id !== imageId)
@@ -136,12 +142,20 @@ export function ResultsBrowser({
       key,
       labels: label === null ? others : [...others, { image_id: imageId, label, timestamp: new Date().toISOString() }],
     })
+    setLabelError(null)
+    const recordDate = dateOf(imageId)
+    // 빠르게 두 번 고치면 앞 쓰기가 닿은 뒤에 다음 것을 보낸다 — 순서가 뒤집히면 자기 정정이 «남의 정정» 으로 보인다.
+    writes.current = writes.current.then(() => write(key, recordDate, imageId, label, seen))
+  }
+
+  async function write(key: string, recordDate: string, imageId: string, label: string | null, seen: string) {
     try {
-      if (label === null) await deleteLabel(scenarioId, dateOf(imageId), imageId, getDeviceId())
-      else await putLabel(scenarioId, dateOf(imageId), imageId, label, getDeviceId(), 'results')
+      if (label === null) await deleteLabel(scenarioId, recordDate, imageId, getDeviceId(), seen)
+      else await putLabel(scenarioId, recordDate, imageId, label, getDeviceId(), 'results', seen)
     } catch (e) {
+      if (e instanceof LabelConflictError) setConflict({ key, imageId, wanted: label, current: e.currentLabel, at: e.changedAt })
       // 실패 시 서버 상태로 재동기화 — 뷰가 바뀌었으면 키가 달라 지금 뷰에 보이지 않는다.
-      setLabelError(e instanceof Error ? e.message : '라벨 저장 실패')
+      else setLabelError(e instanceof Error ? e.message : '라벨 저장 실패')
       loadLabels(scenarioId, folders)
         .then((l) => setLabelEdits((prev) => (prev === null || prev.key === key ? { key, labels: l } : prev)))
         .catch(() => {})
@@ -293,6 +307,26 @@ export function ResultsBrowser({
           onLabel={handleLabel}
           onSelect={setSelected}
         />
+      )}
+
+      {conflict && conflict.key === viewKey && (
+        <ConfirmDialog
+          title="그 사이 라벨이 바뀌었습니다"
+          confirmLabel={conflict.wanted === null ? '그래도 지우기' : `«${nameOf(conflict.wanted)}» 로 바꾸기`}
+          cancelLabel="그대로 두기"
+          onConfirm={() => {
+            setConflict(null)
+            handleLabel(conflict.imageId, conflict.wanted, conflict.current)
+          }}
+          onCancel={() => setConflict(null)}
+        >
+          <p>
+            {conflict.current === ''
+              ? '이 화면을 연 뒤 다른 곳에서 라벨을 지웠습니다.'
+              : `이 화면을 연 뒤 다른 곳에서 «${nameOf(conflict.current)}» 로 정했습니다(${new Date(conflict.at).toLocaleTimeString('ko-KR')}).`}{' '}
+            아직 아무것도 바꾸지 않았습니다.
+          </p>
+        </ConfirmDialog>
       )}
 
       {selected && (

@@ -189,6 +189,12 @@ public sealed record LabelInput
     /// 문제 큐의 답은 이 엔드포인트가 아니라 문제 답 엔드포인트로 들어온다.
     /// </summary>
     [JsonPropertyName("via")] public string? Via { get; init; }
+
+    /// <summary>
+    /// 부르는 쪽이 보고 있던 라벨(빈 문자열 = 라벨 없음). 그 사이 다른 사람이 다른 라벨로 바꿨으면 쓰지 않고 409 와 함께
+    /// <c>current_label</c>(없으면 빈 문자열) · <c>changed_at</c> 을 돌려준다. 생략하면 견주지 않는다(마지막 쓰기가 이긴다).
+    /// </summary>
+    [JsonPropertyName("seen_label")] public string? SeenLabel { get; init; }
 }
 
 /// <summary><c>POST {api}/results/audit</c> 블라인드 재라벨 제출 본문(C1).</summary>

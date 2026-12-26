@@ -28,7 +28,8 @@ public static class LabelEndpoints
         group.MapDelete("/results/label", DeleteLabelAsync)
             .WithName("DeleteLabel")
             .Produces(200)
-            .ProducesProblem(400);
+            .ProducesProblem(400)
+            .ProducesProblem(409);
         group.MapGet("/results/labels", ListLabelsAsync)
             .WithName("ListLabels")
             .Produces<IReadOnlyList<StoredLabel>>()
@@ -73,6 +74,12 @@ public static class LabelEndpoints
         }
     }
 
+    /// <summary>보고 있던 라벨이 그 사이 바뀌었다 — 지금 라벨을 돌려줘 사람이 보고 정하게 한다.</summary>
+    private static IResult Changed(LabelChangedException e) =>
+        Results.Problem(statusCode: 409,
+            detail: $"그 사이 라벨이 바뀌었습니다 — 지금 라벨: {e.CurrentLabel ?? "없음"}",
+            extensions: new Dictionary<string, object?> { ["current_label"] = e.CurrentLabel ?? "", ["changed_at"] = e.ChangedAt });
+
     private static async Task<IResult> PutLabelAsync(
         LabelInput input, ILabelStore labelStore, IScenarioStore scenarioStore, IInspectionStore inspections, CancellationToken cancellationToken)
     {
@@ -92,8 +99,9 @@ public static class LabelEndpoints
             // 운영 화면 즉시 보정은 작업자가 알아챈 것만 고치는 선택 편향이라 학습용 흐름 — 측정이 읽지 않는다.
             await labelStore.AppendLabelAsync(
                 input.ScenarioId, input.Date, input.ImageId, input.Label, input.By ?? "", cancellationToken,
-                stream: input.Via == LabelVia.Operator ? LabelStream.Learn : null, via: input.Via);
+                stream: input.Via == LabelVia.Operator ? LabelStream.Learn : null, via: input.Via, seen: input.SeenLabel);
         }
+        catch (LabelChangedException e) { return Changed(e); }
         catch (ArgumentException) // 형식 위반 scenario_id/date/image_id → 400
         {
             return Results.Problem(statusCode: 400, detail: "유효하지 않은 scenario_id/date/image_id");
@@ -107,13 +115,15 @@ public static class LabelEndpoints
         [FromQuery(Name = "image_id")] string imageId,
         ILabelStore labelStore,
         CancellationToken cancellationToken,
-        [FromQuery(Name = "by")] string? by = null)
+        [FromQuery(Name = "by")] string? by = null,
+        [FromQuery(Name = "seen_label")] string? seenLabel = null)
     {
         try
         {
             // 라벨을 거둔다 — 사이드카는 남고 거둔 사실이 이력에 더해진다(앞선 라벨 · 감사 · 오라클 소견 보존).
-            await labelStore.RetractAsync(scenarioId, date, imageId, by ?? "", cancellationToken);
+            await labelStore.RetractAsync(scenarioId, date, imageId, by ?? "", cancellationToken, seenLabel);
         }
+        catch (LabelChangedException e) { return Changed(e); }
         catch (ArgumentException)
         {
             return Results.Problem(statusCode: 400, detail: "유효하지 않은 scenario_id/date/image_id");

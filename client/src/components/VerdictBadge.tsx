@@ -1,3 +1,4 @@
+import { useNow } from '../hooks/useNow'
 import type { InspectionPhase } from '../hooks/useInspection'
 import type { QueueCause } from '../lib/queueSender'
 import type { InspectResult } from '../lib/types'
@@ -41,19 +42,24 @@ export function VerdictBadge({
   result,
   phase,
   queueCause = null,
+  waitingSince = null,
 }: {
   result: InspectResult | null
   phase: InspectionPhase
   /** 캡처가 큐에 남은 이유 — 작업자가 할 일이 달라 문구를 가른다(`QueueCause`). */
   queueCause?: QueueCause | null
+  /** 판정을 기다리기 시작한(찍은) 시각(ms) — 오래 걸리면 화면이 멈춘 것인지 기다리는 것인지 흐른 초로 보인다. */
+  waitingSince?: number | null
 }) {
   const busy = phase === 'capturing' || phase === 'uploading'
+  const now = useNow(phase === 'uploading' && waitingSince !== null)
+  const waited = waitingSince !== null ? Math.floor((now - waitingSince) / 1000) : 0
 
   if (busy) {
     return (
       <div className="flex w-full justify-center">
         <div className="rounded-2xl bg-black/70 px-8 py-4 text-lg font-medium text-white backdrop-blur">
-          {phase === 'capturing' ? '캡처 중…' : '판정 중…'}
+          {phase === 'capturing' ? '캡처 중…' : `판정 중…${waited > 0 ? ` ${waited}초` : ''}`}
         </div>
       </div>
     )

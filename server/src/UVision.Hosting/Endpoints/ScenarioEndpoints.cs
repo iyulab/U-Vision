@@ -45,6 +45,30 @@ public static class ScenarioEndpoints
             .ProducesProblem(400)
             .ProducesProblem(404);
 
+        // 삭제 전에 무엇이 함께 지워지는지 보이는 읽기 — 삭제는 되돌릴 수 없다.
+        group.MapGet("/{id}/records", async (string id, IScenarioStore store, IInspectionStore inspections, CancellationToken ct) =>
+            await WithValidId(id, async () =>
+            {
+                if (await store.GetAsync(id, ct) is null)
+                    return Results.Problem(statusCode: 404, detail: $"시나리오 없음: {id}");
+                int records = 0;
+                string? first = null, last = null;
+                foreach (var date in await inspections.ListDatesAsync(id, ct)) // 최신 먼저
+                {
+                    ct.ThrowIfCancellationRequested();
+                    if (await inspections.CountAsync(id, date, ct) is not (> 0 and var count))
+                        continue;
+                    records += count;
+                    last ??= date;
+                    first = date;
+                }
+                return Results.Ok(new ScenarioRecords { Records = records, FirstDate = first, LastDate = last });
+            }))
+            .WithName("GetScenarioRecords")
+            .Produces<ScenarioRecords>()
+            .ProducesProblem(400)
+            .ProducesProblem(404);
+
         group.MapPost("", async (ScenarioInput input, IScenarioStore store, HttpRequest request, UVisionOptions options, CancellationToken ct) =>
         {
             if (string.IsNullOrWhiteSpace(input.Name))

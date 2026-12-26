@@ -8,7 +8,7 @@ import type { StillnessState } from '../lib/motion'
  *
  * 무손실 보장: 판정 중에도 멈춘 품목마다 찍는다(`canCaptureNext`). 찍을 수 없는 동안(사진을 뜨는 중 · 차단 게이트 · 대기 상한) 멈춘
  * 품목은 capturedEpisode 를 세우지 않아, 풀릴 때 아직 멈춰 있으면 그때 찍는다. 모션 재개(!isStill)에서 에피소드 게이트를 재무장하면서
- * 찍은 품목이 떠났음(`onLeave`)이나 찍지 못하고 지나갔음(`onMissed`)을 알린다.
+ * 품목이 떠났음(`onLeave`)과, 찍지 못하고 지나갔으면 그것도(`onMissed`) 알린다.
  * 정지 에피소드당 정확히 1회 — 다만 그 한 번이 흐림 거부 · 오류로 끝났고 품목이 아직 정지해 있으면 잠시 뒤 다시 찍는다(`RETRY_DELAY_MS`,
  * 에피소드당 `MAX_RETRIES` 번). 안 그러면 정지 직후의 흐린 프레임 하나로 그 품목은 작업자가 손으로 셔터를 누르기 전까지 영영 안 찍힌다.
  */
@@ -18,7 +18,7 @@ export const MAX_RETRIES = 3
 export interface ContinuousCaptureOptions {
   /** 판정을 기다리는 캡처가 상한에 닿았다 — 더 찍지 않는다. */
   backlogFull?: boolean
-  /** 찍은 품목이 카메라에서 떠났다(모션 재개). */
+  /** 멈췄던 품목이 카메라에서 떠났다(모션 재개) — 찍었든 못 찍었든, 자동 촬영이 꺼져 있었든. */
   onLeave?: () => void
   /** 차단 게이트 · 대기 상한 때문에 찍지 못한 품목이 멈췄다 지나갔다. */
   onMissed?: () => void
@@ -37,6 +37,8 @@ export function useContinuousCapture(
   const retries = useRef(0)
   /** 이번 정지에서 자동 촬영이 켜진 채 찍지 못하고 있는가 — 그대로 움직이면 놓친 품목이다. */
   const heldBack = useRef(false)
+  /** 멈춘 품목이 있었는가 — 처음부터 움직이던 화면을 «떠남» 으로 세지 않는다. */
+  const wasStill = useRef(false)
   const isStill = motion?.isStill ?? false
   const leave = useEffectEvent(() => onLeave?.())
   const missed = useEffectEvent(() => onMissed?.())
@@ -44,13 +46,15 @@ export function useContinuousCapture(
 
   useEffect(() => {
     if (!isStill) {
-      if (capturedEpisode.current) leave()
-      else if (heldBack.current) missed()
+      if (wasStill.current) leave()
+      if (heldBack.current) missed()
+      wasStill.current = false
       heldBack.current = false
       capturedEpisode.current = false // 모션 재개 → 다음 품목 위해 재무장
       retries.current = 0
       return
     }
+    wasStill.current = true
     if (shouldTriggerCapture({ isStill, capturedEpisode: capturedEpisode.current, phase, enabled, backlogFull })) {
       capturedEpisode.current = true
       trigger()

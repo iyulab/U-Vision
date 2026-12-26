@@ -22,7 +22,7 @@ namespace UVision.Client.Results.Label
         /// </summary>
         /// <param name="pathParameters">Path parameters for the request</param>
         /// <param name="requestAdapter">The request adapter to use to execute the requests.</param>
-        public LabelRequestBuilder(Dictionary<string, object> pathParameters, IRequestAdapter requestAdapter) : base(requestAdapter, "{+baseurl}/results/label{?by*}", pathParameters)
+        public LabelRequestBuilder(Dictionary<string, object> pathParameters, IRequestAdapter requestAdapter) : base(requestAdapter, "{+baseurl}/results/label{?by*,seen_label*}", pathParameters)
         {
         }
         /// <summary>
@@ -30,13 +30,14 @@ namespace UVision.Client.Results.Label
         /// </summary>
         /// <param name="rawUrl">The raw URL to use for the request builder.</param>
         /// <param name="requestAdapter">The request adapter to use to execute the requests.</param>
-        public LabelRequestBuilder(string rawUrl, IRequestAdapter requestAdapter) : base(requestAdapter, "{+baseurl}/results/label{?by*}", rawUrl)
+        public LabelRequestBuilder(string rawUrl, IRequestAdapter requestAdapter) : base(requestAdapter, "{+baseurl}/results/label{?by*,seen_label*}", rawUrl)
         {
         }
         /// <returns>A <see cref="Stream"/></returns>
         /// <param name="cancellationToken">Cancellation token to use when cancelling requests</param>
         /// <param name="requestConfiguration">Configuration for the request such as headers, query parameters, and middleware options.</param>
         /// <exception cref="global::UVision.Client.Models.ProblemDetails">When receiving a 400 status code</exception>
+        /// <exception cref="global::UVision.Client.Models.ProblemDetails">When receiving a 409 status code</exception>
 #if NETSTANDARD2_1_OR_GREATER || NETCOREAPP3_1_OR_GREATER
 #nullable enable
         public async Task<Stream?> DeleteAsync(Action<RequestConfiguration<global::UVision.Client.Results.Label.LabelRequestBuilder.LabelRequestBuilderDeleteQueryParameters>>? requestConfiguration = default, CancellationToken cancellationToken = default)
@@ -50,6 +51,7 @@ namespace UVision.Client.Results.Label
             var errorMapping = new Dictionary<string, ParsableFactory<IParsable>>
             {
                 { "400", global::UVision.Client.Models.ProblemDetails.CreateFromDiscriminatorValue },
+                { "409", global::UVision.Client.Models.ProblemDetails.CreateFromDiscriminatorValue },
             };
             return await RequestAdapter.SendPrimitiveAsync<Stream>(requestInfo, errorMapping, cancellationToken).ConfigureAwait(false);
         }
@@ -90,7 +92,7 @@ namespace UVision.Client.Results.Label
         public RequestInformation ToDeleteRequestInformation(Action<RequestConfiguration<global::UVision.Client.Results.Label.LabelRequestBuilder.LabelRequestBuilderDeleteQueryParameters>> requestConfiguration = default)
         {
 #endif
-            var requestInfo = new RequestInformation(Method.DELETE, "{+baseurl}/results/label?date={date}&image_id={image_id}&scenario_id={scenario_id}{&by*}", PathParameters);
+            var requestInfo = new RequestInformation(Method.DELETE, "{+baseurl}/results/label?date={date}&image_id={image_id}&scenario_id={scenario_id}{&by*,seen_label*}", PathParameters);
             requestInfo.Configure(requestConfiguration);
             requestInfo.Headers.TryAdd("Accept", "application/problem+json");
             return requestInfo;
@@ -178,6 +180,19 @@ namespace UVision.Client.Results.Label
             #pragma warning disable CS1591
             [QueryParameter("scenario_id")]
             public string ScenarioId { get; set; }
+            #pragma warning restore CS1591
+#endif
+#if NETSTANDARD2_1_OR_GREATER || NETCOREAPP3_1_OR_GREATER
+#nullable enable
+            #pragma warning disable CS1591
+            [QueryParameter("seen_label")]
+            public string? SeenLabel { get; set; }
+            #pragma warning restore CS1591
+#nullable restore
+#else
+            #pragma warning disable CS1591
+            [QueryParameter("seen_label")]
+            public string SeenLabel { get; set; }
             #pragma warning restore CS1591
 #endif
         }

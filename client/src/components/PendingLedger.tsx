@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 
+import { useNow } from '../hooks/useNow'
 import { buildLedgerRows, ledgerSummary, LEDGER_KIND_NAME, type LedgerEntry, type LedgerKind } from '../lib/pendingLedger'
 import { stuckNotice, type QueueCause, type RetryInfo } from '../lib/queueSender'
 
@@ -89,39 +90,34 @@ export function PendingPill({
   cause,
   retry,
   storageDurable,
+  oldestWaiting = null,
 }: {
   pending: number
   cause: QueueCause | null
   retry: RetryInfo | null
   storageDurable: boolean | null
+  /** 서버의 답을 기다리는 것 가운데 가장 먼저 찍은 시각(ms) — 판정이 얼마나 밀렸는지 보인다. */
+  oldestWaiting?: number | null
 }) {
   const server = cause === 'server' || cause === 'refused'
-  const now = useNow(server && retry !== null)
+  const aging = cause === null && oldestWaiting !== null
+  const now = useNow((server && retry !== null) || aging)
   if (pending === 0) return null
   const seconds = retry ? Math.max(0, Math.ceil((retry.nextAt - now) / 1000)) : 0
+  const waited = aging ? Math.floor((now - oldestWaiting) / 1000) : 0
   return (
     <div
       data-testid="pending-pill"
       className={`rounded-full px-4 py-2 text-sm font-medium text-white backdrop-blur ${server ? 'bg-amber-700/90' : 'bg-slate-700/90'}`}
     >
       판정 대기 {pending}건
+      {waited > 0 && ` · 가장 오래된 것 ${waited}초째`}
       {cause === 'offline' && ' · 연결 없음'}
       {server && ` · ${cause === 'refused' ? '접속 거절 — 새로고침해 다시 로그인' : '서버가 받지 못함'}${retry ? ` (${retry.attempts}번째 시도 · ${seconds > 0 ? `다음 ${seconds}초 뒤` : '곧 다시 보냅니다'})` : ''}`}
       {/* 판정을 기다리는 것뿐이면 연결은 살아 있다 — 서버에 가지 못해 기기에 남은 때만 보관을 경고한다. */}
       {storageDurable === false && cause !== null && <span className="ml-2 text-amber-300">· 오래 끊기면 기기에서 지워질 수 있음 — 연결을 복구하세요</span>}
     </div>
   )
-}
-
-/** 1초마다 현재 시각 — 켜졌을 때만 돈다(다음 시도까지 남은 초를 보이는 알약에서만). */
-function useNow(enabled: boolean): number {
-  const [now, setNow] = useState(() => Date.now())
-  useEffect(() => {
-    if (!enabled) return
-    const timer = window.setInterval(() => setNow(Date.now()), 1000)
-    return () => window.clearInterval(timer)
-  }, [enabled])
-  return now
 }
 
 const time = (iso: string) => new Date(iso).toLocaleTimeString('ko-KR')

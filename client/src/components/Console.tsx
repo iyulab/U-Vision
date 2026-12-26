@@ -5,6 +5,7 @@ import { createScenario, deleteScenario, getAdminStatus, listScenarios, updateSc
 import { derivedScenarioId, isValidScenarioId, needsExplicitScenarioId } from '../lib/scenarioId'
 import { usePin, type PinRunResult } from '../hooks/usePin'
 import { useResource } from '../hooks/useResource'
+import { DeleteScenarioDialog } from './DeleteScenarioDialog'
 import { AdminSetup } from './AdminSetup'
 import { PinChangePanel } from './PinChangePanel'
 import { ProductNotice } from './ProductNotice'
@@ -356,6 +357,8 @@ function ScenarioManager({
   const [draft, setDraft] = useState<DraftScenario | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
+  /** 삭제 확인 창이 열린 시나리오. */
+  const [removing, setRemoving] = useState<Scenario | null>(null)
   /** 앞서 난 오류를 걷고 폼을 연다. */
   const openDraft = (next: DraftScenario) => {
     setError(null)
@@ -440,7 +443,7 @@ function ScenarioManager({
   }
 
   function remove(s: Scenario) {
-    if (!window.confirm(`"${s.name}" 시나리오와 모든 검사 기록을 삭제합니다. 계속할까요?`)) return
+    setRemoving(null)
     void mutate((pin) => deleteScenario(s.scenario_id, pin))
   }
 
@@ -533,7 +536,7 @@ function ScenarioManager({
               수정
             </button>
             <button
-              onClick={() => remove(s)}
+              onClick={() => setRemoving(s)}
               disabled={busy}
               className="rounded-lg bg-red-600/80 px-3 py-1.5 text-sm hover:bg-red-500 disabled:opacity-40"
             >
@@ -542,6 +545,15 @@ function ScenarioManager({
           </div>
         </div>
       ))}
+
+      {removing && (
+        <DeleteScenarioDialog
+          key={removing.scenario_id}
+          scenario={removing}
+          onConfirm={() => remove(removing)}
+          onCancel={() => setRemoving(null)}
+        />
+      )}
 
       {draft && (
         <ScenarioForm

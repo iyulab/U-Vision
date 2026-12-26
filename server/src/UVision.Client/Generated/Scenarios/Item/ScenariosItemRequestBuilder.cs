@@ -11,6 +11,7 @@ using System;
 using UVision.Client.Models;
 using UVision.Client.Scenarios.Item.Authority;
 using UVision.Client.Scenarios.Item.ModelsRequests;
+using UVision.Client.Scenarios.Item.Records;
 using UVision.Client.Scenarios.Item.References;
 using UVision.Client.Scenarios.Item.Retention;
 using UVision.Client.Scenarios.Item.Training;
@@ -31,6 +32,11 @@ namespace UVision.Client.Scenarios.Item
         public global::UVision.Client.Scenarios.Item.ModelsRequests.ModelsRequestBuilder Models
         {
             get => new global::UVision.Client.Scenarios.Item.ModelsRequests.ModelsRequestBuilder(PathParameters, RequestAdapter);
+        }
+        /// <summary>The records property</summary>
+        public global::UVision.Client.Scenarios.Item.Records.RecordsRequestBuilder Records
+        {
+            get => new global::UVision.Client.Scenarios.Item.Records.RecordsRequestBuilder(PathParameters, RequestAdapter);
         }
         /// <summary>The references property</summary>
         public global::UVision.Client.Scenarios.Item.References.ReferencesRequestBuilder References

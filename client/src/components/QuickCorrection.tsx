@@ -1,6 +1,6 @@
 import { useState } from 'react'
 
-import { deleteLabel, putLabel } from '../lib/api'
+import { deleteLabel, LabelConflictError, putLabel } from '../lib/api'
 import { getDeviceId } from '../lib/deviceIdentity'
 import { correctionChoices, recordDateOf } from '../lib/quickCorrection'
 import type { InspectResult } from '../lib/types'
@@ -8,9 +8,14 @@ import type { InspectResult } from '../lib/types'
 type State =
   | { kind: 'idle' }
   | { kind: 'picking' }
-  | { kind: 'saving'; label: string }
-  | { kind: 'saved'; label: string }
-  | { kind: 'failed'; label: string; reason: string }
+  | { kind: 'saving' }
+  /** `before` = 덮어쓴 라벨(없었으면 빈 문자열) — 되돌리기는 그 라벨로 돌린다. */
+  | { kind: 'saved'; label: string; before: string }
+  /** 이미 다른 라벨이 있다 — 덮어쓸지 사람이 정한다. */
+  | { kind: 'taken'; label: string; current: string; at: string }
+  /** 되돌리려는데 그 사이 다른 곳에서 바뀌었다 — 건드리지 않는다. */
+  | { kind: 'moved'; current: string }
+  | { kind: 'failed'; undoing: boolean; reason: string; retry: () => void }
 
 /**
  * 운영 화면 즉시 보정 — 직전 판정 카드에서 «아니요, 실은 ○○». 다음 촬영이 오면 사라진다(부모가 판정마다
@@ -35,22 +40,28 @@ export function QuickCorrection({
   if (choices.length === 0) return null
   const date = recordDateOf(result.timestamp)
 
-  async function save(label: string) {
-    setState({ kind: 'saving', label })
+  const reasonOf = (e: unknown) => (e instanceof Error ? e.message : '요청 실패')
+
+  async function save(label: string, seen = '') {
+    setState({ kind: 'saving' })
     try {
-      await putLabel(scenarioId, date, result.image_id, label, getDeviceId(), 'operator')
-      setState({ kind: 'saved', label })
+      await putLabel(scenarioId, date, result.image_id, label, getDeviceId(), 'operator', seen)
+      setState({ kind: 'saved', label, before: seen })
     } catch (e) {
-      setState({ kind: 'failed', label, reason: e instanceof Error ? e.message : '요청 실패' })
+      if (e instanceof LabelConflictError) setState({ kind: 'taken', label, current: e.currentLabel, at: e.changedAt })
+      else setState({ kind: 'failed', undoing: false, reason: reasonOf(e), retry: () => void save(label, seen) })
     }
   }
 
-  async function undo() {
+  async function undo(label: string, before: string) {
+    setState({ kind: 'saving' })
     try {
-      await deleteLabel(scenarioId, date, result.image_id, getDeviceId())
+      if (before) await putLabel(scenarioId, date, result.image_id, before, getDeviceId(), 'operator', label)
+      else await deleteLabel(scenarioId, date, result.image_id, getDeviceId(), label)
       setState({ kind: 'idle' })
     } catch (e) {
-      setState({ kind: 'failed', label: state.kind === 'saved' ? state.label : '', reason: e instanceof Error ? e.message : '요청 실패' })
+      if (e instanceof LabelConflictError) setState({ kind: 'moved', current: e.currentLabel })
+      else setState({ kind: 'failed', undoing: true, reason: reasonOf(e), retry: () => void undo(label, before) })
     }
   }
 
@@ -99,17 +110,50 @@ export function QuickCorrection({
       return (
         <div className={`${box} border-emerald-700 bg-emerald-900/90`} data-testid="quick-correction">
           {result.abstained ? '정했습니다' : '고쳤습니다'}: <b>{nameOf(state.label)}</b> — 학습에 쓰이고, 성능 평가에는 쓰이지 않습니다 ·{' '}
-          <button onClick={() => void undo()} className="min-h-11 min-w-11 px-2 font-semibold underline">
+          <button onClick={() => void undo(state.label, state.before)} className="min-h-11 min-w-11 px-2 font-semibold underline">
             되돌리기
+          </button>
+        </div>
+      )
+    case 'taken':
+      return (
+        <div role="alert" className={`${box} border-amber-600`} data-testid="quick-correction">
+          {state.current === '' ? (
+            <>그 사이 라벨이 지워졌습니다.</>
+          ) : (
+            <>
+              이미 <b>{nameOf(state.current)}</b> 로 적혀 있습니다({new Date(state.at).toLocaleTimeString('ko-KR')}).
+            </>
+          )}{' '}
+          <b>{nameOf(state.label)}</b> 로 바꿀까요?
+          <div className="mt-1.5 flex flex-wrap gap-1.5">
+            <button
+              onClick={() => void save(state.label, state.current)}
+              className="min-h-11 rounded-full bg-amber-700 px-4 py-1 font-semibold hover:bg-amber-600"
+            >
+              바꾸기
+            </button>
+            <button onClick={() => setState({ kind: 'idle' })} className="min-h-11 rounded-full bg-slate-700 px-4 py-1 font-semibold">
+              그대로 두기
+            </button>
+          </div>
+        </div>
+      )
+    case 'moved':
+      return (
+        <div role="alert" className={`${box} border-amber-600`} data-testid="quick-correction">
+          되돌리지 않았습니다 — 그 사이 다른 곳에서 {state.current ? <b>{nameOf(state.current)}</b> : '라벨 없음'} 으로 바뀌었습니다{' '}
+          <button onClick={() => setState({ kind: 'idle' })} className="min-h-11 min-w-11 px-2 font-semibold underline">
+            닫기
           </button>
         </div>
       )
     case 'failed':
       return (
         <div className={`${box} border-amber-600`} data-testid="quick-correction">
-          저장하지 못했습니다 — {state.reason}{' '}
+          {state.undoing ? '되돌리지' : '저장하지'} 못했습니다 — {state.reason}{' '}
           <button
-            onClick={() => (state.label ? void save(state.label) : setState({ kind: 'idle' }))}
+            onClick={state.retry}
             className="ml-1 min-h-11 min-w-11 rounded-full bg-slate-700 px-4 py-1 font-semibold"
           >
             다시

@@ -401,6 +401,9 @@ public class InspectTests : IClassFixture<UVisionApiFactory>
             string scenarioId, CancellationToken cancellationToken = default) =>
             Task.FromResult<IReadOnlyList<string>>([]);
 
+        public Task<int> CountAsync(string scenarioId, string date, CancellationToken cancellationToken = default) =>
+            Task.FromResult(0);
+
         public Task<IReadOnlySet<string>> ListImageIdsAsync(
             string scenarioId, string date, CancellationToken cancellationToken = default) =>
             Task.FromResult<IReadOnlySet<string>>(new HashSet<string>());

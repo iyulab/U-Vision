@@ -1,4 +1,4 @@
-import type { AdminStatus, Ambiguity, AnomalyMap, AuthorityState, DatasetExportManifest, DatasetSummaryList, DecisionEvidence, EdgeNode, EdgeNodeEvents, EdgeTokenInput, EdgeTokenIssued, RejudgeResponse, EventsStatus, FlywheelReport, HealthStatus, InspectResultV2, JudgeSources, JudgesStatus, ModelDuel, ModelDuelStatus, ModelHistory, ModelSwapStatus, ModelList, MemoryReport, MetricsSummary, MlResult, Question, QuestionAnswer, Reference, RetentionPurgeInput, RetentionPurgeResponse, Scenario, ScenarioTypeInfo, SolverTrust, ScenarioInput, StoredLabel, StoredResult, TrainingList, TrainingReadiness, TrainingRun } from './types'
+import type { AdminStatus, Ambiguity, AnomalyMap, AuthorityState, DatasetExportManifest, DatasetSummaryList, DecisionEvidence, EdgeNode, EdgeNodeEvents, EdgeTokenInput, EdgeTokenIssued, RejudgeResponse, EventsStatus, FlywheelReport, HealthStatus, InspectResultV2, JudgeSources, JudgesStatus, ModelDuel, ModelDuelStatus, ModelHistory, ModelSwapStatus, ModelList, MemoryReport, MetricsSummary, MlResult, Question, QuestionAnswer, Reference, RetentionPurgeInput, RetentionPurgeResponse, Scenario, ScenarioRecords, ScenarioTypeInfo, SolverTrust, ScenarioInput, StoredLabel, StoredResult, TrainingList, TrainingReadiness, TrainingRun } from './types'
 import type { QuestionAnswerInput } from './contract.gen'
 import type { AuthorityStage } from './authority'
 import { resolveApiBase } from './runtimeConfig'
@@ -226,6 +226,13 @@ export async function rejudgeResult(
 
 // --- 사람 라벨 (무인증 운영 데이터 — 서버 /results/label[s] 계약) -----------
 
+/** 시나리오에 쌓인 판정 기록의 양(무인증) — 지우기 전에 보인다. */
+export async function getScenarioRecords(scenarioId: string): Promise<ScenarioRecords> {
+  const res = await fetch(`${API_BASE}/scenarios/${encodeURIComponent(scenarioId)}/records`)
+  await ensureOk(res, '기록 수')
+  return (await res.json()) as ScenarioRecords
+}
+
 /** 시나리오·날짜의 사람 라벨 목록(표 병합용). */
 export async function listLabels(scenarioId: string, date: string): Promise<StoredLabel[]> {
   const res = await fetch(
@@ -233,6 +240,28 @@ export async function listLabels(scenarioId: string, date: string): Promise<Stor
   )
   await ensureOk(res, '라벨 목록')
   return (await res.json()) as StoredLabel[]
+}
+
+/** 보고 있던 라벨이 그 사이 바뀌어 서버가 쓰지 않았다(409) — 지금 라벨을 보고 다시 정한다. */
+export class LabelConflictError extends ApiError {
+  constructor(
+    /** 지금 라벨 — 라벨이 없으면 빈 문자열. */
+    readonly currentLabel: string,
+    readonly changedAt: string,
+    message: string,
+  ) {
+    super(409, message)
+    this.name = 'LabelConflictError'
+  }
+}
+
+async function ensureLabelOk(res: Response, what: string): Promise<void> {
+  if (res.status === 409) {
+    const body = (await res.clone().json().catch(() => null)) as { current_label?: unknown; changed_at?: unknown } | null
+    if (typeof body?.current_label === 'string')
+      throw new LabelConflictError(body.current_label, String(body.changed_at ?? ''), `${what} 실패 — 그 사이 라벨이 바뀌었습니다`)
+  }
+  await ensureOk(res, what)
 }
 
 /** 사람 라벨 쓰기/정정(무인증). label 은 LABEL_SET 멤버. by=라벨러 device id(C1 provenance). */
@@ -244,13 +273,15 @@ export async function putLabel(
   by?: string,
   /** 라벨을 붙인 통로 — `operator`(운영 화면 즉시 보정 → 학습용 흐름) · `results`(결과 조회). */
   via?: 'operator' | 'results',
+  /** 사람이 보고 있던 라벨(없었으면 빈 문자열) — 그 사이 바뀌었으면 쓰지 않고 `LabelConflictError`. */
+  seen?: string,
 ): Promise<void> {
   const res = await fetch(`${API_BASE}/results/label`, {
     method: 'PUT',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ scenario_id: scenarioId, date, image_id: imageId, label, by, via }),
+    body: JSON.stringify({ scenario_id: scenarioId, date, image_id: imageId, label, by, via, seen_label: seen }),
   })
-  await ensureOk(res, '라벨 저장')
+  await ensureLabelOk(res, '라벨 저장')
 }
 
 /** 사람 라벨을 거둔다(무인증, 미라벨로 환원) — 서버는 지우지 않고 거둔 사실을 이력에 더한다(`by` = 거둔 장치). */
@@ -259,12 +290,14 @@ export async function deleteLabel(
   date: string,
   imageId: string,
   by?: string,
+  /** 사람이 보고 있던 라벨 — 그 사이 바뀌었으면 거두지 않고 `LabelConflictError`. */
+  seen?: string,
 ): Promise<void> {
   const res = await fetch(
-    `${API_BASE}/results/label?scenario_id=${encodeURIComponent(scenarioId)}&date=${encodeURIComponent(date)}&image_id=${encodeURIComponent(imageId)}${by ? `&by=${encodeURIComponent(by)}` : ''}`,
+    `${API_BASE}/results/label?scenario_id=${encodeURIComponent(scenarioId)}&date=${encodeURIComponent(date)}&image_id=${encodeURIComponent(imageId)}${by ? `&by=${encodeURIComponent(by)}` : ''}${seen !== undefined ? `&seen_label=${encodeURIComponent(seen)}` : ''}`,
     { method: 'DELETE' },
   )
-  await ensureOk(res, '라벨 삭제')
+  await ensureLabelOk(res, '라벨 삭제')
 }
 
 // --- 문제 큐 (무인증 운영 데이터 — 서버 /questions/next · /questions/answer 계약) -----------

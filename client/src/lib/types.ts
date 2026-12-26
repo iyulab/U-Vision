@@ -12,6 +12,7 @@ export type InspectResultV2 = Wire.InspectResultV2
 export type StoredResult = Wire.StoredResult
 export type CountInfo = Wire.CountInfo
 export type Scenario = Wire.Scenario
+export type ScenarioRecords = Wire.ScenarioRecords
 export type ScenarioClass = Wire.ScenarioClass
 export type ScenarioInput = Wire.ScenarioInput
 export type Reference = Wire.ReferenceInfo

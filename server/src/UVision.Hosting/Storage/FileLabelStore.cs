@@ -60,22 +60,24 @@ public sealed class FileLabelStore : ILabelStore
 
     public async Task AppendLabelAsync(
         string scenarioId, string date, string imageId, string label, string by,
-        CancellationToken cancellationToken = default, string? stream = null, string? via = null)
+        CancellationToken cancellationToken = default, string? stream = null, string? via = null, string? seen = null)
     {
         if (!LabelStream.IsValid(stream))
             throw new ArgumentException($"알 수 없는 출제 흐름 표식: '{stream}'", nameof(stream));
         if (!LabelVia.IsValid(via))
             throw new ArgumentException($"알 수 없는 라벨 통로: '{via}'", nameof(via));
         var path = _paths.LabelJson(scenarioId, date, imageId); // 형식 위반 → ArgumentException(→400)
-        var written = await WithPathLockAsync(path, () => AppendLabelLockedAsync(path, imageId, label, by, stream, via, cancellationToken), cancellationToken);
+        var written = await WithPathLockAsync(path, () => AppendLabelLockedAsync(path, imageId, label, by, stream, via, seen, cancellationToken), cancellationToken);
         await IndexPutAsync(scenarioId, date, written, cancellationToken);
     }
 
     private static async Task<StoredLabel> AppendLabelLockedAsync(
-        string path, string imageId, string label, string by, string? stream, string? via, CancellationToken cancellationToken)
+        string path, string imageId, string label, string by, string? stream, string? via, string? seen, CancellationToken cancellationToken)
     {
         var now = DateTime.UtcNow.ToString("o", CultureInfo.InvariantCulture);
         var existing = await ReadNormalizedAsync(path, cancellationToken);
+        if (existing?.OperativeLabel != label)
+            ThrowIfChanged(existing, seen, now);
 
         var history = new List<LabelEvent>(existing?.History ?? [])
         {
@@ -211,22 +213,30 @@ public sealed class FileLabelStore : ILabelStore
         return raw?.Normalized();
     }
 
+    /// <summary>경로 잠금 안에서 부른다 — 견주고 쓰는 사이에 다른 쓰기가 끼지 않는다.</summary>
+    private static void ThrowIfChanged(StoredLabel? existing, string? seen, string now)
+    {
+        if (seen is not null && (existing?.OperativeLabel ?? "") != seen)
+            throw new LabelChangedException(existing?.OperativeLabel, existing?.Timestamp ?? now);
+    }
+
     public async Task RetractAsync(
         string scenarioId, string date, string imageId, string by,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default, string? seen = null)
     {
         var path = _paths.LabelJson(scenarioId, date, imageId); // 형식 위반 → ArgumentException(→400)
-        var written = await WithPathLockAsync(path, () => RetractLockedAsync(path, by, cancellationToken), cancellationToken);
+        var written = await WithPathLockAsync(path, () => RetractLockedAsync(path, by, seen, cancellationToken), cancellationToken);
         if (written is not null)
             await IndexPutAsync(scenarioId, date, written, cancellationToken);
     }
 
-    private static async Task<StoredLabel?> RetractLockedAsync(string path, string by, CancellationToken cancellationToken)
+    private static async Task<StoredLabel?> RetractLockedAsync(string path, string by, string? seen, CancellationToken cancellationToken)
     {
         var existing = await ReadNormalizedAsync(path, cancellationToken);
         if (existing?.OperativeLabel is null)
             return null; // 거둘 라벨이 없다 — 사이드카를 새로 만들지 않는다
         var now = DateTime.UtcNow.ToString("o", CultureInfo.InvariantCulture);
+        ThrowIfChanged(existing, seen, now);
         // 지우지 않고 거둔 사실을 더한다 — 누가 언제 무엇으로 확정했고 거뒀는지, 그 라벨을 본 감사 · 오라클 소견이 남는다.
         var updated = existing with
         {

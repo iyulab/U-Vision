@@ -73,6 +73,40 @@ describe('ResultsBrowser — 현지 하루', () => {
   })
 })
 
+describe('ResultsBrowser — 다른 기기가 먼저 고친 라벨', () => {
+  const open = async () => {
+    render(<ResultsBrowser scenarios={[scenario]} initialScenarioId="flange" lockedScenarioId="flange" lockedLocalDay="2026-12-25" />)
+    await waitFor(() => expect(shownImages()).toHaveLength(2))
+    return within(document.querySelector('img[src*="after-nine"]')!.closest('tr')!)
+  }
+
+  it('덮어쓰지 않고 지금 라벨을 보이며, «바꾸기» 를 눌러야 그 라벨을 보고 다시 쓴다', async () => {
+    const row = await open()
+    vi.mocked(api.putLabel).mockRejectedValueOnce(new api.LabelConflictError('OK', '2026-12-25T02:00:00Z', '바뀜'))
+    fireEvent.click(row.getByRole('button', { name: 'NG' }))
+    const dialog = await screen.findByTestId('confirm-dialog')
+    expect(dialog.textContent).toContain('«OK» 로 정했습니다')
+    expect(api.putLabel).toHaveBeenCalledTimes(1)
+
+    fireEvent.click(within(dialog).getByText('«NG» 로 바꾸기'))
+    await waitFor(() => expect(api.putLabel).toHaveBeenCalledTimes(2))
+    expect(vi.mocked(api.putLabel).mock.calls.map((c) => c[6])).toEqual(['', 'OK'])
+    expect(screen.queryByTestId('confirm-dialog')).toBeNull()
+  })
+
+  it('빠르게 두 번 고치면 앞 쓰기가 끝난 뒤 다음 것을 보낸다 — 자기 정정과 어긋나지 않게', async () => {
+    const row = await open()
+    let finish!: () => void
+    vi.mocked(api.putLabel).mockImplementationOnce(() => new Promise<void>((resolve) => { finish = resolve }))
+    fireEvent.click(row.getByRole('button', { name: 'NG' }))
+    fireEvent.click(row.getByRole('button', { name: 'OK' }))
+    await waitFor(() => expect(api.putLabel).toHaveBeenCalledTimes(1))
+    finish()
+    await waitFor(() => expect(api.putLabel).toHaveBeenCalledTimes(2))
+    expect(vi.mocked(api.putLabel).mock.calls.map((c) => [c[3], c[6]])).toEqual([['NG', ''], ['OK', 'NG']])
+  })
+})
+
 describe('ResultsBrowser — 상세와 읽기 실패', () => {
   const open = () =>
     render(<ResultsBrowser scenarios={[scenario]} initialScenarioId="flange" lockedScenarioId="flange" lockedLocalDay="2026-12-25" />)

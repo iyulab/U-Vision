@@ -19,6 +19,9 @@ Changes to the `UVision.Hosting` and `UVision.Client` NuGet packages. Versions 0
 - `GET /metrics` lists every criterion of the promotion signal in `promotion_checks`: its current value, the configured limit and whether it is met, measured on the model version the signal reads. `promotion_eligible` is derived from this list. The authority tab shows it as a table.
 - The results screens show the «검토 대기» count and filter without a dedicated model too, and say why each photo waits: the judge abstained, the judges disagree, a must-catch answer was overruled, or the count was unstable.
 - `--env-file <path>` tells the engine which settings file to read. Without it the engine still looks for `.env` from the working folder upward. A path that does not exist stops the start with exit code 2.
+- `GET /scenarios/{id}/records` returns how many judgments a scenario holds and the first and last day. Deleting a scenario in the console now shows that number and period, and asks for the scenario id when there are records or the number could not be read.
+- `PUT` and `DELETE /results/label` accept `seen_label`, the label the person was looking at (empty for none). If it has changed since, nothing is written and the answer is 409 with `current_label` and `changed_at`. Without the field the later write still wins, as before.
+- The operator screen says how many items ago a passed item was, how long the current verdict has been pending, and how old the oldest waiting capture is.
 
 ### Fixed
 - `promotion_eligible` no longer says «eligible» when the sample is too small to support it. The recall criterion compared the observed value with `RecallFloor`, so 2 misses in 59 defects passed a 0.95 floor. The one-sided 95 % exact lower bound of the recall must now reach the floor too (new criterion `recall_confident`); until it does the signal is absent, not `false`. With the default floor that takes 59 labelled defects with no miss, 93 with one and 124 with two.
@@ -35,6 +38,7 @@ Changes to the `UVision.Hosting` and `UVision.Client` NuGet packages. Versions 0
 - **Breaking:** the engine host and its container image refuse browser calls from other origins by default. Verdicts and photos can be read without a login, so any web page open on a PC that reaches the engine could read them. List the web apps that need it in `CORS_ALLOWED_ORIGINS` (`UVision:Cors:AllowedOrigins`), for example `https://mes.example.com`; `*` restores the old behavior. The engine's own screens, apps mounted on the same origin, server-to-server calls and edge agents are not affected. Hosts that embed `UVision.Hosting` keep their own CORS policy.
 - `IModelRegistry` gains `MoveAsync`; hosts with their own implementation must add it.
 - The Windows package installs the engine as a Windows service (`U-Vision`, shown as «U-Vision engine») instead of a scheduled task. It can be started and stopped in the Services window, comes back a few seconds after a crash, and stays stopped when an administrator stops it. `install.ps1` replaces the scheduled task of 0.12.0 and keeps the data and settings; its `-TaskName` parameter is now `-ServiceName`.
+- Correcting a label that someone else has just set asks before replacing it, and undoing such a correction restores the label that was there.
 
 ## [0.12.0] - 2026-12-24
 

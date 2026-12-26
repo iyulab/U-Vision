@@ -23,6 +23,8 @@ export interface JudgedItem {
   result: InspectResult
   photo: { bytes: ArrayBuffer; type: string }
   capturedAt: string
+  /** 찍힌 자리 — 지금 자리(`InspectionState.stage`)와의 차가 «몇 개 앞 제품인가» 다. */
+  stage: number
 }
 
 /** 확인 전까지 촬영을 멈춘 판정 하나. */
@@ -35,6 +37,12 @@ export interface StoppedItem extends JudgedItem {
 
 export interface InspectionState {
   phase: InspectionPhase
+  /** 지금 카메라 앞 자리 번호 — 멈췄던 품목이 떠날 때마다 하나 올라간다. */
+  stage: number
+  /** 지금 품목의 판정을 기다리고 있으면 그 품목을 찍은 시각(ms). */
+  waitingSince: number | null
+  /** 지금 품목을 뺀, 서버의 답을 기다리는 캡처 가운데 가장 먼저 찍은 시각(ms). */
+  oldestWaiting: number | null
   /** **지금 카메라 앞 품목**의 판정(차단 게이트가 걸려 있으면 게이트를 세운 판정). 품목이 떠나면 null — `previous` 로 간다. */
   latest: InspectResult | null
   /** 차단 게이트를 세운 판정과 그 사진 — 게이트가 걸려 있을 때만. */
@@ -78,7 +86,7 @@ export interface InspectionState {
   uploadFile: (file: File) => void
   /** 판정을 기다리는 캡처가 상한(`MAX_BACKLOG`)에 닿았다 — 자동 촬영이 더 찍지 않는다. */
   backlogFull: boolean
-  /** 찍은 품목이 카메라에서 떠났다(모션 재개) — 그 품목의 큰 카드를 내리고, 아직 오지 않은 판정은 «지난 품목» 으로 다룬다. */
+  /** 멈췄던 품목이 카메라에서 떠났다(모션 재개) — 그 품목의 큰 카드를 내리고, 아직 오지 않은 판정은 «지난 품목» 으로 다룬다. */
   itemLeft: () => void
   /** 차단 게이트(검토 대기 · 경보 클래스) 해제 — 작업자 명시 확인. blocked → done. */
   acknowledge: () => void
@@ -125,12 +133,13 @@ export function useInspection(
   const [stage, setStage] = useState(0)
   const stageRef = useRef(0)
   /** 검사 단계와 그것이 속한 자리 — 떠난 품목의 «판정 중 · 완료» 는 지금 품목의 상태가 아니다. */
-  const [view, setView] = useState<{ phase: InspectionPhase; stage: number }>({ phase: 'idle', stage: 0 })
-  const [shown, setShown] = useState<(JudgedItem & { stage: number }) | null>(null)
+  const [view, setView] = useState<{ phase: InspectionPhase; stage: number; since?: number }>({ phase: 'idle', stage: 0 })
+  const [shown, setShown] = useState<JudgedItem | null>(null)
   /** 확인을 기다리는 멈춤 — 먼저 온 것부터 하나씩 확인한다. 비어 있지 않으면 촬영을 멈춘다(`blocked`). */
   const [stops, setStops] = useState<StoppedItem[]>([])
   const [passedResult, setPassedResult] = useState<JudgedItem | null>(null)
-  const [inProgress, setInProgress] = useState(0)
+  /** 서버의 답을 기다리는 캡처들을 찍은 시각(ms) — 찍은 순서대로. */
+  const [inProgress, setInProgress] = useState<number[]>([])
   const [history, setHistory] = useState<InspectResult[]>([])
   const [error, setError] = useState<string | null>(null)
   const [unavailable, setUnavailable] = useState<{ reason: string; mlHint?: MlResult } | null>(null)
@@ -168,8 +177,8 @@ export function useInspection(
   }, [scenarioId])
   /** 지금 화면이 기다리는 캡처 — 큐 비우기가 먼저 보내도 이 캡처면 화면 판정으로 낸다. */
   const currentId = useRef<string | null>(null)
-  /** 판정을 기다리다 떠난 품목의 캡처 — 답이 오면 «앞 제품» 으로 보인다(끊겼다 나중에 간 캡처는 여기 없다: 이력 · 장부만). */
-  const passedIds = useRef(new Set<string>())
+  /** 판정을 기다리다 떠난 품목의 캡처와 그 자리 — 답이 오면 «앞 제품» 으로 보인다(끊겼다 나중에 간 캡처는 여기 없다: 이력 · 장부만). */
+  const passedIds = useRef(new Map<string, number>())
   /** 화면에 내기로 하고 장부에 올리지 않은 캡처 — 큐에서 빠지는 사이 품목이 떠나면 그때 장부에 올린다. */
   const claimedIds = useRef(new Set<string>())
   /** 큐를 쓸 수 없는 기기의 바로 보내기도 한 번에 하나씩. */
@@ -234,8 +243,8 @@ export function useInspection(
 
   /** 지금 자리의 품목이 받은 판정 — 큰 카드 · 차단 게이트. */
   const showResult = useCallback((item: QueuedCapture, result: InspectResult) => {
-    const judged = { result, photo: { bytes: item.bytes, type: item.type }, capturedAt: item.capturedAt }
-    setShown({ ...judged, stage: stageRef.current })
+    const judged = { result, photo: { bytes: item.bytes, type: item.type }, capturedAt: item.capturedAt, stage: stageRef.current }
+    setShown(judged)
     // 이력의 시각은 언제나 찍은 때다 — 카드 · «앞 제품» · 결과 조회와 같은 시각이어야 그 제품을 찾는다.
     setHistory((h) => [{ ...result, captured_at: item.capturedAt }, ...h].slice(0, HISTORY_LIMIT))
     // 차단 게이트 — 검토 대기(co-primary 불일치 · must-catch 충돌)나 «경보» 반응 클래스면 명시 확인 전까지 다음 캡처 차단(blocked).
@@ -263,7 +272,8 @@ export function useInspection(
       setQueueCause((cause) => (cause === 'offline' ? null : cause))
       const { item } = o
       const claimed = claimedIds.current.delete(item.id)
-      const passed = passedIds.current.delete(item.id)
+      const passedStage = passedIds.current.get(item.id)
+      passedIds.current.delete(item.id)
       if (item.id === currentId.current) {
         currentId.current = null
         if (o.kind === 'sent') showResult(item, o.result)
@@ -275,8 +285,8 @@ export function useInspection(
       if (o.kind === 'sent' && item.scenarioId === scenarioRef.current) {
         const late = { ...o.result, late: true, captured_at: item.capturedAt }
         setHistory((h) => [late, ...h].slice(0, HISTORY_LIMIT))
-        if (passed) {
-          const judged = { result: late, photo: { bytes: item.bytes, type: item.type }, capturedAt: item.capturedAt }
+        if (passedStage !== undefined) {
+          const judged = { result: late, photo: { bytes: item.bytes, type: item.type }, capturedAt: item.capturedAt, stage: passedStage }
           setPassedResult(judged)
           // 소리는 장부에 오를 때 이미 울렸다.
           if (late.alert === 'stop') setStops((s) => [...s, { ...judged, id: item.id, passed: true }])
@@ -356,7 +366,8 @@ export function useInspection(
       const live = () => scenarioRef.current === startedIn // 그 사이 시나리오가 바뀌었으면 답을 화면에 내지 않는다(장부 · 큐가 맡는다)
 
       const wait = async (item: QueuedCapture, sender: Awaited<ReturnType<typeof getCaptureSender>>) => {
-        setInProgress((n) => n + 1)
+        const since = Date.parse(item.capturedAt)
+        setInProgress((all) => [...all, since])
         try {
           const outcome = await deliver(item, sender)
           if (outcome.kind === 'offline' || outcome.kind === 'retry') {
@@ -376,7 +387,7 @@ export function useInspection(
             showFailure(e)
           }
         } finally {
-          setInProgress((n) => n - 1)
+          setInProgress((all) => all.filter((_, i) => i !== all.indexOf(since)))
         }
       }
 
@@ -419,8 +430,8 @@ export function useInspection(
           if (live()) {
             // 사진을 뜨는 사이 품목이 이미 떠났으면 화면이 기다리는 캡처가 아니다.
             if (stageRef.current === startedAt) currentId.current = item.id
-            else passedIds.current.add(item.id)
-            setView({ phase: 'uploading', stage: startedAt })
+            else passedIds.current.set(item.id, startedAt)
+            setView({ phase: 'uploading', stage: startedAt, since: Date.parse(item.capturedAt) })
           }
           void wait(item, queued ? sender : null)
           await refreshPending()
@@ -461,12 +472,12 @@ export function useInspection(
   }, [stopped, acknowledgeLedger])
 
   const itemLeft = useCallback(() => {
-    stageRef.current += 1
-    setStage(stageRef.current)
     if (currentId.current !== null) {
-      passedIds.current.add(currentId.current)
+      passedIds.current.set(currentId.current, stageRef.current)
       currentId.current = null
     }
+    stageRef.current += 1
+    setStage(stageRef.current)
   }, [])
 
   // 떠난 품목의 «판정 중 · 완료» 는 지금 품목의 상태가 아니다. 차단 게이트 · 오류 · 대기 알림은 품목이 떠나도 남는다.
@@ -474,6 +485,8 @@ export function useInspection(
   const left = view.stage !== stage && (view.phase === 'uploading' || view.phase === 'done')
   const phase: InspectionPhase =
     stopped !== null ? 'blocked' : left || (view.phase === 'queued' && queueCause === null) ? 'idle' : view.phase
+  const waitingSince = phase === 'uploading' ? (view.since ?? null) : null
+  const oldestWaiting = inProgress.find((t) => t !== waitingSince) ?? null
   const here = shown !== null && shown.stage === stage
   const latest = stopped !== null ? stopped.result : here ? shown.result : null
   const previous = newerOf(here ? null : shown, passedResult)
@@ -483,6 +496,9 @@ export function useInspection(
 
   return {
     phase,
+    stage,
+    waitingSince,
+    oldestWaiting,
     latest,
     stopped,
     stoppedMore: Math.max(0, stops.length - 1),
@@ -501,7 +517,7 @@ export function useInspection(
     retryInfo,
     stuckCount,
     draining,
-    backlogFull: inProgress >= MAX_BACKLOG,
+    backlogFull: inProgress.length >= MAX_BACKLOG,
     trigger,
     uploadFile,
     acknowledge,

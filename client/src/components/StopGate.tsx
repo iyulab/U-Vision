@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 
 import type { InspectResult } from '../lib/types'
+import { agoText } from '../lib/itemOrder'
 import { shortVerdictLabel } from '../lib/verification'
 import { Thumb } from './PendingLedger'
 import { blockReasonText } from './verdictBadgeText'
@@ -16,6 +17,7 @@ export function StopGate({
   auto,
   missed,
   passed = false,
+  ago = 0,
   more = 0,
   children,
   onConfirm,
@@ -28,6 +30,8 @@ export function StopGate({
   missed: number
   /** 판정이 늦어 제품이 이미 지나갔다 — 카메라 앞에 있는 것은 다른 제품이다. */
   passed?: boolean
+  /** 지나간 제품이 몇 개 앞인가 — 모르면 0. */
+  ago?: number
   /** 이 창 뒤에 확인을 기다리는 멈춤이 더 있다. */
   more?: number
   /** 이 자리에서 정하기(기권) — 없으면 그리지 않는다. */
@@ -55,7 +59,7 @@ export function StopGate({
         {auto && <p className={`rounded-lg px-3 py-2 text-lg font-bold ${alarm ? 'bg-red-700' : 'bg-amber-700'}`}>라인을 세우세요 — 확인할 때까지 찍지 않습니다</p>}
         {passed && (
           <p data-testid="gate-passed" className="rounded-lg bg-slate-700 px-3 py-2 text-base font-bold">
-            이 제품은 이미 지나갔습니다 — 지금 카메라 앞의 제품이 아닙니다. 사진을 보고 라인에서 찾으세요
+            이 제품은 이미 지나갔습니다{ago > 0 && `(${agoText(ago)})`} — 지금 카메라 앞의 제품이 아닙니다. 사진을 보고 라인에서 찾으세요
           </p>
         )}
         <div className="flex flex-wrap items-start gap-4">

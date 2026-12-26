@@ -14,9 +14,11 @@ public interface ILabelStore
     /// <paramref name="stream"/>=출제 흐름 표식(<see cref="Services.Label.LabelStream"/>) — null 이면 표식 없음(측정용으로 읽힘).
     /// </summary>
     /// <paramref name="via"/>=라벨이 들어온 통로(<see cref="Services.Label.LabelVia"/>) — null 이면 남기지 않음.
+    /// <paramref name="seen"/>=쓰는 이가 보고 있던 라벨(빈 문자열 = 라벨 없음) — 그 사이 다른 라벨로 바뀌었으면 쓰지 않고
+    /// <see cref="LabelChangedException"/>. null 이면 견주지 않는다. 지금 라벨이 쓰려는 라벨과 이미 같으면 어긋난 것이 아니다.
     Task AppendLabelAsync(
         string scenarioId, string date, string imageId, string label, string by,
-        CancellationToken cancellationToken = default, string? stream = null, string? via = null);
+        CancellationToken cancellationToken = default, string? stream = null, string? via = null, string? seen = null);
 
     /// <summary>
     /// 블라인드 재라벨을 append 하고 감사 상태를 계산한다(C1) — operative 라벨은 불변(측정).
@@ -49,15 +51,26 @@ public interface ILabelStore
 
     /// <summary>
     /// 사람 라벨을 거둔다(미라벨로 환원) — 사이드카는 지우지 않고 거둔 사실을 이력에 더한다: 앞선 라벨 · 감사 · 오라클 소견이 남는다.
-    /// 효력 있는 라벨이 없으면(사이드카 없음 · 이미 거둠) no-op.
+    /// 효력 있는 라벨이 없으면(사이드카 없음 · 이미 거둠) no-op. <paramref name="seen"/> 은 라벨 쓰기와 같은 견줌.
     /// </summary>
     Task RetractAsync(
         string scenarioId, string date, string imageId, string by,
-        CancellationToken cancellationToken = default);
+        CancellationToken cancellationToken = default, string? seen = null);
 
     /// <summary>시나리오·날짜의 모든 라벨(표 병합용). 없으면 빈 리스트.</summary>
     Task<IReadOnlyList<StoredLabel>> ListAsync(
         string scenarioId, string date, CancellationToken cancellationToken = default);
+}
+
+/// <summary>쓰는 이가 보고 있던 라벨이 그 사이 바뀌었다 — 남의 정정을 말없이 덮지 않는다.</summary>
+public sealed class LabelChangedException(string? currentLabel, string changedAt)
+    : Exception($"라벨이 그 사이 바뀌었다: {currentLabel ?? "(없음)"}")
+{
+    /// <summary>지금 효력 있는 라벨 — 없으면(거뒀으면) null.</summary>
+    public string? CurrentLabel { get; } = currentLabel;
+
+    /// <summary>바뀐 시각. ISO-8601 UTC.</summary>
+    public string ChangedAt { get; } = changedAt;
 }
 
 /// <summary>블라인드 재라벨 결과 — 감사 상태 + 공개된 직전 operative 라벨(C1).</summary>

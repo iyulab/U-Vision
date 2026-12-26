@@ -20,6 +20,9 @@ vi.mock('../hooks/useInspection', () => ({ useInspection: () => h.inspection }))
 
 const state = (over: Partial<InspectionState> = {}): InspectionState => ({
   phase: 'idle',
+  stage: 0,
+  waitingSince: null,
+  oldestWaiting: null,
   latest: null,
   previous: null,
   stopped: null, stoppedMore: 0,
@@ -118,6 +121,7 @@ describe('CameraView 멈춘 창', () => {
     capturedAt: '2026-12-26T01:00:00Z',
     id: 'q1',
     passed: false,
+    stage: 0,
   }
 
   it('창 안에 사진 · 이유 · «라인을 세우세요» · 그동안 지나간 수가 있고, 확인하면 게이트와 수가 함께 풀린다', () => {
@@ -136,9 +140,9 @@ describe('CameraView 멈춘 창', () => {
   })
 
   it('늦은 경보는 이미 지나간 제품이라고 말하고, 이어 두드린 두 번째는 다음 멈춤을 넘기지 않는다', () => {
-    h.inspection = state({ phase: 'blocked', latest: stopped.result, stopped: { ...stopped, passed: true }, stoppedMore: 1 })
+    h.inspection = state({ phase: 'blocked', latest: stopped.result, stopped: { ...stopped, passed: true, stage: 2 }, stage: 5, stoppedMore: 1 })
     render(<CameraView {...props} captureMode="auto" />)
-    expect(screen.getByTestId('gate-passed').textContent).toContain('이미 지나갔습니다')
+    expect(screen.getByTestId('gate-passed').textContent).toContain('이미 지나갔습니다(3개 앞 제품)')
     expect(screen.getByTestId('gate-more').textContent).toContain('1건')
     const confirm = screen.getByText('확인 — 다음 멈춤 보기')
     fireEvent.click(confirm, { detail: 1 })
@@ -158,14 +162,20 @@ describe('CameraView 지난 품목', () => {
     result: { verdict, findings: '', confidence: 0.9, timestamp: '2026-12-26T01:00:00Z', image_id: 'a', ...extra },
     photo: { bytes: new ArrayBuffer(3), type: 'image/jpeg' },
     capturedAt: '2026-12-26T01:00:00Z',
+    stage: 0,
   })
   const auto = { ...props, captureMode: 'auto' as const }
 
   it('떠난 품목의 OK 는 «앞 제품» 으로 작게만 — 지금 품목이 판정 중일 때 큰 카드가 없다', () => {
-    h.inspection = state({ phase: 'uploading', previous: judged('OK'), pending: 3 })
+    h.inspection = state({
+      phase: 'uploading', previous: judged('OK'), pending: 3, stage: 2,
+      waitingSince: Date.now() - 12_500, oldestWaiting: Date.now() - 40_500,
+    })
     render(<CameraView {...auto} />)
     expect(screen.queryByTestId('verdict-badge')).toBeNull()
-    expect(screen.getByTestId('previous-item').textContent).toContain('앞 제품')
+    expect(screen.getByTestId('previous-item').textContent).toContain('2개 앞 제품')
+    expect(screen.getByText('판정 중… 12초')).toBeTruthy()
+    expect(screen.getByTestId('pending-pill').textContent).toContain('가장 오래된 것 40초째')
     expect(screen.getByTestId('pending-pill').textContent).toContain('판정 대기 2건') // 지금 품목 자신은 세지 않는다
   })
 

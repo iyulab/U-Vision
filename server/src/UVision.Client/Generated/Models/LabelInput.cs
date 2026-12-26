@@ -54,6 +54,14 @@ namespace UVision.Client.Models
 #else
         public string ScenarioId { get; set; }
 #endif
+        /// <summary>The seen_label property</summary>
+#if NETSTANDARD2_1_OR_GREATER || NETCOREAPP3_1_OR_GREATER
+#nullable enable
+        public string? SeenLabel { get; set; }
+#nullable restore
+#else
+        public string SeenLabel { get; set; }
+#endif
         /// <summary>The via property</summary>
 #if NETSTANDARD2_1_OR_GREATER || NETCOREAPP3_1_OR_GREATER
 #nullable enable
@@ -92,6 +100,7 @@ namespace UVision.Client.Models
                 { "image_id", n => { ImageId = n.GetStringValue(); } },
                 { "label", n => { Label = n.GetStringValue(); } },
                 { "scenario_id", n => { ScenarioId = n.GetStringValue(); } },
+                { "seen_label", n => { SeenLabel = n.GetStringValue(); } },
                 { "via", n => { Via = n.GetStringValue(); } },
             };
         }
@@ -107,6 +116,7 @@ namespace UVision.Client.Models
             writer.WriteStringValue("image_id", ImageId);
             writer.WriteStringValue("label", Label);
             writer.WriteStringValue("scenario_id", ScenarioId);
+            writer.WriteStringValue("seen_label", SeenLabel);
             writer.WriteStringValue("via", Via);
             writer.WriteAdditionalData(AdditionalData);
         }

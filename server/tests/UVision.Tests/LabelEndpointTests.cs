@@ -77,6 +77,56 @@ public class LabelEndpointTests : IClassFixture<UVisionApiFactory>
     }
 
     [Fact]
+    public async Task PutLabel_WithSeenLabel_DoesNotOverwriteAnothersChange()
+    {
+        var client = _factory.CreateClient();
+        var imageId = await InspectAsync(client);
+        Task<HttpResponseMessage> Put(string label, string? seen) => client.PutAsJsonAsync("/api/u-vision/results/label", new LabelInput
+        { ScenarioId = "demo", Date = Today, ImageId = imageId, Label = label, SeenLabel = seen });
+
+        Assert.Equal(HttpStatusCode.OK, (await Put("NG", "")).StatusCode); // 라벨이 없는 것을 보고 붙였다
+        var refused = await Put("OK", "");                                 // 다른 화면은 아직 라벨이 없는 줄 안다
+        Assert.Equal(HttpStatusCode.Conflict, refused.StatusCode);
+        var body = await refused.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal("NG", body.GetProperty("current_label").GetString());
+        Assert.False(string.IsNullOrEmpty(body.GetProperty("changed_at").GetString()));
+
+        Assert.Equal(HttpStatusCode.OK, (await Put("NG", "")).StatusCode); // 같은 라벨은 어긋난 것이 아니다
+        Assert.Equal(HttpStatusCode.OK, (await Put("OK", "NG")).StatusCode); // 보고 정했다
+        Assert.Equal(HttpStatusCode.OK, (await Put("NG", null)).StatusCode); // 견주지 않는 옛 클라이언트
+    }
+
+    [Fact]
+    public async Task DeleteLabel_WithSeenLabel_DoesNotRetractAnothersLabel()
+    {
+        var client = _factory.CreateClient();
+        var imageId = await InspectAsync(client);
+        await client.PutAsJsonAsync("/api/u-vision/results/label", new LabelInput
+        { ScenarioId = "demo", Date = Today, ImageId = imageId, Label = "NG" });
+        var url = $"/api/u-vision/results/label?scenario_id=demo&date={Today}&image_id={imageId}&seen_label=";
+        Assert.Equal(HttpStatusCode.Conflict, (await client.DeleteAsync(url + "OK")).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await client.DeleteAsync(url + "NG")).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await client.DeleteAsync(url + "NG")).StatusCode); // 이미 거뒀다 — 할 일이 없다
+    }
+
+    [Fact]
+    public async Task ScenarioRecords_CountsRecordsNotLabels()
+    {
+        var client = _factory.CreateClient();
+        async Task<JsonElement> Read() => await client.GetFromJsonAsync<JsonElement>("/api/u-vision/scenarios/demo/records");
+        var imageId = await InspectAsync(client);
+        var before = (await Read()).GetProperty("records").GetInt32();
+        await client.PutAsJsonAsync("/api/u-vision/results/label", new LabelInput
+        { ScenarioId = "demo", Date = Today, ImageId = imageId, Label = "NG" });
+        Assert.Equal(before, (await Read()).GetProperty("records").GetInt32());
+        await InspectAsync(client);
+        var after = await Read();
+        Assert.Equal(before + 1, after.GetProperty("records").GetInt32());
+        Assert.Equal(Today, after.GetProperty("last_date").GetString());
+        Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync("/api/u-vision/scenarios/none/records")).StatusCode);
+    }
+
+    [Fact]
     public async Task PutLabel_RejectsValueOutsideLabelSet()
     {
         var client = _factory.CreateClient();

@@ -1147,6 +1147,13 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "seen_label",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -1155,6 +1162,16 @@
           },
           "400": {
             "description": "Bad Request",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
             "content": {
               "application/problem\u002Bjson": {
                 "schema": {
@@ -2947,6 +2964,56 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/AdminSetupRequiredResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/u-vision/scenarios/{id}/records": {
+      "get": {
+        "tags": [
+          "U-Vision"
+        ],
+        "operationId": "GetScenarioRecords",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScenarioRecords"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
                 }
               }
             }
@@ -7637,6 +7704,12 @@
               "null",
               "string"
             ]
+          },
+          "seen_label": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -9816,6 +9889,24 @@
             "type": "string"
           },
           "rule": {
+            "type": "string"
+          }
+        }
+      },
+      "ScenarioRecords": {
+        "required": [
+          "records"
+        ],
+        "type": "object",
+        "properties": {
+          "records": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "first_date": {
+            "type": "string"
+          },
+          "last_date": {
             "type": "string"
           }
         }

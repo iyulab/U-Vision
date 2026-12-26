@@ -161,6 +161,14 @@ public sealed class FileInspectionStore : IInspectionStore
         return Task.FromResult<IReadOnlySet<string>>(ids);
     }
 
+    public Task<int> CountAsync(string scenarioId, string date, CancellationToken cancellationToken = default)
+    {
+        var dir = _paths.DateDir(scenarioId, date); // 형식 위반이면 ArgumentException(→400)
+        return Task.FromResult(!Directory.Exists(dir)
+            ? 0
+            : Directory.EnumerateFiles(dir, "*.json").Count(p => !p.EndsWith(".label.json", StringComparison.OrdinalIgnoreCase)));
+    }
+
     public Task<IReadOnlyList<string>> ListDatesAsync(
         string scenarioId, CancellationToken cancellationToken = default)
     {
