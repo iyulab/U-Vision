@@ -356,6 +356,11 @@ function ScenarioManager({
   const [draft, setDraft] = useState<DraftScenario | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
+  /** 앞서 난 오류를 걷고 폼을 연다. */
+  const openDraft = (next: DraftScenario) => {
+    setError(null)
+    setDraft(next)
+  }
 
   /** 변경 액션을 PIN 과 함께 실행하고 결과(성공/취소/PIN불일치)에 따라 분기한다. */
   async function mutate(action: (pin: string) => Promise<void>, onOk?: () => void) {
@@ -444,7 +449,7 @@ function ScenarioManager({
       <div className="flex justify-end">
         <button
           onClick={() =>
-            setDraft({
+            openDraft({
               name: '',
               criteria: '',
               roi: DEFAULT_ROI,
@@ -468,7 +473,7 @@ function ScenarioManager({
         </button>
       </div>
 
-      {error && <div className="rounded-lg bg-red-600/90 px-4 py-2 text-sm">{error}</div>}
+      {error && !draft && <div className="rounded-lg bg-red-600/90 px-4 py-2 text-sm">{error}</div>}
 
       {scenarios.length === 0 && !draft && (
         <p className="text-slate-400">시나리오가 없습니다. 새 시나리오를 만들어 검사를 시작하세요.</p>
@@ -502,7 +507,7 @@ function ScenarioManager({
           <div className="ml-4 flex shrink-0 gap-2">
             <button
               onClick={() =>
-                setDraft({
+                openDraft({
                   id: s.scenario_id,
                   name: s.name,
                   criteria: s.criteria,
@@ -544,11 +549,21 @@ function ScenarioManager({
           busy={busy}
           runWithPin={runWithPin}
           onChange={setDraft}
+          error={error}
           onSave={save}
           onCancel={() => setDraft(null)}
         />
       )}
     </div>
+  )
+}
+
+function SaveError({ error }: { error: string | null }) {
+  if (!error) return null
+  return (
+    <p role="alert" data-testid="save-error" className="rounded-lg bg-red-600/90 px-4 py-2 text-sm font-semibold text-white">
+      저장하지 못했습니다 — {error}
+    </p>
   )
 }
 
@@ -766,6 +781,7 @@ function ScenarioForm({
   busy,
   runWithPin,
   onChange,
+  error,
   onSave,
   onCancel,
 }: {
@@ -773,6 +789,8 @@ function ScenarioForm({
   busy: boolean
   runWithPin: (action: (pin: string) => Promise<void>) => Promise<PinRunResult>
   onChange: (d: DraftScenario) => void
+  /** 저장이 거절된 까닭 — 저장 단추 바로 위에 보인다(목록에 두면 이 창 뒤에 가려진다). */
+  error: string | null
   onSave: () => void
   onCancel: () => void
 }) {
@@ -811,6 +829,7 @@ function ScenarioForm({
               ))}
             </ul>
           </div>
+          <SaveError error={error} />
           <div className="flex justify-end gap-2">
             <button
               onClick={onCancel}
@@ -1022,6 +1041,7 @@ function ScenarioForm({
             </span>
           </label>
         )}
+        <SaveError error={error} />
         <div className="flex justify-end gap-2">
           <button
             onClick={onCancel}

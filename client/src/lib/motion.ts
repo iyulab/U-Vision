@@ -38,6 +38,62 @@ export function meanAbsDiff(a: Uint8ClampedArray, b: Uint8ClampedArray): number 
   return pixels ? sum / pixels : 0
 }
 
+/** 밝기 차이를 걷어 냈을 때 원래 차이의 이 비율 아래만 남으면 «조명만 바뀌었다» 로 본다. */
+const LIGHTING_RESIDUAL = 0.25
+
+/**
+ * 두 프레임 사이의 움직임 점수 — 픽셀 차이에서 **화면 전체가 고르게 어두워지거나 밝아진 몫**을 뺀다. 조명 · 카메라 자동 노출이 바뀐 것을
+ * 움직임으로 세면, 가만히 있던 제품이 «떠났다 새로 왔다» 로 읽혀 두 번 찍히고 두 건으로 기록된다.
+ *
+ * 제품이 들어오거나 나가면 모양이 바뀌어 밝기로 설명되지 않으므로 차이가 그대로 남는다. 조금이라도 애매하면 원래 차이를 돌려준다 —
+ * 한 제품을 두 번 찍는 것보다 새 제품을 놓치는 것이 나쁘다.
+ *
+ * `smooth` 는 같은 두 프레임을 고르게 평균 내며 줄인 것이다. 기본 축소는 픽셀을 띄엄띄엄 집어 카메라 잡음이 그대로 남고, 그 잡음이
+ * 조명 변화의 나머지처럼 보인다. 조명인지는 `smooth` 로 가르고, 움직임의 크기는 원래 축소본으로 잰다(감지 민감도는 그대로다).
+ */
+export function motionScore(
+  prev: Uint8ClampedArray,
+  curr: Uint8ClampedArray,
+  smooth: { prev: Uint8ClampedArray; curr: Uint8ClampedArray } = { prev, curr },
+): number {
+  return lightingResidual(smooth.prev, smooth.curr) ?? meanAbsDiff(prev, curr)
+}
+
+/**
+ * 두 프레임의 차이가 «같은 그림이 고르게 어두워지거나 밝아진 것»(`curr ≈ scale · prev + offset`)이면 그것을 걷어 낸 나머지, 아니면
+ * null(무언가 움직였다). 밀림(`offset`)이 필요한 까닭: 영상 신호는 검정이 0 이 아니라 비율 하나로는 어두운 화면이 설명되지 않는다.
+ */
+function lightingResidual(prev: Uint8ClampedArray, curr: Uint8ClampedArray): number | null {
+  const len = Math.min(prev.length, curr.length)
+  let n = 0
+  let sumP = 0
+  let sumC = 0
+  let sumPP = 0
+  let sumPC = 0
+  for (let i = 0; i < len; i++) {
+    if (i % 4 === 3) continue // 알파
+    n++
+    sumP += prev[i]
+    sumC += curr[i]
+    sumPP += prev[i] * prev[i]
+    sumPC += prev[i] * curr[i]
+  }
+  const varP = n * sumPP - sumP * sumP
+  const scale = varP > 0 ? (n * sumPC - sumP * sumC) / varP : 0
+  if (scale <= 0) return null // 앞 그림에 무늬가 없거나 무늬가 이어지지 않는다
+  const offset = (sumC - scale * sumP) / n
+  let raw = 0
+  let left = 0
+  for (let i = 0; i < len; i++) {
+    if (i % 4 === 3) continue
+    raw += Math.abs(prev[i] - curr[i])
+    left += Math.abs(scale * prev[i] + offset - curr[i])
+  }
+  // 앞 그림의 크기로 되돌린다 — 제품이 빠져 빈 바탕만 남아도 `scale` 이 0 에 가까워지면 나머지는 작아 보인다
+  const residual = left / n / Math.min(scale, 1)
+  return residual < (raw / n) * LIGHTING_RESIDUAL ? residual : null
+}
+
 export interface StillnessState {
   /** 정지 확정 여부(streak >= stillFrames). 레벨 신호 — 정지 유지 중 계속 true. */
   isStill: boolean

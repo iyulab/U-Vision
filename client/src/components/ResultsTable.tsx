@@ -111,7 +111,7 @@ export function ResultsTable({
                     />
                   </button>
                 </td>
-                <td className="px-2 py-2 text-slate-300">{formatTime(r.timestamp)}</td>
+                <td className="px-2 py-2 text-slate-300">{captureTime(r)}</td>
                 <td className="px-2 py-2">
                   <VerdictPill result={r} scenarioType={scenarioType} nameOf={nameOf} colorOf={colorOf} />
                   {r.alert === 'stop' || r.alert === 'notice' ? <AlertChip alert={r.alert} /> : null}
@@ -384,6 +384,13 @@ function VerdictPill({
       {pill.detail !== undefined && <span className="ml-1 font-normal">· {pill.detail}</span>}
     </span>
   )
+}
+
+/** 찍은 시각(운영 화면의 카드와 같은 시각) — 판정된 날과 다른 날에 찍었으면 날짜도. */
+function captureTime(r: StoredResult): string {
+  if (!r.captured_at) return formatTime(r.timestamp)
+  const taken = new Date(r.captured_at)
+  return taken.toDateString() === new Date(r.timestamp).toDateString() ? formatTime(r.captured_at) : taken.toLocaleString('ko-KR')
 }
 
 function formatTime(iso: string): string {

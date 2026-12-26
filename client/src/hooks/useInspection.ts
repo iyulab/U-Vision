@@ -221,7 +221,8 @@ export function useInspection(
   /** 지금 자리의 품목이 받은 판정 — 큰 카드 · 차단 게이트. */
   const showResult = useCallback((item: QueuedCapture, result: InspectResult) => {
     setShown({ result, photo: { bytes: item.bytes, type: item.type }, capturedAt: item.capturedAt, stage: stageRef.current })
-    setHistory((h) => [result, ...h].slice(0, HISTORY_LIMIT))
+    // 이력의 시각은 언제나 찍은 때다 — 카드 · «앞 제품» · 결과 조회와 같은 시각이어야 그 제품을 찾는다.
+    setHistory((h) => [{ ...result, captured_at: item.capturedAt }, ...h].slice(0, HISTORY_LIMIT))
     // 차단 게이트 — 검토 대기(co-primary 불일치 · must-catch 충돌)나 «경보» 반응 클래스면 명시 확인 전까지 다음 캡처 차단(blocked).
     setPhase(result.posture === 'review_block' || result.alert === 'stop' ? 'blocked' : 'done')
     if (result.alert) playAlertSound(result.alert)
@@ -242,6 +243,8 @@ export function useInspection(
         return
       }
       if (o.kind !== 'sent' && o.kind !== 'failed') return
+      // 서버가 답했다 = 연결이 살아 있다. 밀린 것을 다 보낼 때까지 «연결 없음» 을 남기지 않는다.
+      setQueueCause((cause) => (cause === 'offline' ? null : cause))
       const { item } = o
       const claimed = claimedIds.current.delete(item.id)
       const passed = passedIds.current.delete(item.id)
@@ -364,7 +367,7 @@ export function useInspection(
           const { blob, sharpness } = await source()
           // 흐림 거부: VLM 호출 전 차단(토큰 절약). minSharpness<=0 이면 비활성. 고른 파일(sharpness null)은 거르지 않는다.
           if (sharpness !== null && minSharpness > 0 && sharpness < minSharpness) {
-            setError(`흐림 — 재시도 (선명도 ${Math.round(sharpness)} < ${minSharpness})`)
+            setError(`사진이 흐립니다 (선명도 ${Math.round(sharpness)} < ${minSharpness})`)
             setPhase('rejected')
             return
           }
@@ -443,7 +446,9 @@ export function useInspection(
   }, [])
 
   // 떠난 품목의 «판정 중 · 완료» 는 지금 품목의 상태가 아니다. 차단 게이트 · 오류 · 대기 알림은 품목이 떠나도 남는다.
-  const phase: InspectionPhase = view.stage !== stage && (view.phase === 'uploading' || view.phase === 'done') ? 'idle' : view.phase
+  // «오프라인 — 저장됨» 도 연결이 돌아오면 내린다(남은 것은 대기 알약이 말한다).
+  const left = view.stage !== stage && (view.phase === 'uploading' || view.phase === 'done')
+  const phase: InspectionPhase = left || (view.phase === 'queued' && queueCause === null) ? 'idle' : view.phase
   const here = shown !== null && (shown.stage === stage || phase === 'blocked')
   const latest = here ? shown.result : null
   const previous = newerOf(here ? null : shown, passedResult)

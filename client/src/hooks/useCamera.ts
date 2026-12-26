@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type RefObject } from 'react'
+import { useCallback, useEffect, useRef, useState, type RefObject } from 'react'
 
 /** 카메라 스트림이 끊긴 뒤 다시 잡으려는 간격. */
 export const CAMERA_RETRY_MS = 3000
@@ -7,6 +7,18 @@ export interface CameraState {
   videoRef: RefObject<HTMLVideoElement | null>
   ready: boolean
   error: string | null
+  /** 처음부터 다시 연결한다 — 권한을 허용한 뒤 작업자가 누른다. */
+  retry: () => void
+}
+
+/** 카메라를 못 연 까닭과 할 일 — 브라우저의 영어 문구 대신. 모르는 오류는 원문을 붙인다. */
+export function cameraErrorText(e: unknown): string {
+  const name = e instanceof Error ? e.name : ''
+  if (name === 'NotAllowedError' || name === 'SecurityError')
+    return '카메라 권한이 꺼져 있습니다 — 주소창 옆 사이트 설정에서 카메라를 «허용» 으로 바꾸고 다시 시도하세요'
+  if (name === 'NotFoundError' || name === 'OverconstrainedError') return '카메라를 찾지 못했습니다 — 연결을 확인하고 다시 시도하세요'
+  if (name === 'NotReadableError' || name === 'AbortError') return '카메라를 열지 못했습니다 — 다른 앱이 쓰고 있으면 닫고 다시 시도하세요'
+  return `카메라를 열지 못했습니다${e instanceof Error && e.message ? ` (${e.message})` : ''}`
 }
 
 /**
@@ -64,8 +76,9 @@ export function useCamera(): CameraState {
           }
         }
       } catch (e) {
-        setError(e instanceof Error ? e.message : '카메라 접근 실패')
-        if (attempt > 0) retryLater() // 한 번 잡았다 끊긴 카메라는 돌아올 때까지 계속 다시 시도한다(처음부터 거부된 권한은 아니다)
+        setError(cameraErrorText(e))
+        const denied = e instanceof Error && e.name === 'NotAllowedError'
+        if (attempt > 0 && !denied) retryLater() // 한 번 잡았다 끊긴 카메라는 돌아올 때까지 계속 다시 시도한다(처음부터 거부된 권한은 아니다)
       }
     }
 
@@ -77,5 +90,6 @@ export function useCamera(): CameraState {
     }
   }, [attempt])
 
-  return { videoRef, ready, error }
+  const retry = useCallback(() => setAttempt((a) => a + 1), [])
+  return { videoRef, ready, error, retry }
 }

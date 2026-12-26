@@ -60,7 +60,7 @@ describe('verification', () => {
     it('배지 · 목록 문구는 클래스 이름 — 아이콘은 OK/NG 보기를 따른다', () => {
       const ok = toInspectResult({ ...base, class: 'A100', verdict: 'OK' }, classes)
       const ng = toInspectResult({ ...base, class: 'reject', verdict: 'NG' }, classes)
-      expect(verdictLabel(ok)).toBe('✅ 품번 A')
+      expect(verdictLabel(ok)).toBe('품번 A')
       expect(verdictLabel(ng)).toBe('❌ 불량')
       expect(shortVerdictLabel(ok)).toBe('품번 A')
     })

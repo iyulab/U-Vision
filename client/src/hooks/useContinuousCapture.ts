@@ -22,6 +22,8 @@ export interface ContinuousCaptureOptions {
   onLeave?: () => void
   /** 차단 게이트 · 대기 상한 때문에 찍지 못한 품목이 멈췄다 지나갔다. */
   onMissed?: () => void
+  /** 흐림 · 오류로 다시 찍기를 다 썼는데 품목이 그대로다 — 사람이 바로잡아야 한다. */
+  onGiveUp?: () => void
 }
 
 export function useContinuousCapture(
@@ -29,7 +31,7 @@ export function useContinuousCapture(
   phase: InspectionPhase,
   trigger: () => void,
   enabled: boolean,
-  { backlogFull = false, onLeave, onMissed }: ContinuousCaptureOptions = {},
+  { backlogFull = false, onLeave, onMissed, onGiveUp }: ContinuousCaptureOptions = {},
 ): void {
   const capturedEpisode = useRef(false)
   const retries = useRef(0)
@@ -38,6 +40,7 @@ export function useContinuousCapture(
   const isStill = motion?.isStill ?? false
   const leave = useEffectEvent(() => onLeave?.())
   const missed = useEffectEvent(() => onMissed?.())
+  const giveUp = useEffectEvent(() => onGiveUp?.())
 
   useEffect(() => {
     if (!isStill) {
@@ -60,7 +63,10 @@ export function useContinuousCapture(
   useEffect(() => {
     if (!enabled || !isStill || !capturedEpisode.current) return
     if (phase !== 'rejected' && phase !== 'error') return
-    if (retries.current >= MAX_RETRIES) return
+    if (retries.current >= MAX_RETRIES) {
+      giveUp()
+      return
+    }
     const timer = window.setTimeout(() => {
       retries.current += 1
       trigger()

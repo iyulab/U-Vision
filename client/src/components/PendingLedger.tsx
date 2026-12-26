@@ -108,7 +108,7 @@ export function PendingPill({
       {cause === 'offline' && ' · 연결 없음'}
       {server && ` · ${cause === 'refused' ? '접속 거절 — 새로고침해 다시 로그인' : '서버가 받지 못함'}${retry ? ` (${retry.attempts}번째 시도 · ${seconds > 0 ? `다음 ${seconds}초 뒤` : '곧 다시 보냅니다'})` : ''}`}
       {/* 판정을 기다리는 것뿐이면 연결은 살아 있다 — 서버에 가지 못해 기기에 남은 때만 보관을 경고한다. */}
-      {storageDurable === false && cause !== null && <span className="ml-2 text-amber-300">· 기기 보관 보장 안 됨 — 연결을 복구하세요</span>}
+      {storageDurable === false && cause !== null && <span className="ml-2 text-amber-300">· 오래 끊기면 기기에서 지워질 수 있음 — 연결을 복구하세요</span>}
     </div>
   )
 }

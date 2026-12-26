@@ -1,7 +1,7 @@
 import { act, cleanup, renderHook, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { CAMERA_RETRY_MS, useCamera } from './useCamera'
+import { CAMERA_RETRY_MS, cameraErrorText, useCamera } from './useCamera'
 
 // 카메라 장치는 바꿔 끼운다 — 트랙의 `ended` 와 다시 잡기만 본다.
 class FakeTrack extends EventTarget {
@@ -16,6 +16,24 @@ afterEach(() => {
   cleanup()
   vi.useRealTimers()
   vi.unstubAllGlobals()
+})
+
+describe('useCamera — 권한이 꺼져 있으면', () => {
+  it('할 일을 우리말로 말하고, 되풀이해 묻지 않으며, 허용한 뒤 «다시 시도» 로 열린다', async () => {
+    const denied = Object.assign(new Error('Permission denied'), { name: 'NotAllowedError' })
+    const getUserMedia = vi.fn().mockRejectedValue(denied)
+    vi.stubGlobal('navigator', { mediaDevices: { getUserMedia } })
+    const hook = renderHook(() => useCamera())
+    hook.result.current.videoRef.current = { play: async () => undefined, srcObject: null } as unknown as HTMLVideoElement
+    await waitFor(() => expect(hook.result.current.error).toBe(cameraErrorText(denied)))
+    expect(hook.result.current.error).toContain('허용')
+
+    getUserMedia.mockResolvedValue(makeStream().stream)
+    act(() => hook.result.current.retry())
+    await waitFor(() => expect(hook.result.current.ready).toBe(true))
+    expect(hook.result.current.error).toBeNull()
+    expect(getUserMedia).toHaveBeenCalledTimes(2)
+  })
 })
 
 describe('useCamera — 스트림이 끊기면', () => {

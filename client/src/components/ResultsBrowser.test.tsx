@@ -73,6 +73,37 @@ describe('ResultsBrowser — 현지 하루', () => {
   })
 })
 
+describe('ResultsBrowser — 상세와 읽기 실패', () => {
+  const open = () =>
+    render(<ResultsBrowser scenarios={[scenario]} initialScenarioId="flange" lockedScenarioId="flange" lockedLocalDay="2026-12-25" />)
+
+  it('OK 건도 이유를 보이고, 사람이 고친 건은 상세에서도 그렇다고 말한다', async () => {
+    const ok = { ...record('ok', '2026-12-25T01:00:40Z'), findings: '표면이 고르다', captured_at: '2026-12-25T01:00:00Z' }
+    vi.mocked(api.listResults).mockImplementation(async (_s, date) => (date === '2026-12-25' ? [ok] : []))
+    vi.mocked(api.listLabels).mockImplementation(async (_s, date) =>
+      date === '2026-12-25' ? [{ image_id: 'ok', label: 'NG', timestamp: '2026-12-25T02:00:00Z' }] : [],
+    )
+    open()
+    await waitFor(() => expect(shownImages()).toHaveLength(1))
+    expect(screen.getByText('오전 10:00:00')).toBeTruthy() // 운영 화면의 카드와 같은, 찍은 시각
+    fireEvent.click(screen.getByTitle('확대'))
+    expect(screen.getByText('표면이 고르다')).toBeTruthy()
+    expect(screen.getByTestId('detail-label').textContent).toContain('«NG» 로 고쳤습니다')
+  })
+
+  it('읽지 못한 것을 «기록이 없습니다» 로 말하지 않고, 다시 읽을 수 있다', async () => {
+    vi.mocked(api.listResults).mockRejectedValue(new TypeError('Failed to fetch'))
+    open()
+    await waitFor(() => expect(screen.getByTestId('results-unread')).toBeTruthy())
+    expect(screen.queryByText(/검사 기록이 없습니다/)).toBeNull()
+    expect(screen.queryByText(/Failed to fetch/)).toBeNull()
+
+    vi.mocked(api.listResults).mockImplementation(async (_s, date) => folders[date] ?? [])
+    fireEvent.click(screen.getByRole('button', { name: '다시 읽기' }))
+    await waitFor(() => expect(shownImages()).toHaveLength(2))
+  })
+})
+
 describe('ResultsBrowser — 검토 대기', () => {
   it('전용 모델이 없어도 기권한 판정을 세고 그것만 거른다', async () => {
     const held = { ...record('held', '2026-12-25T02:00:00Z'), verdict: 'NG', abstained: true, requires_review: true, posture: 'review_block' } as StoredResult

@@ -61,16 +61,22 @@ export function CameraView({
   onOpenResult,
   paused = false,
 }: CameraViewProps) {
-  const { videoRef, ready, error } = useCamera()
+  const { videoRef, ready, error, retry: retryCamera } = useCamera()
   /** 촬영이 멈춘 동안(차단 게이트 · 대기 상한) 찍지 못하고 지나간 품목 수 — 작업자가 확인할 때까지 남는다. */
   const [missed, setMissed] = useState(0)
+  /** 자동으로 다시 찍기를 다 썼다 — 그때부터 흐림은 작업자가 할 일이다. */
+  const [gaveUp, setGaveUp] = useState(false)
   const inspection = useInspection(videoRef, scenarioId, roi, minSharpness, expectedPart, classes, reactionClasses)
   const auto = captureMode === 'auto'
   // 자동 모드만 모션 감지 worker 가동. 수동은 셔터로 trigger.
   const motion = useMotionDetection(videoRef, motionConfig, ready && auto)
   useContinuousCapture(motion, inspection.phase, inspection.trigger, ready && auto && !paused, {
     backlogFull: inspection.backlogFull,
-    onLeave: inspection.itemLeft,
+    onLeave: () => {
+      setGaveUp(false)
+      inspection.itemLeft()
+    },
+    onGiveUp: () => setGaveUp(true),
     onMissed: () => setMissed((n) => n + 1),
   })
   useWakeLock(ready)
@@ -78,7 +84,7 @@ export function CameraView({
   const [sheetOpen, setSheetOpen] = useState(false)
   const busy = !isInspectionFree(inspection.phase)
   const statusLabel = error
-    ? `카메라 오류: ${error}`
+    ? error
     : !ready
       ? '카메라 준비 중…'
       : busy
@@ -118,6 +124,11 @@ export function CameraView({
             }`}
           />
           {statusLabel}
+          {error && (
+            <button onClick={retryCamera} className="min-h-11 shrink-0 rounded-full bg-white px-4 text-sm font-semibold text-slate-900">
+              다시 시도
+            </button>
+          )}
         </div>
 
         {/* 미결 캡처 장부 — 확인할 캡처는 사람이 «확인함» 을 누를 때까지 칩으로 남는다(다음 촬영은 막지 않는다). */}
@@ -160,7 +171,16 @@ export function CameraView({
           </div>
         )}
         {inspection.error && (
-          <div className="w-full rounded-lg bg-red-600/90 px-4 py-2 text-sm text-white">{inspection.error}</div>
+          // 자동 촬영의 흐림은 제품이 자리를 잡는 동안 흔하고 스스로 다시 찍는다 — 할 일이 없을 때 빨간색으로 부르지 않는다.
+          <div
+            data-testid="capture-error"
+            className={`w-full rounded-lg px-4 py-2 text-sm text-white ${
+              auto && inspection.phase === 'rejected' && !gaveUp ? 'bg-slate-700/90' : 'bg-red-600/90'
+            }`}
+          >
+            {inspection.error}
+            {auto && inspection.phase === 'rejected' && (gaveUp ? ' · 제품을 다시 올리거나 초점을 확인하세요' : ' · 곧 다시 찍습니다')}
+          </div>
         )}
       </div>
 

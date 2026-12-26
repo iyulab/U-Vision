@@ -72,12 +72,15 @@ function colorOf(palette: ScenarioClass[], classId: string): { class_color?: str
   return color ? { class_color: color } : {}
 }
 
-/** 판정 배지 문구 — 오투입 확인은 일치/불일치, 검사는 OK/NG, 기권은 «판단 보류». */
+/**
+ * 판정 배지 문구 — 오투입 확인은 일치/불일치, 검사는 OK/NG, 기권은 «판단 보류». 다중 분류의 클래스는 값 중립이라 «꼭 잡을 값» 이 아니어도
+ * 좋다는 뜻의 ✅ 를 붙이지 않는다(폐기 등급이 초록 체크로 읽힌다).
+ */
 export function verdictLabel(
   result: Pick<InspectResult, 'verdict' | 'class_label' | 'class_name' | 'abstained'>,
 ): string {
   if (result.abstained) return '⚠ 판단 보류'
-  if (result.class_name !== undefined) return `${result.verdict === 'NG' ? '❌' : '✅'} ${result.class_name}`
+  if (result.class_name !== undefined) return result.verdict === 'NG' ? `❌ ${result.class_name}` : result.class_name
   if (result.class_label === 'MATCH') return '✅ 일치'
   if (result.class_label === 'MISMATCH') return '❌ 불일치'
   return result.verdict === 'NG' ? '❌ NG' : '✅ OK'

@@ -14,7 +14,7 @@
  */
 
 import {
-  meanAbsDiff,
+  motionScore,
   StillnessDetector,
   type MotionConfig,
   type StillnessState,
@@ -32,21 +32,35 @@ interface OutMessage extends StillnessState {
 
 let config: MotionConfig | null = null
 let detector: StillnessDetector | null = null
-let canvas: OffscreenCanvas | null = null
-let ctx: OffscreenCanvasRenderingContext2D | null = null
-let prev: Uint8ClampedArray | null = null
+/** 한 프레임을 작게 줄인 두 벌 — `sharp` 로 움직임의 크기를, `smooth`(고르게 평균 낸 것)로 조명 변화인지를 본다(`motionScore`). */
+interface Sample {
+  sharp: Uint8ClampedArray
+  smooth: Uint8ClampedArray
+}
 
-function ensureCanvas(bitmap: ImageBitmap): OffscreenCanvasRenderingContext2D {
-  if (!config) throw new Error('motionWorker: init 전에 frame 수신')
-  const w = config.downscaleWidth
-  const h = Math.max(1, Math.round((bitmap.height / bitmap.width) * w))
-  if (!canvas || canvas.width !== w || canvas.height !== h) {
-    canvas = new OffscreenCanvas(w, h)
-    ctx = canvas.getContext('2d', { willReadFrequently: true })
-    prev = null // 캔버스 크기 바뀌면 이전 프레임 무효
+let sharpCtx: OffscreenCanvasRenderingContext2D | null = null
+let smoothCtx: OffscreenCanvasRenderingContext2D | null = null
+let prev: Sample | null = null
+
+function makeContext(w: number, h: number, quality: ImageSmoothingQuality): OffscreenCanvasRenderingContext2D {
+  const context = new OffscreenCanvas(w, h).getContext('2d', { willReadFrequently: true })
+  if (!context) throw new Error('motionWorker: 2D 컨텍스트 획득 실패')
+  context.imageSmoothingQuality = quality
+  return context
+}
+
+function sample(bitmap: ImageBitmap, width: number): Sample {
+  const height = Math.max(1, Math.round((bitmap.height / bitmap.width) * width))
+  if (!sharpCtx || !smoothCtx || sharpCtx.canvas.width !== width || sharpCtx.canvas.height !== height) {
+    sharpCtx = makeContext(width, height, 'low')
+    smoothCtx = makeContext(width, height, 'high')
+    prev = null // 크기가 바뀌면 이전 프레임 무효
   }
-  if (!ctx) throw new Error('motionWorker: 2D 컨텍스트 획득 실패')
-  return ctx
+  const read = (context: OffscreenCanvasRenderingContext2D) => {
+    context.drawImage(bitmap, 0, 0, width, height)
+    return context.getImageData(0, 0, width, height).data
+  }
+  return { sharp: read(sharpCtx), smooth: read(smoothCtx) }
 }
 
 self.onmessage = (e: MessageEvent<InMessage>) => {
@@ -55,7 +69,8 @@ self.onmessage = (e: MessageEvent<InMessage>) => {
   if (msg.type === 'init') {
     config = msg.config
     detector = new StillnessDetector(config)
-    canvas = null
+    sharpCtx = null
+    smoothCtx = null
     prev = null
     return
   }
@@ -70,12 +85,12 @@ self.onmessage = (e: MessageEvent<InMessage>) => {
     const bitmap = msg.bitmap
     try {
       if (!config || !detector) return
-      const context = ensureCanvas(bitmap)
-      context.drawImage(bitmap, 0, 0, canvas!.width, canvas!.height)
-      const curr = context.getImageData(0, 0, canvas!.width, canvas!.height).data
+      const curr = sample(bitmap, config.downscaleWidth)
 
       // 첫 프레임은 비교 대상이 없으므로 강제 모션(정지 streak 0 유지).
-      const score = prev ? meanAbsDiff(prev, curr) : Number.MAX_SAFE_INTEGER
+      const score = prev
+        ? motionScore(prev.sharp, curr.sharp, { prev: prev.smooth, curr: curr.smooth })
+        : Number.MAX_SAFE_INTEGER
       prev = curr
 
       const state = detector.push(score)

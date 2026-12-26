@@ -357,7 +357,7 @@ describe('useInspection', () => {
     act(() => hook.current.trigger())
 
     await waitFor(() => expect(hook.current.phase).toBe('rejected'))
-    expect(hook.current.error).toContain('흐림')
+    expect(hook.current.error).toContain('흐립니다')
     expect(h.send).not.toHaveBeenCalled()
   })
 
@@ -465,6 +465,28 @@ describe('useInspection', () => {
     await waitFor(() => expect(hook.current.pending).toBe(0))
     expect(hook.current.ledger.map((e) => e.kind)).toEqual(['review_block'])
     expect(hook.current.history.filter((r) => r.late)).toHaveLength(2)
+  })
+
+  it('연결이 돌아와 하나라도 답을 받으면 «연결 없음» 을 내린다 — 밀린 것이 남아 있어도', async () => {
+    await useRealQueue()
+    h.send.mockRejectedValue(new NetworkError(new TypeError('fetch failed')))
+    const { result: hook } = await mounted()
+    for (const n of [1, 2]) {
+      act(() => hook.current.trigger())
+      await waitFor(() => expect(hook.current.pending).toBe(n))
+      await waitFor(() => expect(hook.current.phase).toBe('queued'))
+      act(() => hook.current.itemLeft())
+    }
+    expect(hook.current.queueCause).toBe('offline')
+
+    h.send.mockReset()
+    h.send.mockResolvedValueOnce(result('OK')).mockImplementation(() => new Promise<InspectResult>(() => {}))
+    act(() => void window.dispatchEvent(new Event('online')))
+    await waitFor(() => expect(hook.current.history).toHaveLength(1))
+
+    expect(hook.current.pending).toBeGreaterThan(0)
+    expect(hook.current.queueCause).toBeNull()
+    expect(hook.current.phase).toBe('idle')
   })
 
   it('장부는 다시 열어도(새로고침) 남는다', async () => {

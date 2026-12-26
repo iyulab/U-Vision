@@ -110,7 +110,8 @@ export function ResultsBrowser({
   }
   const [reviewOnly, setReviewOnly] = useState(false)
   const [labelError, setLabelError] = useState<string | null>(null)
-  const error = labelError ?? datesRes.error ?? view.error
+  const viewError = datesRes.error ?? view.error
+  const error = labelError ?? viewError
   const loading = view.loading
 
   function changeScenario(id: string) {
@@ -258,6 +259,17 @@ export function ResultsBrowser({
 
       {loading ? (
         <p className="text-slate-400">불러오는 중…</p>
+      ) : viewError ? (
+        // 못 읽은 것과 없는 것은 다르다 — «기록이 없습니다» 로 말하면 지워진 것으로 읽힌다.
+        <div className="space-y-3 text-slate-300" data-testid="results-unread">
+          <p>기록을 읽지 못했습니다. 검사 기록은 서버에 그대로 있습니다 — 연결을 확인하고 다시 읽으세요.</p>
+          <button
+            onClick={() => void (datesRes.error ? datesRes.reload() : view.reload())}
+            className="min-h-11 rounded-lg bg-slate-700 px-4 py-2 text-sm font-medium hover:bg-slate-600"
+          >
+            다시 읽기
+          </button>
+        </div>
       ) : results.length === 0 ? (
         <p className="text-slate-400">
           {date ? '이 날짜에 검사 기록이 없습니다.' : '검사 기록이 없습니다.'}
@@ -288,6 +300,7 @@ export function ResultsBrowser({
           scenarioType={scenarioType}
           nameOf={nameOf}
           result={selected}
+          label={labelMap.get(selected.image_id)?.label}
           date={dateOf(selected.image_id)}
           runWithPin={runWithPin}
           onClose={() => setSelected(null)}
@@ -372,6 +385,7 @@ function SummaryStrip({
 
 function ResultDetail({
   result,
+  label,
   date,
   onClose,
   scenarioType,
@@ -381,11 +395,15 @@ function ResultDetail({
   scenarioType?: Scenario['type']
   nameOf: (value: string) => string
   result: StoredResult
+  /** 이 건의 사람 라벨 — 자동 판정과 다르면 상세에도 그렇다고 말한다. */
+  label?: string
   date: string
   runWithPin?: RunWithPin
   onClose: () => void
 }) {
   const ng = result.verdict === 'NG'
+  const corrected = label !== undefined && (result.abstained || label.toLowerCase() !== (result.class ?? result.verdict).toLowerCase())
+  const labelText = label === 'OK' || label === 'NG' ? termOf(label, scenarioType) : nameOf(label ?? '')
   return (
     <div
       className="fixed inset-0 z-20 flex items-center justify-center bg-black/70 p-6"
@@ -411,6 +429,15 @@ function ResultDetail({
           </button>
         </div>
 
+        {label !== undefined && (
+          <p
+            data-testid="detail-label"
+            className={`rounded-lg px-3 py-2 text-base font-semibold ${corrected ? 'bg-amber-700 text-white' : 'bg-slate-700 text-slate-100'}`}
+          >
+            {corrected ? `사람이 «${labelText}» 로 고쳤습니다 — 위는 자동 판정입니다` : `사람이 확인했습니다 — «${labelText}»`}
+          </p>
+        )}
+
         {result.count ? (
           <CountImage scenarioId={result.scenario_id} date={date} imageId={result.image_id} count={result.count} />
         ) : (
@@ -420,8 +447,8 @@ function ResultDetail({
         {result.unlisted_anomaly && (
           <p className="text-center text-sm font-semibold text-amber-300">🔍 기준에 없는 이상 · {result.unlisted_anomaly}</p>
         )}
-        {ng && result.findings && (
-          <div className="rounded-lg bg-red-600/20 p-3 text-sm leading-snug text-red-200">
+        {result.findings && (
+          <div className={`rounded-lg p-3 text-sm leading-snug ${ng ? 'bg-red-600/20 text-red-200' : 'bg-slate-700/60 text-slate-200'}`}>
             {result.findings}
           </div>
         )}
@@ -432,8 +459,14 @@ function ResultDetail({
           {/* 어느 판정원의 수치인지는 판정 근거(위)가 말한다 — 여기서는 퍼센트(확률처럼 읽힘)로 쓰지 않는다. */}
           <dt className="text-slate-400">확신</dt>
           <dd className="text-right font-mono text-emerald-400">{result.confidence.toFixed(2)}</dd>
-          <dt className="text-slate-400">시각</dt>
-          <dd className="text-right text-slate-200">{formatDateTime(result.timestamp)}</dd>
+          <dt className="text-slate-400">촬영</dt>
+          <dd className="text-right text-slate-200">{formatDateTime(result.captured_at ?? result.timestamp)}</dd>
+          {result.captured_at && (
+            <>
+              <dt className="text-slate-400">판정 기록</dt>
+              <dd className="text-right text-slate-200">{formatDateTime(result.timestamp)}</dd>
+            </>
+          )}
           <dt className="text-slate-400">태블릿</dt>
           <dd className="text-right text-slate-200">
             {result.device_label || result.device_id || '—'}

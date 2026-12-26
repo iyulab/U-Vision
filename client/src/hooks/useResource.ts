@@ -15,6 +15,12 @@ export interface Resource<T> {
   stale: { data: T; at: Date } | null
 }
 
+/** 서버에 닿지 못한 `fetch` 의 오류는 브라우저마다 다른 영어 한 줄이라, 무엇을 못 했는지와 까닭을 우리말로 바꾼다. */
+export function readableError(e: unknown, failMessage: string): string {
+  if (e instanceof TypeError && /fetch|network|load failed/i.test(e.message)) return `${failMessage} — 서버에 닿지 못했습니다`
+  return e instanceof Error ? e.message : failMessage
+}
+
 type Settled<T> = { key: string; ok: true; data: T } | { key: string; ok: false; error: string }
 
 /**
@@ -41,7 +47,7 @@ export function useResource<T>(key: string | null, load: () => Promise<T>, failM
           setLastOk({ key, data, at: new Date() })
         },
         (e: unknown) => {
-          if (!cancelled) setSettled({ key, ok: false, error: e instanceof Error ? e.message : failMessage })
+          if (!cancelled) setSettled({ key, ok: false, error: readableError(e, failMessage) })
         },
       )
       .finally(() => done.forEach((resolve) => resolve()))
