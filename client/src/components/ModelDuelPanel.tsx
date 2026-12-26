@@ -100,7 +100,7 @@ export function DuelResult({
             겨루기 — {duel.candidate} 와 {duel.champion}
           </h3>
         )}
-        <span className="text-xs text-slate-500">{shortTime(duel.at)}</span>
+        <span className="text-xs text-slate-400">{shortTime(duel.at)}</span>
       </header>
       <p className="text-xs text-slate-400">
         {afterSwap ? '바꾼 뒤 답한 시험지로 두 모델에게 같은 사진' : '두 모델에게 같은 시험지'} {duel.photos.toLocaleString()}장을 물었습니다.{duel.photos <= MAX_DOTS ? ' 점 하나가 사진 한 장입니다.' : ''}

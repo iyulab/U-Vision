@@ -1,0 +1,24 @@
+import type { JudgedItem } from '../hooks/useInspection'
+import { verdictLabel } from '../lib/verification'
+import { Thumb } from './PendingLedger'
+
+/**
+ * 이미 떠난 품목의 판정 — 사진 · 촬영 시각과 함께 작게. 큰 카드로 남기면 지금 카메라 앞 품목의 결과로 읽힌다(불량이 «OK» 로 보인다).
+ */
+export function PreviousItem({ item }: { item: JudgedItem }) {
+  const { result } = item
+  const color = result.abstained ? 'text-amber-300' : result.verdict === 'NG' ? 'text-red-300' : 'text-slate-100'
+  return (
+    <div data-testid="previous-item" className="flex max-w-md items-center gap-3 rounded-2xl bg-slate-900/90 p-2 pr-4 text-left text-white">
+      <Thumb thumb={item.photo} />
+      <div className="min-w-0">
+        <p className="text-sm text-slate-300">앞 제품 · {new Date(item.capturedAt).toLocaleTimeString('ko-KR')} 촬영</p>
+        <p className={`text-base font-bold ${color}`}>
+          {verdictLabel(result)}
+          {result.alert && <span className="ml-2 text-amber-300">{result.alert === 'stop' ? '⛔ 경보' : '⚠ 주의'}</span>}
+        </p>
+        {result.findings && <p className="line-clamp-2 text-sm text-slate-200">{result.findings}</p>}
+      </div>
+    </div>
+  )
+}

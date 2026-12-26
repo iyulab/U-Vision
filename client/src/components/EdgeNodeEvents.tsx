@@ -82,7 +82,7 @@ export function EdgeNodeEventsSection({ nodeId, runWithPin }: { nodeId: string; 
           {open ? '센 값 · 사건 닫기' : '센 값 · 사건 보기'}
         </button>
         {open && readAt && (
-          <span className="text-xs text-slate-500" data-testid="edge-events-read">
+          <span className="text-xs text-slate-400" data-testid="edge-events-read">
             {POLL_MS / 1000}초마다 갱신 · 마지막으로 읽은 시각 {clock(readAt)}
           </span>
         )}
@@ -103,7 +103,7 @@ export function EdgeNodeEventsSection({ nodeId, runWithPin }: { nodeId: string; 
                 <ol className="space-y-0.5 text-sm" data-testid="edge-events">
                   {events.map((e) => (
                     <li key={e.key} className={`flex gap-2 ${TONE_STYLE[e.tone]}`}>
-                      <span className="shrink-0 tabular-nums text-slate-500">{e.time}</span>
+                      <span className="shrink-0 tabular-nums text-slate-400">{e.time}</span>
                       <span className="min-w-0 break-words">{e.text}</span>
                     </li>
                   ))}

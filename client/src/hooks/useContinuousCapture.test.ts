@@ -14,14 +14,19 @@ interface Props {
   motion: StillnessState | null
   phase: InspectionPhase
   enabled: boolean
+  backlogFull?: boolean
 }
 
 function render(initial: Props) {
   const trigger = vi.fn()
-  const hook = renderHook((p: Props) => useContinuousCapture(p.motion, p.phase, trigger, p.enabled), {
-    initialProps: initial,
-  })
-  return { ...hook, trigger }
+  const onLeave = vi.fn()
+  const onMissed = vi.fn()
+  const hook = renderHook(
+    (p: Props) =>
+      useContinuousCapture(p.motion, p.phase, trigger, p.enabled, { backlogFull: p.backlogFull ?? false, onLeave, onMissed }),
+    { initialProps: initial },
+  )
+  return { ...hook, trigger, onLeave, onMissed }
 }
 
 describe('useContinuousCapture — 흐림 거부 뒤 다시 찍기', () => {
@@ -83,12 +88,43 @@ describe('useContinuousCapture', () => {
     expect(trigger).toHaveBeenCalledTimes(2)
   })
 
-  it('판정 중에 멈춘 품목은 버리지 않고 검사기가 비면 찍는다', () => {
-    const { rerender, trigger } = render({ motion: still, phase: 'uploading', enabled: true })
-    expect(trigger).not.toHaveBeenCalled()
+  it('앞 제품을 판정하는 동안 멈췄다 지나간 제품도 하나도 빠짐없이 찍는다', () => {
+    const { rerender, trigger, onLeave, onMissed } = render({ motion: still, phase: 'idle', enabled: true })
+    for (let item = 2; item <= 4; item++) {
+      rerender({ motion: moving, phase: 'uploading', enabled: true })
+      rerender({ motion: still, phase: 'uploading', enabled: true })
+      expect(trigger).toHaveBeenCalledTimes(item)
+    }
+    expect(onLeave).toHaveBeenCalledTimes(3)
+    expect(onMissed).not.toHaveBeenCalled()
+  })
 
-    rerender({ motion: still, phase: 'done', enabled: true })
+  it('사진을 뜨는 중에 멈춘 제품은 버리지 않고 뜨기가 끝나면 찍는다', () => {
+    const { rerender, trigger } = render({ motion: still, phase: 'capturing', enabled: true })
+    expect(trigger).not.toHaveBeenCalled()
+    rerender({ motion: still, phase: 'uploading', enabled: true })
     expect(trigger).toHaveBeenCalledTimes(1)
+  })
+
+  it('차단 게이트 · 대기 상한 때문에 찍지 못하고 지나간 제품을 센다 — 게이트를 세운 제품 자신은 세지 않는다', () => {
+    const { rerender, trigger, onLeave, onMissed } = render({ motion: still, phase: 'idle', enabled: true })
+    rerender({ motion: still, phase: 'blocked', enabled: true })
+    rerender({ motion: moving, phase: 'blocked', enabled: true })
+    expect(onLeave).toHaveBeenCalledTimes(1)
+    expect(onMissed).not.toHaveBeenCalled()
+    rerender({ motion: still, phase: 'blocked', enabled: true })
+    rerender({ motion: moving, phase: 'blocked', enabled: true })
+    expect(onMissed).toHaveBeenCalledTimes(1)
+    rerender({ motion: still, phase: 'uploading', enabled: true, backlogFull: true })
+    rerender({ motion: moving, phase: 'uploading', enabled: true, backlogFull: true })
+    expect(onMissed).toHaveBeenCalledTimes(2)
+    expect(trigger).toHaveBeenCalledTimes(1)
+  })
+
+  it('꺼진 자동 촬영에서 지나간 것은 세지 않는다', () => {
+    const { rerender, onMissed } = render({ motion: still, phase: 'blocked', enabled: false })
+    rerender({ motion: moving, phase: 'blocked', enabled: false })
+    expect(onMissed).not.toHaveBeenCalled()
   })
 
   it('오프라인으로 큐에 남긴 뒤에도 다음 품목을 받는다', () => {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { isInspectionFree, shouldTriggerCapture } from './capturePolicy'
+import { canCaptureNext, isInspectionFree, shouldTriggerCapture } from './capturePolicy'
 
 describe('isInspectionFree', () => {
   it('idle/done/error/rejected는 free', () => {
@@ -26,8 +26,13 @@ describe('shouldTriggerCapture', () => {
   it('이미 이 에피소드 촬영함 → 발화 안 함(double-fire 방지)', () => {
     expect(shouldTriggerCapture({ ...base, capturedEpisode: true })).toBe(false)
   })
-  it('검사기 busy → 발화 안 함(in-flight 드롭 대신 대기)', () => {
-    expect(shouldTriggerCapture({ ...base, phase: 'uploading' })).toBe(false)
+  it('앞 제품을 판정하는 중에도 발화한다 — 판정이 느려도 제품을 놓치지 않는다', () => {
+    expect(shouldTriggerCapture({ ...base, phase: 'uploading' })).toBe(true)
+  })
+  it('사진을 뜨는 중 · 차단 게이트 · 대기가 상한에 닿았으면 발화하지 않는다', () => {
+    expect(canCaptureNext('capturing')).toBe(false)
+    expect(shouldTriggerCapture({ ...base, phase: 'blocked' })).toBe(false)
+    expect(shouldTriggerCapture({ ...base, backlogFull: true })).toBe(false)
   })
   it('정지 아님 → 발화 안 함', () => {
     expect(shouldTriggerCapture({ ...base, isStill: false })).toBe(false)

@@ -90,12 +90,12 @@ export function AdminSetup({ onDone }: { onDone: () => void }) {
         <button
           type="submit"
           disabled={!canSubmit}
-          className="w-full rounded-lg bg-emerald-500 px-4 py-2.5 text-sm font-semibold text-white hover:bg-emerald-400 disabled:opacity-40"
+          className="w-full rounded-lg bg-emerald-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-emerald-600 disabled:opacity-40"
         >
           {busy ? '설정 중…' : 'PIN 설정'}
         </button>
 
-        <p className="text-xs text-slate-500">
+        <p className="text-xs text-slate-400">
           PIN 을 잊으면 서버에서 <code className="text-slate-400">admin-pin.json</code> 을 삭제하고 재시작하면
           다시 설정할 수 있습니다.
         </p>

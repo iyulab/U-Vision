@@ -170,11 +170,11 @@ export function RetentionPanel({
             />
             <span>
               <span className="font-medium text-slate-200">{k.label}</span>
-              <span className="block text-xs text-slate-500">{k.hint}</span>
+              <span className="block text-xs text-slate-400">{k.hint}</span>
             </span>
           </label>
         ))}
-        <p className="text-xs text-slate-500">
+        <p className="text-xs text-slate-400">
           판정 기록은 사진 · 레코드 · 라벨을 함께 지웁니다 — 한 건만 지우는 길은 없습니다. 시나리오 · 기준 이미지 · 모델 · 권한 단계는 지우지 않습니다.
         </p>
       </fieldset>
@@ -262,7 +262,7 @@ export function RetentionPanel({
               </li>
             ))}
           </ul>
-          <p className="text-xs text-slate-500">삭제 사실은 시나리오 폴더의 retention.jsonl 에 남았습니다.</p>
+          <p className="text-xs text-slate-400">삭제 사실은 시나리오 폴더의 retention.jsonl 에 남았습니다.</p>
         </section>
       )}
     </div>

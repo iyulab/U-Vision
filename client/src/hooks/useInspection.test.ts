@@ -8,7 +8,7 @@ import type { CaptureSender } from '../lib/captureSend'
 import { createMemoryLedger, type PendingLedger } from '../lib/ledgerStore'
 import { createQueueSender } from '../lib/queueSender'
 import type { InspectResult } from '../lib/types'
-import { useInspection } from './useInspection'
+import { MAX_BACKLOG, useInspection } from './useInspection'
 
 // 훅의 상태 전이만 본다 — 카메라 캡처 · 코드 읽기 · 서버 호출은 바꿔 끼우고, 큐(IndexedDB)와 보내기 통로는 진짜를 쓴다.
 const h = vi.hoisted(() => ({
@@ -123,6 +123,138 @@ describe('useInspection — 시나리오 전환', () => {
     expect(hook.result.current.phase).toBe('idle')
     await waitFor(() => expect(hook.result.current.ledger).toHaveLength(1)) // 사람이 볼 것은 칩으로
     expect(hook.result.current.ledger[0].kind).toBe('ng')
+  })
+})
+
+describe('useInspection — 판정이 제품 간격보다 늦을 때', () => {
+  /** 보낸 순서대로 답을 하나씩 풀어 주는 서버. */
+  function slowServer() {
+    const waiting: ((r: InspectResult) => void)[] = []
+    h.send.mockImplementation(() => new Promise<InspectResult>((resolve) => { waiting.push(resolve) }))
+    return {
+      sent: () => waiting.length,
+      answer: async (r: InspectResult) => {
+        await act(async () => {
+          waiting.shift()!(r)
+          await new Promise((res) => setTimeout(res, 40))
+        })
+      },
+    }
+  }
+  const capture = async (hook: { current: ReturnType<typeof useInspection> }, pending: number) => {
+    act(() => hook.current.trigger())
+    await waitFor(() => expect(hook.current.pending).toBe(pending))
+    expect(hook.current.phase).toBe('uploading')
+  }
+
+  it('제품마다 찍어 큐에 쌓고, 앞 제품의 결과를 지금 제품의 큰 카드로 내지 않는다 — 제품 수 = 기록 수', async () => {
+    const queue = await useRealQueue()
+    const server = slowServer()
+    const { result: hook } = await mounted()
+
+    await capture(hook, 1)
+    act(() => hook.current.itemLeft())
+    expect(hook.current.phase).toBe('idle') // 떠난 제품을 기다리는 «판정 중» 이 다음 제품 위에 남지 않는다
+    await capture(hook, 2)
+    act(() => hook.current.itemLeft())
+    await capture(hook, 3)
+
+    await server.answer(result('OK', { image_id: 'a' }))
+    expect(hook.current.latest).toBeNull()
+    expect(hook.current.phase).toBe('uploading') // 지금 제품은 아직 판정 중이다
+    expect(hook.current.previous?.result.image_id).toBe('a')
+    expect(hook.current.ledger).toHaveLength(0) // 늦은 OK 는 확인할 것이 없다
+
+    await server.answer(result('NG', { image_id: 'b' }))
+    expect(hook.current.latest).toBeNull()
+    expect(hook.current.previous?.result.image_id).toBe('b')
+    expect(hook.current.ledger.map((e) => e.imageId)).toEqual(['b']) // 지나간 불량은 확인할 캡처로
+
+    await server.answer(result('OK', { image_id: 'c' }))
+    expect(hook.current.latest?.image_id).toBe('c') // 지금 제품의 것만 크게
+    expect(hook.current.phase).toBe('done')
+    expect(hook.current.history.map((r) => r.image_id)).toEqual(['c', 'b', 'a'])
+    expect(await queue.count()).toBe(0)
+    expect(h.send).toHaveBeenCalledTimes(3)
+  })
+
+  it('제품이 떠나면 큰 카드가 내려가고 «앞 제품» 으로 남는다', async () => {
+    await useRealQueue()
+    h.send.mockResolvedValue(result('OK', { image_id: 'a' }))
+    const { result: hook } = await mounted()
+    act(() => hook.current.trigger())
+    await waitFor(() => expect(hook.current.phase).toBe('done'))
+    expect(hook.current.previous).toBeNull()
+
+    act(() => hook.current.itemLeft())
+    expect(hook.current.phase).toBe('idle')
+    expect(hook.current.latest).toBeNull()
+    expect(hook.current.previous?.result.image_id).toBe('a')
+    expect(hook.current.previous?.photo.bytes.byteLength).toBe(3)
+  })
+
+  it('차단 게이트는 제품이 떠나도 확인 전까지 남고, 확인하면 «앞 제품» 이 된다', async () => {
+    await useRealQueue()
+    h.send.mockResolvedValue(result('NG', { image_id: 'a', posture: 'review_block' }))
+    const { result: hook } = await mounted()
+    act(() => hook.current.trigger())
+    await waitFor(() => expect(hook.current.phase).toBe('blocked'))
+
+    act(() => hook.current.itemLeft())
+    expect(hook.current.phase).toBe('blocked')
+    expect(hook.current.latest?.image_id).toBe('a')
+    act(() => hook.current.acknowledge())
+    expect(hook.current.phase).toBe('idle')
+    expect(hook.current.latest).toBeNull()
+    expect(hook.current.previous?.result.image_id).toBe('a')
+  })
+
+  it('지나간 제품의 판정 불가는 지금 화면을 덮지 않고 «판정 못함» 으로 남는다', async () => {
+    await useRealQueue()
+    let fail!: (e: unknown) => void
+    h.send.mockImplementationOnce(() => new Promise<InspectResult>((_, reject) => { fail = reject }))
+    const { result: hook } = await mounted()
+    await capture(hook, 1)
+    act(() => hook.current.itemLeft())
+    await act(async () => {
+      fail(new DetectionUnavailableError('timeout'))
+      await new Promise((r) => setTimeout(r, 40))
+    })
+    expect(hook.current.phase).toBe('idle')
+    expect(hook.current.unavailable).toBeNull()
+    expect(hook.current.ledger.map((e) => e.kind)).toEqual(['unjudged'])
+  })
+
+  it('기다리는 캡처가 상한에 닿으면 알리고, 풀리면 걷는다', async () => {
+    await useRealQueue()
+    const server = slowServer()
+    const { result: hook } = await mounted()
+    for (let n = 1; n <= MAX_BACKLOG; n++) {
+      expect(hook.current.backlogFull).toBe(false)
+      await capture(hook, n)
+      act(() => hook.current.itemLeft())
+    }
+    expect(hook.current.backlogFull).toBe(true)
+    await server.answer(result('OK'))
+    expect(hook.current.backlogFull).toBe(false)
+  })
+
+  it('큐를 쓸 수 없어도 판정 중에 찍은 것을 버리지 않는다 — 차례로 보내고 지나간 실패는 장부에 남긴다', async () => {
+    h.sender = Promise.resolve(null)
+    let fail!: (e: unknown) => void
+    h.send
+      .mockImplementationOnce(() => new Promise<InspectResult>((_, reject) => { fail = reject }))
+      .mockResolvedValueOnce(result('OK', { image_id: 'b' }))
+    const { result: hook } = await mounted()
+    act(() => hook.current.trigger())
+    await waitFor(() => expect(h.send).toHaveBeenCalledTimes(1))
+    act(() => hook.current.itemLeft())
+    act(() => hook.current.trigger())
+    await waitFor(() => expect(hook.current.phase).toBe('uploading'))
+    expect(h.send).toHaveBeenCalledTimes(1) // 한 번에 하나씩
+    await act(async () => { fail(new NetworkError('down')) })
+    await waitFor(() => expect(hook.current.latest?.image_id).toBe('b'))
+    expect(hook.current.ledger.map((e) => e.kind)).toEqual(['unjudged'])
   })
 })
 

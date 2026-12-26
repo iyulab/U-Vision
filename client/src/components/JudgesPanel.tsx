@@ -10,7 +10,7 @@ const CHIP_STYLE: Record<JudgeChip, string> = {
   mock: 'bg-violet-600/80 text-white',
   error: 'bg-red-600/80 text-white',
   idle: 'bg-slate-700 text-slate-300',
-  ok: 'bg-emerald-600/80 text-white',
+  ok: 'bg-emerald-700 text-white',
 }
 
 /** 이 시나리오에 매인 덧붙임 — 판정원 상태는 설치 전체의 것이고, 판 · 기억은 시나리오마다 다르다. */
@@ -96,7 +96,7 @@ export function JudgesPanel({ runWithPin, detail }: { runWithPin: RunWithPin; de
                   ))}
                 </dl>
                 {view.note && <p className={`text-xs ${view.chip === 'mock' ? 'text-violet-300' : view.chip === 'error' ? 'text-red-300' : 'text-slate-400'}`}>{view.note}</p>}
-                {view.setting && <p className="text-xs text-slate-500">설정: <code>{view.setting}</code> (바꾸면 엔진을 다시 시작합니다)</p>}
+                {view.setting && <p className="text-xs text-slate-400">설정: <code>{view.setting}</code> (바꾸면 엔진을 다시 시작합니다)</p>}
               </div>
             )
           })}

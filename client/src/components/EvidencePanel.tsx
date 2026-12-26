@@ -45,7 +45,7 @@ export function EvidencePanel({
         type="button"
         onClick={() => setOpen((o) => !o)}
         aria-expanded={open}
-        className="rounded-lg bg-slate-700 px-2.5 py-1 text-xs font-medium text-slate-200 hover:bg-slate-600"
+        className="rounded-lg bg-slate-700 min-h-11 px-3 py-1 text-sm font-medium text-slate-200 hover:bg-slate-600"
       >
         판정 근거 {open ? '접기' : '보기'}
       </button>
@@ -109,7 +109,7 @@ function EvidenceView({
               · VLM 과 {e.agreement ? '일치' : '불일치'}
             </span>
           )}
-          {e.ml.model_version !== undefined && <span className="text-slate-500"> · 판 {e.ml.model_version}</span>}
+          {e.ml.model_version !== undefined && <span className="text-slate-400"> · 판 {e.ml.model_version}</span>}
         </p>
       )}
 
@@ -121,12 +121,12 @@ function EvidenceView({
       {e.oracle_opinion !== undefined && (
         <p className="text-xs text-slate-300">
           오라클의 2차 소견 <span className="font-mono text-slate-100">{e.oracle_opinion}</span>
-          <span className="text-slate-500"> · 판정을 바꾸지 않는다</span>
+          <span className="text-slate-400"> · 판정을 바꾸지 않는다</span>
         </p>
       )}
 
       {e.tier_version !== undefined && (
-        <p className="break-all text-xs text-slate-500">
+        <p className="break-all text-xs text-slate-400">
           확정한 단의 판 <span className="font-mono">{e.tier_version}</span>
         </p>
       )}
@@ -176,7 +176,7 @@ function RejudgeCard({ rejudge: r }: { rejudge: RejudgeResponse }) {
         ))}
       </ul>
       <p className="text-slate-200">{agreementText(r.synthesis, r.original_abstained === true)}</p>
-      <p className="text-slate-500">
+      <p className="text-slate-400">
         표 <span className="font-mono">{votesText(r.synthesis.votes)}</span>
       </p>
     </div>

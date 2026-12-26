@@ -73,7 +73,7 @@ export function ModelsNowPanel({
                 <button
                   type="button"
                   onClick={() => onAct(action)}
-                  className={`mt-1 rounded-lg px-3 py-1.5 font-semibold ${now.you.title === NOTHING ? 'bg-slate-700 text-slate-200' : 'bg-sky-600 text-white'}`}
+                  className={`mt-1 rounded-lg px-3 py-1.5 font-semibold ${now.you.title === NOTHING ? 'bg-slate-700 text-slate-200' : 'bg-sky-700 text-white'}`}
                 >
                   {action.label}
                 </button>

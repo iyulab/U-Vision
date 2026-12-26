@@ -145,7 +145,7 @@ export default function App() {
       <div className="absolute inset-x-4 top-4 z-10 flex flex-wrap items-center justify-end gap-2">
         <button
           onClick={toggleCaptureMode}
-          className="whitespace-nowrap rounded-full bg-black/60 px-4 py-2 text-sm font-medium text-white backdrop-blur hover:bg-black/80"
+          className="min-h-11 whitespace-nowrap rounded-full bg-black/60 px-4 py-2 text-sm font-medium text-white backdrop-blur hover:bg-black/80"
         >
           {captureMode === 'auto' ? '자동' : '수동'}
         </button>
@@ -156,20 +156,20 @@ export default function App() {
             placeholder="기대 품번"
             aria-label="기대 품번"
             maxLength={128}
-            className="w-36 rounded-full bg-amber-500/80 px-3 py-2 text-sm font-semibold text-white placeholder-white/70 backdrop-blur focus:outline-none"
+            className="min-h-11 w-36 rounded-full bg-amber-700/90 px-3 py-2 text-sm font-semibold text-white placeholder-white/70 backdrop-blur focus:outline-none"
           />
         )}
         <input
           value={deviceLabel}
           onChange={(e) => updateDeviceLabel(e.target.value)}
           placeholder="이 태블릿"
-          className="w-28 rounded-full bg-black/60 px-3 py-2 text-sm text-white placeholder-white/50 backdrop-blur focus:outline-none"
+          className="min-h-11 w-28 rounded-full bg-black/60 px-3 py-2 text-sm text-white placeholder-white/50 backdrop-blur focus:outline-none"
         />
         {scenarios.length > 1 && active && (
           <select
             value={active.scenario_id}
             onChange={(e) => selectScenario(e.target.value)}
-            className="rounded-full bg-black/60 px-3 py-2 text-sm font-medium text-white backdrop-blur focus:outline-none"
+            className="min-h-11 rounded-full bg-black/60 px-3 py-2 text-sm font-medium text-white backdrop-blur focus:outline-none"
           >
             {scenarios.map((s) => (
               <option key={s.scenario_id} value={s.scenario_id} className="bg-slate-800">
@@ -181,7 +181,7 @@ export default function App() {
         {active && !isVerification(active) && !isCounting(active) && (
           <button
             onClick={() => setShowQuestions(true)}
-            className="whitespace-nowrap rounded-full bg-black/60 px-4 py-2 text-sm font-medium text-white backdrop-blur hover:bg-black/80"
+            className="min-h-11 whitespace-nowrap rounded-full bg-black/60 px-4 py-2 text-sm font-medium text-white backdrop-blur hover:bg-black/80"
           >
             사진 확인
           </button>
@@ -189,14 +189,14 @@ export default function App() {
         {active && (
           <button
             onClick={() => setShowTodayList(true)}
-            className="whitespace-nowrap rounded-full bg-black/60 px-4 py-2 text-sm font-medium text-white backdrop-blur hover:bg-black/80"
+            className="min-h-11 whitespace-nowrap rounded-full bg-black/60 px-4 py-2 text-sm font-medium text-white backdrop-blur hover:bg-black/80"
           >
             오늘 이력
           </button>
         )}
         <button
           onClick={() => setShowAdmin(true)}
-          className="whitespace-nowrap rounded-full bg-black/60 px-4 py-2 text-sm font-medium text-white backdrop-blur hover:bg-black/80"
+          className="min-h-11 whitespace-nowrap rounded-full bg-black/60 px-4 py-2 text-sm font-medium text-white backdrop-blur hover:bg-black/80"
         >
           관리
         </button>
@@ -208,7 +208,7 @@ export default function App() {
             <h1 className="text-lg font-semibold">사진 확인 — {active.name}</h1>
             <button
               onClick={() => setShowQuestions(false)}
-              className="rounded-lg bg-slate-700 px-4 py-2 text-sm font-medium hover:bg-slate-600"
+              className="min-h-11 rounded-lg bg-slate-700 px-4 py-2 text-sm font-medium hover:bg-slate-600"
             >
               운영 화면
             </button>
@@ -230,7 +230,7 @@ export default function App() {
                 setShowTodayList(false)
                 setOpenImageId(undefined)
               }}
-              className="rounded-lg bg-slate-700 px-4 py-2 text-sm font-medium hover:bg-slate-600"
+              className="min-h-11 rounded-lg bg-slate-700 px-4 py-2 text-sm font-medium hover:bg-slate-600"
             >
               운영 화면
             </button>

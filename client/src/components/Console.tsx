@@ -334,7 +334,7 @@ function PinPrompt({
           <button
             type="submit"
             disabled={!value}
-            className="flex-1 rounded-lg bg-emerald-500 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-400 disabled:opacity-40"
+            className="flex-1 rounded-lg bg-emerald-700 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-600 disabled:opacity-40"
           >
             확인
           </button>
@@ -462,7 +462,7 @@ function ScenarioManager({
               originalClassDrafts: [],
             })
           }
-          className="rounded-lg bg-emerald-500 px-4 py-2 text-sm font-semibold hover:bg-emerald-400"
+          className="rounded-lg bg-emerald-700 px-4 py-2 text-sm font-semibold hover:bg-emerald-600"
         >
           + 새 시나리오
         </button>
@@ -581,7 +581,7 @@ function Slider({
         onChange={(e) => onChange(Number(e.target.value))}
         className="w-full accent-emerald-400"
       />
-      <span className="text-xs text-slate-500">{hint}</span>
+      <span className="text-xs text-slate-400">{hint}</span>
     </label>
   )
 }
@@ -610,7 +610,7 @@ function PresetSelect({
             onClick={() => onChange(o.value)}
             className={`rounded-lg px-3 py-1.5 text-sm font-medium transition ${
               value === o.value
-                ? 'bg-emerald-500 text-white'
+                ? 'bg-emerald-700 text-white'
                 : 'bg-slate-900 text-slate-300 hover:bg-slate-700'
             }`}
           >
@@ -618,7 +618,7 @@ function PresetSelect({
           </button>
         ))}
       </div>
-      <span className="text-xs text-slate-500">{hint}</span>
+      <span className="text-xs text-slate-400">{hint}</span>
     </label>
   )
 }
@@ -637,7 +637,7 @@ function ScenarioIdField({ draft, onChange }: { draft: DraftScenario; onChange: 
         placeholder={draft.name.trim() ? derivedScenarioId(draft.name) : '예: line3-misload'}
         className="w-full rounded-lg border border-slate-600 bg-slate-900 px-3 py-2 font-mono text-white placeholder-slate-500 focus:border-emerald-400 focus:outline-none"
       />
-      <span className={`block text-xs ${invalid || recommend ? 'text-amber-300' : 'text-slate-500'}`}>
+      <span className={`block text-xs ${invalid || recommend ? 'text-amber-300' : 'text-slate-400'}`}>
         {invalid
           ? '영문 · 숫자 · . _ - 만 쓸 수 있습니다.'
           : recommend
@@ -707,7 +707,7 @@ function CountingFields({ draft, onChange }: { draft: DraftScenario; onChange: (
               placeholder={['한 줄에 하나씩 «종류=개수»', '예: scalpel=2', 'forceps=1'].join('\n')}
               className={field}
             />
-            <span className="block text-xs text-slate-500">
+            <span className="block text-xs text-slate-400">
               종류는 검출기 라벨. 0 은 «이 종류가 있으면 안 된다». 기대보다 모자라면 언제나 NG 다 — 허용 오차는 없다.
             </span>
           </label>
@@ -736,7 +736,7 @@ function CountingFields({ draft, onChange }: { draft: DraftScenario; onChange: (
           placeholder="0 초과 1 이하 — 비우면 설치 기본"
           className={field}
         />
-        <span className="block text-xs text-slate-500">이 값 이상인 상자만 센다. 저장된 값을 비워도 기존 값이 유지된다.</span>
+        <span className="block text-xs text-slate-400">이 값 이상인 상자만 센다. 저장된 값을 비워도 기존 값이 유지된다.</span>
       </label>
       <label className="block space-y-1">
         <span className="text-sm text-slate-300">세는 물건의 종류 (선택)</span>
@@ -750,7 +750,7 @@ function CountingFields({ draft, onChange }: { draft: DraftScenario; onChange: (
       {'error' in parsed ? (
         <p className="text-xs text-amber-300">{parsed.error}</p>
       ) : (
-        <p className="text-xs text-slate-500">
+        <p className="text-xs text-slate-400">
           {'expected_count' in parsed.fields
             ? `센 수가 ${parsed.fields.expected_count} ± ${parsed.fields.count_tolerance} 안이면 OK, 밖이면 NG.`
             : '모든 종류가 기대한 수만큼 있어야 OK 다 — 하나라도 모자라면 NG.'}{' '}
@@ -821,7 +821,7 @@ function ScenarioForm({
             <button
               onClick={onSave}
               disabled={busy || !draft.name.trim()}
-              className="rounded-lg bg-emerald-500 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-400 disabled:opacity-40"
+              className="rounded-lg bg-emerald-700 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-600 disabled:opacity-40"
             >
               저장
             </button>
@@ -862,7 +862,7 @@ function ScenarioForm({
                 type="button"
                 onClick={() => onChange({ ...draft, type: value })}
                 className={`rounded-lg px-3 py-1.5 text-sm font-medium transition ${
-                  draft.type === value ? 'bg-emerald-500 text-white' : 'bg-slate-900 text-slate-300 hover:bg-slate-700'
+                  draft.type === value ? 'bg-emerald-700 text-white' : 'bg-slate-900 text-slate-300 hover:bg-slate-700'
                 }`}
               >
                 {label}
@@ -870,12 +870,12 @@ function ScenarioForm({
             ))}
           </div>
           {draft.type === 'verification' && (
-            <span className="block text-xs text-slate-500">
+            <span className="block text-xs text-slate-400">
               작업자가 운영 화면에서 기대 품번을 넣고 촬영한다. 바코드를 읽을 수 있는 기기면 읽은 코드와도 대조한다.
             </span>
           )}
           {draft.type === 'classification' && (
-            <span className="block text-xs text-slate-500">
+            <span className="block text-xs text-slate-400">
               정상이 여럿이거나 품번 · 품종 · 판독처럼 «무엇인가» 를 고르는 시나리오. 운영 화면은 결과 v2 로 판정하고, 오투입 확인과
               달리 작업자가 값을 넣지 않습니다.
             </span>
@@ -943,7 +943,7 @@ function ScenarioForm({
         {draft.type !== 'counting' && (
         <div className="space-y-3 rounded-lg border border-slate-700 p-4">
           <h3 className="text-sm font-semibold text-slate-200">성능 레버 (속도 ↔ 정확도)</h3>
-          <p className="text-xs text-slate-500">
+          <p className="text-xs text-slate-400">
             해상도↓·기준 장수↓ = 빠름, 해상도↑·기준 장수↑ = 정확. 부품마다 균형점이 다르니 직접 쓸어보며 맞추세요.
           </p>
           <PresetSelect
@@ -977,7 +977,7 @@ function ScenarioForm({
           />
           <span className="space-y-0.5">
             <span className="block text-sm text-slate-200">외부(클라우드) 오라클로 사진 내보내기 허용</span>
-            <span className="block text-xs text-slate-500">
+            <span className="block text-xs text-slate-400">
               {draft.allowCloudEgress
                 ? '이 시나리오의 사진이 설치 밖 클라우드 모델로 나갈 수 있습니다. 저장할 때마다 이 값이 그대로 이어지며, 바꾸면 변경 기록에 남습니다.'
                 : '꺼짐(기본) — 사진은 이 설치 안에서만 처리됩니다.'}
@@ -986,7 +986,7 @@ function ScenarioForm({
         </label>
 
         {draft.type === 'counting' ? (
-          <p className="text-xs text-slate-500">
+          <p className="text-xs text-slate-400">
             개수 세기는 기준 이미지를 쓰지 않습니다 — 검출기(UVision:Detection)가 상자를 내고 서버가 셉니다.
           </p>
         ) : draft.id ? (
@@ -998,7 +998,7 @@ function ScenarioForm({
             classes={classesOfDrafts(draft.originalClassDrafts)}
           />
         ) : (
-          <p className="text-xs text-slate-500">기준 이미지는 저장 후 추가할 수 있습니다.</p>
+          <p className="text-xs text-slate-400">기준 이미지는 저장 후 추가할 수 있습니다.</p>
         )}
 
         {draft.id && draft.originalType !== undefined && draft.type !== draft.originalType && (
@@ -1040,7 +1040,7 @@ function ScenarioForm({
               (draft.type === 'classification' && classDraftsError(draft.classDrafts) !== null) ||
               (!draft.id && !!draft.newId?.trim() && !isValidScenarioId(draft.newId.trim()))
             }
-            className="rounded-lg bg-emerald-500 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-400 disabled:opacity-40"
+            className="rounded-lg bg-emerald-700 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-600 disabled:opacity-40"
           >
             저장
           </button>

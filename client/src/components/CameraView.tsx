@@ -12,11 +12,12 @@ import { useInspection } from '../hooks/useInspection'
 import { useMotionDetection } from '../hooks/useMotionDetection'
 import { useWakeLock } from '../hooks/useWakeLock'
 import { unavailableHintText, unavailableReasonText } from './unavailablePanel'
-import { blockReasonText } from './verdictBadgeText'
 import { InspectionHistory } from './InspectionHistory'
-import { ArrivalToast, LedgerChip, LedgerSheet, PendingPill, StuckChip } from './PendingLedger'
+import { ArrivalToast, LedgerChip, LedgerSheet, MissedChip, PendingPill, StuckChip } from './PendingLedger'
+import { PreviousItem } from './PreviousItem'
 import { QuickCorrection } from './QuickCorrection'
 import { RoiOverlay } from './RoiOverlay'
+import { StopGate } from './StopGate'
 import { VerdictBadge } from './VerdictBadge'
 
 interface CameraViewProps {
@@ -44,7 +45,7 @@ interface CameraViewProps {
 
 /**
  * 운영 화면(작업자) — 카메라 → (자동: 정지감지 연속 / 수동: 셔터) → 캡처 → 업로드 → OK/NG.
- * 자동 모드의 연속 발화는 useContinuousCapture 가 무손실(pull-on-free)로 관리한다.
+ * 자동 모드의 연속 발화는 useContinuousCapture 가 관리한다 — 앞 품목의 판정을 기다리지 않고 멈춘 품목마다 찍는다.
  */
 export function CameraView({
   scenarioId,
@@ -61,11 +62,17 @@ export function CameraView({
   paused = false,
 }: CameraViewProps) {
   const { videoRef, ready, error } = useCamera()
+  /** 촬영이 멈춘 동안(차단 게이트 · 대기 상한) 찍지 못하고 지나간 품목 수 — 작업자가 확인할 때까지 남는다. */
+  const [missed, setMissed] = useState(0)
   const inspection = useInspection(videoRef, scenarioId, roi, minSharpness, expectedPart, classes, reactionClasses)
   const auto = captureMode === 'auto'
   // 자동 모드만 모션 감지 worker 가동. 수동은 셔터로 trigger.
   const motion = useMotionDetection(videoRef, motionConfig, ready && auto)
-  useContinuousCapture(motion, inspection.phase, inspection.trigger, ready && auto && !paused)
+  useContinuousCapture(motion, inspection.phase, inspection.trigger, ready && auto && !paused, {
+    backlogFull: inspection.backlogFull,
+    onLeave: inspection.itemLeft,
+    onMissed: () => setMissed((n) => n + 1),
+  })
   useWakeLock(ready)
 
   const [sheetOpen, setSheetOpen] = useState(false)
@@ -82,8 +89,14 @@ export function CameraView({
             : '움직임 감지 중'
           : '수동 — 셔터를 누르세요'
 
-  // 자동 모드: 판정 완료 + 품목 제거(모션 재개) → 다음 품목 안내.
-  const showNextPrompt = auto && inspection.phase === 'done' && !(motion?.isStill ?? false)
+  // 자동 모드: 찍은 품목이 떠남(모션 재개) → 다음 품목 안내.
+  const showNextPrompt =
+    auto && inspection.phase === 'idle' && (inspection.previous !== null || inspection.pending > 0) && !(motion?.isStill ?? false)
+  // 지금 품목 자신은 «판정 중» 이 말한다 — 알약은 그 앞에 밀린 것만 센다.
+  const waiting = inspection.pending - (inspection.phase === 'uploading' ? 1 : 0)
+  // 즉시 보정의 대상 — 지금 품목, 떠났으면 다음 촬영 전까지 방금 떠난 품목(늦게 판정된 것은 결과 조회에서 고친다).
+  const correctable =
+    inspection.phase === 'done' ? inspection.latest : inspection.phase === 'idle' ? (inspection.previous?.result ?? null) : null
 
   return (
     <div className="relative h-full w-full overflow-hidden bg-black">
@@ -110,6 +123,12 @@ export function CameraView({
         {/* 미결 캡처 장부 — 확인할 캡처는 사람이 «확인함» 을 누를 때까지 칩으로 남는다(다음 촬영은 막지 않는다). */}
         <ArrivalToast arrival={inspection.arrival} />
         <LedgerChip entries={inspection.ledger} pulse={inspection.arrival !== null} onOpen={() => setSheetOpen(true)} />
+        <MissedChip count={inspection.phase === 'blocked' ? 0 : missed} onAcknowledge={() => setMissed(0)} />
+        {inspection.backlogFull && (
+          <div role="alert" data-testid="backlog-full" className="w-full rounded-xl bg-red-700 px-4 py-2 text-sm font-semibold text-white shadow">
+            판정이 제품 속도를 따라가지 못해 촬영을 멈췄습니다 — 라인을 늦추거나 세우세요. 대기가 줄면 다시 찍습니다.
+          </div>
+        )}
         <StuckChip count={inspection.stuckCount} />
         {inspection.phase === 'done' && inspection.latest?.alert === 'notice' && (
           // 주의의 띠 — 무엇에 대한 주의인지 글로(시안 ②). 다음 촬영은 막지 않으므로 누를 것이 없다. 이 덩이에 두어 상태 · 대기 · 알림과
@@ -117,20 +136,20 @@ export function CameraView({
           <div
             role="status"
             data-testid="notice-banner"
-            className="w-full rounded-xl bg-amber-500/95 px-4 py-2 text-sm font-semibold text-white shadow"
+            className="w-full rounded-xl bg-amber-700/95 px-4 py-2 text-sm font-semibold text-white shadow"
           >
             ⚠ 주의 — {inspection.latest.class_name ?? inspection.latest.class_label ?? inspection.latest.verdict} · 품목을 확인하세요
             (흐름은 계속)
           </div>
         )}
         <PendingPill
-          pending={inspection.pending}
+          pending={waiting}
           cause={inspection.queueCause}
           retry={inspection.retryInfo}
           storageDurable={inspection.storageDurable}
         />
         {inspection.phase === 'unavailable' && (
-          <div className="flex w-full flex-col items-center rounded-xl bg-amber-500/90 px-6 py-4 text-center text-white">
+          <div className="flex w-full flex-col items-center rounded-xl bg-amber-700/95 px-6 py-4 text-center text-white">
             <span className="text-lg font-bold">⚠️ 판정 불가 — 사람 확인 필요</span>
             <span data-testid="unavailable-reason" className="mt-1 text-sm text-white/95">
               {unavailableReasonText(inspection.unavailable?.reason)}
@@ -149,17 +168,19 @@ export function CameraView({
       <div className="absolute inset-x-0 bottom-0 z-10 flex max-h-[70%] flex-col items-center gap-3 overflow-y-auto px-4 pb-6">
         {/* 다음 품목 안내(자동 연속 플로우) */}
         {showNextPrompt && (
-          <div className="rounded-full bg-emerald-600/90 px-6 py-3 text-base font-semibold text-white">다음 품목을 올려놓으세요</div>
+          <div className="rounded-full bg-emerald-700/95 px-6 py-3 text-base font-semibold text-white">다음 품목을 올려놓으세요</div>
         )}
+
+        {inspection.previous && inspection.phase !== 'done' && inspection.phase !== 'blocked' && <PreviousItem item={inspection.previous} />}
 
         <VerdictBadge result={inspection.latest} phase={inspection.phase} queueCause={inspection.queueCause} />
 
         {/* 즉시 보정 — 직전 판정에만, 다음 촬영 전까지(판정마다 새로 그린다). 늦게 판정된 지난 캡처는 결과 조회에서 고친다. */}
-        {inspection.phase === 'done' && inspection.latest && !inspection.latest.late && labels.length > 0 && (
+        {correctable && !correctable.late && labels.length > 0 && (
           <QuickCorrection
-            key={inspection.latest.image_id}
+            key={correctable.image_id}
             scenarioId={scenarioId}
-            result={inspection.latest}
+            result={correctable}
             labels={labels}
             nameOf={nameOf}
           />
@@ -168,7 +189,7 @@ export function CameraView({
         <div className="flex w-full flex-wrap items-end justify-between gap-3">
           {/* 카메라 없이 사진 파일로 판정 — 카메라가 없거나 막힌 기기 · 보관된 사진 */}
           <label
-            className={`rounded-full bg-black/60 px-4 py-2 text-sm font-medium text-white backdrop-blur ${
+            className={`flex min-h-11 items-center rounded-full bg-black/60 px-4 py-2 text-sm font-medium text-white backdrop-blur ${
               busy ? 'opacity-40' : 'cursor-pointer hover:bg-black/75'
             }`}
           >
@@ -221,46 +242,29 @@ export function CameraView({
           onClose={() => setSheetOpen(false)}
         />
       )}
-      {inspection.phase === 'blocked' && (
-        <div className="absolute inset-0 z-10 flex flex-col items-center justify-center bg-black/70 backdrop-blur-sm">
-          <div
-            className={`flex flex-col items-center gap-4 rounded-2xl px-8 py-6 text-center text-white ${
-              inspection.latest?.alert === 'stop' && inspection.latest.posture !== 'review_block' ? 'bg-red-600/95' : 'bg-amber-500/95'
-            }`}
-          >
-            {inspection.latest?.alert === 'stop' && inspection.latest.posture !== 'review_block' ? (
-              <>
-                <span className="text-xl font-bold">⛔ 경보 — {inspection.latest.class_name ?? inspection.latest.class_label}</span>
-                <span className="text-sm text-white/90">
-                  이 클래스는 확인 전까지 다음 촬영을 멈춥니다. 품목을 분리 · 조치한 뒤 확인하세요.
-                </span>
-              </>
-            ) : (
-              <>
-                <span className="text-xl font-bold">{blockReasonText(inspection.latest).title}</span>
-                <span className="text-sm text-white/90">{blockReasonText(inspection.latest).detail}</span>
-              </>
-            )}
-            {/* 기권은 판정이 없어 사람이 정해야 끝난다 — 멈춘 자리에서 바로 정한다(정하지 않고 넘겨도 결과 조회에서 정할 수 있다). */}
-            {inspection.latest?.abstained && !inspection.latest.late && labels.length > 0 && (
-              <QuickCorrection
-                key={inspection.latest.image_id}
-                scenarioId={scenarioId}
-                result={inspection.latest}
-                labels={labels}
-                nameOf={nameOf}
-              />
-            )}
-            <button
-              onClick={inspection.acknowledge}
-              className={`rounded-full bg-white px-8 py-3 text-base font-semibold shadow ${
-                inspection.latest?.alert === 'stop' && inspection.latest.posture !== 'review_block' ? 'text-red-700' : 'text-amber-700'
-              }`}
-            >
-              확인 — 다음 품목
-            </button>
-          </div>
-        </div>
+      {inspection.phase === 'blocked' && inspection.stopped && (
+        <StopGate
+          result={inspection.stopped.result}
+          photo={inspection.stopped.photo}
+          capturedAt={inspection.stopped.capturedAt}
+          auto={auto}
+          missed={missed}
+          onConfirm={() => {
+            setMissed(0) // 창이 지나간 수를 보였고 작업자가 확인했다
+            inspection.acknowledge()
+          }}
+        >
+          {/* 기권은 판정이 없어 사람이 정해야 끝난다 — 멈춘 자리에서 바로 정한다(정하지 않고 넘겨도 결과 조회에서 정할 수 있다). */}
+          {inspection.stopped.result.abstained && labels.length > 0 && (
+            <QuickCorrection
+              key={inspection.stopped.result.image_id}
+              scenarioId={scenarioId}
+              result={inspection.stopped.result}
+              labels={labels}
+              nameOf={nameOf}
+            />
+          )}
+        </StopGate>
       )}
     </div>
   )

@@ -99,7 +99,7 @@ export function EdgeNodesPanel({ scenarios, runWithPin }: { scenarios: Scenario[
         <h2 id="edge-token" className="text-sm font-semibold text-slate-200">
           등록 토큰 발급
         </h2>
-        <p className="text-xs text-slate-500">
+        <p className="text-xs text-slate-400">
           새 노드를 등록할 때 에이전트에 한 번 넣는 토큰입니다. 한 번만 쓸 수 있고, 평문은 발급 직후 이 화면에서만 보입니다.
         </p>
         <div className="grid grid-cols-3 gap-3">
@@ -138,7 +138,7 @@ export function EdgeNodesPanel({ scenarios, runWithPin }: { scenarios: Scenario[
             <code className="block break-all rounded bg-slate-900 px-2 py-1 text-sm text-slate-100" data-testid="issued-token">
               {issued.token}
             </code>
-            <p className="text-xs text-slate-500">만료 {new Date(issued.expires_at).toLocaleString('ko-KR')}</p>
+            <p className="text-xs text-slate-400">만료 {new Date(issued.expires_at).toLocaleString('ko-KR')}</p>
           </div>
         )}
       </section>
@@ -158,7 +158,7 @@ export function EdgeNodesPanel({ scenarios, runWithPin }: { scenarios: Scenario[
         </div>
 
         {nodes === null ? (
-          <p className="text-sm text-slate-500">노드 목록은 관리자만 읽습니다 — 불러오기를 누르면 PIN 을 묻습니다.</p>
+          <p className="text-sm text-slate-400">노드 목록은 관리자만 읽습니다 — 불러오기를 누르면 PIN 을 묻습니다.</p>
         ) : rows.length === 0 ? (
           <p className="text-sm text-slate-400">등록된 노드가 없습니다. 위에서 토큰을 발급해 에이전트를 등록하세요.</p>
         ) : (
@@ -202,18 +202,18 @@ function NodeCard({
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <div>
           <span className="font-semibold text-slate-100">{node.name}</span>{' '}
-          <span className="text-xs text-slate-500">{node.node_id}</span>
+          <span className="text-xs text-slate-400">{node.node_id}</span>
         </div>
         <span className="text-xs text-slate-400">{row.lastSeenText}</span>
       </div>
 
       {row.backlogText && <p className="text-sm text-slate-300">{row.backlogText}</p>}
-      {node.status?.agent_version && <p className="text-xs text-slate-500">에이전트 {node.status.agent_version}</p>}
+      {node.status?.agent_version && <p className="text-xs text-slate-400">에이전트 {node.status.agent_version}</p>}
 
       <p className="text-sm text-slate-300">
         배정:{' '}
         {node.scenarios.length === 0 ? (
-          <span className="text-slate-500">없음</span>
+          <span className="text-slate-400">없음</span>
         ) : (
           node.scenarios.map(nameOf).join(' · ')
         )}
@@ -236,7 +236,7 @@ function NodeCard({
           {editing ? (
             <fieldset className="space-y-1 rounded-lg border border-slate-700 p-3">
               <legend className="px-1 text-xs text-slate-400">배정할 시나리오 (저장하면 전체 교체)</legend>
-              {scenarios.length === 0 && <p className="text-xs text-slate-500">시나리오가 없습니다.</p>}
+              {scenarios.length === 0 && <p className="text-xs text-slate-400">시나리오가 없습니다.</p>}
               {scenarios.map((s) => (
                 <label key={s.scenario_id} className="flex items-center gap-2 text-sm">
                   <input

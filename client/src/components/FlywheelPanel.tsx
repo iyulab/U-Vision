@@ -60,7 +60,7 @@ export function FlywheelPanel({
       <p className="text-sm text-slate-300" data-testid="flywheel-trend">
         {trendLine(report.points)}
       </p>
-      <p className="mt-1 text-xs text-slate-500">
+      <p className="mt-1 text-xs text-slate-400">
         사람이 확정한 라벨 {report.labeled}건을 쌓인 순서대로 {report.bucket_size}건씩 나눴습니다(최근 {report.days}일). 정답은 사람
         라벨뿐이고, 구간이 작으면 비율이 흔들립니다. ML 열은 전용 ML 이 라벨을 낸 설치에만 보입니다.
       </p>

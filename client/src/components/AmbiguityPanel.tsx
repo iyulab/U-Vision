@@ -13,14 +13,14 @@ export function AmbiguityPanel({ ambiguity }: { ambiguity: Ambiguity }) {
         <h2 id="ambiguity-heading" className="text-sm font-semibold text-slate-200">
           «모르겠음» 비율
         </h2>
-        <span className="text-xs text-slate-500">많으면 사진이 흐리거나 클래스 정의가 모호할 수 있습니다 — 판정은 바뀌지 않습니다</span>
+        <span className="text-xs text-slate-400">많으면 사진이 흐리거나 클래스 정의가 모호할 수 있습니다 — 판정은 바뀌지 않습니다</span>
       </div>
       <p className="text-sm text-slate-300">
         <span className="text-xs text-slate-400">무작위로 고른 문제</span> {groupLine(ambiguity.representative, min)}
       </p>
       <p className="mt-1 text-sm text-slate-300">
         <span className="text-xs text-slate-400">판정자가 헷갈린 사진을 고른 문제</span> {groupLine(ambiguity.targeted, min)}
-        <span className="ml-1 text-xs text-slate-500">(어려운 사진만 골랐으니 비율이 높게 나옵니다 — 시나리오의 모호성이 아닙니다)</span>
+        <span className="ml-1 text-xs text-slate-400">(어려운 사진만 골랐으니 비율이 높게 나옵니다 — 시나리오의 모호성이 아닙니다)</span>
       </p>
     </section>
   )

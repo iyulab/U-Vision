@@ -20,7 +20,7 @@ export function CountingPanel({ counting }: { counting: CountingMetrics }) {
         <h2 id="counting-heading" className="text-sm font-semibold text-slate-200">
           계수 관찰
         </h2>
-        <span className="text-xs text-slate-500">정답 없이 보는 신호입니다 — 개수가 맞았는지는 재지 않습니다</span>
+        <span className="text-xs text-slate-400">정답 없이 보는 신호입니다 — 개수가 맞았는지는 재지 않습니다</span>
       </div>
       {notice && <p className="rounded-lg bg-sky-900/40 px-4 py-2 text-sm text-sky-200">{notice}</p>}
       <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
@@ -44,11 +44,11 @@ export function CountingPanel({ counting }: { counting: CountingMetrics }) {
         <div className="space-y-2">
           <p className="text-sm text-slate-300">{composition}</p>
           {rows.length === 0 ? (
-            <p className="text-xs text-slate-500">모자라거나 넘친 종류가 한 번도 없었습니다.</p>
+            <p className="text-xs text-slate-400">모자라거나 넘친 종류가 한 번도 없었습니다.</p>
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full text-left text-sm">
-                <caption className="mb-2 text-left text-xs text-slate-500">
+                <caption className="mb-2 text-left text-xs text-slate-400">
                   종류별 빈도 — 그 종류가 모자랐던 건수와 기대보다 많거나 기대에 없는데 검출된 건수. 어긋난 건이 많은 종류가 위에 옵니다.
                 </caption>
                 <thead className="text-xs text-slate-400">
@@ -82,7 +82,7 @@ function Cell({ label, value, sub, warn }: { label: string; value: string; sub: 
     <div className="rounded-xl border border-slate-700 bg-slate-900/40 p-4">
       <div className="text-xs font-medium text-slate-400">{label}</div>
       <div className={`mt-1 text-2xl font-bold ${warn ? 'text-amber-400' : 'text-white'}`}>{value}</div>
-      <div className="mt-1 text-xs text-slate-500">{sub}</div>
+      <div className="mt-1 text-xs text-slate-400">{sub}</div>
     </div>
   )
 }

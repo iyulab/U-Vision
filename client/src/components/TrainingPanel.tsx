@@ -116,7 +116,7 @@ export function TrainingPanel({
       <p>
         학습 · {line ? line.text : '아직 학습한 적이 없습니다'}
         {pulse && (
-          <span className="text-slate-500">
+          <span className="text-slate-400">
             {' '}
             · 경과 {pulse.elapsedMin}분 · 학습기 마지막 응답 {pulse.seenAgoMin === null ? '아직 없음' : `${pulse.seenAgoMin}분 전`}
           </span>
@@ -155,7 +155,7 @@ export function TrainingPanel({
               ))}
             </select>
           </label>
-          <p className="text-xs text-slate-500">
+          <p className="text-xs text-slate-400">
             {chosen ? `${chosen.export_id} (${chosen.total}장) 로 학습합니다.` : '지금의 사람 라벨로 데이터셋을 새로 만들어 학습합니다.'} 끝나면 후보 판이 아래 «모델 판» 목록에
             올라오고, 서빙에는 아직 쓰이지 않습니다.
           </p>
@@ -176,7 +176,7 @@ export function TrainingPanel({
             type="button"
             disabled={frozen || active}
             onClick={() => void mutate(async (pin) => void (await startTraining(scenarioId, pin, undefined, chosen?.export_id)))}
-            className="rounded-lg bg-sky-600 px-3 py-1.5 font-semibold text-white disabled:opacity-50"
+            className="rounded-lg bg-sky-700 px-3 py-1.5 font-semibold text-white disabled:opacity-50"
           >
             학습 시작
           </button>
@@ -246,7 +246,7 @@ export function TrainingPanel({
           onCancel={() => setConfirming(null)}
         />
       )}
-      {active && runWithPin && <p className="text-xs text-slate-500">학습 중에는 새 학습을 시작할 수 없습니다 — 끝나거나 취소한 뒤에 시작합니다.</p>}
+      {active && runWithPin && <p className="text-xs text-slate-400">학습 중에는 새 학습을 시작할 수 없습니다 — 끝나거나 취소한 뒤에 시작합니다.</p>}
       {cancelling && active && runWithPin && (
         <div data-testid="training-cancel-box" className="space-y-2 rounded-lg border border-red-500/60 bg-red-950/40 p-3">
           <p className="text-red-200">이 학습을 취소할까요? 이미 쓴 시간은 돌아오지 않고, 데이터셋은 남습니다. 후보 판은 만들어지지 않습니다.</p>

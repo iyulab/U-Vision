@@ -59,7 +59,7 @@ export function CountImage({
           onClick={() => setShow((s) => !s)}
           aria-pressed={show}
           className={`rounded-lg px-2.5 py-1 font-medium ${
-            show ? 'bg-emerald-600/80 text-white' : 'bg-slate-700 text-slate-200 hover:bg-slate-600'
+            show ? 'bg-emerald-700 text-white' : 'bg-slate-700 text-slate-200 hover:bg-slate-600'
           }`}
         >
           상자 {show ? '끄기' : '보기'}
@@ -103,7 +103,7 @@ export function CountImage({
               ))}
             </tbody>
           </table>
-          <p className="text-xs text-slate-500">{extraPolicyNote(count.extra_policy)}</p>
+          <p className="text-xs text-slate-400">{extraPolicyNote(count.extra_policy)}</p>
         </div>
       )}
     </div>

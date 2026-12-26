@@ -93,7 +93,7 @@ export function RoiEditor({ roi, onChange }: RoiEditorProps) {
           />
         </div>
       </div>
-      <p className="text-xs text-slate-500">
+      <p className="text-xs text-slate-400">
         박스를 끌어 위치를, 모서리 핸들로 크기를 조절합니다.
       </p>
     </div>

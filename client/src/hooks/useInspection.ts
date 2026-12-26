@@ -18,9 +18,21 @@ import type { InspectResult, MlResult, ScenarioClass } from '../lib/types'
 
 export type { InspectionPhase } from '../lib/capturePolicy'
 
+/** 판정 결과와 그 판정이 본 사진 — 어느 품목의 결과인지 사진으로 보인다. */
+export interface JudgedItem {
+  result: InspectResult
+  photo: { bytes: ArrayBuffer; type: string }
+  capturedAt: string
+}
+
 export interface InspectionState {
   phase: InspectionPhase
+  /** **지금 카메라 앞 품목**의 판정(차단 게이트가 걸려 있으면 게이트를 세운 판정). 품목이 떠나면 null — `previous` 로 간다. */
   latest: InspectResult | null
+  /** 차단 게이트를 세운 판정과 그 사진 — 게이트가 걸려 있을 때만. */
+  stopped: JudgedItem | null
+  /** 이미 떠난 품목의 가장 최근 판정 — 작게 «앞 제품» 으로 보인다. 큰 판정 카드로 내면 지금 품목의 결과로 읽힌다. */
+  previous: JudgedItem | null
   history: InspectResult[]
   error: string | null
   /** 판정 불가(fail-closed) — VLM 검출원 사용 불가(③.5 E2). 정상 시 null. */
@@ -54,11 +66,20 @@ export interface InspectionState {
   trigger: () => void
   /** 카메라 없이 사진 파일(JPEG · PNG) 한 장을 같은 경로(기기 큐 → 서버 판정)로 판정한다. 진행 중이면 무시. */
   uploadFile: (file: File) => void
+  /** 판정을 기다리는 캡처가 상한(`MAX_BACKLOG`)에 닿았다 — 자동 촬영이 더 찍지 않는다. */
+  backlogFull: boolean
+  /** 찍은 품목이 카메라에서 떠났다(모션 재개) — 그 품목의 큰 카드를 내리고, 아직 오지 않은 판정은 «지난 품목» 으로 다룬다. */
+  itemLeft: () => void
   /** 차단 게이트(검토 대기 · 경보 클래스) 해제 — 작업자 명시 확인. blocked → done. */
   acknowledge: () => void
 }
 
 const HISTORY_LIMIT = 20
+/**
+ * 이 화면에서 찍어 서버의 답을 기다리는 캡처의 상한 — 판정이 제품 속도를 계속 못 따라가면 대기가 끝없이 늘어 불량을 몇십 분 뒤에야
+ * 알게 된다. 연결이 끊긴 캡처는 세지 않는다(기다리는 것이 아니라 기기에 남아 연결을 기다린다).
+ */
+export const MAX_BACKLOG = 20
 /** 큐가 비어 있지 않을 때 다시 보내 보는 간격 — 포그라운드 재시도(iOS 는 백그라운드 동기화가 없다). */
 const RETRY_INTERVAL_MS = 15_000
 
@@ -73,6 +94,10 @@ const RETRY_INTERVAL_MS = 15_000
  * 캡처를 받는다 — 연결이 돌아오거나(online) 주기 재시도 때 먼저 찍은 것부터 보내고, 그 결과는 `late` 로
  * 이력에만 들어간다(지금 화면의 판정 · 차단 게이트를 덮지 않는다). 서버가 답한 실패(검증 거부 · 판정 불가)는
  * 다시 보내지 않는다 — fail-closed 는 «나중에 다시»가 아니다.
+ *
+ * 촬영과 판정은 따로 간다: 캡처를 큐에 넣으면 바로 다음 품목을 받고, 보내기는 찍은 순서대로 하나씩이다. 화면의 결과는 «자리»
+ * (`stage` — 품목이 떠날 때마다 하나 올라간다)에 묶는다. 찍은 자리가 지금 자리일 때만 큰 카드 · 차단 게이트로 내고, 이미 떠난
+ * 품목의 결과는 `previous` 와 이력으로, 확인할 것은 장부로 간다.
  */
 export function useInspection(
   videoRef: RefObject<HTMLVideoElement | null>,
@@ -85,8 +110,14 @@ export function useInspection(
   /** 반응(`alert`)이 정해진 검사 시나리오의 클래스 — 있으면 큐 항목이 결과 v2 로 가 반응을 받는다(OK/NG 는 이름 규칙). */
   reactionClasses: ScenarioClass[] | null = null,
 ): InspectionState {
-  const [phase, setPhase] = useState<InspectionPhase>('idle')
-  const [latest, setLatest] = useState<InspectResult | null>(null)
+  /** 품목 자리 번호 — ref 는 비동기 흐름이, 상태는 화면이 읽는다(같은 값). */
+  const [stage, setStage] = useState(0)
+  const stageRef = useRef(0)
+  /** 검사 단계와 그것이 속한 자리 — 떠난 품목의 «판정 중 · 완료» 는 지금 품목의 상태가 아니다. */
+  const [view, setView] = useState<{ phase: InspectionPhase; stage: number }>({ phase: 'idle', stage: 0 })
+  const [shown, setShown] = useState<(JudgedItem & { stage: number }) | null>(null)
+  const [passedResult, setPassedResult] = useState<JudgedItem | null>(null)
+  const [inProgress, setInProgress] = useState(0)
   const [history, setHistory] = useState<InspectResult[]>([])
   const [error, setError] = useState<string | null>(null)
   const [unavailable, setUnavailable] = useState<{ reason: string; mlHint?: MlResult } | null>(null)
@@ -104,12 +135,15 @@ export function useInspection(
   const [seenScenario, setSeenScenario] = useState(scenarioId)
   if (seenScenario !== scenarioId) {
     setSeenScenario(scenarioId)
-    setPhase('idle')
-    setLatest(null)
+    setView({ phase: 'idle', stage })
+    setShown(null)
+    setPassedResult(null)
     setHistory([])
     setError(null)
     setUnavailable(null)
   }
+  const setPhase = useCallback((phase: InspectionPhase) => setView({ phase, stage: stageRef.current }), [])
+  /** 사진을 뜨는 중 — 큐에 넣으면 풀린다(판정은 기다리지 않는다). */
   const inFlight = useRef(false)
   /** 지금 화면의 시나리오 — 앞 시나리오에서 보낸 요청의 답이 새 시나리오 화면에 나오지 않게 한다. */
   const scenarioRef = useRef(scenarioId)
@@ -120,6 +154,12 @@ export function useInspection(
   }, [scenarioId])
   /** 지금 화면이 기다리는 캡처 — 큐 비우기가 먼저 보내도 이 캡처면 화면 판정으로 낸다. */
   const currentId = useRef<string | null>(null)
+  /** 판정을 기다리다 떠난 품목의 캡처 — 답이 오면 «앞 제품» 으로 보인다(끊겼다 나중에 간 캡처는 여기 없다: 이력 · 장부만). */
+  const passedIds = useRef(new Set<string>())
+  /** 화면에 내기로 하고 장부에 올리지 않은 캡처 — 큐에서 빠지는 사이 품목이 떠나면 그때 장부에 올린다. */
+  const claimedIds = useRef(new Set<string>())
+  /** 큐를 쓸 수 없는 기기의 바로 보내기도 한 번에 하나씩. */
+  const directChain = useRef<Promise<unknown>>(Promise.resolve())
   /** 재시도 타이머가 지금 대기 건수를 읽는다(타이머를 다시 걸지 않고). */
   const hasPending = useEffectEvent(() => pending > 0)
 
@@ -138,13 +178,9 @@ export function useInspection(
     setLedgerDurable(ledger.durable())
   }, [])
 
-  /**
-   * 서버가 결정한 결말을 큐에서 빼기 **전에** 장부에 올린다 — 화면이 직접 기다리던 캡처가 아니고 확인할 것이 있으면. 사진은 보낼 때 손에 있는
-   * 바이트에서 작게 줄여 둔다(판정 못함은 서버에도 사진이 없다). 장부 쓰기는 거절되지 않고, 못 만든 사진은 «사진 없음» 으로 남는다.
-   */
-  const settle = useCallback(
+  /** 지난 품목의 결말을 장부에 올린다 — 확인할 것이 있을 때만. */
+  const recordLate = useCallback(
     async (o: SettledOutcome<InspectResult>) => {
-      if (o.item.id === currentId.current) return
       const now = new Date().toISOString()
       const thumb = (await makeThumbnail(o.item.bytes, o.item.type)) ?? undefined
       const entry =
@@ -160,6 +196,18 @@ export function useInspection(
     [refreshLedger],
   )
 
+  /**
+   * 서버가 결정한 결말을 큐에서 빼기 **전에** 장부에 올린다 — 화면이 직접 기다리던 캡처가 아니고 확인할 것이 있으면. 사진은 보낼 때 손에 있는
+   * 바이트에서 작게 줄여 둔다(판정 못함은 서버에도 사진이 없다). 장부 쓰기는 거절되지 않고, 못 만든 사진은 «사진 없음» 으로 남는다.
+   */
+  const settle = useCallback(
+    async (o: SettledOutcome<InspectResult>) => {
+      if (o.item.id === currentId.current) claimedIds.current.add(o.item.id)
+      else await recordLate(o)
+    },
+    [recordLate],
+  )
+
   const acknowledgeLedger = useCallback(
     (ids: string[]) => {
       void (async () => {
@@ -170,42 +218,48 @@ export function useInspection(
     [refreshLedger],
   )
 
-  const showResult = useCallback((result: InspectResult) => {
-    setLatest(result)
+  /** 지금 자리의 품목이 받은 판정 — 큰 카드 · 차단 게이트. */
+  const showResult = useCallback((item: QueuedCapture, result: InspectResult) => {
+    setShown({ result, photo: { bytes: item.bytes, type: item.type }, capturedAt: item.capturedAt, stage: stageRef.current })
     setHistory((h) => [result, ...h].slice(0, HISTORY_LIMIT))
     // 차단 게이트 — 검토 대기(co-primary 불일치 · must-catch 충돌)나 «경보» 반응 클래스면 명시 확인 전까지 다음 캡처 차단(blocked).
     setPhase(result.posture === 'review_block' || result.alert === 'stop' ? 'blocked' : 'done')
     if (result.alert) playAlertSound(result.alert)
-  }, [])
+  }, [setPhase])
 
   const showFailure = useCallback((e: unknown) => {
     const c = classifyTriggerError(e)
     setUnavailable(c.unavailable)
     setError(c.error)
     setPhase(c.phase)
-  }, [])
+  }, [setPhase])
 
-  const onDrained = useCallback(
+  /** 보낸 결말을 화면에 — 방금 찍어 보낸 것이든 쌓였다 간 것이든 같은 규칙이다. */
+  const onOutcome = useCallback(
     (o: SendOutcome<InspectResult>) => {
       if (o.kind === 'retry') {
         setQueueCause(retryCause(o.error))
         return
       }
-      if (o.kind === 'sent' && o.item.id === currentId.current) {
+      if (o.kind !== 'sent' && o.kind !== 'failed') return
+      const { item } = o
+      const claimed = claimedIds.current.delete(item.id)
+      const passed = passedIds.current.delete(item.id)
+      if (item.id === currentId.current) {
         currentId.current = null
-        showResult(o.result)
-      } else if (o.kind === 'failed' && o.item.id === currentId.current) {
-        currentId.current = null
-        showFailure(o.error)
-      } else if (o.kind === 'sent') {
-        // 늦은 결과는 이력에만 — 확인할 것이 있으면 `settle` 이 이미 장부에 올렸다(큐에서 빼기 전).
-        if (o.item.scenarioId === scenarioRef.current) {
-          const late = { ...o.result, late: true, captured_at: o.item.capturedAt }
-          setHistory((h) => [late, ...h].slice(0, HISTORY_LIMIT))
-        }
+        if (o.kind === 'sent') showResult(item, o.result)
+        else showFailure(o.error)
+        return
+      }
+      if (claimed) void recordLate(o)
+      // 늦은 결과는 이력 · «앞 제품» 에만 — 확인할 것이 있으면 `settle` 이 이미 장부에 올렸다(큐에서 빼기 전).
+      if (o.kind === 'sent' && item.scenarioId === scenarioRef.current) {
+        const late = { ...o.result, late: true, captured_at: item.capturedAt }
+        setHistory((h) => [late, ...h].slice(0, HISTORY_LIMIT))
+        if (passed) setPassedResult({ result: late, photo: { bytes: item.bytes, type: item.type }, capturedAt: item.capturedAt })
       }
     },
-    [showResult, showFailure],
+    [showResult, showFailure, recordLate],
   )
 
   // 쌓인 캡처 보내기 — 처음 · 다시 연결됐을 때 · 큐가 남아 있는 동안 주기적으로.
@@ -219,7 +273,7 @@ export function useInspection(
       setStorageDurable(sender.durable)
       const queued = await sender.count()
       if (queued > 0) setDraining(true)
-      const { offline } = await sender.drain(onDrained, { force, onSettle: settle })
+      const { offline } = await sender.drain(onOutcome, { force, onSettle: settle })
       setDraining(false)
       if (cancelled) return
       const left = await sender.count()
@@ -231,7 +285,7 @@ export function useInspection(
       // 다 보냈으면 «오프라인 — 저장됨» 상태를 내린다(다음 캡처를 기다리는 상태로).
       if (left === 0) {
         setQueueCause(null)
-        setPhase((p) => (p === 'queued' ? 'idle' : p))
+        setView((v) => (v.phase === 'queued' ? { ...v, phase: 'idle' } : v))
       }
     }
     const drainNow = () => void drain(true)
@@ -245,15 +299,62 @@ export function useInspection(
       window.removeEventListener('online', drainNow)
       window.clearInterval(timer)
     }
-  }, [onDrained, settle, refreshLedger])
+  }, [onOutcome, settle, refreshLedger])
 
-  /** 사진 한 장의 수명주기 — 카메라 프레임이든 고른 파일이든 같은 경로(흐림 거부 → 기기 큐 → 서버)를 탄다. */
+  /** 캡처 하나를 보내 결말까지 — 큐를 쓸 수 없는 환경에서는 바로 보낸다(남길 곳이 없어 실패는 그대로 끝난다). */
+  const deliver = useCallback(
+    async (item: QueuedCapture, sender: Awaited<ReturnType<typeof getCaptureSender>>): Promise<SendOutcome<InspectResult>> => {
+      if (sender) return sender.sendOne(item.id, settle)
+      const run = directChain.current.then(async (): Promise<SettledOutcome<InspectResult>> => {
+        const outcome: SettledOutcome<InspectResult> = await sendCapture(item).then(
+          (result) => ({ kind: 'sent', item, result }),
+          (error: unknown) => ({ kind: 'failed', item, error }),
+        )
+        await settle(outcome)
+        return outcome
+      })
+      directChain.current = run.catch(() => undefined)
+      return run
+    },
+    [settle],
+  )
+
+  /**
+   * 사진 한 장의 수명주기 — 카메라 프레임이든 고른 파일이든 같은 경로(흐림 거부 → 기기 큐 → 서버)를 탄다. 큐에 넣는 데까지만 다음 캡처를
+   * 막는다.
+   */
   const submit = useCallback(
     (source: () => Promise<{ blob: Blob; sharpness: number | null }>) => {
       if (inFlight.current) return
       inFlight.current = true
       const startedIn = scenarioId
+      const startedAt = stageRef.current
       const live = () => scenarioRef.current === startedIn // 그 사이 시나리오가 바뀌었으면 답을 화면에 내지 않는다(장부 · 큐가 맡는다)
+
+      const wait = async (item: QueuedCapture, sender: Awaited<ReturnType<typeof getCaptureSender>>) => {
+        setInProgress((n) => n + 1)
+        try {
+          const outcome = await deliver(item, sender)
+          if (outcome.kind === 'offline' || outcome.kind === 'retry') {
+            // 화면은 다음 캡처로 넘어간다 — 이 캡처의 판정은 나중에 이력으로만(차단 게이트를 걸지 않는다).
+            // retry(서버가 저장 못 함)도 같다: 큐에 남아 다시 보낸다 — 다만 «연결 없음» 이 아니라 «서버가 받지 못함» 으로 보인다.
+            passedIds.current.delete(item.id)
+            setQueueCause(outcome.kind === 'offline' ? 'offline' : retryCause(outcome.error))
+            if (item.id === currentId.current) {
+              currentId.current = null
+              if (live()) setPhase('queued')
+            }
+          } else onOutcome(outcome) // 'gone' — 큐 비우기가 먼저 보냈고 이미 화면에 냈다.
+          await refreshPending()
+        } catch (e) {
+          if (item.id === currentId.current) {
+            currentId.current = null
+            showFailure(e)
+          }
+        } finally {
+          setInProgress((n) => n - 1)
+        }
+      }
 
       void (async () => {
         setError(null)
@@ -288,32 +389,16 @@ export function useInspection(
             item.expectedPart = expected
             item.observedCode = await readCode(blob)
           }
-          setPhase('uploading')
 
           const sender = await getCaptureSender()
           const queued = sender ? await sender.add(item).then(() => true, () => false) : false
-          if (!sender || !queued) {
-            // 큐를 쓸 수 없는 환경 — 바로 보낸다(실패는 그대로 보인다).
-            const direct = await sendCapture(item)
-            if (live()) showResult(direct)
-            return
+          if (live()) {
+            // 사진을 뜨는 사이 품목이 이미 떠났으면 화면이 기다리는 캡처가 아니다.
+            if (stageRef.current === startedAt) currentId.current = item.id
+            else passedIds.current.add(item.id)
+            setView({ phase: 'uploading', stage: startedAt })
           }
-          currentId.current = item.id
-          const outcome = await sender.sendOne(item.id, settle)
-          if (outcome.kind === 'sent') {
-            currentId.current = null
-            if (live()) showResult(outcome.result)
-          } else if (outcome.kind === 'failed') {
-            currentId.current = null
-            if (live()) showFailure(outcome.error)
-          } else if (live() && (outcome.kind === 'offline' || outcome.kind === 'retry')) {
-            // 화면은 다음 캡처로 넘어간다 — 이 캡처의 판정은 나중에 이력으로만(차단 게이트를 걸지 않는다).
-            // retry(서버가 저장 못 함)도 같다: 큐에 남아 다시 보낸다 — 다만 «연결 없음» 이 아니라 «서버가 받지 못함» 으로 보인다.
-            currentId.current = null
-            setQueueCause(outcome.kind === 'offline' ? 'offline' : retryCause(outcome.error))
-            setPhase('queued')
-          }
-          // 'gone' — 큐 비우기가 먼저 보냈고 onDrained 가 이미 화면에 냈다.
+          void wait(item, queued ? sender : null)
           await refreshPending()
         } catch (e) {
           if (live()) showFailure(e)
@@ -322,7 +407,7 @@ export function useInspection(
         }
       })()
     },
-    [scenarioId, minSharpness, expectedPart, classes, reactionClasses, showResult, showFailure, refreshPending, settle],
+    [scenarioId, minSharpness, expectedPart, classes, reactionClasses, deliver, onOutcome, showFailure, refreshPending, setPhase],
   )
 
   const trigger = useCallback(() => {
@@ -341,12 +426,27 @@ export function useInspection(
       }
       submit(async () => ({ blob: file, sharpness: null }))
     },
-    [submit],
+    [submit, setPhase],
   )
 
   const acknowledge = useCallback(() => {
-    setPhase((p) => (p === 'blocked' ? 'done' : p))
+    setView((v) => (v.phase === 'blocked' ? { ...v, phase: 'done' } : v))
   }, [])
+
+  const itemLeft = useCallback(() => {
+    stageRef.current += 1
+    setStage(stageRef.current)
+    if (currentId.current !== null) {
+      passedIds.current.add(currentId.current)
+      currentId.current = null
+    }
+  }, [])
+
+  // 떠난 품목의 «판정 중 · 완료» 는 지금 품목의 상태가 아니다. 차단 게이트 · 오류 · 대기 알림은 품목이 떠나도 남는다.
+  const phase: InspectionPhase = view.stage !== stage && (view.phase === 'uploading' || view.phase === 'done') ? 'idle' : view.phase
+  const here = shown !== null && (shown.stage === stage || phase === 'blocked')
+  const latest = here ? shown.result : null
+  const previous = newerOf(here ? null : shown, passedResult)
 
   const ledger = useMemo(() => ledgerAll.filter((e) => e.acknowledgedAt === undefined), [ledgerAll])
   const acknowledgedCount = ledgerAll.length - ledger.length
@@ -354,6 +454,8 @@ export function useInspection(
   return {
     phase,
     latest,
+    stopped: phase === 'blocked' ? shown : null,
+    previous,
     history,
     error,
     unavailable,
@@ -368,8 +470,15 @@ export function useInspection(
     retryInfo,
     stuckCount,
     draining,
+    backlogFull: inProgress >= MAX_BACKLOG,
     trigger,
     uploadFile,
     acknowledge,
+    itemLeft,
   }
+}
+
+function newerOf(a: JudgedItem | null, b: JudgedItem | null): JudgedItem | null {
+  if (a === null || b === null) return a ?? b
+  return a.capturedAt >= b.capturedAt ? a : b
 }

@@ -95,7 +95,7 @@ export function VerdictBadge({
     <div className="flex w-full justify-center">
       <div
         className={`flex max-w-2xl flex-col items-center rounded-2xl px-10 py-6 text-center backdrop-blur ${
-          result.abstained ? 'bg-amber-600/90' : identity ? '' : ng ? 'bg-red-600/85' : 'bg-emerald-600/85'
+          result.abstained ? 'bg-amber-700/90' : identity ? '' : ng ? 'bg-red-600/85' : 'bg-emerald-700/90'
         }`}
         style={identity ? { background: `${identity}e6` } : undefined}
         data-testid="verdict-badge"
@@ -103,7 +103,7 @@ export function VerdictBadge({
         {result.alert && (
           <p
             className={`mb-2 rounded-full px-4 py-1 text-base font-bold text-white ${
-              result.alert === 'stop' ? 'bg-red-600' : 'bg-amber-600'
+              result.alert === 'stop' ? 'bg-red-600' : 'bg-amber-700'
             }`}
             data-testid="alert-mark"
           >
@@ -126,7 +126,7 @@ export function VerdictBadge({
         )}
         <ConfidenceLine result={result} />
         {reviewBandText(result) && (
-          <p className="mt-3 rounded-full bg-amber-500/90 px-4 py-1 text-sm font-semibold text-white">
+          <p className="mt-3 rounded-full bg-amber-700 px-4 py-1 text-sm font-semibold text-white">
             {reviewBandText(result)}
           </p>
         )}

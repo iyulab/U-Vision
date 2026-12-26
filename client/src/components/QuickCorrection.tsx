@@ -63,7 +63,7 @@ export function QuickCorrection({
           {result.abstained ? '판정원이 모릅니다 — 무엇인가요?' : '판정이 틀렸나요?'}
           <button
             onClick={() => setState({ kind: 'picking' })}
-            className="rounded-full bg-slate-700 px-3 py-1 font-semibold hover:bg-slate-600"
+            className="min-h-11 min-w-11 rounded-full bg-slate-700 px-4 py-1 font-semibold hover:bg-slate-600"
           >
             {result.abstained ? '정하기' : '아니요, 실은…'}
           </button>
@@ -78,12 +78,12 @@ export function QuickCorrection({
               <button
                 key={value}
                 onClick={() => void save(value)}
-                className="rounded-full bg-slate-700 px-3 py-1 font-semibold hover:bg-slate-600"
+                className="min-h-11 min-w-11 rounded-full bg-slate-700 px-4 py-1 font-semibold hover:bg-slate-600"
               >
                 {nameOf(value)}
               </button>
             ))}
-            <button onClick={() => setState({ kind: 'idle' })} className="rounded-full bg-slate-800 px-3 py-1 text-slate-300">
+            <button onClick={() => setState({ kind: 'idle' })} className="min-h-11 rounded-full bg-slate-800 px-4 py-1 text-slate-300">
               취소
             </button>
           </div>
@@ -99,7 +99,7 @@ export function QuickCorrection({
       return (
         <div className={`${box} border-emerald-700 bg-emerald-900/90`} data-testid="quick-correction">
           {result.abstained ? '정했습니다' : '고쳤습니다'}: <b>{nameOf(state.label)}</b> — 학습에 쓰이고, 성능 평가에는 쓰이지 않습니다 ·{' '}
-          <button onClick={() => void undo()} className="underline">
+          <button onClick={() => void undo()} className="min-h-11 min-w-11 px-2 font-semibold underline">
             되돌리기
           </button>
         </div>
@@ -110,7 +110,7 @@ export function QuickCorrection({
           저장하지 못했습니다 — {state.reason}{' '}
           <button
             onClick={() => (state.label ? void save(state.label) : setState({ kind: 'idle' }))}
-            className="ml-1 rounded-full bg-slate-700 px-3 py-1 font-semibold"
+            className="ml-1 min-h-11 min-w-11 rounded-full bg-slate-700 px-4 py-1 font-semibold"
           >
             다시
           </button>

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { derivedScenarioId, isValidScenarioId, needsExplicitScenarioId } from './scenarioId'
+import { derivedScenarioId, isValidScenarioId, needsExplicitScenarioId, suggestedClassId } from './scenarioId'
 
 describe('scenarioId', () => {
   it('이름에서 서버와 같은 id 바탕을 만든다', () => {
@@ -20,5 +20,14 @@ describe('scenarioId', () => {
     expect(isValidScenarioId('line3-misload')).toBe(true)
     expect(isValidScenarioId('A.b_c-1')).toBe(true)
     for (const bad of ['', '라인3', 'a b', '../x', '..', '.', 'x'.repeat(129)]) expect(isValidScenarioId(bad)).toBe(false)
+  })
+})
+
+describe('suggestedClassId', () => {
+  it('영문 이름은 그대로, 한글 이름은 줄 번호로, 겹치면 번호를 붙인다', () => {
+    expect(suggestedClassId('Grade A', 1, [])).toBe('grade-a')
+    expect(suggestedClassId('1등급', 3, [])).toBe('class-3')
+    expect(suggestedClassId('Grade A', 2, ['GRADE-A'])).toBe('grade-a-2')
+    expect(suggestedClassId('  ', 1, [])).toBe('')
   })
 })

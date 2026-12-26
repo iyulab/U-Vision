@@ -67,10 +67,10 @@ export function PinChangePanel({ changeable, onChanged }: { changeable: boolean;
         </p>
       )}
       {done && <p className="text-sm text-emerald-300">PIN 을 바꿨습니다.</p>}
-      <button type="submit" disabled={!canSubmit} className="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold hover:bg-emerald-500 disabled:opacity-40">
+      <button type="submit" disabled={!canSubmit} className="rounded-lg bg-emerald-700 px-4 py-2 text-sm font-semibold hover:bg-emerald-600 disabled:opacity-40">
         {busy ? '바꾸는 중…' : '바꾸기'}
       </button>
-      <p className="text-xs text-slate-500">PIN 을 3번 연달아 틀리면 1분 동안 어떤 관리 동작도 PIN 을 받지 않습니다(거듭되면 더 길어집니다).</p>
+      <p className="text-xs text-slate-400">PIN 을 3번 연달아 틀리면 1분 동안 어떤 관리 동작도 PIN 을 받지 않습니다(거듭되면 더 길어집니다).</p>
     </form>
   )
 }

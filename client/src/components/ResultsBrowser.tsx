@@ -208,7 +208,7 @@ export function ResultsBrowser({
         {shown.length > 0 && (
           <button
             onClick={() => downloadCsv(csvFileName(scenarioId, date), resultsToCsv(shown, labelMap, scenario))}
-            className="ml-auto self-end rounded-lg bg-slate-700 px-3 py-2 text-sm font-medium text-slate-200 hover:bg-slate-600"
+            className="ml-auto min-h-11 self-end rounded-lg bg-slate-700 px-3 py-2 text-sm font-medium text-slate-200 hover:bg-slate-600"
           >
             CSV 내보내기 ({shown.length}건)
           </button>
@@ -266,6 +266,7 @@ export function ResultsBrowser({
         <p className="text-slate-400">검토 대기 중인 검사가 없습니다.</p>
       ) : (
         <ResultsTable
+          touch={lockedLocalDay !== undefined}
           key={`${viewKey}|${reviewOnly}`} // 다른 날 · 다른 거르기는 다시 첫 줄들부터
           scenarioType={scenarioType}
           labelSet={labelsOf(scenario)}
@@ -404,7 +405,7 @@ function ResultDetail({
           />
           <button
             onClick={onClose}
-            className="rounded-lg bg-slate-700 px-3 py-1.5 text-sm font-medium text-slate-200 hover:bg-slate-600"
+            className="min-h-11 rounded-lg bg-slate-700 px-4 py-1.5 text-sm font-medium text-slate-200 hover:bg-slate-600"
           >
             닫기
           </button>
@@ -471,7 +472,7 @@ function VerdictPill({
   return (
     <span
       className={`inline-flex items-center rounded-lg font-bold text-white ${
-        abstained ? 'bg-amber-600' : ng ? 'bg-red-600' : 'bg-emerald-600'
+        abstained ? 'bg-amber-700' : ng ? 'bg-red-600' : 'bg-emerald-700'
       } ${large ? 'px-4 py-1.5 text-lg' : 'px-2.5 py-1 text-sm'}`}
     >
       {pill.text}

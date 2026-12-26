@@ -48,7 +48,7 @@ export function ModelSwapPanel({
             type="button"
             disabled={stale !== null}
             onClick={() => setAsking(true)}
-            className={`rounded-lg px-3 py-1.5 font-semibold disabled:opacity-50 ${held ? 'bg-sky-600 text-white' : 'bg-slate-700 text-slate-200'}`}
+            className={`rounded-lg px-3 py-1.5 font-semibold disabled:opacity-50 ${held ? 'bg-sky-700 text-white' : 'bg-slate-700 text-slate-200'}`}
           >
             {held ? '교체 다시 열기' : '교체 멈추기'}
           </button>
@@ -131,7 +131,7 @@ function HoldForm({ reopen, onCancel, onSubmit }: { reopen: boolean; onCancel: (
       </label>
       {error && <p className="text-red-300">{error}</p>}
       <div className="flex gap-2">
-        <button type="submit" disabled={busy || !note.trim()} className="rounded-lg bg-sky-600 px-3 py-1.5 font-semibold text-white disabled:opacity-50">
+        <button type="submit" disabled={busy || !note.trim()} className="rounded-lg bg-sky-700 px-3 py-1.5 font-semibold text-white disabled:opacity-50">
           {reopen ? '다시 열기' : '멈추기'}
         </button>
         <button type="button" onClick={onCancel} className="rounded-lg bg-slate-700 px-3 py-1.5 font-semibold text-slate-200">

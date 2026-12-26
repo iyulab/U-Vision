@@ -22,3 +22,13 @@ export function needsExplicitScenarioId(name: string): boolean {
 export function isValidScenarioId(id: string): boolean {
   return id.length > 0 && id.length <= 128 && id !== '.' && id !== '..' && /^[A-Za-z0-9._-]+$/.test(id)
 }
+
+/** 표시 이름에서 제안하는 클래스 id — 이름에 영문이 없으면 뜻 없는 숫자 대신 줄 번호(`class-3`). 이미 쓰는 id 와 겹치면 뒤에 번호를 붙인다. */
+export function suggestedClassId(label: string, row: number, taken: string[]): string {
+  if (label.trim() === '') return ''
+  const base = needsExplicitScenarioId(label) ? `class-${row}` : derivedScenarioId(label)
+  const used = new Set(taken.map((id) => id.trim().toLowerCase()))
+  let id = base
+  for (let n = 2; used.has(id); n++) id = `${base}-${n}`
+  return id
+}

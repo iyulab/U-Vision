@@ -84,7 +84,7 @@ export function DatasetsPanel({
             type="button"
             disabled={frozen || creating}
             onClick={() => setCreating(true)}
-            className="rounded-lg bg-sky-600 px-3 py-1.5 text-sm font-semibold text-white disabled:opacity-50"
+            className="rounded-lg bg-sky-700 px-3 py-1.5 text-sm font-semibold text-white disabled:opacity-50"
           >
             데이터셋 만들기
           </button>
@@ -216,7 +216,7 @@ export function DatasetsPanel({
                 // 경고 · 지울 수 없는 이유는 긴 문장이라 행 아래 한 줄로 — 칸 사이에 끼우면 짧은 칸(크기 · 때)이 한 글자씩 접힌다.
                 const notes = [
                   ...d.warnings.map((w) => ({ tone: 'text-amber-300', text: w })),
-                  ...(blocked ? [{ tone: 'text-slate-500', text: blocked }] : []),
+                  ...(blocked ? [{ tone: 'text-slate-400', text: blocked }] : []),
                 ]
                 return (
                   <Fragment key={d.export_id}>

@@ -78,7 +78,7 @@ export function ReferenceGallery({
           />
         ))}
         {orphans > 0 && (
-          <p className="text-xs text-slate-500">
+          <p className="text-xs text-slate-400">
             선언에서 빠진 클래스의 기준 이미지 {orphans}장이 저장소에 남아 있습니다 — 그 클래스를 다시 선언하면 이 화면에 나타납니다.
           </p>
         )}
@@ -160,7 +160,7 @@ function Group({
     <div className="space-y-2">
       <div className="flex items-center gap-2">
         <span className="text-xs font-medium text-slate-400">{title}</span>
-        {hint && <span className="font-mono text-[10px] text-slate-600">{hint}</span>}
+        {hint && <span className="font-mono text-[10px] text-slate-400">{hint}</span>}
         {withLabel && (
           <input
             value={ngLabel}
@@ -195,7 +195,7 @@ function Group({
       </div>
 
       {items.length === 0 ? (
-        <p className="text-xs text-slate-500">없음</p>
+        <p className="text-xs text-slate-400">없음</p>
       ) : (
         <div className="flex flex-wrap gap-2">
           {items.map((r) => (

@@ -88,7 +88,7 @@ export function ModelHistoryPanel({
                   <i className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${DOT[e.kind] ?? 'bg-slate-400'}`} />
                   <span className="min-w-0 flex-1">
                     {text}
-                    <span className="block text-xs text-slate-500">
+                    <span className="block text-xs text-slate-400">
                       {shortTime(e.at)} · {whoOf(e)}
                     </span>
                   </span>
@@ -136,7 +136,7 @@ export function ModelHistoryPanel({
             ))}
           </tbody>
         </table>
-        <p className="mt-2 text-xs text-slate-500">설치 설정은 UVision:Training 아래의 이름입니다.</p>
+        <p className="mt-2 text-xs text-slate-400">설치 설정은 UVision:Training 아래의 이름입니다.</p>
       </details>
     </>
   )

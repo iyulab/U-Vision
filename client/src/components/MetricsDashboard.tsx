@@ -138,7 +138,7 @@ export function MetricsDashboard({
         <p className="rounded-xl border border-slate-700 bg-slate-800/50 px-5 py-8 text-center text-sm text-slate-400">
           {emptyNotice.lead}
           <br />
-          <span className="text-xs text-slate-500">{emptyNotice.detail}</span>
+          <span className="text-xs text-slate-400">{emptyNotice.detail}</span>
         </p>
       ) : (
         <>
@@ -214,7 +214,7 @@ function MemoryPanel({
               ))}
             </select>
           </label>
-          <span className="text-xs text-slate-500">관찰만 합니다 — 판정은 바뀌지 않습니다</span>
+          <span className="text-xs text-slate-400">관찰만 합니다 — 판정은 바뀌지 않습니다</span>
         </div>
       </div>
       <p className="text-sm text-slate-300">{memoryStatusLine(report)}</p>
@@ -252,7 +252,7 @@ function MemoryPanel({
       {curveView && (
         <div data-testid="memory-neighbor-curve" className="mt-4 overflow-x-auto">
           <table className="w-full text-left text-sm">
-            <caption className="mb-2 text-left text-xs text-slate-500">{curveView.caption}</caption>
+            <caption className="mb-2 text-left text-xs text-slate-400">{curveView.caption}</caption>
             <thead className="text-xs text-slate-400">
               <tr>
                 <th className="py-1 pr-4 font-medium">이웃 수 k</th>
@@ -280,11 +280,11 @@ function MemoryPanel({
         </div>
       )}
       {report.replay.length === 0 ? (
-        <p className="mt-3 text-xs text-slate-500">이 날짜에 기억이 비교한 검사가 없습니다.</p>
+        <p className="mt-3 text-xs text-slate-400">이 날짜에 기억이 비교한 검사가 없습니다.</p>
       ) : (
         <div className="mt-4 overflow-x-auto">
           <table className="w-full text-left text-sm">
-            <caption className="mb-2 text-left text-xs text-slate-500">
+            <caption className="mb-2 text-left text-xs text-slate-400">
               문턱 재생 — 비교한 검사 {report.replayed}건. 거리가 문턱 안이고 이웃이 한 클래스로 모이면 답한 것으로 봅니다. 불량 통과 = 기억이 OK 로 답했을 불량 / 사람이 불량이라 한 검사.
             </caption>
             <thead className="text-xs text-slate-400">
@@ -308,13 +308,13 @@ function MemoryPanel({
                   </td>
                   <td className="py-1 pr-4">{r.answered}</td>
                   <td className="py-1 pr-4">
-                    {formatPercent(r.teacher_agreement)} <span className="text-xs text-slate-500">({r.teacher_checked})</span>
+                    {formatPercent(r.teacher_agreement)} <span className="text-xs text-slate-400">({r.teacher_checked})</span>
                   </td>
                   <td className="py-1 pr-4">
-                    {formatPercent(r.label_agreement)} <span className="text-xs text-slate-500">({r.labeled})</span>
+                    {formatPercent(r.label_agreement)} <span className="text-xs text-slate-400">({r.labeled})</span>
                   </td>
                   <td className={`py-1 ${hasMiss(r) ? 'text-amber-400' : ''}`}>
-                    {r.missed}/{r.labeled_defects} <span className="text-xs text-slate-500">{formatPercent(r.defect_pass_rate)}</span>
+                    {r.missed}/{r.labeled_defects} <span className="text-xs text-slate-400">{formatPercent(r.defect_pass_rate)}</span>
                   </td>
                 </tr>
               ))}
@@ -397,7 +397,7 @@ function Cards({ summary }: { summary: MetricsSummary }) {
       <div className="rounded-2xl border border-slate-700 bg-slate-800/50 p-5">
         <div className="mb-1 flex items-center justify-between">
           <h2 className="text-sm font-semibold text-slate-200">NG recall (불량 검출률)</h2>
-          <span className="text-xs text-slate-500">
+          <span className="text-xs text-slate-400">
             사람 라벨 NG {summary.labeled_ng}건 기준
             {summary.labeled_ng === 0 && ' — 라벨 필요'}
           </span>
@@ -422,7 +422,7 @@ function Cards({ summary }: { summary: MetricsSummary }) {
           </div>
         )}
         {summary.promotion_eligible === false && (
-          <p className="mt-3 text-xs text-slate-500">
+          <p className="mt-3 text-xs text-slate-400">
             격상 조건 미충족(표본 {summary.ml_checked}) — ML이 VLM 수준의 NG recall·일치율 또는 오경보율 상한에 아직 못 미칩니다.
           </p>
         )}
@@ -432,7 +432,7 @@ function Cards({ summary }: { summary: MetricsSummary }) {
       <div className="rounded-2xl border border-slate-700 bg-slate-800/50 p-5">
         <div className="mb-1 flex items-center justify-between">
           <h2 className="text-sm font-semibold text-slate-200">오경보율 (정상을 불량으로 부른 비율)</h2>
-          <span className="text-xs text-slate-500">
+          <span className="text-xs text-slate-400">
             사람 라벨 OK {summary.labeled_ok}건 기준 · 낮을수록 좋음
             {summary.labeled_ok === 0 && ' — OK 라벨 필요'}
           </span>
@@ -460,7 +460,7 @@ function Cards({ summary }: { summary: MetricsSummary }) {
         <div className="rounded-2xl border border-slate-700 bg-slate-800/50 p-5">
           <div className="mb-3 flex items-center justify-between">
             <h2 className="text-sm font-semibold text-slate-200">오라클 2차 검증 (④-B)</h2>
-            <span className="text-xs text-slate-500">독립 고성능 모델의 비동기 소견 — 라벨 신뢰성 교차검증</span>
+            <span className="text-xs text-slate-400">독립 고성능 모델의 비동기 소견 — 라벨 신뢰성 교차검증</span>
           </div>
           <div className="grid grid-cols-2 gap-4 sm:grid-cols-3">
             <Stat
@@ -482,14 +482,14 @@ function Cards({ summary }: { summary: MetricsSummary }) {
             />
           </div>
           {summary.oracle_conflicts > 0 && (
-            <p className="mt-3 text-xs text-slate-500">
+            <p className="mt-3 text-xs text-slate-400">
               ⚠ 오라클이 사람 라벨과 {summary.oracle_conflicts}건 불일치 — 계통편향 가능성(기록만, 자동 정정 안 함).
             </p>
           )}
         </div>
       )}
 
-      <p className="text-xs text-slate-500">
+      <p className="text-xs text-slate-400">
         라벨 진척 {fraction(summary.labeled, summary.inspections)} · 미라벨 검사는 NG recall · 오경보율 분모에서 제외됩니다.
         {summary.labeled_undeclared !== undefined && (
           <span data-testid="labeled-undeclared">
@@ -519,7 +519,7 @@ function Stat({
       <div className={`mt-1 text-2xl font-bold ${warn ? 'text-amber-400' : 'text-white'}`}>
         {value}
       </div>
-      <div className="mt-1 text-xs text-slate-500">{sub}</div>
+      <div className="mt-1 text-xs text-slate-400">{sub}</div>
     </div>
   )
 }
@@ -547,7 +547,7 @@ function RecallCell({
       <div className={`mt-1 text-2xl font-bold ${leading ? 'text-emerald-400' : 'text-white'}`}>
         {formatPercent(rate)}
       </div>
-      <div className="mt-1 text-xs text-slate-500">
+      <div className="mt-1 text-xs text-slate-400">
         {detail} {suffix}
       </div>
     </div>

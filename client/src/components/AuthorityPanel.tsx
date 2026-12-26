@@ -107,7 +107,7 @@ export function AuthorityPanel({
           <div>
             <p className="text-xs text-slate-400">현재 권한 단계</p>
             <p className="mt-1 text-lg font-bold text-white">{stageLabel(auth.stage)}</p>
-            {auth.reason && <p className="mt-1 text-xs text-slate-500">{auth.reason}</p>}
+            {auth.reason && <p className="mt-1 text-xs text-slate-400">{auth.reason}</p>}
           </div>
 
           <div className="flex flex-wrap gap-2">
@@ -118,7 +118,7 @@ export function AuthorityPanel({
                   if (needsAcknowledgement(auth.stage, up, ev?.signal ?? null)) setConfirming(up)
                   else void mutate((pin) => promoteAuthority(scenarioId, up, pin, 'console'))
                 }}
-                className="rounded-lg bg-emerald-500 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-400 disabled:opacity-40"
+                className="rounded-lg bg-emerald-700 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-600 disabled:opacity-40"
               >
                 {stageLabel(up)}로 격상
               </button>
@@ -172,7 +172,7 @@ export function AuthorityPanel({
             <div data-testid="promotion-evidence" className="space-y-2 rounded-xl border border-slate-700 bg-slate-900/60 p-4 text-sm">
               <p className="text-xs text-slate-400">격상 근거 — 최근 {windowDays}일 창 집계(점추정 · 읽기 전용)</p>
               {auth?.evidence && (
-                <p data-testid="evidence-criteria" className="text-xs text-slate-500">
+                <p data-testid="evidence-criteria" className="text-xs text-slate-400">
                   {criteriaLine(auth.evidence)}
                 </p>
               )}
@@ -222,7 +222,7 @@ export function AuthorityPanel({
             </div>
           )}
 
-          <p className="text-xs text-slate-500">
+          <p className="text-xs text-slate-400">
             격상은 데이터 신호(메트릭 탭의 '격상 가능')를 확인한 뒤 사람이 확정합니다. 격하는 ML 열화 시 서버가 자동 수행하기도 합니다.
           </p>
 

@@ -45,7 +45,7 @@ describe('ClassesField — 검사(inspection)', () => {
   it('색을 비운 줄은 상태 색 — 정상 초록 · 불량 빨강', () => {
     render(<InspectionHost initial={emptyInspectionDrafts()} />)
     const dots = screen.getAllByTestId('class-dot').map((d) => (d as HTMLElement).style.background)
-    expect(dots).toEqual(['#059669', '#dc2626'])
+    expect(dots).toEqual(['#047857', '#dc2626'])
     expect(screen.getAllByText('상태 색')).toHaveLength(2)
   })
 })

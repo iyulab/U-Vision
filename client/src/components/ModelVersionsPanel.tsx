@@ -183,7 +183,7 @@ export function ModelVersionsPanel({
                   <tr key={v.version} data-testid={`model-${v.version}`} className="border-t border-slate-700 align-top">
                     <td className="py-2 pr-3 font-semibold">
                       {v.version}
-                      <span className="block text-xs font-normal text-slate-500">{v.model_name}</span>
+                      <span className="block text-xs font-normal text-slate-400">{v.model_name}</span>
                     </td>
                     <td className="py-2 pr-3">
                       <span className={`rounded-full px-2 py-0.5 text-xs ${CHIP[role] ?? CHIP.past}`}>{roleText(role)}</span>
@@ -199,7 +199,7 @@ export function ModelVersionsPanel({
                           {count !== undefined && <span className="text-slate-400"> {count}장</span>}
                         </>
                       ) : (
-                        <span className="text-slate-500">기록 없음</span>
+                        <span className="text-slate-400">기록 없음</span>
                       )}
                     </td>
                     <td className="py-2 pr-3">{accuracyText(v.metrics)}</td>
@@ -222,7 +222,7 @@ export function ModelVersionsPanel({
                               })
                             }
                             className={`rounded-lg px-2 py-1 text-xs font-semibold disabled:opacity-50 ${
-                              role === 'candidate' ? 'bg-emerald-600 text-white' : 'border border-slate-500 text-slate-200'
+                              role === 'candidate' ? 'bg-emerald-700 text-white' : 'border border-slate-500 text-slate-200'
                             }`}
                           >
                             {action}
@@ -242,7 +242,7 @@ export function ModelVersionsPanel({
           )}
         </div>
       )}
-      <p className="text-xs text-slate-500">승격과 되돌리기는 같은 동작입니다(서빙 판을 옮깁니다). 실패한 학습은 판이 되지 않아 위 «학습» 칸에 남습니다.</p>
+      <p className="text-xs text-slate-400">승격과 되돌리기는 같은 동작입니다(서빙 판을 옮깁니다). 실패한 학습은 판이 되지 않아 위 «학습» 칸에 남습니다.</p>
     </section>
   )
 }

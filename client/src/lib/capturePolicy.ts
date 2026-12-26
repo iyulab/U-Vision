@@ -1,9 +1,9 @@
 /**
  * 캡처 정책(순수 로직) — "지금 캡처를 발화할까".
  *
- * 핵심: in-flight 중 정지 확정된 품목을 드롭/영구누락하지 않는다(연속 촬영에서 판정 중에 도착한 품목이 사라지지 않게).
- * detector(레벨 isStill) + 검사기 phase + 에피소드 게이트를 조인. busy면 발화하지 않고,
- * 검사기가 free로 바뀔 때 useContinuousCapture 의 effect 재평가로 발화한다(pull-on-free).
+ * 핵심: 촬영은 판정을 기다리지 않는다 — 앞 제품을 판정하는 중(`uploading`)에 멈춘 제품도 찍어 기기 큐에 쌓는다. 기다리면 판정이
+ * 제품 간격보다 느릴 때 멈췄다 지나간 제품이 찍히지도 기록되지도 않는다. 찍지 않는 것은 사진을 뜨는 중(곧 끝난다) · 차단 게이트 ·
+ * 대기 상한뿐이고, 풀릴 때 품목이 아직 멈춰 있으면 useContinuousCapture 의 effect 재평가로 찍는다.
  */
 export type InspectionPhase =
   | 'idle'
@@ -17,7 +17,7 @@ export type InspectionPhase =
   | 'unavailable'
   | 'blocked'
 
-/** 검사기가 새 트리거를 받을 수 있는 상태인가(VLM in-flight 아님). */
+/** 작업자가 손으로 찍거나 파일을 고를 수 있는 상태인가 — 지금 품목의 판정이 끝났거나 시작하지 않았다(같은 품목을 거듭 찍지 않게). */
 export function isInspectionFree(phase: InspectionPhase): boolean {
   return (
     phase === 'idle' ||
@@ -29,6 +29,11 @@ export function isInspectionFree(phase: InspectionPhase): boolean {
   )
 }
 
+/** 자동 촬영이 다음 품목을 찍을 수 있는 상태인가 — 앞 품목의 판정을 기다리지 않는다. */
+export function canCaptureNext(phase: InspectionPhase): boolean {
+  return phase !== 'capturing' && phase !== 'blocked'
+}
+
 export interface CaptureDecisionInput {
   /** detector 레벨 신호 — 현재 정지 확정 상태인가. */
   isStill: boolean
@@ -38,9 +43,11 @@ export interface CaptureDecisionInput {
   phase: InspectionPhase
   /** 자동 모드 활성 여부(수동 모드면 false). */
   enabled: boolean
+  /** 판정을 기다리는 캡처가 상한에 닿았는가 — 더 쌓지 않는다. */
+  backlogFull?: boolean
 }
 
 /** 자동 모드에서 지금 캡처를 발화해야 하는가. */
 export function shouldTriggerCapture(i: CaptureDecisionInput): boolean {
-  return i.enabled && i.isStill && !i.capturedEpisode && isInspectionFree(i.phase)
+  return i.enabled && i.isStill && !i.capturedEpisode && !i.backlogFull && canCaptureNext(i.phase)
 }

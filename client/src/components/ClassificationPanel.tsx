@@ -32,7 +32,7 @@ export function ClassificationPanel({
         <h2 id="classification-heading" className="text-sm font-semibold text-slate-200">
           클래스 판정
         </h2>
-        <span className="text-xs text-slate-500">사람 라벨 대비 — 라벨러의 편향을 담은 값이며 참값이 아닙니다</span>
+        <span className="text-xs text-slate-400">사람 라벨 대비 — 라벨러의 편향을 담은 값이며 참값이 아닙니다</span>
       </div>
       <div className="grid grid-cols-2 gap-4 sm:grid-cols-3">
         <Cell label="판정" value={String(classification.checked)} sub="클래스를 정한 건수" />
@@ -53,7 +53,7 @@ export function ClassificationPanel({
       {table.classes.length > 0 && (
         <div className="overflow-x-auto">
           <table className="w-full text-left text-sm" data-testid="confusion-table">
-            <caption className="mb-2 text-left text-xs text-slate-500">
+            <caption className="mb-2 text-left text-xs text-slate-400">
               혼동 행렬 — 행은 사람 라벨(정답), 열은 판정한 클래스. 대각선이 맞게 판정한 건수이고 마지막 열은 그 정답의 재현율입니다.
             </caption>
             <thead className="text-xs text-slate-400">
@@ -75,7 +75,7 @@ export function ClassificationPanel({
                     <td
                       key={table.classes[j]}
                       className={`whitespace-nowrap py-1 pr-4 ${
-                        i === j ? 'font-semibold text-emerald-300' : n > 0 ? 'text-amber-400' : 'text-slate-600'
+                        i === j ? 'font-semibold text-emerald-300' : n > 0 ? 'text-amber-400' : 'text-slate-400'
                       }`}
                     >
                       {n}
@@ -97,7 +97,7 @@ function Cell({ label, value, sub, warn }: { label: string; value: string; sub: 
     <div className="rounded-xl border border-slate-700 bg-slate-900/40 p-4">
       <div className="text-xs font-medium text-slate-400">{label}</div>
       <div className={`mt-1 text-2xl font-bold ${warn ? 'text-amber-400' : 'text-white'}`}>{value}</div>
-      <div className="mt-1 text-xs text-slate-500">{sub}</div>
+      <div className="mt-1 text-xs text-slate-400">{sub}</div>
     </div>
   )
 }

@@ -12,7 +12,7 @@ export function SolverTrustPanel({ trust }: { trust: SolverTrust }) {
         <h2 id="solver-trust-heading" className="text-sm font-semibold text-slate-200">
           풀이자 신뢰
         </h2>
-        <span className="text-xs text-slate-500">정답을 아는 문제 {trust.planted}건으로 잰 값 — 판정은 바뀌지 않습니다</span>
+        <span className="text-xs text-slate-400">정답을 아는 문제 {trust.planted}건으로 잰 값 — 판정은 바뀌지 않습니다</span>
       </div>
       <p className="text-sm text-slate-300">{deviceLine(trust, trust.min_answers_for_rate)}</p>
       <ul className="mt-3 space-y-1 text-sm">

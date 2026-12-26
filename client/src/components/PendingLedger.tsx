@@ -45,6 +45,22 @@ export function StuckChip({ count }: { count: number }) {
   )
 }
 
+/** 찍지 못하고 지나간 제품 — 차단 게이트 · 대기 상한 동안 멈췄다 떠난 것. 기록이 없으므로 작업자가 «확인함» 을 누를 때까지 남는다. */
+export function MissedChip({ count, onAcknowledge }: { count: number; onAcknowledge: () => void }) {
+  if (count === 0) return null
+  return (
+    <div data-testid="missed-chip" role="status" className="flex items-center gap-3 self-start rounded-2xl bg-red-800 px-4 py-2.5 text-white shadow-lg">
+      <div>
+        <span className="text-base font-extrabold">찍지 못하고 지나간 제품 {count}개</span>
+        <span className="mt-0.5 block text-xs font-medium text-white/90">촬영이 멈춘 동안 지나갔습니다 — 판정도 기록도 없으니 직접 확인하세요.</span>
+      </div>
+      <button type="button" onClick={onAcknowledge} className="min-h-11 shrink-0 rounded-xl bg-white px-4 text-sm font-bold text-red-800">
+        확인함
+      </button>
+    </div>
+  )
+}
+
 /** 방금 도착한 항목의 토스트 — 몇 초 뒤 사라지지만 칩의 개수는 남는다. */
 export function ArrivalToast({ arrival }: { arrival: { entry: LedgerEntry; seq: number } | null }) {
   const [shownSeq, setShownSeq] = useState<number | null>(null)
@@ -91,7 +107,8 @@ export function PendingPill({
       판정 대기 {pending}건
       {cause === 'offline' && ' · 연결 없음'}
       {server && ` · ${cause === 'refused' ? '접속 거절 — 새로고침해 다시 로그인' : '서버가 받지 못함'}${retry ? ` (${retry.attempts}번째 시도 · ${seconds > 0 ? `다음 ${seconds}초 뒤` : '곧 다시 보냅니다'})` : ''}`}
-      {storageDurable === false && <span className="ml-2 text-amber-300">· 기기 보관 보장 안 됨 — 연결을 복구하세요</span>}
+      {/* 판정을 기다리는 것뿐이면 연결은 살아 있다 — 서버에 가지 못해 기기에 남은 때만 보관을 경고한다. */}
+      {storageDurable === false && cause !== null && <span className="ml-2 text-amber-300">· 기기 보관 보장 안 됨 — 연결을 복구하세요</span>}
     </div>
   )
 }
@@ -110,9 +127,8 @@ function useNow(enabled: boolean): number {
 const time = (iso: string) => new Date(iso).toLocaleTimeString('ko-KR')
 
 /** 항목의 썸네일 — 바이트에서 만든 URL 은 항목이 사라지거나 컴포넌트가 내려갈 때 거둔다. 없으면 «사진 없음». */
-function Thumb({ entry, small = false }: { entry: LedgerEntry; small?: boolean }) {
+export function Thumb({ thumb, size = 'h-14 w-20' }: { thumb: LedgerEntry['thumb']; size?: string }) {
   const [url, setUrl] = useState<string | null>(null)
-  const thumb = entry.thumb
   useEffect(() => {
     if (!thumb) return
     const made = URL.createObjectURL(new Blob([thumb.bytes], { type: thumb.type }))
@@ -124,7 +140,6 @@ function Thumb({ entry, small = false }: { entry: LedgerEntry; small?: boolean }
       setUrl(null)
     }
   }, [thumb])
-  const size = small ? 'h-12 w-16' : 'h-14 w-20'
   if (!thumb)
     return (
       <div className={`flex ${size} shrink-0 items-center justify-center rounded-lg bg-slate-800 text-center text-[11px] text-slate-400`}>
@@ -152,7 +167,7 @@ function EntryRow({
 }) {
   return (
     <div data-testid="ledger-item" className="flex items-start gap-2.5 rounded-2xl border border-slate-700 bg-slate-900 p-2.5">
-      <Thumb entry={entry} />
+      <Thumb thumb={entry.thumb} />
       <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-center gap-x-2">
           <span className={`rounded-full px-2.5 py-0.5 text-xs font-bold text-white ${KIND_TAG[entry.kind]}`}>{entry.label}</span>
@@ -167,7 +182,7 @@ function EntryRow({
           <button
             type="button"
             onClick={() => onAcknowledge([entry.id])}
-            className="min-h-10 rounded-xl bg-emerald-600 px-4 text-sm font-bold text-white"
+            className="min-h-11 rounded-xl bg-emerald-700 px-4 text-sm font-bold text-white"
           >
             확인함
           </button>
@@ -175,7 +190,7 @@ function EntryRow({
             <button
               type="button"
               onClick={() => onOpenResult(entry)}
-              className="min-h-10 rounded-xl border border-slate-600 px-3 text-sm text-slate-200"
+              className="min-h-11 rounded-xl border border-slate-600 px-3 text-sm text-slate-200"
             >
               결과 조회에서 열기
             </button>
@@ -214,7 +229,7 @@ function GroupRow({
       <div className={`my-2 flex gap-1.5 ${expanded ? 'flex-wrap' : 'overflow-x-auto'}`}>
         {sorted.map((e) => (
           <div key={e.id} title={time(e.capturedAt)}>
-            <Thumb entry={e} small />
+            <Thumb thumb={e.thumb} size="h-12 w-16" />
           </div>
         ))}
       </div>
@@ -232,11 +247,11 @@ function GroupRow({
             <button
               type="button"
               onClick={() => onAcknowledge(entries.map((e) => e.id))}
-              className="min-h-10 rounded-xl bg-emerald-600 px-4 text-sm font-bold text-white"
+              className="min-h-11 rounded-xl bg-emerald-700 px-4 text-sm font-bold text-white"
             >
               예, 확인했습니다
             </button>
-            <button type="button" onClick={() => setAsking(false)} className="min-h-10 rounded-xl border border-slate-600 px-4 text-sm text-slate-200">
+            <button type="button" onClick={() => setAsking(false)} className="min-h-11 rounded-xl border border-slate-600 px-4 text-sm text-slate-200">
               아니오
             </button>
           </div>
@@ -246,11 +261,11 @@ function GroupRow({
           <button
             type="button"
             onClick={() => setExpanded((x) => !x)}
-            className="min-h-10 rounded-xl border border-slate-600 px-3 text-sm text-slate-200"
+            className="min-h-11 rounded-xl border border-slate-600 px-3 text-sm text-slate-200"
           >
             하나씩 보기
           </button>
-          <button type="button" onClick={() => setAsking(true)} className="min-h-10 rounded-xl bg-emerald-600 px-4 text-sm font-bold text-white">
+          <button type="button" onClick={() => setAsking(true)} className="min-h-11 rounded-xl bg-emerald-700 px-4 text-sm font-bold text-white">
             {entries.length}건 모두 확인함
           </button>
         </div>
@@ -296,7 +311,7 @@ export function LedgerSheet({
       <header className="border-b border-slate-700 px-4 pb-2 pt-3">
         <div className="flex items-center justify-between">
           <h2 className="text-lg font-bold">확인할 캡처 {entries.length}건</h2>
-          <button type="button" onClick={onClose} aria-label="닫기" className="h-9 w-9 rounded-full bg-slate-800 text-slate-200">
+          <button type="button" onClick={onClose} aria-label="닫기" className="h-11 w-11 rounded-full bg-slate-800 text-slate-200">
             ✕
           </button>
         </div>

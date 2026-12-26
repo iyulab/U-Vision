@@ -23,7 +23,7 @@ export function NoScenario({
           <p className="text-sm text-slate-400">
             이 기기에 저장된 설정도 없습니다 — 한 번은 연결된 상태에서 열어 시나리오를 받아야 오프라인으로 촬영할 수 있습니다.
           </p>
-          <button onClick={onRetry} className="rounded-lg bg-sky-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-sky-500">
+          <button onClick={onRetry} className="rounded-lg bg-sky-700 px-5 py-2.5 text-sm font-semibold text-white hover:bg-sky-500">
             다시 시도
           </button>
         </div>
@@ -34,7 +34,7 @@ export function NoScenario({
       <div className="space-y-4">
         <p className="text-lg text-slate-300">{loaded ? '등록된 검사 시나리오가 없습니다.' : '불러오는 중…'}</p>
         {loaded && (
-          <button onClick={onAdmin} className="rounded-lg bg-emerald-500 px-5 py-2.5 text-sm font-semibold text-white hover:bg-emerald-400">
+          <button onClick={onAdmin} className="min-h-11 rounded-lg bg-emerald-700 px-5 py-2.5 text-sm font-semibold text-white hover:bg-emerald-600">
             관리에서 시나리오 만들기
           </button>
         )}

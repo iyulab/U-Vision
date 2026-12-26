@@ -10,7 +10,7 @@ import { choicesWithout, choiceTone, subjectParticle } from '../lib/question'
 import type { Question, Scenario } from '../lib/types'
 
 const TONE = {
-  ok: 'bg-emerald-600 hover:bg-emerald-500',
+  ok: 'bg-emerald-700 hover:bg-emerald-600',
   defect: 'bg-rose-600 hover:bg-rose-500',
 } as const
 
@@ -124,7 +124,7 @@ function QuestionBody({ question, scenario, queue }: { question: Question; scena
           <button
             disabled={queue.busy}
             onClick={() => void queue.answer({ kind: 'class', id: predicted })}
-            className="min-h-16 rounded-xl bg-emerald-600 px-4 text-lg font-bold text-white hover:bg-emerald-500 disabled:opacity-50"
+            className="min-h-16 rounded-xl bg-emerald-700 px-4 text-lg font-bold text-white hover:bg-emerald-600 disabled:opacity-50"
           >
             맞다
           </button>

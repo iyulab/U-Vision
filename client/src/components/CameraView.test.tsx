@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { InspectionState } from '../hooks/useInspection'
@@ -21,6 +21,8 @@ vi.mock('../hooks/useInspection', () => ({ useInspection: () => h.inspection }))
 const state = (over: Partial<InspectionState> = {}): InspectionState => ({
   phase: 'idle',
   latest: null,
+  previous: null,
+  stopped: null,
   history: [],
   error: null,
   unavailable: null,
@@ -38,6 +40,8 @@ const state = (over: Partial<InspectionState> = {}): InspectionState => ({
   trigger: vi.fn(),
   uploadFile: vi.fn(),
   acknowledge: vi.fn(),
+  backlogFull: false,
+  itemLeft: vi.fn(),
   ...over,
 })
 
@@ -104,6 +108,73 @@ describe('CameraView 덮개', () => {
 
     rerender(<CameraView {...props} captureMode="auto" />)
     expect(enabledArg()).toBe(true)
+  })
+})
+
+describe('CameraView 멈춘 창', () => {
+  const stopped = {
+    result: { verdict: 'NG' as const, abstained: true, findings: '가운데가 가려져 볼 수 없음', confidence: 0, timestamp: '2026-12-26T01:00:00Z', image_id: 'a', posture: 'review_block' as const },
+    photo: { bytes: new ArrayBuffer(3), type: 'image/jpeg' },
+    capturedAt: '2026-12-26T01:00:00Z',
+  }
+
+  it('창 안에 사진 · 이유 · «라인을 세우세요» · 그동안 지나간 수가 있고, 확인하면 게이트와 수가 함께 풀린다', () => {
+    h.inspection = state({ phase: 'blocked', latest: stopped.result, stopped })
+    render(<CameraView {...props} captureMode="auto" labels={['OK', 'NG']} />)
+    const options = (h.continuous as ReturnType<typeof vi.fn>).mock.calls[0][4] as { onMissed: () => void }
+    act(() => options.onMissed())
+    const gate = screen.getByTestId('stop-gate')
+    expect(gate.textContent).toContain('가운데가 가려져 볼 수 없음')
+    expect(gate.textContent).toContain('라인을 세우세요')
+    expect(gate.textContent).toContain('1개가 지나갔습니다')
+    expect(gate.querySelector('[data-testid=quick-correction]')).toBeTruthy()
+    fireEvent.click(screen.getByText('확인 — 다음 품목'))
+    expect(h.inspection.acknowledge).toHaveBeenCalled()
+    expect(screen.queryByTestId('gate-missed')).toBeNull()
+  })
+
+  it('수동 촬영에서는 라인을 세우라고 하지 않는다', () => {
+    h.inspection = state({ phase: 'blocked', latest: stopped.result, stopped })
+    render(<CameraView {...props} />)
+    expect(screen.getByTestId('stop-gate').textContent).not.toContain('라인을 세우세요')
+  })
+})
+
+describe('CameraView 지난 품목', () => {
+  const judged = (verdict: 'OK' | 'NG', extra = {}) => ({
+    result: { verdict, findings: '', confidence: 0.9, timestamp: '2026-12-26T01:00:00Z', image_id: 'a', ...extra },
+    photo: { bytes: new ArrayBuffer(3), type: 'image/jpeg' },
+    capturedAt: '2026-12-26T01:00:00Z',
+  })
+  const auto = { ...props, captureMode: 'auto' as const }
+
+  it('떠난 품목의 OK 는 «앞 제품» 으로 작게만 — 지금 품목이 판정 중일 때 큰 카드가 없다', () => {
+    h.inspection = state({ phase: 'uploading', previous: judged('OK'), pending: 3 })
+    render(<CameraView {...auto} />)
+    expect(screen.queryByTestId('verdict-badge')).toBeNull()
+    expect(screen.getByTestId('previous-item').textContent).toContain('앞 제품')
+    expect(screen.getByTestId('pending-pill').textContent).toContain('판정 대기 2건') // 지금 품목 자신은 세지 않는다
+  })
+
+  it('방금 떠난 품목은 다음 촬영 전까지 고칠 수 있다 — 늦게 판정된 것은 결과 조회에서', () => {
+    h.inspection = state({ previous: judged('OK') })
+    const { rerender } = render(<CameraView {...auto} labels={['OK', 'NG']} />)
+    const withCorrection = document.querySelectorAll('button').length
+    h.inspection = state({ previous: judged('OK', { late: true }) })
+    rerender(<CameraView {...auto} labels={['OK', 'NG']} />)
+    expect(document.querySelectorAll('button').length).toBeLessThan(withCorrection)
+  })
+
+  it('촬영이 멈춘 동안 지나간 품목 수를 확인할 때까지 보인다', () => {
+    h.inspection = state({ backlogFull: true })
+    render(<CameraView {...auto} />)
+    expect(screen.getByTestId('backlog-full')).toBeTruthy()
+    const options = (h.continuous as ReturnType<typeof vi.fn>).mock.calls[0][4] as { onMissed: () => void }
+    act(() => options.onMissed())
+    act(() => options.onMissed())
+    expect(screen.getByTestId('missed-chip').textContent).toContain('2개')
+    fireEvent.click(screen.getByText('확인함'))
+    expect(screen.queryByTestId('missed-chip')).toBeNull()
   })
 })
 

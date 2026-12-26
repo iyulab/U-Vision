@@ -5,14 +5,15 @@ import {
   MAX_CLASS_DESCRIPTION,
   type ClassDraft,
 } from '../lib/classification'
+import { suggestedClassId } from '../lib/scenarioId'
 import { autoColorAt, CLASS_COLOR_TOKENS, CLASS_COLORS, type ClassAlert } from '../lib/labelColors'
 
 /** 색을 비운 검사 줄의 표지 — 운영 화면 배지의 상태 색(정상 초록 · 불량 빨강)과 같다. */
-const STATUS_COLOR = { ok: '#059669', ng: '#dc2626' } as const
+const STATUS_COLOR = { ok: '#047857', ng: '#dc2626' } as const
 
 const ALERTS: [ClassAlert, string, string][] = [
   ['none', '없음', 'bg-slate-600 text-white'],
-  ['notice', '주의', 'bg-amber-600 text-white'],
+  ['notice', '주의', 'bg-amber-700 text-white'],
   ['stop', '경보', 'bg-red-600 text-white'],
 ]
 
@@ -37,6 +38,13 @@ export function ClassesField({
   const error = inspection ? inspectionDraftsError(classes) : classDraftsError(classes)
   const set = (index: number, patch: Partial<ClassDraft>) =>
     onChange(classes.map((c, i) => (i === index ? { ...c, ...patch } : c)))
+  /** 이름을 넣으면 id 를 제안한다 — 사람이 직접 적은 id 는 건드리지 않는다. 저장하면 못 바꾸므로 제안은 칸에 보이고 고칠 수 있다. */
+  const rename = (index: number, label: string) => {
+    const c = classes[index]
+    const taken = classes.filter((_, i) => i !== index).map((x) => x.id)
+    const auto = !c.saved && !(inspection && index === 0) && (c.id === '' || c.id === suggestedClassId(c.label, index + 1, taken))
+    set(index, auto ? { label, id: suggestedClassId(label, index + 1, taken) } : { label })
+  }
   const input =
     'w-full rounded-lg border border-slate-600 bg-slate-900 px-2.5 py-1.5 text-sm text-white placeholder-slate-500 focus:border-emerald-400 focus:outline-none'
   return (
@@ -44,7 +52,7 @@ export function ClassesField({
       {inspection ? (
         <>
           <h3 className="text-sm font-semibold text-slate-200">정상 · 불량 유형 ({classes.length})</h3>
-          <p className="text-xs text-slate-500">
+          <p className="text-xs text-slate-400">
             정상 줄은 하나로 고정이고, 불량 유형은 하나 이상입니다 — 하나뿐이면(NG) 지금처럼 OK / NG 로, 여럿이면 판정이 유형으로
             남습니다. 설명은 모델에게 «이 줄이 무엇인가» 를 알려 주는 말입니다. 색은 화면에서 줄을 구분하는 표지(비우면 상태 색),
             반응은 이 줄로 판정되면 운영 화면이 하는 일입니다(주의 = 알리고 계속, 경보 = 확인할 때까지 다음 촬영을 멈춤).
@@ -53,7 +61,7 @@ export function ClassesField({
       ) : (
         <>
           <h3 className="text-sm font-semibold text-slate-200">클래스 ({classes.length})</h3>
-          <p className="text-xs text-slate-500">
+          <p className="text-xs text-slate-400">
             모델이 사진마다 이 중 하나를 고릅니다(둘 이상). 설명은 모델에게 «이 클래스가 무엇인가» 를 알려 주는 말입니다.
             «꼭 잡을 값» 으로 정한 클래스가 나오면 결과가 NG 로 보이고 NG 재현율이 그 값을 따릅니다 — 정하지 않으면 늘 OK 로 보입니다.
             색은 화면에서 클래스를 구분하는 표지이고, 반응은 이 클래스로 판정되면 운영 화면이 하는 일입니다(주의 = 알리고 계속,
@@ -88,9 +96,9 @@ export function ClassesField({
               />
               <input
                 value={c.label}
-                onChange={(e) => set(i, { label: e.target.value })}
+                onChange={(e) => rename(i, e.target.value)}
                 aria-label={`클래스 ${i + 1} 표시 이름`}
-                placeholder="표시 이름(선택)"
+                placeholder="표시 이름 — 넣으면 id 를 제안합니다"
                 className={input}
               />
               {okRow ? (
@@ -136,7 +144,7 @@ export function ClassesField({
                     style={{ background: CLASS_COLORS[token] }}
                   />
                 ))}
-                {c.color === null && <span className="ml-1 text-slate-500">{inspection ? '상태 색' : '자동'}</span>}
+                {c.color === null && <span className="ml-1 text-slate-400">{inspection ? '상태 색' : '자동'}</span>}
               </span>
               <span className="flex items-center gap-1" role="radiogroup" aria-label={`클래스 ${i + 1} 반응`}>
                 <span className="mr-1 text-slate-400">반응</span>
@@ -199,13 +207,13 @@ export function ClassesField({
         {inspection ? '+ 불량 유형 추가' : '+ 클래스 추가'}
       </button>
       {classes.length > CLASS_COLOR_TOKENS.length && (
-        <p className="text-xs text-slate-500" data-testid="palette-repeat-hint">
+        <p className="text-xs text-slate-400" data-testid="palette-repeat-hint">
           색은 {CLASS_COLOR_TOKENS.length}가지라 {CLASS_COLOR_TOKENS.length + 1}번째 클래스부터 색이 되풀이됩니다 — 화면은 이름과 함께 보이므로
           구분은 됩니다.
         </p>
       )}
       {classes.some((c) => c.saved) && (
-        <p className="text-xs text-slate-500">
+        <p className="text-xs text-slate-400">
           이미 있던 클래스를 지우면 새 판정에서 그 클래스가 나오지 않습니다. 판정 기록 · 사람 라벨 · 기준 이미지는 지워지지 않지만, 그 클래스의 라벨은 메트릭 · 학습 · 기억에서 빠집니다 — 클래스를 다시 추가하면 돌아옵니다.
         </p>
       )}

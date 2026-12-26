@@ -28,6 +28,7 @@ export function ResultsTable({
   nameOf,
   toneOf = (value) => (value === 'OK' ? 'ok' : 'ng'),
   colorOf,
+  touch = false,
 }: {
   results: StoredResult[]
   /** 판정마다 판정원별 답(`GET /results/sources`, image_id → 답) — 읽는 중이면 undefined. */
@@ -42,6 +43,8 @@ export function ResultsTable({
   toneOf?: (value: string) => 'ok' | 'ng'
   /** 클래스 → 식별 색(`classColorOf`) — 다중 분류에서만 준다. 주면 판정 알약 바탕이 클래스 색이고 OK/NG 는 작은 표지로 붙는다. */
   colorOf?: (classId: string) => string | undefined
+  /** 작업자 화면(장갑 낀 손) — 라벨 단추를 44px 이상으로. 관리 화면의 같은 표는 빽빽하게 둔다. */
+  touch?: boolean
   /** 시나리오 유형 — 오투입 확인이면 OK/NG 를 일치/불일치로 읽는다(저장값은 그대로). */
   scenarioType?: Scenario['type']
   labels: Map<string, StoredLabel>
@@ -122,7 +125,7 @@ export function ResultsTable({
                       failed={sourcesFailed}
                       record={r}
                       nameOf={nameOf}
-                      paint={(cls) => colorOf?.(cls) ?? (toneOf(cls) === 'ok' ? '#059669' : '#dc2626')}
+                      paint={(cls) => colorOf?.(cls) ?? (toneOf(cls) === 'ok' ? '#047857' : '#dc2626')}
                     />
                   </td>
                 ))}
@@ -138,15 +141,15 @@ export function ResultsTable({
                 )}
                 <td className="px-2 py-2 text-slate-400">{r.device_label || '—'}</td>
                 <td className="px-2 py-2">
-                  <div className="flex gap-1">
+                  <div className={`flex ${touch ? 'gap-3' : 'gap-1'}`}>
                     {labelSet.map((value) => (
                       <button
                         key={value}
                         onClick={() => onLabel(r.image_id, current === value ? null : value)}
-                        className={`rounded px-2 py-1 text-xs font-bold ${
+                        className={`rounded font-bold ${touch ? 'min-h-11 min-w-14 px-3 text-sm' : 'min-h-6 px-2 py-1 text-xs'} ${
                           current === value
                             ? toneOf(value) === 'ok'
-                              ? 'bg-emerald-600 text-white'
+                              ? 'bg-emerald-700 text-white'
                               : 'bg-red-600 text-white'
                             : 'bg-slate-700 text-slate-300 hover:bg-slate-600'
                         }`}
@@ -156,7 +159,7 @@ export function ResultsTable({
                     ))}
                   </div>
                   {channelText(operativeEvent(labels.get(r.image_id))) && (
-                    <span className="mt-1 block text-xs text-slate-500" data-testid="label-channel">
+                    <span className="mt-1 block text-xs text-slate-400" data-testid="label-channel">
                       {channelText(operativeEvent(labels.get(r.image_id)))}
                     </span>
                   )}
@@ -219,23 +222,23 @@ function JudgeCellView({
   /** 클래스 칩의 바탕 — 최종 칸과 같은 규칙(식별 색, 없으면 OK 초록 · 나머지 빨강). */
   paint: (cls: string) => string
 }) {
-  if (failed) return <span className="text-xs text-slate-500">근거를 읽지 못했습니다</span>
-  if (loading) return <span className="text-xs text-slate-600">…</span>
+  if (failed) return <span className="text-xs text-slate-400">근거를 읽지 못했습니다</span>
+  if (loading) return <span className="text-xs text-slate-400">…</span>
   const cell = judgeCell(source, tier)
   switch (cell.state) {
     case 'no_record':
       return tier === 'ml' && record.ml ? (
         <Answer cls={record.ml.label} score={scoreText(record.ml.confidence, 'probability')} nameOf={nameOf} paint={paint} />
       ) : (
-        <span className="text-xs text-slate-500">이 열이 생기기 전 기록</span>
+        <span className="text-xs text-slate-400">이 열이 생기기 전 기록</span>
       )
     case 'not_asked':
-      return <span className="text-xs text-slate-600">묻지 않음</span>
+      return <span className="text-xs text-slate-400">묻지 않음</span>
     case 'abstained':
       return (
         <span className="flex flex-col text-xs text-slate-300">
           기권
-          {cell.detail && <span className="hidden text-slate-500 sm:inline">{cell.detail}</span>}
+          {cell.detail && <span className="hidden text-slate-400 sm:inline">{cell.detail}</span>}
         </span>
       )
     default:
@@ -291,7 +294,7 @@ function Answer({
  * 오라클 미처리(소견 부재)는 "—". operative 라벨이 아니므로 큐 해소엔 영향 없음(표시 전용).
  */
 function OracleCell({ opinion, decided }: { opinion: string | undefined; decided: string }) {
-  if (opinion == null) return <span className="text-slate-600">—</span>
+  if (opinion == null) return <span className="text-slate-400">—</span>
   const agree = sameClass(opinion, decided)
   return (
     <span className="inline-flex items-center gap-1 font-mono text-xs">
@@ -323,12 +326,12 @@ function ReviewBadge({ state, reason }: { state: ReviewState; reason: string }) 
         검토됨
       </span>
     )
-  return <span className="text-slate-600">—</span>
+  return <span className="text-slate-400">—</span>
 }
 
 function AgreementMark({ decided, label }: { decided: string; label: string | undefined }) {
   const state = agreementOf(decided, label)
-  if (state === 'unlabeled') return <span className="text-slate-600">—</span>
+  if (state === 'unlabeled') return <span className="text-slate-400">—</span>
   return state === 'match' ? (
     <span className="text-emerald-400" title="AI 판정과 일치">
       ✓
@@ -371,7 +374,7 @@ function VerdictPill({
   return (
     <span
       className={`inline-flex items-center rounded px-2 py-0.5 text-xs font-bold text-white ${
-        result.abstained ? 'bg-amber-600' : identity ? '' : ng ? 'bg-red-600' : 'bg-emerald-600'
+        result.abstained ? 'bg-amber-700' : identity ? '' : ng ? 'bg-red-600' : 'bg-emerald-700'
       }`}
       style={identity ? { background: identity } : undefined}
     >

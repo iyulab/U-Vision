@@ -148,7 +148,7 @@ export function LabelAudit({
                   disabled={busy}
                   onClick={() => submit(l)}
                   className={`rounded-lg px-6 py-3 text-lg font-bold text-white disabled:opacity-50 ${
-                    toneOf(l) === 'ok' ? 'bg-emerald-600 hover:bg-emerald-500' : 'bg-red-600 hover:bg-red-500'
+                    toneOf(l) === 'ok' ? 'bg-emerald-700 hover:bg-emerald-600' : 'bg-red-600 hover:bg-red-500'
                   }`}
                 >
                   {nameOf(l)}
