@@ -9,7 +9,6 @@ import { QuestionCard } from './components/QuestionCard'
 import { ResultsBrowser } from './components/ResultsBrowser'
 import { useLastGood } from './hooks/useLastGood'
 import { useResource } from './hooks/useResource'
-import { useLocalToday } from './hooks/useToday'
 import {
   clearStoredScenarioId,
   getStoredScenarioId,
@@ -74,7 +73,6 @@ export default function App() {
   // 오투입 확인의 기대 품번 — 작업지시가 바뀔 때 작업자가 고친다(MES 연동 전). 저장하지 않는다: 지난 작업의 품번이
   // 다음 실행에 남아 잘못 대조되지 않게.
   const [expectedPart, setExpectedPart] = useState('')
-  const today = useLocalToday()
 
   function toggleCaptureMode() {
     const next: CaptureMode = captureMode === 'auto' ? 'manual' : 'auto'
@@ -226,7 +224,7 @@ export default function App() {
         <div className="fixed inset-0 z-30 flex flex-col bg-slate-900 text-slate-100">
           <header className="flex items-center justify-between border-b border-slate-700 px-6 py-4">
             <h1 className="text-lg font-semibold">
-              오늘 이력 — {active.name} · {today}
+              이력 — {active.name}
             </h1>
             <button
               onClick={() => {
@@ -243,7 +241,6 @@ export default function App() {
               scenarios={scenarios}
               initialScenarioId={active.scenario_id}
               lockedScenarioId={active.scenario_id}
-              lockedLocalDay={today}
               openImageId={openImageId}
             />
           </main>

@@ -1,0 +1,205 @@
+import { useState } from 'react'
+
+import { useResource } from '../hooks/useResource'
+import { useLocalToday } from '../hooks/useToday'
+import { getResultsSummary } from '../lib/api'
+import { classNameOf } from '../lib/labels'
+import { addDays, boundsOfLocalDay } from '../lib/localDay'
+import { percent } from '../lib/resultSummary'
+import type { Scenario, ScenarioResultsSummary } from '../lib/types'
+import { termOf } from '../lib/verification'
+import { DayNav } from './DayNav'
+
+/** 앞날과 견주려면 앞날의 판정이 이만큼은 있어야 한다 — 몇 건의 비율은 한 건에 크게 흔들린다. */
+const MIN_COMPARED = 20
+
+const decidedOf = (s: ScenarioResultsSummary) => s.total - s.abstained
+const rateOf = (s: ScenarioResultsSummary) => (decidedOf(s) === 0 ? null : s.ng / decidedOf(s))
+
+/**
+ * 하루 요약 — 시나리오를 가로질러 «그날 몇 건을 검사했고 불량이 얼마였나» 를 한 번에 본다. 서버가 시나리오마다 센 것을 받고
+ * (`GET /results/summary`), 앞날과 견준다. 카드의 시간 막대를 누르면 그 시간의 이력으로 간다.
+ */
+export function DaySummary({
+  scenarios,
+  onOpen,
+}: {
+  scenarios: Scenario[]
+  onOpen: (scenarioId: string, day: string, hour: number | null) => void
+}) {
+  const today = useLocalToday()
+  const [picked, setPicked] = useState<string | null>(null)
+  const day = picked ?? today
+  const res = useResource(
+    day,
+    async () => {
+      const read = (d: string) => {
+        const { from, to } = boundsOfLocalDay(d)
+        return getResultsSummary(from, to)
+      }
+      const [now, before] = await Promise.all([read(day), read(addDays(day, -1))])
+      return { now: now.scenarios, before: new Map(before.scenarios.map((s) => [s.scenario_id, s])) }
+    },
+    '하루 요약을 읽지 못했습니다',
+  )
+  const byId = new Map(scenarios.map((s) => [s.scenario_id, s]))
+  const nameOf = (id: string) => byId.get(id)?.name ?? id
+  const active = (res.data?.now ?? []).filter((s) => s.total > 0).sort((a, b) => b.total - a.total)
+  const idle = (res.data?.now ?? []).filter((s) => s.total === 0)
+
+  return (
+    <div className="max-w-4xl space-y-4">
+      <DayNav day={day} today={today} onChange={(d) => setPicked(d === today ? null : d)} />
+      {res.loading ? (
+        <p className="text-slate-400">불러오는 중…</p>
+      ) : res.error !== null ? (
+        <div className="space-y-3 text-slate-300" data-testid="summary-unread">
+          <p>요약을 읽지 못했습니다. 검사 기록은 서버에 그대로 있습니다 — 연결을 확인하고 다시 읽으세요.</p>
+          <button onClick={() => void res.reload()} className="min-h-11 rounded-lg bg-slate-700 px-4 py-2 text-sm font-medium hover:bg-slate-600">
+            다시 읽기
+          </button>
+        </div>
+      ) : (
+        <>
+          {active.length === 0 && <p className="text-slate-400">이날에는 검사 기록이 없습니다.</p>}
+          {active.map((s) => (
+            <Card
+              key={s.scenario_id}
+              name={nameOf(s.scenario_id)}
+              scenario={byId.get(s.scenario_id)}
+              now={s}
+              before={res.data?.before.get(s.scenario_id)}
+              onOpen={(hour) => onOpen(s.scenario_id, day, hour)}
+            />
+          ))}
+          {active.length > 0 && idle.length > 0 && (
+            <p className="text-sm text-slate-400">이날 검사가 없는 시나리오: {idle.map((s) => nameOf(s.scenario_id)).join(' · ')}</p>
+          )}
+        </>
+      )}
+    </div>
+  )
+}
+
+function Card({
+  name,
+  scenario,
+  now,
+  before,
+  onOpen,
+}: {
+  name: string
+  scenario: Scenario | undefined
+  now: ScenarioResultsSummary
+  before: ScenarioResultsSummary | undefined
+  onOpen: (hour: number | null) => void
+}) {
+  const classification = scenario?.type === 'classification'
+  // 다중 분류의 NG 는 «꼭 잡을 값» 보기라, 그런 클래스가 없으면 늘 0 이다 — 비율을 말하지 않고 클래스 분포만 보인다.
+  const showNg = !classification || (scenario?.classes?.some((c) => c.must_catch === true) ?? false)
+  const badTerm = classification ? '꼭 잡을 값' : termOf('NG', scenario?.type)
+  const classNames = classNameOf(scenario)
+  const kinds = now.classes
+    .map((c) => ({ name: classNames(c.class), count: classification ? c.total : c.ng }))
+    .filter((c) => c.count > 0)
+    .sort((a, b) => b.count - a.count)
+  return (
+    <section aria-label={name} className="space-y-3 rounded-2xl border border-slate-700 bg-slate-800/50 p-4">
+      <div className="flex items-center justify-between gap-3">
+        <h2 className="min-w-0 break-words font-semibold text-white">{name}</h2>
+        <button onClick={() => onOpen(null)} className="min-h-11 shrink-0 px-2 text-sm text-slate-200 underline">
+          이력 보기
+        </button>
+      </div>
+      <div className="flex flex-wrap items-baseline gap-x-6 gap-y-1 text-sm text-slate-300">
+        <span>
+          <b className="text-xl text-white">{now.total}</b>건 검사
+        </span>
+        {showNg && (
+          <span data-testid="rate">
+            {badTerm} <b className="text-xl text-white">{rateOf(now) === null ? '—' : percent(rateOf(now)!)}</b> ({now.ng}건) <Change now={now} before={before} />
+          </span>
+        )}
+        {now.abstained > 0 && (
+          <span className="text-amber-300">
+            판단 보류 <b>{now.abstained}</b>
+          </span>
+        )}
+        {now.corrected > 0 && (
+          <span>
+            사람이 고침 <b>{now.corrected}</b>
+          </span>
+        )}
+      </div>
+      <Hours hours={now.hours} badTerm={showNg ? badTerm : null} onOpen={onOpen} />
+      {kinds.length > 0 && (
+        <p className="text-sm text-slate-300">
+          <span className="text-slate-400">{classification ? '클래스' : '많은 불량'}</span>{' '}
+          {kinds
+            .slice(0, classification ? 8 : 3)
+            .map((k) => `${k.name} ${k.count}`)
+            .join(' · ')}
+        </p>
+      )}
+    </section>
+  )
+}
+
+function Change({ now, before }: { now: ScenarioResultsSummary; before: ScenarioResultsSummary | undefined }) {
+  const rate = rateOf(now)
+  if (rate === null) return null
+  if (before === undefined || decidedOf(before) < MIN_COMPARED) return <span className="text-slate-400">앞날 표본이 적어 견주지 않음</span>
+  const points = Math.round((rate - rateOf(before)!) * 1000) / 10
+  if (points === 0) return <span className="text-slate-400">앞날과 같음</span>
+  return (
+    <span className={points > 0 ? 'text-red-300' : 'text-emerald-300'}>
+      앞날보다 {points > 0 ? '+' : '−'}
+      {Math.abs(points)}점
+    </span>
+  )
+}
+
+function Hours({
+  hours,
+  badTerm,
+  onOpen,
+}: {
+  hours: ScenarioResultsSummary['hours']
+  badTerm: string | null
+  onOpen: (hour: number) => void
+}) {
+  const slots = Array.from({ length: 24 }, () => ({ total: 0, ng: 0 }))
+  for (const h of hours) {
+    const slot = slots[new Date(h.start).getHours()]
+    slot.total += h.total
+    slot.ng += h.ng
+  }
+  const top = Math.max(...slots.map((s) => s.total), 1)
+  return (
+    <div>
+      <div className="grid h-16 grid-cols-[repeat(24,minmax(0,1fr))] items-end gap-0.5">
+        {slots.map((s, hour) => (
+          <button
+            key={hour}
+            disabled={s.total === 0}
+            onClick={() => onOpen(hour)}
+            aria-label={`${hour}시 ${s.total}건${badTerm === null ? '' : ` · ${badTerm} ${s.ng}건`}`}
+            title={`${hour}시 ${s.total}건${badTerm === null ? '' : ` · ${badTerm} ${s.ng}건`}`}
+            className="flex h-full flex-col justify-end"
+          >
+            <span className="relative block w-full overflow-hidden rounded-t bg-slate-500" style={{ height: `${(s.total / top) * 100}%` }}>
+              {badTerm !== null && s.total > 0 && (
+                <span className="absolute inset-x-0 bottom-0 bg-red-500" style={{ height: `${(s.ng / s.total) * 100}%` }} />
+              )}
+            </span>
+          </button>
+        ))}
+      </div>
+      <div aria-hidden className="mt-1 flex justify-between text-xs text-slate-400">
+        {['0시', '6시', '12시', '18시', '24시'].map((t) => (
+          <span key={t}>{t}</span>
+        ))}
+      </div>
+    </div>
+  )
+}

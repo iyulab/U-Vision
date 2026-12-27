@@ -75,6 +75,10 @@ public static class InspectEndpoints
             .WithName("ListResultDates")
             .Produces<IReadOnlyList<string>>()
             .ProducesProblem(400);
+        group.MapGet("/results/summary", GetResultsSummaryAsync)
+            .WithName("GetResultsSummary")
+            .Produces<ResultsSummary>()
+            .ProducesProblem(400);
         group.MapGet("/results/anomaly-map", GetAnomalyMapAsync)
             .WithName("GetResultAnomalyMap")
             .Produces<AnomalyMap>()
@@ -276,6 +280,46 @@ public static class InspectEndpoints
     }
 
     // 결과 조회 UI 지원(무인증 읽기 — 기존 /api/results 정책과 일치).
+
+    /// <summary>한 번에 셀 수 있는 가장 긴 구간 — 구간 안의 레코드를 모두 읽으므로 끝을 둔다.</summary>
+    private static readonly TimeSpan LongestSummary = TimeSpan.FromDays(31);
+
+    /// <summary>모든 시나리오의 구간 집계 — 구간을 시각으로 받아, 부르는 쪽의 하루(현지 자정)를 서버의 UTC 폴더와 상관없이 센다.</summary>
+    private static async Task<IResult> GetResultsSummaryAsync(
+        [FromQuery(Name = "from")] string from,
+        [FromQuery(Name = "to")] string to,
+        IScenarioStore scenarioStore,
+        IInspectionStore inspectionStore,
+        ILabelStore labelStore,
+        CancellationToken cancellationToken)
+    {
+        if (!TryInstant(from, out var start) || !TryInstant(to, out var end) || end <= start || end - start > LongestSummary)
+            return Results.Problem(statusCode: 400, detail: "from · to 는 시간대가 붙은 ISO-8601 시각이고, from < to, 길어야 31일이다");
+        var summaries = new List<ScenarioResultsSummary>();
+        foreach (var scenario in await scenarioStore.ListAsync(cancellationToken))
+        {
+            var id = scenario.ScenarioId;
+            var records = new List<StoredResult>();
+            var labels = new Dictionary<string, string>(StringComparer.Ordinal);
+            foreach (var date in ResultsSummarizer.Folders(start, end))
+            {
+                var found = await inspectionStore.ListAsync(id, date, cancellationToken);
+                if (found.Count == 0)
+                    continue;
+                records.AddRange(found);
+                foreach (var label in await labelStore.ListAsync(id, date, cancellationToken))
+                    if (label.OperativeLabel is { } value)
+                        labels[label.ImageId] = value;
+            }
+            summaries.Add(ResultsSummarizer.Summarize(id, records, labels, start, end));
+        }
+        return Results.Ok(new ResultsSummary { From = ResultsSummarizer.Iso(start), To = ResultsSummarizer.Iso(end), Scenarios = summaries });
+    }
+
+    /// <summary>시간대가 적힌 시각만 — 없으면 서버의 시간대로 읽혀 다른 하루를 센다.</summary>
+    private static bool TryInstant(string text, out DateTimeOffset at) =>
+        DateTimeOffset.TryParseExact(text, ["yyyy-MM-dd'T'HH:mm:ssK", "yyyy-MM-dd'T'HH:mm:ss.FFFFFFFK"], CultureInfo.InvariantCulture, DateTimeStyles.None, out at)
+        && (text.EndsWith('Z') || text.LastIndexOfAny(['+', '-']) > 10);
 
     private static async Task<IResult> ListResultDatesAsync(
         [FromQuery(Name = "scenario_id")] string scenarioId,

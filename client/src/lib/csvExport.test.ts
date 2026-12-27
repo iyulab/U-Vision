@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { csvFileName, resultsToCsv } from './csvExport'
 import type { StoredLabel, StoredResult } from './types'
@@ -17,6 +17,9 @@ const base: StoredResult = {
 
 const CRLF = String.fromCharCode(13, 10)
 
+beforeEach(() => vi.stubEnv('TZ', 'Asia/Seoul'))
+afterEach(() => vi.unstubAllEnvs())
+
 describe('resultsToCsv', () => {
   it('기권 레코드가 있을 때만 abstained 열이 붙는다', () => {
     expect(resultsToCsv([base], new Map()).split(CRLF)[0].endsWith('human_label')).toBe(true)
@@ -28,16 +31,21 @@ describe('resultsToCsv', () => {
 
   it('BOM · CRLF · 헤더, 쉼표 · 따옴표 · 줄바꿈은 감싼다', () => {
     const csv = resultsToCsv([base], new Map())
-    expect(csv.startsWith('﻿image_id,timestamp,verdict,confidence,')).toBe(true)
+    expect(csv.startsWith('﻿image_id,timestamp,captured_at,local_time,verdict,confidence,')).toBe(true)
     expect(csv.endsWith('\r\n')).toBe(true)
     expect(csv).toContain('"좌측, ""긁힘""\n2곳"')
+  })
+
+  it('늦게 보낸 캡처는 찍은 시각을 이 기기의 시각으로 적는다', () => {
+    const row = resultsToCsv([{ ...base, captured_at: '2026-10-21T15:03:05Z' }], new Map()).split('\r\n')[1]
+    expect(row).toContain('2026-10-22T09:00:00Z,2026-10-21T15:03:05Z,2026-10-22 00:03:05,NG')
   })
 
   it('사람 라벨 · ML 열을 채운다', () => {
     const labels = new Map<string, StoredLabel>([['img_1', { image_id: 'img_1', label: 'OK', timestamp: 't' }]])
     const row = resultsToCsv([{ ...base, findings: '', ml: { label: 'ng', confidence: 0.8 }, agreement: true }], labels)
       .split('\r\n')[1]
-    expect(row).toBe('img_1,2026-10-22T09:00:00Z,NG,0.91,,라인1,dev,ng,0.8,true,,OK')
+    expect(row).toBe('img_1,2026-10-22T09:00:00Z,,2026-10-22 18:00:00,NG,0.91,,라인1,dev,ng,0.8,true,,OK')
   })
 
   it('반응(판정 시점 값)이 있는 레코드가 있으면 alert 열을 끝에 더하고, 없으면 열이 없다', () => {

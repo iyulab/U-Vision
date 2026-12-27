@@ -4,6 +4,15 @@ Changes to the `UVision.Hosting` and `UVision.Client` NuGet packages. Versions 0
 
 ## [Unreleased]
 
+### Added
+- The console has a «하루 요약» tab: for every scenario of one day, the number of inspections, the NG rate next to the day before, abstentions, corrections, an hour-by-hour bar and the most frequent defect classes. Pressing a bar opens the history of that hour.
+- `GET /results/summary?from&to` returns those counts for every scenario. `from` and `to` are times with an offset, at most 31 days apart.
+- The history can be filtered by verdict (with counts), hour and tablet, and moves day by day. An empty day offers to go to the last day that has records.
+- The CSV export has two more columns after `timestamp`: `captured_at` and `local_time`, the capture time on the clock of the device that exports. Importers that read columns by position need the new order.
+
+### Changed
+- The results screen picks a day of the device's own clock instead of a server date folder (UTC), and lists records by capture time, newest first.
+
 ### Fixed
 - The results table and the evidence panel say in plain words why a judge abstained. A failed call used to fill the table with the raw error text of the model server; that text is now only in the evidence panel.
 - The authority tab says what the current stage and the next one do on the line, and its history uses the stage names instead of the wire values.

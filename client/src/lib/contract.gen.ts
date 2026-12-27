@@ -152,6 +152,9 @@ export interface Contract {
   RejudgeRequest?: RejudgeRequest
   RejudgeResponse?: RejudgeResponse
   RejudgeSynthesis?: RejudgeSynthesis
+  ResultsClassCount?: ResultsClassCount
+  ResultsHour?: ResultsHour
+  ResultsSummary?: ResultsSummary
   RetentionKindSummary?: RetentionKindSummary
   RetentionLoss?: RetentionLoss
   RetentionPurgeInput?: RetentionPurgeInput
@@ -164,6 +167,7 @@ export interface Contract {
   ScenarioLine?: ScenarioLine
   ScenarioOutput?: ScenarioOutput
   ScenarioRecords?: ScenarioRecords
+  ScenarioResultsSummary?: ScenarioResultsSummary
   ScenarioRule?: ScenarioRule
   ScenarioSource?: ScenarioSource
   ScenarioTargets?: ScenarioTargets
@@ -1706,6 +1710,47 @@ export interface RejudgeRequest {
   date: string
   image_id: string
   tiers: string[]
+}
+/**
+ * This interface was referenced by `Contract`'s JSON-Schema
+ * via the `definition` "ResultsClassCount".
+ */
+export interface ResultsClassCount {
+  class: string
+  total: number
+  ng: number
+}
+/**
+ * This interface was referenced by `Contract`'s JSON-Schema
+ * via the `definition` "ResultsHour".
+ */
+export interface ResultsHour {
+  start: string
+  total: number
+  ng: number
+}
+/**
+ * This interface was referenced by `Contract`'s JSON-Schema
+ * via the `definition` "ResultsSummary".
+ */
+export interface ResultsSummary {
+  from: string
+  to: string
+  scenarios: ScenarioResultsSummary[]
+}
+/**
+ * This interface was referenced by `Contract`'s JSON-Schema
+ * via the `definition` "ScenarioResultsSummary".
+ */
+export interface ScenarioResultsSummary {
+  scenario_id: string
+  total: number
+  ok: number
+  ng: number
+  abstained: number
+  corrected: number
+  hours: ResultsHour[]
+  classes: ResultsClassCount[]
 }
 /**
  * This interface was referenced by `Contract`'s JSON-Schema

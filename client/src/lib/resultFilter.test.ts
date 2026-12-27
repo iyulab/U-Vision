@@ -1,0 +1,60 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+
+import { devicesOf, filterResults, hoursOf, NO_FILTER, verdictChoices } from './resultFilter'
+import type { StoredLabel, StoredResult } from './types'
+
+const rec = (id: string, over: Partial<StoredResult> = {}): StoredResult => ({
+  scenario_id: 's',
+  image_id: id,
+  verdict: 'OK',
+  findings: '',
+  confidence: 0.9,
+  timestamp: '2026-12-25T01:00:00Z',
+  image_file: `${id}.jpg`,
+  device_id: 'dev-1',
+  device_label: '',
+  ...over,
+})
+const label = (id: string, value: string): [string, StoredLabel] => [id, { image_id: id, label: value, timestamp: 't' }]
+const ids = (rs: StoredResult[]) => rs.map((r) => r.image_id)
+
+beforeEach(() => vi.stubEnv('TZ', 'Asia/Seoul'))
+afterEach(() => vi.unstubAllEnvs())
+
+describe('이력 거르기', () => {
+  const results = [
+    rec('ok'),
+    rec('ng', { verdict: 'NG', timestamp: '2026-12-25T02:00:00Z', device_label: '라인2' }),
+    rec('held', { verdict: 'NG', abstained: true }),
+    rec('late', { captured_at: '2026-12-24T22:30:00Z' }),
+  ]
+  const labels = new Map([label('ok', 'NG'), label('ng', 'NG'), label('held', 'OK')])
+
+  it('판단 보류는 NG 에 들지 않고, 사람이 고친 것은 판정이 있던 것만 센다', () => {
+    expect(ids(filterResults(results, labels, { ...NO_FILTER, verdict: 'NG' }, false))).toEqual(['ng'])
+    expect(ids(filterResults(results, labels, { ...NO_FILTER, verdict: 'held' }, false))).toEqual(['held'])
+    expect(ids(filterResults(results, labels, { ...NO_FILTER, verdict: 'corrected' }, false))).toEqual(['ok'])
+    expect(verdictChoices(results, labels, false)).toEqual([
+      { value: 'NG', count: 1 },
+      { value: 'OK', count: 2 },
+      { value: 'held', count: 1 },
+      { value: 'corrected', count: 1 },
+    ])
+  })
+
+  it('시간은 찍은 시각의 현지 시, 태블릿은 이름이 있으면 이름이다', () => {
+    expect(hoursOf(results)).toEqual([7, 10, 11])
+    expect(ids(filterResults(results, labels, { ...NO_FILTER, hour: 7 }, false))).toEqual(['late'])
+    expect(devicesOf(results)).toEqual(['dev-1', '라인2'])
+    expect(ids(filterResults(results, labels, { ...NO_FILTER, device: '라인2' }, false))).toEqual(['ng'])
+  })
+
+  it('다중 분류는 클래스로 고르고 많은 것부터 보인다', () => {
+    const rs = [rec('a', { class: 'bolt' }), rec('b', { class: 'nut' }), rec('c', { class: 'nut' })]
+    expect(verdictChoices(rs, new Map(), true)).toEqual([
+      { value: 'nut', count: 2 },
+      { value: 'bolt', count: 1 },
+    ])
+    expect(ids(filterResults(rs, new Map(), { ...NO_FILTER, verdict: 'nut' }, true))).toEqual(['b', 'c'])
+  })
+})

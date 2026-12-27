@@ -1,4 +1,4 @@
-import type { AdminStatus, Ambiguity, AnomalyMap, AuthorityState, DatasetExportManifest, DatasetSummaryList, DecisionEvidence, EdgeNode, EdgeNodeEvents, EdgeTokenInput, EdgeTokenIssued, RejudgeResponse, EventsStatus, FlywheelReport, HealthStatus, InspectResultV2, JudgeSources, JudgesStatus, ModelDuel, ModelDuelStatus, ModelHistory, ModelSwapStatus, ModelList, MemoryReport, MetricsSummary, MlResult, Question, QuestionAnswer, Reference, RetentionPurgeInput, RetentionPurgeResponse, Scenario, ScenarioRecords, ScenarioTypeInfo, SolverTrust, ScenarioInput, StoredLabel, StoredResult, TrainingList, TrainingReadiness, TrainingRun } from './types'
+import type { AdminStatus, Ambiguity, AnomalyMap, AuthorityState, DatasetExportManifest, DatasetSummaryList, DecisionEvidence, EdgeNode, EdgeNodeEvents, EdgeTokenInput, EdgeTokenIssued, RejudgeResponse, EventsStatus, FlywheelReport, HealthStatus, InspectResultV2, JudgeSources, JudgesStatus, ModelDuel, ModelDuelStatus, ModelHistory, ModelSwapStatus, ModelList, MemoryReport, MetricsSummary, MlResult, Question, QuestionAnswer, Reference, RetentionPurgeInput, RetentionPurgeResponse, Scenario, ResultsSummary, ScenarioRecords, ScenarioTypeInfo, SolverTrust, ScenarioInput, StoredLabel, StoredResult, TrainingList, TrainingReadiness, TrainingRun } from './types'
 import type { QuestionAnswerInput } from './contract.gen'
 import type { AuthorityStage } from './authority'
 import { resolveApiBase } from './runtimeConfig'
@@ -139,6 +139,13 @@ export async function listMetricsDates(scenarioId: string): Promise<string[]> {
   )
   await ensureOk(res, '메트릭 날짜 목록')
   return (await res.json()) as string[]
+}
+
+/** 구간(시각)의 판정을 모든 시나리오에 대해 센 것 — 하루 요약이 쓴다. */
+export async function getResultsSummary(from: string, to: string): Promise<ResultsSummary> {
+  const res = await fetch(`${API_BASE}/results/summary?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`)
+  await ensureOk(res, '하루 요약')
+  return (await res.json()) as ResultsSummary
 }
 
 /** 시나리오·날짜의 검사 결과 레코드(최신 먼저). */

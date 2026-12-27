@@ -18,3 +18,23 @@ export function utcDatesOfLocalDay(day: string): string[] {
   const last = new Date(new Date(y, m - 1, d + 1).getTime() - 1).toISOString().slice(0, 10)
   return first === last ? [first] : [last, first]
 }
+
+/** 현지 하루의 자정(그날의 시작). */
+const midnight = (day: string, plus = 0): Date => {
+  const [y, m, d] = day.split('-').map(Number)
+  return new Date(y, m - 1, d + plus)
+}
+
+export const addDays = (day: string, n: number): string => localDayOf(midnight(day, n))
+
+/** 현지 하루의 시작(포함) · 끝(제외) 시각 — 서머타임이 바뀌는 날은 24시간이 아니다. */
+export const boundsOfLocalDay = (day: string): { from: string; to: string } => ({
+  from: midnight(day).toISOString(),
+  to: midnight(day, 1).toISOString(),
+})
+
+/** 화면에 부르는 이름 — «12월 27일 (일) · 어제». */
+export function dayText(day: string, today: string): string {
+  const name = midnight(day).toLocaleDateString('ko-KR', { month: 'long', day: 'numeric', weekday: 'short' })
+  return day === today ? `${name} · 오늘` : day === addDays(today, -1) ? `${name} · 어제` : name
+}

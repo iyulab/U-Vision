@@ -41,6 +41,7 @@ import { EventsStatusPanel } from './EventsStatusPanel'
 import { MetricsDashboard } from './MetricsDashboard'
 import { ReferenceGallery } from './ReferenceGallery'
 import { RetentionPanel } from './RetentionPanel'
+import { DaySummary } from './DaySummary'
 import { ResultsBrowser } from './ResultsBrowser'
 import { RoiEditor } from './RoiEditor'
 
@@ -58,7 +59,7 @@ const RESOLUTION_PRESETS: { value: number; label: string }[] = [
   { value: 128, label: '128' },
 ]
 
-type Tab = 'scenarios' | 'results' | 'metrics' | 'models' | 'audit' | 'authority' | 'retention' | 'nodes' | 'pin'
+type Tab = 'scenarios' | 'day' | 'results' | 'metrics' | 'models' | 'audit' | 'authority' | 'retention' | 'nodes' | 'pin'
 
 interface ConsoleProps {
   /** 운영 화면으로 복귀. */
@@ -116,6 +117,8 @@ type ScenarioType = string
 export function Console({ onClose, onChanged, activeScenarioId }: ConsoleProps) {
   const [tab, setTab] = useState<Tab>('scenarios')
   // 한 탭이 다른 탭으로 넘길 때(보존 삭제 → 데이터셋, 개요 → 권한) 그 시나리오 — 없으면 운영 화면의 시나리오로 연다.
+  // 하루 요약에서 건너온 이력 — 탭을 직접 누르면 지운다.
+  const [opened, setOpened] = useState<{ scenarioId: string; day: string; hour: number | null } | null>(null)
   const [jumpScenarioId, setJumpScenarioId] = useState<string | null>(null)
   const focusScenarioId = jumpScenarioId ?? activeScenarioId
   const jump = (to: Tab, scenarioId: string) => {
@@ -175,7 +178,16 @@ export function Console({ onClose, onChanged, activeScenarioId }: ConsoleProps) 
           <TabButton active={tab === 'scenarios'} onClick={() => setTab('scenarios')}>
             시나리오
           </TabButton>
-          <TabButton active={tab === 'results'} onClick={() => setTab('results')}>
+          <TabButton active={tab === 'day'} onClick={() => setTab('day')}>
+            하루 요약
+          </TabButton>
+          <TabButton
+            active={tab === 'results'}
+            onClick={() => {
+              setOpened(null)
+              setTab('results')
+            }}
+          >
             결과 조회
           </TabButton>
           <TabButton active={tab === 'metrics'} onClick={() => setTab('metrics')}>
@@ -214,7 +226,22 @@ export function Console({ onClose, onChanged, activeScenarioId }: ConsoleProps) 
         {tab === 'scenarios' ? (
           <ScenarioManager scenarios={scenarios} reload={reload} runWithPin={runWithPin} />
         ) : tab === 'results' ? (
-          <ResultsBrowser scenarios={scenarios} initialScenarioId={activeScenarioId} runWithPin={runWithPin} />
+          <ResultsBrowser
+            key={opened === null ? '' : `${opened.scenarioId}|${opened.day}|${opened.hour}`}
+            scenarios={scenarios}
+            initialScenarioId={opened?.scenarioId ?? activeScenarioId}
+            startDay={opened?.day}
+            startHour={opened?.hour}
+            runWithPin={runWithPin}
+          />
+        ) : tab === 'day' ? (
+          <DaySummary
+            scenarios={scenarios}
+            onOpen={(scenarioId, day, hour) => {
+              setOpened({ scenarioId, day, hour })
+              setTab('results')
+            }}
+          />
         ) : tab === 'metrics' ? (
           <>
             <DataVolumePanel />

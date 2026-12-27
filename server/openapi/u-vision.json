@@ -702,6 +702,54 @@
         }
       }
     },
+    "/api/u-vision/results/summary": {
+      "get": {
+        "tags": [
+          "U-Vision"
+        ],
+        "operationId": "GetResultsSummary",
+        "parameters": [
+          {
+            "name": "from",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResultsSummary"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/u-vision/results/anomaly-map": {
       "get": {
         "tags": [
@@ -9336,6 +9384,70 @@
           }
         }
       },
+      "ResultsClassCount": {
+        "required": [
+          "class",
+          "total",
+          "ng"
+        ],
+        "type": "object",
+        "properties": {
+          "class": {
+            "type": "string"
+          },
+          "total": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "ng": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "ResultsHour": {
+        "required": [
+          "start",
+          "total",
+          "ng"
+        ],
+        "type": "object",
+        "properties": {
+          "start": {
+            "type": "string"
+          },
+          "total": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "ng": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "ResultsSummary": {
+        "required": [
+          "from",
+          "to",
+          "scenarios"
+        ],
+        "type": "object",
+        "properties": {
+          "from": {
+            "type": "string"
+          },
+          "to": {
+            "type": "string"
+          },
+          "scenarios": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ScenarioResultsSummary"
+            }
+          }
+        }
+      },
       "RetentionKindSummary": {
         "required": [
           "kind",
@@ -9908,6 +10020,56 @@
           },
           "last_date": {
             "type": "string"
+          }
+        }
+      },
+      "ScenarioResultsSummary": {
+        "required": [
+          "scenario_id",
+          "total",
+          "ok",
+          "ng",
+          "abstained",
+          "corrected",
+          "hours",
+          "classes"
+        ],
+        "type": "object",
+        "properties": {
+          "scenario_id": {
+            "type": "string"
+          },
+          "total": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "ok": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "ng": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "abstained": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "corrected": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "hours": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ResultsHour"
+            }
+          },
+          "classes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ResultsClassCount"
+            }
           }
         }
       },

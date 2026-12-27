@@ -3,14 +3,18 @@ import { useRef, useState } from 'react'
 import { useResource } from '../hooks/useResource'
 
 import { deleteLabel, LabelConflictError, listLabels, listResultDates, listResults, listSources, putLabel } from '../lib/api'
+import { useLocalToday } from '../hooks/useToday'
 import { getDeviceId } from '../lib/deviceIdentity'
 import { localDayOf, utcDatesOfLocalDay } from '../lib/localDay'
 import { classNameOf, labelMapOf, labelsOf, labelToneOf } from '../lib/labels'
 import { hasReviewQueue, pendingReasons, pendingReviewCount, reviewStateOf } from '../lib/review'
 import { classDistribution, percent, summarizeResults } from '../lib/resultSummary'
+import { devicesOf, filterResults, hoursOf, isFiltered, NO_FILTER, takenAt, verdictChoices } from '../lib/resultFilter'
+import type { ResultFilter } from '../lib/resultFilter'
 import { AnomalyImage } from './AnomalyImage'
 import { ConfirmDialog } from './ConfirmDialog'
 import { CountImage } from './CountImage'
+import { DayNav } from './DayNav'
 import { EvidencePanel } from './EvidencePanel'
 import type { RunWithPin } from '../hooks/usePin'
 import { ResultsTable } from './ResultsTable'
@@ -20,20 +24,38 @@ import { termOf, verdictPillText } from '../lib/verification'
 import { csvFileName, downloadCsv, resultsToCsv } from '../lib/csvExport'
 
 /**
- * 한 화면의 결과 — 날짜 폴더 하나, 또는 현지 하루에 걸친 폴더들에서 그 하루만 거른 것. 라벨 · 사진 · 근거는 레코드가 든 폴더로
+ * 한 화면의 결과 — 현지 하루에 걸친 폴더들에서 그 하루만 거른 것, 찍은 시각의 늦은 것부터. 라벨 · 사진 · 근거는 레코드가 든 폴더로
  * 찾아야 하므로 어느 폴더의 것인지 함께 둔다.
  */
-async function loadResults(scenarioId: string, dates: string[], localDay: string | undefined) {
+async function loadResults(scenarioId: string, dates: string[], localDay: string) {
   const folders = await Promise.all(dates.map((d) => listResults(scenarioId, d)))
   const dateOf = new Map<string, string>()
   const results = folders.flatMap((items, i) =>
     items.filter((r) => {
-      if (localDay !== undefined && localDayOf(r.timestamp) !== localDay) return false
+      if (localDayOf(r.timestamp) !== localDay) return false
       dateOf.set(r.image_id, dates[i])
       return true
     }),
   )
+  results.sort((a, b) => takenAt(b).getTime() - takenAt(a).getTime())
   return { results, dateOf }
+}
+
+/** `before` 앞에서 기록이 있는 가장 늦은 현지 하루 — 없으면 null. 폴더는 UTC 라 열어 보아야 어느 현지 하루인지 안다. */
+async function latestDayBefore(scenarioId: string, before: string): Promise<string | null> {
+  for (const folder of await listResultDates(scenarioId)) {
+    if (folder > before) continue
+    const days = (await listResults(scenarioId, folder)).map((r) => localDayOf(r.timestamp)).filter((d) => d !== '' && d < before)
+    if (days.length > 0) return days.reduce((a, b) => (a > b ? a : b))
+  }
+  return null
+}
+
+/** 관리 화면이 처음 여는 날 — 오늘, 오늘 걸친 폴더에 기록이 없으면 기록이 있는 가장 늦은 날. */
+async function openingDay(scenarioId: string, today: string): Promise<string> {
+  const [latest] = await listResultDates(scenarioId)
+  if (latest === undefined || utcDatesOfLocalDay(today).includes(latest)) return today
+  return (await latestDayBefore(scenarioId, today)) ?? today
 }
 
 const loadLabels = async (scenarioId: string, dates: string[]) =>
@@ -41,13 +63,14 @@ const loadLabels = async (scenarioId: string, dates: string[]) =>
 
 /**
  * 결과 조회 — 영속화된 과거 검사 기록을 시나리오·날짜별로 본다(무인증 읽기).
- * 시나리오 select(활성 시나리오 default) → 날짜 select(최신 먼저) → 결과 목록 → 항목 클릭 → 상세.
+ * 시나리오 select(활성 시나리오 default) → 하루(이 기기의 자정 ~ 자정) → 거르기 → 결과 목록 → 항목 클릭 → 상세.
  */
 export function ResultsBrowser({
   scenarios,
   initialScenarioId,
   lockedScenarioId,
-  lockedLocalDay,
+  startDay,
+  startHour = null,
   runWithPin,
   openImageId,
 }: {
@@ -55,10 +78,11 @@ export function ResultsBrowser({
   runWithPin?: RunWithPin
   scenarios: Scenario[]
   initialScenarioId: string | null
-  /** 지정 시 시나리오를 이것으로 고정하고 시나리오 select 를 숨긴다(운영 당일 목록). */
+  /** 지정 시 시나리오를 이것으로 고정하고 시나리오 select 를 숨긴다(작업 화면의 이력) — 늘 오늘에서 시작한다. */
   lockedScenarioId?: string
-  /** 지정 시 기기의 현지 하루로 고정하고 날짜 select 를 숨긴다(운영 화면의 «오늘»). 날짜 select 는 서버의 날짜 폴더(UTC)를 고른다. */
-  lockedLocalDay?: string
+  /** 처음 여는 현지 하루 · 시(하루 요약에서 건너올 때). */
+  startDay?: string
+  startHour?: number | null
   /** 지정 시 이 결과가 목록에 있으면 열린 채로 시작한다(미결 캡처 장부의 «결과 조회에서 열기»). 목록에 없으면 목록만 보인다. */
   openImageId?: string
 }) {
@@ -68,21 +92,24 @@ export function ResultsBrowser({
   const scenario = scenarios.find((s) => s.scenario_id === scenarioId)
   const scenarioType = scenario?.type
   const nameOf = classNameOf(scenario)
-  // 날짜 고정이 아니면 목록에서 고른다. 고른 날짜가 목록에 없으면(시나리오를 바꿨거나 아직 안 골랐으면) 최신 날짜.
-  const datesRes = useResource(
-    lockedLocalDay || !scenarioId ? null : scenarioId,
-    () => listResultDates(scenarioId),
+  const today = useLocalToday()
+  // 고르지 않았으면 작업 화면은 오늘(자정이 지나면 따라 바뀐다), 관리 화면은 기록이 있는 가장 늦은 날.
+  const [pickedDay, setPickedDay] = useState<string | null>(startDay ?? null)
+  const openingRes = useResource(
+    pickedDay !== null || lockedScenarioId || !scenarioId ? null : `${scenarioId}|${today}`,
+    () => openingDay(scenarioId, today),
     '날짜 목록 로드 실패',
   )
-  const dates = datesRes.data ?? []
-  const [pickedDate, setPickedDate] = useState('')
-  const date = lockedLocalDay ?? (dates.includes(pickedDate) ? pickedDate : (dates[0] ?? ''))
-  const folders = lockedLocalDay ? utcDatesOfLocalDay(lockedLocalDay) : [date]
+  const date = pickedDay ?? (lockedScenarioId ? today : (openingRes.data ?? ''))
+  const folders = date ? utcDatesOfLocalDay(date) : []
+  const [filter, setFilter] = useState<ResultFilter>({ ...NO_FILTER, hour: startHour })
+  /** 빈 날에서 «기록이 있는 앞날로» 를 눌렀는데 앞에 아무것도 없었다(그 뷰의 키). */
+  const [nothingBefore, setNothingBefore] = useState<string | null>(null)
   const viewKey = scenarioId && date ? `${scenarioId}|${date}` : null
   const view = useResource(
     viewKey,
     async () => {
-      const [found, labels] = await Promise.all([loadResults(scenarioId, folders, lockedLocalDay), loadLabels(scenarioId, folders)])
+      const [found, labels] = await Promise.all([loadResults(scenarioId, folders, date), loadLabels(scenarioId, folders)])
       return { ...found, labels }
     },
     '결과 목록 로드 실패',
@@ -115,21 +142,32 @@ export function ResultsBrowser({
   const writes = useRef<Promise<void>>(Promise.resolve())
   /** 보고 있던 라벨이 그 사이 바뀌어 서버가 쓰지 않은 정정 — 사람이 지금 라벨을 보고 정한다. */
   const [conflict, setConflict] = useState<{ key: string; imageId: string; wanted: string | null; current: string; at: string } | null>(null)
-  const viewError = datesRes.error ?? view.error
+  const viewError = openingRes.error ?? view.error
   const error = labelError ?? viewError
-  const loading = view.loading
+  const loading = view.loading || openingRes.loading
 
   function changeScenario(id: string) {
     setScenarioId(id)
-    setPickedDate('')
+    setPickedDay(null)
+    setFilter(NO_FILTER)
     setLabelEdits(null)
     setLabelError(null)
   }
 
-  function changeDate(d: string) {
-    setPickedDate(d)
+  function changeDay(d: string) {
+    setPickedDay(d === today && lockedScenarioId ? null : d)
     setLabelEdits(null)
     setLabelError(null)
+  }
+
+  async function goToEarlierDay(key: string) {
+    try {
+      const day = await latestDayBefore(scenarioId, date)
+      if (day === null) setNothingBefore(key)
+      else changeDay(day)
+    } catch (e) {
+      setLabelError(e instanceof Error ? e.message : '날짜 목록 로드 실패')
+    }
   }
 
   /** `seen` = 이 쓰기를 정할 때 보고 있던 라벨(없었으면 빈 문자열) — 그 사이 다른 기기가 바꿨으면 서버가 쓰지 않고 알린다. */
@@ -173,16 +211,18 @@ export function ResultsBrowser({
   const labelMap = labelMapOf(labels)
   const hasQueue = hasReviewQueue(results)
   const pending = pendingReviewCount(results, labelMap)
+  const byClass = scenarioType === 'classification'
+  const filtered = filterResults(results, labelMap, filter, byClass)
   // 검토할 것이 없던 날짜로 전환되면 토글 UI 가 사라지므로(끌 방법 없음) 필터를 무시해
   // 정상 결과가 "검토 대기 없음"에 가려지지 않게 한다.
   const shown =
     reviewOnly && hasQueue
-      ? results.filter((r) => reviewStateOf(r, labelMap.get(r.image_id)) === 'pending')
-      : results
+      ? filtered.filter((r) => reviewStateOf(r, labelMap.get(r.image_id)) === 'pending')
+      : filtered
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap gap-3">
+      <div className="flex flex-wrap items-end gap-3">
         {!lockedScenarioId && (
           <label className="space-y-1">
             <span className="block text-xs text-slate-400">시나리오</span>
@@ -199,28 +239,8 @@ export function ResultsBrowser({
             </select>
           </label>
         )}
-        {!lockedLocalDay && (
-          <label className="space-y-1">
-            <span className="block text-xs text-slate-400">날짜 (UTC)</span>
-            <select
-              value={date}
-              onChange={(e) => changeDate(e.target.value)}
-              disabled={dates.length === 0}
-              className="rounded-lg border border-slate-600 bg-slate-900 px-3 py-2 text-sm text-white focus:border-emerald-400 focus:outline-none disabled:opacity-40"
-            >
-              {dates.length === 0 ? (
-                <option value="">검사 기록 없음</option>
-              ) : (
-                dates.map((d) => (
-                  <option key={d} value={d} className="bg-slate-800">
-                    {d}
-                  </option>
-                ))
-              )}
-            </select>
-          </label>
-        )}
-        {shown.length > 0 && (
+        {date && <DayNav day={date} today={today} onChange={changeDay} />}
+        {shown.length > 0 && !loading && (
           <button
             onClick={() => downloadCsv(csvFileName(scenarioId, date), resultsToCsv(shown, labelMap, scenario))}
             className="ml-auto min-h-11 self-end rounded-lg bg-slate-700 px-3 py-2 text-sm font-medium text-slate-200 hover:bg-slate-600"
@@ -237,6 +257,17 @@ export function ResultsBrowser({
           scenarioType={scenarioType}
           nameOf={nameOf}
           hasMustCatch={scenario?.classes?.some((c) => c.must_catch === true) ?? false}
+        />
+      )}
+
+      {results.length > 0 && !loading && (
+        <FilterBar
+          results={results}
+          labels={labelMap}
+          filter={filter}
+          onChange={setFilter}
+          byClass={byClass}
+          textOf={(v) => (v === 'OK' || v === 'NG' ? termOf(v, scenarioType) : nameOf(v))}
         />
       )}
 
@@ -278,22 +309,40 @@ export function ResultsBrowser({
         <div className="space-y-3 text-slate-300" data-testid="results-unread">
           <p>기록을 읽지 못했습니다. 검사 기록은 서버에 그대로 있습니다 — 연결을 확인하고 다시 읽으세요.</p>
           <button
-            onClick={() => void (datesRes.error ? datesRes.reload() : view.reload())}
+            onClick={() => void (openingRes.error ? openingRes.reload() : view.reload())}
             className="min-h-11 rounded-lg bg-slate-700 px-4 py-2 text-sm font-medium hover:bg-slate-600"
           >
             다시 읽기
           </button>
         </div>
       ) : results.length === 0 ? (
-        <p className="text-slate-400">
-          {date ? '이 날짜에 검사 기록이 없습니다.' : '검사 기록이 없습니다.'}
-        </p>
+        <div className="space-y-3 text-slate-400">
+          <p>{nothingBefore === viewKey ? '이날과 그 앞에는 검사 기록이 없습니다.' : '이날에는 검사 기록이 없습니다.'}</p>
+          {viewKey !== null && nothingBefore !== viewKey && (
+            <button
+              onClick={() => void goToEarlierDay(viewKey)}
+              className="min-h-11 rounded-lg bg-slate-700 px-4 py-2 text-sm font-medium text-slate-200 hover:bg-slate-600"
+            >
+              기록이 있는 앞날로
+            </button>
+          )}
+        </div>
       ) : shown.length === 0 ? (
-        <p className="text-slate-400">검토 대기 중인 검사가 없습니다.</p>
+        <div className="space-y-3 text-slate-400">
+          <p>{isFiltered(filter) ? '조건에 맞는 검사가 없습니다.' : '검토 대기 중인 검사가 없습니다.'}</p>
+          {isFiltered(filter) && (
+            <button
+              onClick={() => setFilter(NO_FILTER)}
+              className="min-h-11 rounded-lg bg-slate-700 px-4 py-2 text-sm font-medium text-slate-200 hover:bg-slate-600"
+            >
+              거르기 지우기
+            </button>
+          )}
+        </div>
       ) : (
         <ResultsTable
-          touch={lockedLocalDay !== undefined}
-          key={`${viewKey}|${reviewOnly}`} // 다른 날 · 다른 거르기는 다시 첫 줄들부터
+          touch={lockedScenarioId !== undefined}
+          key={`${viewKey}|${reviewOnly}|${filter.verdict}|${filter.hour}|${filter.device}`} // 다른 날 · 다른 거르기는 다시 첫 줄들부터
           scenarioType={scenarioType}
           labelSet={labelsOf(scenario)}
           nameOf={nameOf}
@@ -339,6 +388,75 @@ export function ResultsBrowser({
           runWithPin={runWithPin}
           onClose={() => setSelected(null)}
         />
+      )}
+    </div>
+  )
+}
+
+const CHOICE_TEXT: Record<string, string> = { held: '판단 보류', corrected: '사람이 고침' }
+
+/** 거르기 — 그날 있는 값만 고르게 하고 건수를 함께 보인다. 태블릿 · 시간이 하나뿐이면 그 고르기는 없다. */
+function FilterBar({
+  results,
+  labels,
+  filter,
+  onChange,
+  byClass,
+  textOf,
+}: {
+  results: StoredResult[]
+  labels: Map<string, StoredLabel>
+  filter: ResultFilter
+  onChange: (f: ResultFilter) => void
+  byClass: boolean
+  textOf: (value: string) => string
+}) {
+  const choices = verdictChoices(results, labels, byClass)
+  // 고른 값이 이날에는 없어도 단추 · 고르기는 남긴다 — 왜 비었는지 보이고 풀 수 있게.
+  if (filter.verdict !== '' && !choices.some((c) => c.value === filter.verdict)) choices.push({ value: filter.verdict, count: 0 })
+  const hours = hoursOf(results)
+  if (filter.hour !== null && !hours.includes(filter.hour)) hours.push(filter.hour)
+  const devices = devicesOf(results)
+  if (filter.device !== '' && !devices.includes(filter.device)) devices.push(filter.device)
+  const select = 'min-h-11 rounded-lg border border-slate-600 bg-slate-900 px-3 text-sm text-white'
+  return (
+    <div className="flex flex-wrap items-center gap-2" role="group" aria-label="거르기">
+      {[{ value: '', count: results.length }, ...choices].map((c) => (
+        <button
+          key={c.value}
+          aria-pressed={filter.verdict === c.value}
+          onClick={() => onChange({ ...filter, verdict: c.value })}
+          className={`min-h-11 rounded-lg px-3 text-sm font-medium ${
+            filter.verdict === c.value ? 'bg-slate-100 text-slate-900' : 'bg-slate-700 text-slate-200 hover:bg-slate-600'
+          }`}
+        >
+          {c.value === '' ? '모두' : (CHOICE_TEXT[c.value] ?? textOf(c.value))} {c.count}
+        </button>
+      ))}
+      {hours.length > 1 && (
+        <select
+          aria-label="시간대"
+          className={select}
+          value={filter.hour ?? ''}
+          onChange={(e) => onChange({ ...filter, hour: e.target.value === '' ? null : Number(e.target.value) })}
+        >
+          <option value="">모든 시간</option>
+          {hours.map((h) => (
+            <option key={h} value={h}>
+              {h}시 ~ {h + 1}시
+            </option>
+          ))}
+        </select>
+      )}
+      {devices.length > 1 && (
+        <select aria-label="태블릿" className={select} value={filter.device} onChange={(e) => onChange({ ...filter, device: e.target.value })}>
+          <option value="">모든 태블릿</option>
+          {devices.map((d) => (
+            <option key={d} value={d}>
+              {d}
+            </option>
+          ))}
+        </select>
       )}
     </div>
   )

@@ -1,10 +1,12 @@
 import { classNameOf, operativeLabel } from './labels'
+import { localDayOf } from './localDay'
+import { takenAt } from './resultFilter'
 import type { Scenario, StoredLabel, StoredResult } from './types'
 import { termOf } from './verification'
 
 /**
  * 검사 결과 CSV — 결과 조회 화면이 불러온 레코드와 사람 라벨을 그대로 옮긴다(서버 왕복 없음).
- * 열 이름은 API 필드 이름을 따르고, 값은 저장값 그대로다. 오투입 확인이면 판정을 일치/불일치로 읽은 열을, 불량 유형을
+ * 열 이름은 API 필드 이름을 따르고, 값은 저장값 그대로다. `local_time` 만 더한 열이다 — 찍은 시각을 이 기기의 시각으로. 오투입 확인이면 판정을 일치/불일치로 읽은 열을, 불량 유형을
  * 나눈 레코드가 있으면 `class`(id) 와 `class_label`(표시 이름, 없으면 id) 열을 더한다.
  * 스프레드시트에서 바로 열리도록 UTF-8 BOM · CRLF 를 쓰고, 셀이 수식으로 실행되지 않게 수식 시작 문자를 막는다.
  */
@@ -24,6 +26,8 @@ export function resultsToCsv(
   const header = [
     'image_id',
     'timestamp',
+    'captured_at',
+    'local_time',
     'verdict',
     ...(typed ? ['class', 'class_label'] : []),
     ...(verification ? ['verdict_term', 'expected_part', 'observed_code'] : []),
@@ -42,6 +46,8 @@ export function resultsToCsv(
   const rows = results.map((r) => [
     r.image_id,
     r.timestamp,
+    r.captured_at,
+    localTime(takenAt(r)),
     r.verdict,
     ...(typed ? [r.class, r.class === undefined ? undefined : nameOf(r.class)] : []),
     ...(verification ? [termOf(r.verdict, scenarioType), r.expected_part, r.observed_code] : []),
@@ -58,6 +64,12 @@ export function resultsToCsv(
     ...(abstentions ? [r.abstained === true] : []),
   ])
   return '﻿' + [header, ...rows].map((row) => row.map(cell).join(',')).join('\r\n') + '\r\n'
+}
+
+/** 스프레드시트가 날짜로 읽는 현지 시각 — `2026-12-27 14:03:05`. */
+function localTime(d: Date): string {
+  const two = (n: number) => String(n).padStart(2, '0')
+  return Number.isNaN(d.getTime()) ? '' : `${localDayOf(d)} ${two(d.getHours())}:${two(d.getMinutes())}:${two(d.getSeconds())}`
 }
 
 /** 한 셀 — 빈 값은 빈 칸, 쉼표 · 따옴표 · 줄바꿈은 따옴표로 감싼다. */

@@ -80,14 +80,14 @@ export function ResultsTable({
             <th className="px-2 py-2">시각</th>
             <th className="px-2 py-2">최종</th>
             {columns.map((c) => (
-              <th key={c.tier} className="px-2 py-2" data-testid="judge-column">
+              <th key={c.tier} className="min-w-28 px-2 py-2" data-testid="judge-column">
                 {judgeTitle(c.tier, c.kind)}
               </th>
             ))}
             {hasOracle && <th className="px-2 py-2">오라클</th>}
             {hasReview && <th className="px-2 py-2">검토</th>}
-            <th className="px-2 py-2">태블릿</th>
-            <th className="px-2 py-2">사람 라벨</th>
+            <th className="whitespace-nowrap px-2 py-2">태블릿</th>
+            <th className="whitespace-nowrap px-2 py-2">사람 라벨</th>
             <th className="px-2 py-2">일치</th>
           </tr>
         </thead>
@@ -112,7 +112,7 @@ export function ResultsTable({
                     />
                   </button>
                 </td>
-                <td className="px-2 py-2 text-slate-300">{captureTime(r)}</td>
+                <td className="whitespace-nowrap px-2 py-2 text-slate-300">{captureTime(r)}</td>
                 <td className="px-2 py-2">
                   <VerdictPill result={r} scenarioType={scenarioType} nameOf={nameOf} colorOf={colorOf} />
                   {r.alert === 'stop' || r.alert === 'notice' ? <AlertChip alert={r.alert} /> : null}
@@ -140,7 +140,7 @@ export function ResultsTable({
                     <ReviewBadge state={review} reason={reviewReasonOf(r)} />
                   </td>
                 )}
-                <td className="px-2 py-2 text-slate-400">{r.device_label || '—'}</td>
+                <td className="min-w-20 break-keep px-2 py-2 text-slate-400">{r.device_label || '—'}</td>
                 <td className="px-2 py-2">
                   <div className={`flex ${touch ? 'gap-3' : 'gap-1'}`}>
                     {labelSet.map((value) => (

@@ -19,6 +19,7 @@ using UVision.Client.Results.Label;
 using UVision.Client.Results.Labels;
 using UVision.Client.Results.Rejudge;
 using UVision.Client.Results.Sources;
+using UVision.Client.Results.Summary;
 namespace UVision.Client.Results
 {
     /// <summary>
@@ -76,6 +77,11 @@ namespace UVision.Client.Results
         public global::UVision.Client.Results.Sources.SourcesRequestBuilder Sources
         {
             get => new global::UVision.Client.Results.Sources.SourcesRequestBuilder(PathParameters, RequestAdapter);
+        }
+        /// <summary>The summary property</summary>
+        public global::UVision.Client.Results.Summary.SummaryRequestBuilder Summary
+        {
+            get => new global::UVision.Client.Results.Summary.SummaryRequestBuilder(PathParameters, RequestAdapter);
         }
         /// <summary>
         /// Instantiates a new <see cref="global::UVision.Client.Results.ResultsRequestBuilder"/> and sets the default values.

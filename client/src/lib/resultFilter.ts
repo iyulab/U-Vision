@@ -1,0 +1,61 @@
+import { agreementOf, decidedClassOf, operativeLabel } from './labels'
+import type { StoredLabel, StoredResult } from './types'
+
+/** 이력을 거르는 조건 — 빈 값은 «모두». `verdict` 는 `held` · `corrected`, 아니면 판정 값(다중 분류면 클래스 id). */
+export interface ResultFilter {
+  verdict: string
+  /** 현지 시각의 시(0~23). */
+  hour: number | null
+  device: string
+}
+
+export const NO_FILTER: ResultFilter = { verdict: '', hour: null, device: '' }
+
+export const isFiltered = (f: ResultFilter) => f.verdict !== '' || f.hour !== null || f.device !== ''
+
+/** 찍은 시각 — 늦게 보낸 캡처는 기록한 시각과 다르다. 옛 기록은 기록한 시각뿐이다. */
+export const takenAt = (r: Pick<StoredResult, 'captured_at' | 'timestamp'>): Date => new Date(r.captured_at ?? r.timestamp)
+
+const correctedOf = (r: StoredResult, labels: Map<string, StoredLabel>) =>
+  !r.abstained && agreementOf(decidedClassOf(r), operativeLabel(labels.get(r.image_id))) === 'mismatch'
+
+const matchesVerdict = (r: StoredResult, verdict: string, labels: Map<string, StoredLabel>, byClass: boolean) => {
+  if (verdict === '') return true
+  if (verdict === 'held') return r.abstained === true
+  if (verdict === 'corrected') return correctedOf(r, labels)
+  return !r.abstained && (byClass ? (r.class ?? r.verdict) : r.verdict) === verdict
+}
+
+export function filterResults(
+  results: StoredResult[],
+  labels: Map<string, StoredLabel>,
+  f: ResultFilter,
+  /** 다중 분류 — 판정이 OK/NG 가 아니라 클래스다. */
+  byClass: boolean,
+): StoredResult[] {
+  return results.filter(
+    (r) =>
+      matchesVerdict(r, f.verdict, labels, byClass) &&
+      (f.hour === null || takenAt(r).getHours() === f.hour) &&
+      (f.device === '' || deviceOf(r) === f.device),
+  )
+}
+
+/** 판정 고르기의 값과 건수 — 한 건도 없는 값은 뺀다. 이분 판정은 NG 먼저, 다중 분류는 많은 것부터. */
+export function verdictChoices(
+  results: StoredResult[],
+  labels: Map<string, StoredLabel>,
+  byClass: boolean,
+): { value: string; count: number }[] {
+  const values = byClass ? [...new Set(results.filter((r) => !r.abstained).map((r) => r.class ?? r.verdict))] : ['NG', 'OK']
+  const count = (value: string) => ({ value, count: results.filter((r) => matchesVerdict(r, value, labels, byClass)).length })
+  const verdicts = values.map(count)
+  if (byClass) verdicts.sort((a, b) => b.count - a.count || a.value.localeCompare(b.value))
+  return [...verdicts, count('held'), count('corrected')].filter((c) => c.count > 0)
+}
+
+const deviceOf = (r: StoredResult) => r.device_label || r.device_id || ''
+
+/** 그날 나온 시(현지)와 태블릿 — 하나뿐이면 고를 것이 없다. */
+export const hoursOf = (results: StoredResult[]) => [...new Set(results.map((r) => takenAt(r).getHours()))].sort((a, b) => a - b)
+export const devicesOf = (results: StoredResult[]) => [...new Set(results.map(deviceOf).filter((d) => d !== ''))].sort()
