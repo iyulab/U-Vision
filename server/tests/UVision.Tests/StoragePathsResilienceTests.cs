@@ -22,32 +22,38 @@ public sealed class StoragePathsResilienceTests : IDisposable
 
     private static readonly TimeSpan Window = TimeSpan.FromSeconds(2);
 
+    // 기계가 바쁘면 2 초에 몇 번 못 돈다 — 경합이 충분히 쌓일 때까지 이어 가고, 그래도 안 쌓이면 60 초에 멈춰 실패한다.
+    private static Func<bool> Until(Func<int> turns)
+    {
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+        return () => clock.Elapsed > TimeSpan.FromSeconds(60) || (clock.Elapsed > Window && turns() > 50);
+    }
+
     [Fact]
     public async Task Replace_WhileReading_NeverThrows_AndNeverReadsAHalfFile()
     {
         var path = Path.Combine(_dir, "state.json");
         await StoragePaths.AtomicWriteJsonAsync(path, new Payload(0, new string('x', 4000)));
-        using var stop = new CancellationTokenSource(Window);
+        var total = 0;
+        var done = Until(() => Volatile.Read(ref total));
 
         var writer = Task.Run(async () =>
         {
-            for (var i = 1; !stop.IsCancellationRequested; i++)
+            for (var i = 1; !done(); i++)
                 await StoragePaths.AtomicWriteJsonAsync(path, new Payload(i, new string('x', 4000)));
         });
         var readers = Enumerable.Range(0, 3).Select(_ => Task.Run(async () =>
         {
-            var reads = 0;
-            while (!stop.IsCancellationRequested)
+            while (!done())
             {
                 var bytes = await StoragePaths.ReadAllBytesResilientAsync(path);
                 Assert.NotNull(JsonSerializer.Deserialize<Payload>(bytes, StoragePaths.Json));   // 반쪽 파일이면 여기서 JsonException
-                reads++;
+                Interlocked.Increment(ref total);
             }
-            return reads;
         })).ToArray();
 
         await writer;
-        var total = (await Task.WhenAll(readers)).Sum();
+        await Task.WhenAll(readers);
         Assert.True(total > 50, $"읽기가 거의 안 돌았다({total}) — 시험이 경합을 만들지 못했다");
     }
 
@@ -55,22 +61,22 @@ public sealed class StoragePathsResilienceTests : IDisposable
     public async Task ReadingLines_NeverBlocksAnAppender_AndSeesWhatWasAppended()
     {
         var path = Path.Combine(_dir, "metrics.jsonl");
-        using var stop = new CancellationTokenSource(Window);
         var written = 0;
+        var done = Until(() => Volatile.Read(ref written));
 
         // 쓰는 쪽은 저장소가 하는 대로 — 매번 FileShare.Read 로 열어 한 줄 덧붙인다.
         var appender = Task.Run(async () =>
         {
-            while (!stop.IsCancellationRequested)
+            while (!done())
             {
                 await using var stream = new FileStream(path, FileMode.Append, FileAccess.Write, FileShare.Read);
                 await stream.WriteAsync("{\"n\":1}\n"u8.ToArray());
-                written++;
+                Interlocked.Increment(ref written);
             }
         });
         var reader = Task.Run(async () =>
         {
-            while (!stop.IsCancellationRequested)
+            while (!done())
             {
                 if (File.Exists(path)) _ = await StoragePaths.ReadAllLinesResilientAsync(path);
             }
