@@ -6,6 +6,7 @@ import { derivedScenarioId, isValidScenarioId, needsExplicitScenarioId } from '.
 import { usePin, type PinRunResult } from '../hooks/usePin'
 import { useResource } from '../hooks/useResource'
 import { DeleteScenarioDialog } from './DeleteScenarioDialog'
+import { ScenarioTypeField } from './ScenarioTypeField'
 import { AdminSetup } from './AdminSetup'
 import { PinChangePanel } from './PinChangePanel'
 import { ProductNotice } from './ProductNotice'
@@ -68,6 +69,8 @@ interface ConsoleProps {
   onChanged: () => void
   /** 결과 조회 탭의 기본 시나리오(운영 활성 시나리오). */
   activeScenarioId: string | null
+  /** 이 태블릿의 운영 화면이 쓸 시나리오를 바꾼다. */
+  onActivate: (scenarioId: string) => void
 }
 
 interface DraftScenario {
@@ -114,7 +117,7 @@ type ScenarioType = string
  * 시점에 lazy 수집한다({@link usePin}) — 콘솔이 PIN 모달을 단일 소유하고, 모든 변경이 같은
  * runWithPin 메커니즘을 거친다(시나리오·기준이미지 공통).
  */
-export function Console({ onClose, onChanged, activeScenarioId }: ConsoleProps) {
+export function Console({ onClose, onChanged, activeScenarioId, onActivate }: ConsoleProps) {
   const [tab, setTab] = useState<Tab>('scenarios')
   // 한 탭이 다른 탭으로 넘길 때(보존 삭제 → 데이터셋, 개요 → 권한) 그 시나리오 — 없으면 운영 화면의 시나리오로 연다.
   // 하루 요약에서 건너온 이력 — 탭을 직접 누르면 지운다.
@@ -224,7 +227,13 @@ export function Console({ onClose, onChanged, activeScenarioId }: ConsoleProps) 
 
       <main className="flex-1 p-6">
         {tab === 'scenarios' ? (
-          <ScenarioManager scenarios={scenarios} reload={reload} runWithPin={runWithPin} />
+          <ScenarioManager
+            scenarios={scenarios}
+            reload={reload}
+            runWithPin={runWithPin}
+            activeScenarioId={activeScenarioId}
+            onActivate={onActivate}
+          />
         ) : tab === 'results' ? (
           <ResultsBrowser
             key={opened === null ? '' : `${opened.scenarioId}|${opened.day}|${opened.hour}`}
@@ -376,11 +385,18 @@ function ScenarioManager({
   scenarios,
   reload,
   runWithPin,
+  activeScenarioId,
+  onActivate,
 }: {
   scenarios: Scenario[]
   reload: () => Promise<void>
   runWithPin: (action: (pin: string) => Promise<void>) => Promise<PinRunResult>
+  activeScenarioId: string | null
+  onActivate: (scenarioId: string) => void
 }) {
+  /** 방금 만든 시나리오 — 이 태블릿이 쓰던 것은 그대로 두고, 바꿀지 묻는다. */
+  const [created, setCreated] = useState<Scenario | null>(null)
+  const inUse = scenarios.find((s) => s.scenario_id === activeScenarioId)
   const [draft, setDraft] = useState<DraftScenario | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
@@ -463,7 +479,7 @@ function ScenarioManager({
     void mutate(
       async (pin) => {
         if (draft.id) await updateScenario(draft.id, input, pin)
-        else await createScenario(input, pin)
+        else setCreated(await createScenario(input, pin))
       },
       () => setDraft(null),
     )
@@ -502,6 +518,23 @@ function ScenarioManager({
           + 새 시나리오
         </button>
       </div>
+
+      {created && inUse && created.scenario_id !== inUse.scenario_id && !draft && (
+        <div role="status" className="flex flex-wrap items-center gap-3 rounded-lg bg-slate-800 px-4 py-3 text-sm">
+          <span>
+            «{created.name}» 를 만들었습니다. 이 태블릿은 «{inUse.name}» 로 계속 판정합니다.
+          </span>
+          <button
+            onClick={() => {
+              onActivate(created.scenario_id)
+              setCreated(null)
+            }}
+            className="min-h-11 rounded-lg bg-slate-700 px-4 py-2 font-medium hover:bg-slate-600"
+          >
+            이 태블릿을 «{created.name}» 로 바꾸기
+          </button>
+        </div>
+      )}
 
       {error && !draft && <div className="rounded-lg bg-red-600/90 px-4 py-2 text-sm">{error}</div>}
 
@@ -906,27 +939,15 @@ function ScenarioForm({
         {!draft.id && <ScenarioIdField draft={draft} onChange={onChange} />}
         <div className="space-y-1">
           <span className="text-sm text-slate-300">유형</span>
-          <div className="flex flex-wrap gap-1.5">
-            {(
-              [
-                ['inspection', '검사 (OK / NG)'],
-                ['verification', '오투입 확인 (기대 품번과 일치 / 불일치)'],
-                ['counting', '개수 세기 (기대 개수와 견줌)'],
-                ['classification', '다중 분류 (여러 클래스 중 하나를 고름)'],
-              ] as const
-            ).map(([value, label]) => (
-              <button
-                key={value}
-                type="button"
-                onClick={() => onChange({ ...draft, type: value })}
-                className={`rounded-lg px-3 py-1.5 text-sm font-medium transition ${
-                  draft.type === value ? 'bg-emerald-700 text-white' : 'bg-slate-900 text-slate-300 hover:bg-slate-700'
-                }`}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
+          <ScenarioTypeField
+            scenarioId={draft.id}
+            type={draft.type}
+            originalType={draft.originalType}
+            onPick={(type) => onChange({ ...draft, type })}
+            onCopyAs={(type) =>
+              onChange({ ...draft, id: undefined, originalType: undefined, type, name: `${draft.name} (새 유형)`, allowCloudEgress: false })
+            }
+          />
           {draft.type === 'verification' && (
             <span className="block text-xs text-slate-400">
               작업자가 운영 화면에서 기대 품번을 넣고 촬영한다. 바코드를 읽을 수 있는 기기면 읽은 코드와도 대조한다.
@@ -1071,8 +1092,7 @@ function ScenarioForm({
               className="mt-0.5 accent-amber-400"
             />
             <span>
-              <b>유형을 바꿉니다</b> — 저장하면 이 시나리오의 클래스 · 판정 단 설정이 지워지고 새 유형의 설정으로 다시 시작합니다. 판정
-              기록이 이미 있는 시나리오는 서버가 거절합니다(지난 기록이 새 유형의 뜻으로 읽히므로) — 그때는 새 유형으로 새 시나리오를 만드세요.{' '}
+              <b>유형을 바꿉니다</b> — 저장하면 이 시나리오의 클래스 · 판정 단 설정이 지워지고 새 유형의 설정으로 다시 시작합니다. {' '}
               {draft.type === 'classification'
                 ? '다중 분류는 OK/NG 판정 요청(v1)으로 부를 수 없습니다 — 이 시나리오를 그렇게 부르던 연동은 결과 v2 로 옮겨야 합니다.'
                 : ''}{' '}

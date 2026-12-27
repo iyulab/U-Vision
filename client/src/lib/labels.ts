@@ -79,3 +79,6 @@ export function agreementOf(decided: string, label: string | undefined): 'match'
   if (label === undefined) return 'unlabeled'
   return label === decided ? 'match' : 'mismatch'
 }
+
+/** 지금 라벨을 정한 이벤트(마지막 «label») — 누가 · 언제 · 어느 통로로. */
+export const operativeEventOf = (label: StoredLabel | undefined) => label?.history?.filter((e) => e.mode === 'label').at(-1)

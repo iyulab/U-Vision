@@ -1,6 +1,7 @@
 import { useEffect, useEffectEvent, useMemo, useState } from 'react'
 
 import { NoScenario } from './components/NoScenario'
+import { ScenarioGone } from './components/ScenarioGone'
 import { OfflineStartBanner } from './components/OfflineStartBanner'
 import { SimulatedBanner } from './components/SimulatedBanner'
 import { CameraView } from './components/CameraView'
@@ -28,6 +29,9 @@ import { isClassification } from './lib/classification'
 import { isVerification, reactionClassesOf } from './lib/verification'
 import { classNameOf, labelsOf } from './lib/labels'
 
+/** 목록을 다시 읽는 주기 — 다른 기기에서 만들거나 고친 시나리오가 켜 둔 태블릿에 이 안에 닿는다. */
+const SCENARIO_REFRESH_MS = 60_000
+
 /** 시나리오 캡처 설정 → 모션 감지 config. downscaleWidth 는 시나리오에 없으므로 클라 기본 보존. */
 function toMotionConfig(s: Scenario): MotionConfig {
   return {
@@ -53,11 +57,10 @@ export default function App() {
   useEffect(() => {
     if (scenarioList.data) saveScenarioCache(scenarioList.data)
   }, [scenarioList.data])
-  // 오프라인 시작 동안은 연결이 돌아왔는지 주기적으로 다시 읽는다 — 돌아오면 서버 목록으로 바뀌고 경고가 걷힌다.
+  // 켜 둔 동안 주기적으로 다시 읽는다. 오프라인 시작 동안은 더 자주 — 연결이 돌아오면 서버 목록으로 바뀌고 경고가 걷힌다.
   const reloadScenarios = useEffectEvent(() => void scenarioList.reload())
   useEffect(() => {
-    if (!offlineStart) return
-    const timer = window.setInterval(reloadScenarios, 15_000)
+    const timer = window.setInterval(reloadScenarios, offlineStart ? 15_000 : SCENARIO_REFRESH_MS)
     return () => window.clearInterval(timer)
   }, [offlineStart])
   const scenarios = useMemo(() => operableScenarios(knownScenarios ?? []), [knownScenarios])
@@ -87,15 +90,19 @@ export default function App() {
 
   const active = loaded ? resolveActiveScenario(scenarios, activeId) : null
   const activeScenarioId = active?.scenario_id ?? null
+  // 저절로 고른 첫 시나리오도 고른 것으로 묶는다 — 묶지 않으면 앞에 놓이는 새 시나리오가 생긴 순간 다른 기준으로 넘어간다.
+  // 하나도 없으면 고른 것을 잊는다 — 다음에 만든 첫 시나리오를 바로 쓴다.
+  if (activeId === null && activeScenarioId !== null) setActiveId(activeScenarioId)
+  if (activeId !== null && knownScenarios !== undefined && scenarios.length === 0) setActiveId(null)
 
   // 저장소를 해석된 활성 시나리오에 맞춘다 — 다음 실행이 지금 보이는 시나리오로 시작하게.
   // 목록을 읽지 못했을 때는 건드리지 않는다 — 서버가 잠깐 닿지 않았다고 작업자가 고른 시나리오를 잊으면, 다음 실행이 고르지 않은
   // 첫 시나리오(다른 판정 기준)로 조용히 시작한다.
   useEffect(() => {
     if (!loaded || loadError !== null) return
-    if (activeScenarioId === null) clearStoredScenarioId()
-    else setStoredScenarioId(activeScenarioId)
-  }, [loaded, loadError, activeScenarioId])
+    if (activeScenarioId !== null) setStoredScenarioId(activeScenarioId)
+    else if (scenarios.length === 0) clearStoredScenarioId()
+  }, [loaded, loadError, activeScenarioId, scenarios])
   // worker 재생성을 막기 위해 config 객체를 active 기준으로 안정화.
   // ⚠️ 모든 Hook 은 조건부 return 위에 둔다 — admin 전환 시 hook 수가 달라지면 안 된다(Rules of Hooks).
   const motionConfig = useMemo(() => (active ? toMotionConfig(active) : null), [active])
@@ -135,6 +142,8 @@ export default function App() {
             setShowTodayList(true)
           }}
         />
+      ) : scenarios.length > 0 && loaded ? (
+        <ScenarioGone scenarios={scenarios} onPick={selectScenario} />
       ) : (
         <NoScenario loaded={loaded} error={loadError} onAdmin={() => setShowAdmin(true)} onRetry={() => void scenarioList.reload()} />
       )}
@@ -253,6 +262,7 @@ export default function App() {
             onClose={() => setShowAdmin(false)}
             onChanged={() => void scenarioList.reload()}
             activeScenarioId={activeScenarioId}
+            onActivate={selectScenario}
           />
         </div>
       )}

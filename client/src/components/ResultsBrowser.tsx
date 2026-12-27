@@ -6,7 +6,7 @@ import { deleteLabel, LabelConflictError, listLabels, listResultDates, listResul
 import { useLocalToday } from '../hooks/useToday'
 import { getDeviceId } from '../lib/deviceIdentity'
 import { localDayOf, utcDatesOfLocalDay } from '../lib/localDay'
-import { classNameOf, labelMapOf, labelsOf, labelToneOf } from '../lib/labels'
+import { classNameOf, labelMapOf, labelsOf, labelToneOf, operativeEventOf } from '../lib/labels'
 import { hasReviewQueue, pendingReasons, pendingReviewCount, reviewStateOf } from '../lib/review'
 import { classDistribution, percent, summarizeResults } from '../lib/resultSummary'
 import { deviceOf, devicesOf, deviceText, filterResults, hoursOf, isFiltered, NO_FILTER, takenAt, verdictChoices } from '../lib/resultFilter'
@@ -140,8 +140,18 @@ export function ResultsBrowser({
   const [labelError, setLabelError] = useState<string | null>(null)
   /** 라벨 쓰기는 한 번에 하나씩. */
   const writes = useRef<Promise<void>>(Promise.resolve())
-  /** 보고 있던 라벨이 그 사이 바뀌어 서버가 쓰지 않은 정정 — 사람이 지금 라벨을 보고 정한다. */
-  const [conflict, setConflict] = useState<{ key: string; imageId: string; wanted: string | null; current: string; at: string } | null>(null)
+  /**
+   * 사람이 지금 라벨을 보고 정해야 하는 정정 — 보고 있던 라벨이 그 사이 바뀌어 서버가 쓰지 않았거나(`by` 없음), 화면에 보이는
+   * 라벨을 다른 곳에서 정했다(`by` = 정한 장치).
+   */
+  const [conflict, setConflict] = useState<{
+    key: string
+    imageId: string
+    wanted: string | null
+    current: string
+    at: string
+    by?: string
+  } | null>(null)
   const viewError = openingRes.error ?? view.error
   const error = labelError ?? viewError
   const loading = view.loading || openingRes.loading
@@ -169,6 +179,18 @@ export function ResultsBrowser({
       setLabelError(e instanceof Error ? e.message : '날짜 목록 로드 실패')
     }
   }
+
+  /** 표의 라벨 단추 — 다른 곳에서 정한 라벨이면 누가 언제 정했는지 보이고 한 번 묻는다. 내가 정한 것은 바로 고친다. */
+  function requestLabel(imageId: string, wanted: string | null) {
+    const label = labelMapOf(labels).get(imageId)
+    const decision = operativeEventOf(label)
+    if (viewKey !== null && label?.label && decision?.by && decision.by !== getDeviceId())
+      setConflict({ key: viewKey, imageId, wanted, current: label.label, at: decision.at, by: decision.by })
+    else handleLabel(imageId, wanted)
+  }
+
+  /** 라벨을 정한 장치를 부르는 말 — 그날 기록에 있으면 태블릿 이름으로. */
+  const deciderText = (by: string) => deviceText(results.find((r) => r.device_id === by && r.device_label)?.device_label ?? by)
 
   /** `seen` = 이 쓰기를 정할 때 보고 있던 라벨(없었으면 빈 문자열) — 그 사이 다른 기기가 바꿨으면 서버가 쓰지 않고 알린다. */
   function handleLabel(imageId: string, label: string | null, seen = labelMapOf(labels).get(imageId)?.label ?? '') {
@@ -356,14 +378,14 @@ export function ResultsBrowser({
           sourcesFailed={sourcesRes.error !== null}
           labels={labelMap}
           dateOf={dateOf}
-          onLabel={handleLabel}
+          onLabel={requestLabel}
           onSelect={setSelected}
         />
       )}
 
       {conflict && conflict.key === viewKey && (
         <ConfirmDialog
-          title="그 사이 라벨이 바뀌었습니다"
+          title={conflict.by === undefined ? '그 사이 라벨이 바뀌었습니다' : '다른 곳에서 정한 라벨입니다'}
           confirmLabel={conflict.wanted === null ? '그래도 지우기' : `«${nameOf(conflict.wanted)}» 로 바꾸기`}
           cancelLabel="그대로 두기"
           onConfirm={() => {
@@ -373,7 +395,9 @@ export function ResultsBrowser({
           onCancel={() => setConflict(null)}
         >
           <p>
-            {conflict.current === ''
+            {conflict.by !== undefined
+              ? `${deciderText(conflict.by)}에서 ${new Date(conflict.at).toLocaleString('ko-KR')}에 «${nameOf(conflict.current)}» 로 정했습니다.`
+              : conflict.current === ''
               ? '이 화면을 연 뒤 다른 곳에서 라벨을 지웠습니다.'
               : `이 화면을 연 뒤 다른 곳에서 «${nameOf(conflict.current)}» 로 정했습니다(${new Date(conflict.at).toLocaleTimeString('ko-KR')}).`}{' '}
             아직 아무것도 바꾸지 않았습니다.

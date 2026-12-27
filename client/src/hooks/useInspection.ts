@@ -15,6 +15,7 @@ import type { QueueCause, RetryInfo, SendOutcome, SettledOutcome } from '../lib/
 import { retryCause } from '../lib/queueSender'
 import { makeThumbnail } from '../lib/thumbnail'
 import type { Roi } from '../lib/roi'
+import { rejectText } from '../lib/sharpness'
 import type { InspectResult, MlResult, ScenarioClass } from '../lib/types'
 
 export type { InspectionPhase } from '../lib/capturePolicy'
@@ -380,7 +381,7 @@ export function useInspection(
    * 막는다.
    */
   const submit = useCallback(
-    (source: () => Promise<{ blob: Blob; sharpness: number | null }>) => {
+    (source: () => Promise<{ blob: Blob; sharpness: number | null; brightness?: number }>) => {
       if (inFlight.current) return
       inFlight.current = true
       const startedIn = scenarioId
@@ -418,10 +419,10 @@ export function useInspection(
         setUnavailable(null)
         try {
           setPhase('capturing')
-          const { blob, sharpness } = await source()
+          const { blob, sharpness, brightness = 255 } = await source()
           // 흐림 거부: VLM 호출 전 차단(토큰 절약). minSharpness<=0 이면 비활성. 고른 파일(sharpness null)은 거르지 않는다.
           if (sharpness !== null && minSharpness > 0 && sharpness < minSharpness) {
-            setError(`사진이 흐립니다 (선명도 ${Math.round(sharpness)} < ${minSharpness})`)
+            setError(rejectText(sharpness, brightness, minSharpness))
             setPhase('rejected')
             return
           }

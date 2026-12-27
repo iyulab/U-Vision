@@ -19,6 +19,13 @@ describe('useLastGood', () => {
     expect(result.current).toBe(first)
   })
 
+  it('다시 읽은 내용이 같으면 같은 객체를 준다', () => {
+    const first = [{ id: 'a' }]
+    const { result, rerender } = renderHook(({ v }) => useLastGood(v), { initialProps: { v: first } })
+    rerender({ v: [{ id: 'a' }] })
+    expect(result.current).toBe(first)
+  })
+
   it('새 값이 오면 그 렌더에서 곧바로 새 값이다', () => {
     const first = ['a']
     const second = ['a', 'b']

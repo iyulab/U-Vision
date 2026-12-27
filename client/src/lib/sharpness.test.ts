@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { laplacianVariance } from './sharpness'
+import { laplacianVariance, meanLuma, rejectText } from './sharpness'
 
 /** w×h RGBA 버퍼를 픽셀 그레이값 함수로 생성. */
 function makeGray(w: number, h: number, valueAt: (x: number, y: number) => number): Uint8ClampedArray {
@@ -37,5 +37,14 @@ describe('laplacianVariance', () => {
 
   it('3px 미만은 0(계산 불가)', () => {
     expect(laplacianVariance(new Uint8ClampedArray(2 * 2 * 4), 2, 2)).toBe(0)
+  })
+})
+
+describe('rejectText', () => {
+  it('어두우면 초점이 아니라 조명을 말한다', () => {
+    const dark = meanLuma(makeGray(8, 8, () => 18))
+    expect(dark).toBeCloseTo(18, 3)
+    expect(rejectText(2, dark, 100)).toContain('조명')
+    expect(rejectText(2, 69, 100)).toContain('초점')
   })
 })

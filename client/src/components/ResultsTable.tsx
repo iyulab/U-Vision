@@ -1,7 +1,7 @@
 import { useState } from 'react'
 
 import { resultImageUrl } from '../lib/api'
-import { agreementOf, decidedClassOf, latestOracleOpinion, sameClass } from '../lib/labels'
+import { agreementOf, decidedClassOf, latestOracleOpinion, operativeEventOf, sameClass } from '../lib/labels'
 import { hasReviewQueue, reviewReasonOf, reviewStateOf, type ReviewState } from '../lib/review'
 import { abstainText } from '../lib/evidence'
 import { channelText, judgeCell, judgeColumns, judgeTitle, scoreText } from '../lib/judgeSources'
@@ -160,9 +160,9 @@ export function ResultsTable({
                       </button>
                     ))}
                   </div>
-                  {channelText(operativeEvent(labels.get(r.image_id))) && (
+                  {channelText(operativeEventOf(labels.get(r.image_id))) && (
                     <span className="mt-1 block text-xs text-slate-400" data-testid="label-channel">
-                      {channelText(operativeEvent(labels.get(r.image_id)))}
+                      {channelText(operativeEventOf(labels.get(r.image_id)))}
                     </span>
                   )}
                   {conflictBadgeLabel(labels.get(r.image_id)) && (
@@ -195,11 +195,6 @@ export function ResultsTable({
       )}
     </div>
   )
-}
-
-/** operative 라벨 이벤트(마지막 «label» 이벤트) — 통로 표지를 읽는다. */
-function operativeEvent(label: StoredLabel | undefined) {
-  return label?.history?.filter((e) => e.mode === 'label').at(-1)
 }
 
 /**

@@ -2,6 +2,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import * as api from '../lib/api'
+import { getDeviceId } from '../lib/deviceIdentity'
 import type { Scenario, StoredResult } from '../lib/types'
 import { ResultsBrowser } from './ResultsBrowser'
 
@@ -206,5 +207,46 @@ describe('ResultsBrowser — 날짜와 거르기', () => {
     render(<ResultsBrowser scenarios={[scenario]} initialScenarioId="flange" startDay="2026-12-25" startHour={7} />)
     await waitFor(() => expect(shownImages()).toHaveLength(1))
     expect(shownImages()[0]).toContain('before-nine')
+  })
+})
+
+describe('ResultsBrowser — 다른 곳에서 정한 라벨', () => {
+  const labelledBy = (by: string) =>
+    vi.mocked(api.listLabels).mockImplementation(async (_s, date) =>
+      date === '2026-12-25'
+        ? [
+            {
+              image_id: 'after-nine',
+              label: 'NG',
+              timestamp: '2026-12-25T02:00:00Z',
+              history: [{ label: 'NG', by, at: '2026-12-25T02:00:00Z', mode: 'label' }],
+            },
+          ]
+        : [],
+    )
+  const pressOk = async () => {
+    render(<ResultsBrowser scenarios={[scenario]} initialScenarioId="flange" lockedScenarioId="flange" startDay="2026-12-25" />)
+    await waitFor(() => expect(shownImages()).toHaveLength(2))
+    const row = document.querySelector('img[src*="after-nine"]')!.closest('tr')!
+    fireEvent.click(within(row).getByRole('button', { name: 'OK' }))
+  }
+
+  it('누가 정했는지 보이고, «바꾸기» 를 눌러야 쓴다', async () => {
+    labelledBy('11111111-2222-3333-4444-55555555950e')
+    await pressOk()
+    const dialog = await screen.findByTestId('confirm-dialog')
+    expect(dialog.textContent).toContain('이름 없는 태블릿 950e')
+    expect(dialog.textContent).toContain('«NG»')
+    expect(api.putLabel).not.toHaveBeenCalled()
+    fireEvent.click(within(dialog).getByRole('button', { name: /바꾸기/ }))
+    await waitFor(() => expect(api.putLabel).toHaveBeenCalledTimes(1))
+    expect(vi.mocked(api.putLabel).mock.calls[0]).toEqual(expect.arrayContaining(['after-nine', 'OK', 'NG']))
+  })
+
+  it('이 태블릿에서 정한 것은 묻지 않고 고친다', async () => {
+    labelledBy(getDeviceId())
+    await pressOk()
+    await waitFor(() => expect(api.putLabel).toHaveBeenCalledTimes(1))
+    expect(screen.queryByTestId('confirm-dialog')).toBeNull()
   })
 })

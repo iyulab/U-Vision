@@ -104,7 +104,8 @@ export function CameraView({
   const showNextPrompt =
     auto && inspection.phase === 'idle' && (inspection.previous !== null || inspection.pending > 0) && !(motion?.isStill ?? false)
   // 지금 품목 자신은 «판정 중» 이 말한다 — 알약은 그 앞에 밀린 것만 센다.
-  const waiting = inspection.pending - (inspection.phase === 'uploading' ? 1 : 0)
+  // 큐에서 빠진 것과 «판정 중» 이 풀리는 것은 한 렌더가 아니다 — 그 사이 음수가 되지 않게.
+  const waiting = Math.max(0, inspection.pending - (inspection.phase === 'uploading' ? 1 : 0))
   // 즉시 보정의 대상 — 지금 품목, 떠났으면 다음 촬영 전까지 방금 떠난 품목(늦게 판정된 것은 결과 조회에서 고친다).
   const correctable =
     inspection.phase === 'done' ? inspection.latest : inspection.phase === 'idle' ? (inspection.previous?.result ?? null) : null
@@ -191,7 +192,7 @@ export function CameraView({
             {auto && inspection.phase === 'rejected' && !gaveUp
               ? '아직 또렷한 제품이 보이지 않습니다 · 곧 다시 찍습니다'
               : inspection.error}
-            {auto && inspection.phase === 'rejected' && gaveUp && ' · 제품이 놓여 있으면 다시 올리거나 초점을 확인하세요'}
+            {auto && inspection.phase === 'rejected' && gaveUp && ' · 제품이 놓여 있으면 다시 올리세요'}
           </div>
         )}
       </div>

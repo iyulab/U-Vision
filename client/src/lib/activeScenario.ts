@@ -33,13 +33,6 @@ export function clearStoredScenarioId(): void {
 }
 
 /**
- * 저장된 id 를 live 목록과 대조해 활성 시나리오를 해석한다.
- * - 저장 id 가 목록에 있으면 그것
- * - 없으면(삭제됨/최초 실행) 첫 시나리오로 fallback (목록이 비면 null)
- *
- * 반환된 id 가 저장값과 다르면 호출부가 저장소를 갱신해야 한다(이 함수는 부수효과 없음).
- */
-/**
  * 작업자 화면에서 고를 수 있는 시나리오 — 스트림 감시(`monitoring`)는 사진 한 장을 판정하지 않고 엣지 노드가 규칙으로 사건을 내므로
  * 촬영 화면의 선택지가 아니다(`/inspect` 도 400). 관리 콘솔의 시나리오 목록에는 그대로 보인다.
  */
@@ -47,10 +40,17 @@ export function operableScenarios(scenarios: Scenario[]): Scenario[] {
   return scenarios.filter((s) => s.type !== 'monitoring')
 }
 
+/**
+ * 저장된 id 를 live 목록과 대조해 활성 시나리오를 해석한다(부수효과 없음).
+ * - 저장 id 가 목록에 있으면 그것
+ * - 고른 적이 없으면(최초 실행) 첫 시나리오
+ * - 고른 것이 목록에 없으면(삭제됨) null — 다른 기준으로 말없이 판정하지 않게 호출부가 다시 고르게 한다
+ */
 export function resolveActiveScenario(
   scenarios: Scenario[],
   storedId: string | null,
 ): Scenario | null {
   if (scenarios.length === 0) return null
-  return scenarios.find((s) => s.scenario_id === storedId) ?? scenarios[0]
+  if (storedId === null) return scenarios[0]
+  return scenarios.find((s) => s.scenario_id === storedId) ?? null
 }

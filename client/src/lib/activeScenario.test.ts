@@ -12,7 +12,16 @@ describe('operableScenarios', () => {
 
   it('never lets a monitoring scenario become the active one, even if it was stored', () => {
     const list = operableScenarios([scenario('watch', 'monitoring'), scenario('a')])
-    expect(resolveActiveScenario(list, 'watch')?.scenario_id).toBe('a')
+    expect(resolveActiveScenario(list, 'watch')).toBeNull()
     expect(resolveActiveScenario(operableScenarios([scenario('watch', 'monitoring')]), 'watch')).toBeNull()
+  })
+})
+
+describe('resolveActiveScenario', () => {
+  it('고른 적이 없으면 첫 시나리오, 고른 것이 지워졌으면 다른 것으로 넘어가지 않는다', () => {
+    const list = [scenario('a'), scenario('b')]
+    expect(resolveActiveScenario(list, null)?.scenario_id).toBe('a')
+    expect(resolveActiveScenario(list, 'b')?.scenario_id).toBe('b')
+    expect(resolveActiveScenario(list, 'gone')).toBeNull()
   })
 })

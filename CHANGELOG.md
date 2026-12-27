@@ -22,6 +22,13 @@ Changes to the `UVision.Hosting` and `UVision.Client` NuGet packages. Versions 0
 - Upgraded `HoneAI.Core` from 0.26.1 to 0.27.0. No change it makes is used by the engine.
 
 ### Fixed
+- A photo that is too dark says so and points at the light. It used to be called blurred, with advice to check the focus.
+- The number of waiting photos no longer shows -1 for a moment.
+- A tablet keeps the scenario it runs. A new scenario that sorted first used to take over the screen without a word, on the tablet that created it too; it now stays, and the console offers a button to switch.
+- When the scenario a tablet runs is deleted, capture stops and the operator picks the next one. It used to go on with the first scenario of the list, which judges by other criteria.
+- A tablet that is left on reads the scenario list every minute, so scenarios added or edited elsewhere reach it.
+- Changing the type of a scenario that has records is refused when the type is pressed, with a button to start a new scenario from the same settings. It used to be refused only after everything was filled in and saved.
+- Changing a label in the history that another device set asks first and shows who set it, when and to what. It used to be replaced without a word.
 - «N개 앞 제품» and the number of items that passed while capture was stopped no longer count the empty gaps between items. An empty belt also stands still, so a late verdict pointed at the wrong item on the line. A stop counts as an item when a sharp picture was taken or seen there. Scenarios with `min_sharpness` 0 cannot tell the two apart and still count every stop.
 - While automatic capture keeps trying, an empty belt is no longer reported as a blurred photo.
 - The verdict on a chosen photo file shows that photo. The camera picture behind it is a different item.
