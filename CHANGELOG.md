@@ -14,6 +14,7 @@ Changes to the `UVision.Hosting` and `UVision.Client` NuGet packages. Versions 0
 - The history can be filtered by verdict (with counts), hour and tablet, and moves day by day. An empty day offers to go to the last day that has records.
 - The CSV export has two more columns after `timestamp`: `captured_at` and `local_time`, the capture time on the clock of the device that exports. Importers that read columns by position need the new order.
 - When the judge abstains, the panel that stops capture has a button to photograph the item again, for a hand in the picture or a misplaced item.
+- When verdicts take longer than the items come, the operator screen says so before the backlog fills up and stops capture, with the spacing between items that would keep up.
 
 ### Changed
 - The confidence bound of the promotion signal (`recall_confident`) counts the photos of one part (`group_id`) as one piece of evidence, and the part as missed when any of its photos was. Photos without a group count as before.
@@ -30,6 +31,7 @@ Changes to the `UVision.Hosting` and `UVision.Client` NuGet packages. Versions 0
 - Changing the type of a scenario that has records is refused when the type is pressed, with a button to start a new scenario from the same settings. It used to be refused only after everything was filled in and saved.
 - Changing a label in the history that another device set asks first and shows who set it, when and to what. It used to be replaced without a word.
 - «N개 앞 제품» and the number of items that passed while capture was stopped no longer count the empty gaps between items. An empty belt also stands still, so a late verdict pointed at the wrong item on the line. A stop counts as an item when a sharp picture was taken or seen there. Scenarios with `min_sharpness` 0 cannot tell the two apart and still count every stop.
+- A hand that reaches in and leaves no longer counts as the next item. «N개 앞 제품» and the number of items that passed while capture was stopped stay with the item that is still there; it is photographed again as before. Only the counting changed: when the two cannot be told apart, such as a hand that covers nearly the whole item or the first item after the camera starts, it still counts as the next one.
 - While automatic capture keeps trying, an empty belt is no longer reported as a blurred photo.
 - The verdict on a chosen photo file shows that photo. The camera picture behind it is a different item.
 - The summary and the verdict buttons of the history follow the chosen hour and tablet, like the list and the CSV. Tablets without a name are shown by the last four characters of their id.

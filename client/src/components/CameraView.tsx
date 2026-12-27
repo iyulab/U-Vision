@@ -70,18 +70,28 @@ export function CameraView({
   const auto = captureMode === 'auto'
   // 자동 모드만 모션 감지 worker 가동. 수동은 셔터로 trigger.
   const motion = useMotionDetection(videoRef, motionConfig, ready && auto)
-  /** 방금 떠난 자리에 제품이 보였는가 — 빈 자리가 지나간 것은 놓친 제품이 아니다. */
+  /** 방금 떠난 것이 한 번도 찍지 못한 제품인가 — 빈 자리나 이미 찍은 제품이 지나간 것은 놓친 것이 아니다. */
   const leftItem = useRef(false)
+  /** 그 떠남을 «지나간 제품» 으로 셌는가 — 손만 드나든 것이면 물린다. */
+  const countedLeave = useRef(false)
   useContinuousCapture(motion, inspection.phase, inspection.trigger, ready && auto && !paused, {
     backlogFull: inspection.backlogFull,
     onLeave: () => {
       setGaveUp(false)
       leftItem.current = inspection.itemLeft()
+      countedLeave.current = false
+    },
+    onSameItem: () => {
+      inspection.itemStayed()
+      if (countedLeave.current) setMissed((n) => Math.max(0, n - 1))
+      countedLeave.current = false
     },
     onLook: inspection.look,
     onGiveUp: () => setGaveUp(true),
     onMissed: () => {
-      if (leftItem.current) setMissed((n) => n + 1)
+      if (!leftItem.current) return
+      countedLeave.current = true
+      setMissed((n) => n + 1)
     },
   })
   useWakeLock(ready)
@@ -166,6 +176,12 @@ export function CameraView({
           storageDurable={inspection.storageDurable}
           oldestWaiting={inspection.oldestWaiting}
         />
+        {auto && waiting > 0 && inspection.slowerThanLine !== null && !inspection.backlogFull && (
+          // 줄이 상한에 닿아 촬영이 멈추기 전에 할 일을 말한다.
+          <div role="status" data-testid="slower-than-line" className="w-full rounded-xl bg-amber-700/95 px-4 py-2 text-sm font-semibold text-white shadow">
+            판정이 라인보다 느립니다 — 제품 간격을 {inspection.slowerThanLine}초보다 넓히세요
+          </div>
+        )}
         {inspection.phase === 'unavailable' && (
           <div className="flex w-full flex-col items-center rounded-xl bg-amber-700/95 px-6 py-4 text-center text-white">
             <span className="text-lg font-bold">⚠️ 판정 불가 — 사람 확인 필요</span>
@@ -297,7 +313,7 @@ export function CameraView({
           capturedAt={inspection.stopped.capturedAt}
           auto={auto}
           missed={missed}
-          passed={inspection.stopped.passed}
+          passed={inspection.stopped.passed && inspection.agoOf(inspection.stopped) > 0}
           ago={inspection.agoOf(inspection.stopped)}
           more={inspection.stoppedMore}
           onConfirm={() => {

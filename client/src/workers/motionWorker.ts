@@ -6,11 +6,13 @@
  * 이 worker 가 OffscreenCanvas 에 다운스케일해 그리고 직전 프레임과 diff 하여
  * 모션 점수를 구한다. 무거운 픽셀 순회를 메인 스레드(UI/카메라)에서 분리한다.
  *
+ * 멈출 때 앞서 멈췄던 그 제품인지도 함께 답한다(`SameItemTracker`).
+ *
  * 메시지 프로토콜:
  *   ← { type: 'init', config: MotionConfig }
  *   ← { type: 'frame', bitmap: ImageBitmap }   // bitmap 은 transfer
  *   ← { type: 'reset' }
- *   → { type: 'motion', score, isStill, stillStreak }
+ *   → { type: 'motion', score, isStill, stillStreak, sameItem }
  */
 
 import {
@@ -19,6 +21,7 @@ import {
   type MotionConfig,
   type StillnessState,
 } from '../lib/motion'
+import { SameItemTracker } from '../lib/sameItem'
 
 type InMessage =
   | { type: 'init'; config: MotionConfig }
@@ -32,6 +35,8 @@ interface OutMessage extends StillnessState {
 
 let config: MotionConfig | null = null
 let detector: StillnessDetector | null = null
+let tracker = new SameItemTracker()
+let sameItem = false
 /** 한 프레임을 작게 줄인 두 벌 — `sharp` 로 움직임의 크기를, `smooth`(고르게 평균 낸 것)로 조명 변화인지를 본다(`motionScore`). */
 interface Sample {
   sharp: Uint8ClampedArray
@@ -54,6 +59,7 @@ function sample(bitmap: ImageBitmap, width: number): Sample {
   if (!sharpCtx || !smoothCtx || sharpCtx.canvas.width !== width || sharpCtx.canvas.height !== height) {
     sharpCtx = makeContext(width, height, 'low')
     smoothCtx = makeContext(width, height, 'high')
+    tracker = new SameItemTracker()
     prev = null // 크기가 바뀌면 이전 프레임 무효
   }
   const read = (context: OffscreenCanvasRenderingContext2D) => {
@@ -69,6 +75,7 @@ self.onmessage = (e: MessageEvent<InMessage>) => {
   if (msg.type === 'init') {
     config = msg.config
     detector = new StillnessDetector(config)
+    tracker = new SameItemTracker()
     sharpCtx = null
     smoothCtx = null
     prev = null
@@ -77,6 +84,7 @@ self.onmessage = (e: MessageEvent<InMessage>) => {
 
   if (msg.type === 'reset') {
     detector?.reset()
+    tracker = new SameItemTracker()
     prev = null
     return
   }
@@ -94,7 +102,8 @@ self.onmessage = (e: MessageEvent<InMessage>) => {
       prev = curr
 
       const state = detector.push(score)
-      const out: OutMessage = { type: 'motion', score, ...state }
+      sameItem = tracker.push(curr.smooth, state.isStill) ?? (state.isStill && sameItem)
+      const out: OutMessage = { type: 'motion', score, ...state, sameItem }
       self.postMessage(out)
     } finally {
       bitmap.close() // transfer 받은 bitmap 자원 해제

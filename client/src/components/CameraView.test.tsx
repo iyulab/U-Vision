@@ -45,7 +45,9 @@ const state = (over: Partial<InspectionState> = {}): InspectionState => ({
   uploadFile: vi.fn(),
   acknowledge: vi.fn(),
   backlogFull: false,
+  slowerThanLine: null,
   itemLeft: vi.fn(() => true),
+  itemStayed: vi.fn(),
   look: vi.fn(() => true),
   retake: vi.fn(),
   ...over,
@@ -152,6 +154,30 @@ describe('CameraView 멈춘 창', () => {
     fireEvent.click(screen.getByText('확인 — 다음 품목'))
     expect(h.inspection.acknowledge).toHaveBeenCalled()
     expect(screen.queryByTestId('gate-missed')).toBeNull()
+  })
+
+  it('손만 드나들어 제품이 그대로면 지나간 수에서 물리고, 정말 떠나면 센다', () => {
+    h.inspection = state({ phase: 'blocked', latest: stopped.result, stopped })
+    render(<CameraView {...props} captureMode="auto" />)
+    const options = (h.continuous as ReturnType<typeof vi.fn>).mock.calls[0][4] as { onLeave: () => void; onMissed: () => void; onSameItem: () => void }
+    act(() => (options.onLeave(), options.onMissed()))
+    expect(screen.getByTestId('gate-missed').textContent).toContain('1개')
+    act(() => options.onSameItem())
+    expect(h.inspection.itemStayed).toHaveBeenCalledTimes(1)
+    expect(screen.queryByTestId('gate-missed')).toBeNull()
+    act(() => (options.onLeave(), options.onMissed()))
+    expect(screen.getByTestId('gate-missed').textContent).toContain('1개')
+  })
+
+  it('판정이 라인보다 느리면 밀려 멈추기 전에 넓힐 간격을 말한다 — 밀린 것이 없으면 말하지 않는다', () => {
+    h.inspection = state({ slowerThanLine: 7, pending: 3 })
+    const { rerender } = render(<CameraView {...props} captureMode="auto" />)
+    expect(screen.getByTestId('slower-than-line').textContent).toContain('7초보다')
+    for (const other of [{ pending: 0 }, { pending: 20, backlogFull: true }]) {
+      h.inspection = state({ slowerThanLine: 7, ...other })
+      rerender(<CameraView {...props} captureMode="auto" />)
+      expect(screen.queryByTestId('slower-than-line')).toBeNull()
+    }
   })
 
   it('늦은 경보는 이미 지나간 제품이라고 말하고, 이어 두드린 두 번째는 다음 멈춤을 넘기지 않는다', () => {

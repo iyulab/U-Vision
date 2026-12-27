@@ -202,13 +202,40 @@ describe('useInspection — 판정이 제품 간격보다 늦을 때', () => {
     act(() => hook.current.trigger())
     await waitFor(() => expect(hook.current.phase).toBe('done'))
 
-    expect(leaves(100, 0)).toBe(true) // 찍은 제품이 떠났다
+    expect(leaves(100, 0)).toBe(false) // 찍은 제품이 떠났다 — 놓친 것이 아니다
     expect(ago()).toBe(1)
     expect(leaves(5, 3)).toBe(false) // 빈 자리
     expect(ago()).toBe(1)
     expect(leaves(100, 1)).toBe(false) // 빈 자리 끝에 다음 제품이 막 들어온 한 번은 제품으로 세지 않는다
     expect(ago()).toBe(1)
     expect(leaves(100, 2)).toBe(true) // 찍지 못했지만 멈춰 있던 제품
+    expect(ago()).toBe(2)
+  })
+
+  it('손만 드나들면 같은 제품으로 세고, 놓친 제품도 한 번만 센다', async () => {
+    await useRealQueue()
+    h.send.mockResolvedValue(result('OK', { image_id: 'a' }))
+    const { result: hook } = await mounted(50)
+    const ago = () => hook.current.agoOf(hook.current.previous!)
+    act(() => hook.current.trigger())
+    await waitFor(() => expect(hook.current.phase).toBe('done'))
+    const leave = () => {
+      let missed = false
+      act(() => {
+        hook.current.look()
+        hook.current.look()
+        missed = hook.current.itemLeft()
+      })
+      return missed
+    }
+    act(() => void hook.current.itemLeft())
+    act(() => hook.current.itemStayed())
+    expect(ago()).toBe(0) // 아직 앞에 있다
+    expect(leave()).toBe(false) // 이미 찍은 제품이다
+    expect(ago()).toBe(1)
+    expect(leave()).toBe(true) // 찍지 못한 다음 제품
+    act(() => hook.current.itemStayed())
+    expect(leave()).toBe(true) // 그대로 있던 제품이 이제 떠났다 — 화면이 앞의 셈을 물렸으므로 다시 알린다
     expect(ago()).toBe(2)
   })
 

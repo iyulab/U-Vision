@@ -8,7 +8,8 @@ import { getCaptureSender, sendCapture } from '../lib/captureSend'
 import { type InspectionPhase } from '../lib/capturePolicy'
 import { getDeviceId, getDeviceLabel } from '../lib/deviceIdentity'
 import { classifyTriggerError } from '../lib/inspectionError'
-import { itemsAgo } from '../lib/itemOrder'
+import { itemOf, itemsAgo } from '../lib/itemOrder'
+import { neededInterval, PACE_WINDOW, type Settled } from '../lib/linePace'
 import { getPendingLedger } from '../lib/ledgerStore'
 import { arrivalAlertKind, entryFromFailure, entryFromResult, type LedgerEntry } from '../lib/pendingLedger'
 import type { QueueCause, RetryInfo, SendOutcome, SettledOutcome } from '../lib/queueSender'
@@ -41,7 +42,7 @@ export interface StoppedItem extends JudgedItem {
 
 export interface InspectionState {
   phase: InspectionPhase
-  /** 이 제품이 지금 카메라 앞에서 몇 개 앞의 것인가 — 사이의 빈 자리는 세지 않는다. 아직 앞에 있으면 0. */
+  /** 이 제품이 지금 카메라 앞에서 몇 개 앞의 것인가 — 사이의 빈 자리와 손만 드나든 것은 세지 않는다. 아직 앞에 있으면 0. */
   agoOf: (item: Pick<JudgedItem, 'stage'>) => number
   /** 지금 품목의 판정을 기다리고 있으면 그 품목을 찍은 시각(ms). */
   waitingSince: number | null
@@ -92,8 +93,12 @@ export interface InspectionState {
   uploadFile: (file: File) => void
   /** 판정을 기다리는 캡처가 상한(`MAX_BACKLOG`)에 닿았다 — 자동 촬영이 더 찍지 않는다. */
   backlogFull: boolean
-  /** 멈췄던 품목이 카메라에서 떠났다(모션 재개) — 그 품목의 큰 카드를 내리고, 아직 오지 않은 판정은 «지난 품목» 으로 다룬다. 제품이 보인 자리였으면 true. */
+  /** 판정이 제품 속도를 따라가지 못하고 있으면 밀리지 않을 촬영 간격(초). */
+  slowerThanLine: number | null
+  /** 멈췄던 품목이 카메라에서 떠났다(모션 재개) — 그 품목의 큰 카드를 내리고, 아직 오지 않은 판정은 «지난 품목» 으로 다룬다. 한 번도 찍지 못한 제품이면 true. */
   itemLeft: () => boolean
+  /** 떠난 줄 알았던 품목이 그대로 있다(손만 드나들었다) — 지금 자리를 앞자리와 한 제품으로 센다. */
+  itemStayed: () => void
   /** 멈춘 자리를 한 번 본다 — 제품이 있다고 정해졌으면 true. */
   look: () => boolean
   /** 차단 게이트(검토 대기 · 경보 클래스) 해제 — 작업자 명시 확인. blocked → done. */
@@ -147,6 +152,11 @@ export function useInspection(
   /** 제품이 보인 자리들 — 빈 자리도 멈춘다. 화면은 상태를, 비동기 흐름은 ref 를 읽는다(같은 값). */
   const [seen, setSeen] = useState<number[]>([])
   const seenRef = useRef<number[]>([])
+  /** 앞자리의 제품이 그대로인 자리들 — 상태와 ref 는 같은 값이다. */
+  const [joined, setJoined] = useState<number[]>([])
+  const joinedRef = useRef<number[]>([])
+  /** 찍은 제품들(처음 멈춘 자리) — 찍은 뒤 손이 드나든 제품을 놓친 것으로 세지 않는다. */
+  const captured = useRef(new Set<number>())
   /** 바로 앞 살피기에서 또렷했던 자리 — 두 번 이어 또렷해야 제품이다(다음 제품이 막 들어오는 순간을 빈 자리의 것으로 세지 않게). */
   const glimpsed = useRef<number | null>(null)
   /** 검사 단계와 그것이 속한 자리 — 떠난 품목의 «판정 중 · 완료» 는 지금 품목의 상태가 아니다. */
@@ -157,6 +167,8 @@ export function useInspection(
   const [passedResult, setPassedResult] = useState<JudgedItem | null>(null)
   /** 서버의 답을 기다리는 캡처들을 찍은 시각(ms) — 찍은 순서대로. */
   const [inProgress, setInProgress] = useState<number[]>([])
+  /** 최근 답이 온 캡처들 — 판정이 제품 속도를 따라가는지 본다. 보내지 못한 때가 끼면 처음부터 다시 본다. */
+  const [settled, setSettled] = useState<Settled[]>([])
   const [history, setHistory] = useState<InspectResult[]>([])
   const [error, setError] = useState<string | null>(null)
   const [unavailable, setUnavailable] = useState<{ reason: string; mlHint?: MlResult } | null>(null)
@@ -178,6 +190,7 @@ export function useInspection(
     setShown(null)
     setStops([])
     setPassedResult(null)
+    setSettled([])
     setHistory([])
     setError(null)
     setUnavailable(null)
@@ -288,12 +301,14 @@ export function useInspection(
     (o: SendOutcome<InspectResult>) => {
       if (o.kind === 'retry') {
         setQueueCause(retryCause(o.error))
+        setSettled([])
         return
       }
       if (o.kind !== 'sent' && o.kind !== 'failed') return
       // 서버가 답했다 = 연결이 살아 있다. 밀린 것을 다 보낼 때까지 «연결 없음» 을 남기지 않는다.
       setQueueCause((cause) => (cause === 'offline' ? null : cause))
       const { item } = o
+      if (!item.fromFile) setSettled((all) => [...all, { capturedAt: Date.parse(item.capturedAt), settledAt: Date.now() }].slice(-PACE_WINDOW))
       const claimed = claimedIds.current.delete(item.id)
       const passedStage = passedIds.current.get(item.id)
       passedIds.current.delete(item.id)
@@ -335,7 +350,10 @@ export function useInspection(
       if (cancelled) return
       const left = await sender.count()
       setPending(left)
-      if (offline) setQueueCause('offline')
+      if (offline) {
+        setQueueCause('offline')
+        setSettled([])
+      }
       // 서버가 계속 받아들이지 않는 캡처 수(간격을 늘려 다시 보내는 중) · 다음 시도 — 다 풀리면 0.
       setStuckCount(sender.stuckCount())
       setRetryInfo(sender.retryInfo())
@@ -398,6 +416,7 @@ export function useInspection(
             // retry(서버가 저장 못 함)도 같다: 큐에 남아 다시 보낸다 — 다만 «연결 없음» 이 아니라 «서버가 받지 못함» 으로 보인다.
             passedIds.current.delete(item.id)
             setQueueCause(outcome.kind === 'offline' ? 'offline' : retryCause(outcome.error))
+            setSettled([])
             if (item.id === currentId.current) {
               currentId.current = null
               if (live()) setPhase('queued')
@@ -426,7 +445,10 @@ export function useInspection(
             setPhase('rejected')
             return
           }
-          if (sharpness !== null) markSeen(startedAt)
+          if (sharpness !== null) {
+            markSeen(startedAt)
+            captured.current.add(itemOf(startedAt, joinedRef.current))
+          }
           const item: QueuedCapture = {
             id: crypto.randomUUID(),
             bytes: await blob.arrayBuffer(),
@@ -516,14 +538,20 @@ export function useInspection(
   }, [videoRef, roi, minSharpness, markSeen])
 
   const itemLeft = useCallback(() => {
-    const had = seenRef.current.includes(stageRef.current)
+    const item = itemOf(stageRef.current, joinedRef.current)
+    const uncaptured = !captured.current.has(item) && seenRef.current.some((s) => itemOf(s, joinedRef.current) === item)
     if (currentId.current !== null) {
       passedIds.current.set(currentId.current, stageRef.current)
       currentId.current = null
     }
     stageRef.current += 1
     setStage(stageRef.current)
-    return had
+    return uncaptured
+  }, [])
+
+  const itemStayed = useCallback(() => {
+    joinedRef.current = [...joinedRef.current, stageRef.current].slice(-MAX_SEEN)
+    setJoined(joinedRef.current)
   }, [])
 
   /** 멈춤을 풀고 지금 카메라 앞의 것을 다시 찍는다 — 손에 가렸거나 잘못 놓인 제품을 사람이 대신 판정하지 않게. */
@@ -548,7 +576,7 @@ export function useInspection(
 
   return {
     phase,
-    agoOf: (item) => itemsAgo(item.stage, stage, seen),
+    agoOf: (item) => itemsAgo(item.stage, stage, seen, joined),
     waitingSince,
     oldestWaiting,
     latest,
@@ -571,12 +599,14 @@ export function useInspection(
     stuckCount,
     draining,
     backlogFull: inProgress.length >= MAX_BACKLOG,
+    slowerThanLine: neededInterval(settled),
     trigger,
     uploadFile,
     acknowledge,
     retake,
     look,
     itemLeft,
+    itemStayed,
   }
 }
 

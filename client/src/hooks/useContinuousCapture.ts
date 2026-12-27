@@ -24,6 +24,8 @@ export interface ContinuousCaptureOptions {
   backlogFull?: boolean
   /** 멈췄던 품목이 카메라에서 떠났다(모션 재개) — 찍었든 못 찍었든, 자동 촬영이 꺼져 있었든. */
   onLeave?: () => void
+  /** 멈췄는데 앞서 멈췄던 그 제품이다(손만 드나들었다) — `onLeave` 가 센 자리를 앞자리와 잇는다. 촬영은 그대로 한다. */
+  onSameItem?: () => void
   /** 멈춘 자리를 본다 — 제품이 있다고 정해졌으면 true(더 보지 않는다). 찍지 못하는 동안에도 부른다. */
   onLook?: () => boolean
   /** 차단 게이트 · 대기 상한 때문에 찍지 못한 채 멈췄다 지나갔다(`onLeave` 뒤에 온다). */
@@ -37,7 +39,7 @@ export function useContinuousCapture(
   phase: InspectionPhase,
   trigger: () => void,
   enabled: boolean,
-  { backlogFull = false, onLeave, onLook, onMissed, onGiveUp }: ContinuousCaptureOptions = {},
+  { backlogFull = false, onLeave, onSameItem, onLook, onMissed, onGiveUp }: ContinuousCaptureOptions = {},
 ): void {
   const capturedEpisode = useRef(false)
   const retries = useRef(0)
@@ -46,7 +48,9 @@ export function useContinuousCapture(
   /** 멈춘 품목이 있었는가 — 처음부터 움직이던 화면을 «떠남» 으로 세지 않는다. */
   const wasStill = useRef(false)
   const isStill = motion?.isStill ?? false
+  const sameItem = isStill && motion?.sameItem === true
   const leave = useEffectEvent(() => onLeave?.())
+  const same = useEffectEvent(() => onSameItem?.())
   const missed = useEffectEvent(() => onMissed?.())
   const giveUp = useEffectEvent(() => onGiveUp?.())
   const look = useEffectEvent(() => onLook?.() ?? true)
@@ -68,6 +72,11 @@ export function useContinuousCapture(
     next()
     return () => window.clearTimeout(timer)
   }, [isStill])
+
+  // 촬영보다 먼저 — 다시 찍는 사진이 같은 제품의 것으로 남게.
+  useEffect(() => {
+    if (sameItem) same()
+  }, [sameItem])
 
   useEffect(() => {
     if (!isStill) {

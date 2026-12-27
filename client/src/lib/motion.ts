@@ -99,6 +99,8 @@ export interface StillnessState {
   isStill: boolean
   /** 현재 연속 정지 프레임 수. */
   stillStreak: number
+  /** 지금 멈춘 것이 앞서 멈췄던 그 제품인가(손만 드나들었다) — 셈에만 쓴다. 움직이는 중이거나 가르지 못하면 false. */
+  sameItem?: boolean
 }
 
 /**
