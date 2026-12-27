@@ -115,6 +115,9 @@ public static class MetricsAggregator
         int bChecked = 0, bNonDegraded = 0, bAgreements = 0, bNgScored = 0, bOkScored = 0, bFalseAlarms = 0;
         var bRankedNormal = new List<double>();
         var bRankedDefect = new List<double>();
+        // 같은 물건을 여러 장 찍은 불량은 서로 무관한 증거가 아니다 — 신뢰 하한은 묶음마다 하나로 세고, 묶음의 점수는 가장 낮은 것이다
+        // (한 장이라도 놓치면 그 물건은 놓친 것). 묶음 열쇠가 없는 사진은 저마다 하나라 예전과 값이 같다.
+        var bDefectParts = new Dictionary<string, double>(StringComparer.Ordinal);
 
         // 계수 판정(검출기) 줄은 VLM · ML 집계와 뜻이 달라 맨 앞에서 갈라 따로 센다 — 검사 수 · 재현율 · 오경보 · 격상 신호에 들지 않는다.
         // 사람 라벨 조인도 하지 않는다: 검출기의 정확도는 정수 정답이 있는 개수 오차 측정이 잰다.
@@ -220,7 +223,12 @@ public static class MetricsAggregator
                 if (InBasis(r))
                 {
                     bNgScored++;
-                    if (r.MlNgScore is { } bNgScore) bRankedDefect.Add(bNgScore);
+                    if (r.MlNgScore is { } bNgScore)
+                    {
+                        bRankedDefect.Add(bNgScore);
+                        var part = r.GroupId is { } g ? $"g:{g}" : $"i:{r.ImageId}";
+                        bDefectParts[part] = bDefectParts.TryGetValue(part, out var lowest) ? Math.Min(lowest, bNgScore) : bNgScore;
+                    }
                 }
             }
         }
@@ -263,7 +271,10 @@ public static class MetricsAggregator
         ];
         // 관측 재현율이 바닥을 넘어도 표본이 작으면 우연일 수 있다(59건 중 2건 놓침 = 96.6 % 지만 하한은 0.90). 그래서 같은 재현율의
         // 단측 95 % 정확 이항 하한도 바닥을 넘어야 «적격» 이다. 하한만 모자라면 미달이 아니라 «아직 모름» — 라벨이 더 쌓이면 갈린다.
-        var recallConfident = AtLeast("recall_confident", RecallLowerBound(signalRecallAtFar, bRankedDefect.Count), options.RecallFloor);
+        var recallConfident = AtLeast(
+            "recall_confident",
+            RecallLowerBound(RankScoring.RecallAtFalseAlarm(bRankedNormal, [.. bDefectParts.Values], options.FalseAlarmCeiling), bDefectParts.Count),
+            options.RecallFloor);
         // 표본 미달이거나 잴 수 없는 기준이 있으면 null(위장 금지), 다 잴 수 있으면 전부 충족인지가 곧 신호다.
         bool? eligible = samples.All(c => c.Met == true) && quality.All(c => c.Met is not null)
             ? quality.All(c => c.Met == true) ? (recallConfident.Met == true ? true : null) : false

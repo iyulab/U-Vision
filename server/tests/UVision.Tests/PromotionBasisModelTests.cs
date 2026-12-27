@@ -157,6 +157,44 @@ public class PromotionBasisModelTests
         Assert.True(check.Value < 1 - (double)missed / defects);
     }
 
+    [Theory]
+    [InlineData(1, 1, true)]     // 물건 60개를 한 장씩 — 60개의 증거
+    [InlineData(5, 1, null)]     // 물건 12개를 다섯 장씩 — 사진은 60장이지만 증거는 12개
+    [InlineData(5, 5, true)]     // 물건 60개를 다섯 장씩 — 다시 60개
+    public void PhotosOfOnePart_CountAsOnePieceOfEvidence(int photosPerPart, int times, bool? eligible)
+    {
+        var rows = new List<MetricsRow>();
+        var labels = new List<StoredLabel>();
+        for (int i = 0; i < 60 * times; i++)
+        {
+            Add(rows, labels, $"ng{i}", true, New, "NG", 0.9);
+            if (photosPerPart > 1) rows[^1] = rows[^1] with { GroupId = $"part-{i / photosPerPart}" };
+        }
+        for (int i = 0; i < 40; i++) Add(rows, labels, $"ok{i}", false, New, "OK", 0.1);
+
+        var s = MetricsAggregator.Summarize("demo", "2026-12-28", rows, labels, new AuthorityOptions());
+
+        Assert.Equal(eligible, s.PromotionEligible);
+        Assert.Equal(60 * times, s.PromotionChecks!.Single(c => c.Rule == "defect_samples").Value); // 사진 수는 그대로 사진 수다
+    }
+
+    [Fact]
+    public void OneMissedPhoto_MakesTheWholePartMissed()
+    {
+        var rows = new List<MetricsRow>();
+        var labels = new List<StoredLabel>();
+        for (int i = 0; i < 180; i++)
+        {
+            Add(rows, labels, $"ng{i}", true, New, "NG", i == 0 ? 0.05 : 0.9); // 물건 60개 · 석 장씩, 한 물건의 한 장만 놓침
+            rows[^1] = rows[^1] with { GroupId = $"part-{i / 3}" };
+        }
+        for (int i = 0; i < 40; i++) Add(rows, labels, $"ok{i}", false, New, "OK", 0.1);
+
+        var s = MetricsAggregator.Summarize("demo", "2026-12-28", rows, labels, new AuthorityOptions());
+
+        Assert.Null(s.PromotionEligible); // 60개 중 1개를 놓침 — 하한 0.923
+    }
+
     [Fact]
     public void ACriterionThatCannotBeMeasured_IsNeitherMetNorMissed_AndNoMlMeansNoChecks()
     {

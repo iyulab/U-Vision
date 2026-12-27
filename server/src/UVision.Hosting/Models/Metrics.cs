@@ -97,6 +97,11 @@ public sealed record MetricsRow
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public bool MlUntaught { get; init; }
 
+    /// <summary>같은 물건을 찍은 사진들의 묶음 열쇠(요청의 <c>group_id</c>) — 격상 신호가 묶음을 증거 하나로 센다. 없으면 생략.</summary>
+    [JsonPropertyName("group_id")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? GroupId { get; init; }
+
     /// <summary>대조 단(오투입 확인)의 답 — <c>MATCH</c> · <c>MISMATCH</c> · <c>abstained</c>(읽은 코드 없음). 대조 단이 없으면 생략.</summary>
     [JsonPropertyName("match")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]

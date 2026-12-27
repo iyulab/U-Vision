@@ -237,7 +237,7 @@ public sealed partial class InspectionPipeline(
             posture, vlmOnly: !mlActive || evidence.Ml?.StoodDown is not null, MatchOf(effective, capture.Context), contested: contests.Count > 0,
             capture.Origin?.Kind, cancellationToken, decidedClass: effective.IsClassification ? decidedClass : null,
             mlNgScore: dual is null ? null : evidence.Ml?.Result?.NgScore(effective.NgLabelRule),
-            timings: evidence.Timings);
+            timings: evidence.Timings, groupId: capture.GroupId);
 
         if (mlActive
             && (stage == AuthorityStage.CoPrimary || stage == AuthorityStage.MlPrimary))
@@ -1035,13 +1035,14 @@ public sealed partial class InspectionPipeline(
         string scenarioId, string imageId, string timestamp,
         Verdict verdict, double confidence, MlOutcome? outcome, DualCheckResult? dual,
         string? posture, bool vlmOnly, string? match, bool contested, string? origin, CancellationToken cancellationToken,
-        string? decidedClass = null, double? mlNgScore = null, JudgeTimings? timings = null)
+        string? decidedClass = null, double? mlNgScore = null, JudgeTimings? timings = null, string? groupId = null)
     {
         var degraded = outcome?.Failed ?? false;
         var row = new MetricsRow
         {
             VlmMs = timings?.VlmMs, MlMs = timings?.MlMs, MemoryMs = timings?.MemoryMs,
             ImageId = imageId,
+            GroupId = groupId,
             Timestamp = timestamp,
             Verdict = verdict,
             VlmConfidence = confidence,
