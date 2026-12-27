@@ -112,9 +112,25 @@ describe('지금 한 문장과 내가 할 일', () => {
 
   it('첫 모델 앞에서는 모자란 장수를, 근거를 모르는 모델이면 직접 한 번 배우라고 한다', () => {
     const empty = { active: null, roles: {}, runs: [], auto: auto({ why: 'first_build_not_ready', new_labels: 12, threshold: 30 }), duel: { state: 'no_champion', photos_needed: 30 } as ModelDuelStatus }
-    expect(say(empty)).toMatchObject({ now: '첫 모델까지 라벨 18장이 남았습니다.', you: { title: '문제 풀기' } })
+    const short = (counts: number[], opening: number) => ({
+      ...empty,
+      readiness: { ...input().readiness!, classes: counts.map((count, i) => ({ id: ['OK', 'scratch', 'dent'][i], count })), opening: { id: ['OK', 'scratch', 'dent'][opening], count: counts[opening] } },
+    })
+    // 아주 드문 dent 는 첫 모델을 막지 않는다 — 모자란 장수에 넣지 않는다.
+    expect(say(short([31, 12, 1], 1))).toMatchObject({ now: '첫 모델까지 라벨 18장이 남았습니다.', you: { title: '문제 풀기' } })
+    expect(say(short([5, 12, 1], 0)).now).toBe('첫 모델까지 라벨 43장이 남았습니다.')
+    expect(cells(short([31, 30, 1], 1))[0]).toMatchObject({ value: '30 / 30장', detail: '첫 모델 — 두 클래스가 기준에 닿음' })
+    expect(cells(short([31, 12, 1], 1))[0]).toMatchObject({ value: '12 / 30장', detail: '첫 모델까지 «scratch»' })
     expect(say({ ...empty, roles: { v1: 'candidate' } })).toMatchObject({ now: '첫 모델 v1 을 다 배웠습니다.', you: { title: 'v1 을 쓸지 정하기' } })
     expect(say({ auto: auto({ why: 'basis_unknown', new_labels: undefined }) }).now).toBe('v3 이 무엇으로 배웠는지 몰라 새 라벨을 셀 수 없습니다.')
+  })
+
+  it('쓰는 모델이 배우지 않은 클래스를 말하고, 그 클래스가 기준을 채우면 다시 배운다고 한다', () => {
+    const base = input()
+    const partly = { ...base.models!, versions: base.models!.versions.map((v) => ({ ...v, classes: ['OK'] })) }
+    expect(say({ models: partly }).why).toContain('아직 모르는 클래스가 있습니다(«NG» 12 / 30장). 그 사진은 VLM 이 맡습니다.')
+    expect(say().why).not.toContain('모르는 클래스') // 무엇을 배웠는지 기록이 없는 판
+    expect(say({ auto: auto({ why: 'new_class', new_labels: 30, threshold: 30 }) }).now).toBe('라벨이 모여 곧 스스로 배웁니다.')
   })
 
   it('겨루지 않는 설치의 후보는 사람을 기다리지만, 쓰는 판보다 앞선 후보는 아니다', () => {

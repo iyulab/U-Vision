@@ -16,7 +16,7 @@ public static class DuelJudge
     private const int Seed = 20261021; // MLoop 의 짝 비교와 같은 씨앗
 
     public static IReadOnlyList<DuelRule> Judge(
-        IReadOnlyList<DuelItem> items, IReadOnlyList<string> mustCatch, int minPhotos, double margin)
+        IReadOnlyList<DuelItem> items, IReadOnlyList<string> mustCatch, int minPhotos, double margin, IReadOnlyList<string>? championTaught = null)
     {
         var rules = new List<DuelRule>
         {
@@ -24,10 +24,12 @@ public static class DuelJudge
         };
         if (items.Count > 0)
         {
-            var (low, high) = Interval([.. items.Select(i => Loss(i.Candidate, i.Truth) - Loss(i.Champion, i.Truth))]);
+            var (low, high) = Interval([.. items.GroupBy(i => i.GroupId ?? i.ImageId, StringComparer.Ordinal)
+                .Select(g => (g.Sum(i => Loss(i.Candidate, i.Truth) - Loss(i.Champion, i.Truth)), g.Count()))]);
             rules.Add(new() { Rule = "error_margin", Passed = high <= margin, Value = high, Limit = margin, Low = low });
         }
-        foreach (var id in mustCatch)
+        // 쓰는 판이 배우지 않은 클래스는 견줄 상대가 없다 — 그 클래스는 지금도 VLM 이 맡고 있다.
+        foreach (var id in mustCatch.Where(id => ModelClasses.Knows(championTaught, id)))
         {
             var rows = items.Where(i => Same(i.Truth, id)).ToList();
             // 찍힘을 긁힘이라 답한 것은 오답이지만 놓친 것은 아니다 — 놓침은 지켜보지 않는 클래스(양품)로 답한 것이다.
@@ -44,16 +46,21 @@ public static class DuelJudge
 
     private static int Loss(string answer, string truth) => Same(answer, truth) ? 0 : 1;
 
-    /// <summary>행을 다시 뽑아 평균 차이의 95% 구간을 낸다.</summary>
-    private static (double Low, double High) Interval(int[] differences)
+    /// <summary>묶음을 다시 뽑아 평균 차이의 95% 구간을 낸다 — 같은 물건의 사진 둘은 독립한 증거 둘이 아니다. 묶음이 없으면 사진 하나가 한 묶음이다.</summary>
+    private static (double Low, double High) Interval((int Difference, int Photos)[] groups)
     {
         var random = new Random(Seed);
         var means = new double[Resamples];
         for (var k = 0; k < Resamples; k++)
         {
-            var sum = 0;
-            for (var j = 0; j < differences.Length; j++) sum += differences[random.Next(differences.Length)];
-            means[k] = (double)sum / differences.Length;
+            int sum = 0, photos = 0;
+            for (var j = 0; j < groups.Length; j++)
+            {
+                var (difference, count) = groups[random.Next(groups.Length)];
+                sum += difference;
+                photos += count;
+            }
+            means[k] = (double)sum / photos;
         }
         Array.Sort(means);
         return (means[(int)Math.Floor(0.025 * (Resamples - 1))], means[(int)Math.Ceiling(0.975 * (Resamples - 1))]);

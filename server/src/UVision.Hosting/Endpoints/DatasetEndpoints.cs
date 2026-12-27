@@ -250,7 +250,8 @@ public static class DatasetEndpoints
 
             var effective = EffectiveScenario.Resolve(scenario, mlEnabled: false);
             var candidates = await new TrainingCandidateSource(inspections, labels).LoadAsync(scenarioId, ct);
-            var selection = TrainingSetSelector.Select(candidates.Items, TrainingScope.Of(effective));
+            var scope = TrainingScope.Of(effective);
+            var selection = TrainingSetSelector.Select(candidates.Items, scope);
 
             var active = (await registry.ReadPointerAsync(scenarioId, ct))?.ActiveVersion;
             string? trainedAt = null;
@@ -258,13 +259,14 @@ public static class DatasetEndpoints
                 && await registry.ReadManifestAsync(scenarioId, active, ct) is { ExportId: { } exportId })
                 trainedAt = (await exporter.ReadManifestAsync(scenarioId, exportId, ct))?.CreatedAt;
 
-            var r = TrainingReadiness.Evaluate(effective.Labels, selection.Selected, effective.Training, active, trainedAt);
+            var r = TrainingReadiness.Evaluate(scope, selection, active, trainedAt);
             return Results.Ok(new TrainingReadinessResponse
             {
                 ScenarioId = scenarioId,
                 Classes = r.Classes.Select(c => new TrainingClassCountDto { Id = c.Id, Count = c.Count }).ToList(),
                 MinPerClass = r.MinPerClass,
                 BuildReady = r.BuildReady,
+                Opening = r.Opening is { } o ? new TrainingClassCountDto { Id = o.Id, Count = o.Count } : null,
                 ActiveVersion = r.ActiveVersion,
                 NewLabelsSinceModel = r.NewLabelsSinceModel,
                 RebuildMinNewLabels = effective.Training.RebuildMinNewLabels,

@@ -25,6 +25,7 @@ export function TrainingPanel({
   onChanged,
   datasets,
   freshCount,
+  nameOf,
 }: {
   scenarioId: string
   /** 학습 기록 — 탭이 읽어 넘긴다(맨 위 «지금» 칸과 함께 쓴다). 진행 중이면 이 칸이 주기로 다시 읽는다. */
@@ -41,6 +42,7 @@ export function TrainingPanel({
   datasets?: DatasetSummary[]
   /** 지금 선정하면 몇 장인가(학습 준비의 선정 미리보기와 같은 수) — 모르면 null. */
   freshCount?: number | null
+  nameOf?: (id: string) => string
 }) {
   const [actionError, setActionError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
@@ -64,7 +66,7 @@ export function TrainingPanel({
   const serverNow = data?.checked_at ? Date.parse(data.checked_at) : null
   const pulse = latest && serverNow !== null ? trainingPulse(latest, serverNow) : null
   const auto = data?.enabled ? autoLine(data.auto) : null
-  const startedBy = latest ? autoStartText(latest) : null
+  const startedBy = latest ? autoStartText(latest, nameOf) : null
   const { reload } = training
 
   useEffect(() => {

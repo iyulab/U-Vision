@@ -28,7 +28,10 @@ public static class RollbackJudge
 
     private static DuelRule Rule(string name, IReadOnlyList<DuelItem> items, Func<DuelItem, bool> now, Func<DuelItem, bool> before)
     {
-        int worse = items.Count(i => !now(i) && before(i)), better = items.Count(i => now(i) && !before(i));
+        // 같은 물건의 사진들은 표 하나다 — 두 장이 함께 갈린 것을 두 번 세면 «분명하다» 가 너무 쉽게 선다.
+        var votes = items.GroupBy(i => i.GroupId ?? i.ImageId, StringComparer.Ordinal)
+            .Select(g => g.Sum(i => (now(i) ? 1 : 0) - (before(i) ? 1 : 0))).ToList();
+        int worse = votes.Count(v => v < 0), better = votes.Count(v => v > 0);
         return new() { Rule = name, Passed = !ClearlyMore(worse, better), Value = worse, Limit = better, Photos = items.Count };
     }
 

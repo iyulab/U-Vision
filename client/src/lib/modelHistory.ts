@@ -16,14 +16,16 @@ const numbers = (e: ModelHistoryEvent) =>
   e.photos === undefined ? '' : ` — 같은 시험지 ${e.photos.toLocaleString()}장에서 ${e.version} ${e.version_wrong}장, ${e.other} ${e.other_wrong}장 틀림`
 
 /** 한 일 한 줄. `photosOf` 는 데이터셋 id → 장수(지웠으면 undefined). */
-export function historyText(e: ModelHistoryEvent, photosOf: (exportId: string) => number | undefined): string {
+export function historyText(e: ModelHistoryEvent, photosOf: (exportId: string) => number | undefined, nameOf: (id: string) => string = (id) => id): string {
   const v = e.version ?? ''
   switch (e.kind) {
     case 'train_started':
       return e.start
         ? e.start.why === 'first_build'
-          ? `첫 모델 학습 시작 — 클래스마다 ${e.start.threshold}장을 채움`
-          : `학습 시작 — 새 라벨 ${e.start.new_labels}장이 기준(${e.start.threshold}장)에 닿음`
+          ? `첫 모델 학습 시작 — 두 클래스 이상이 ${e.start.threshold}장을 채움`
+          : e.start.why === 'new_class'
+            ? `학습 시작 — 새로 배울 클래스(${(e.start.classes ?? []).map(nameOf).join(' · ')})가 ${e.start.threshold}장을 채움`
+            : `학습 시작 — 새 라벨 ${e.start.new_labels}장이 기준(${e.start.threshold}장)에 닿음`
         : '학습 시작'
     case 'train_finished': {
       const photos = e.export_id ? photosOf(e.export_id) : undefined
@@ -71,7 +73,7 @@ export interface RuleRow {
 export function ruleRows(r: ModelAutomationRules): RuleRow[] {
   const setting = (name: string) => `설치 설정 ${name}`
   return [
-    { name: '첫 모델은 클래스마다 라벨이', value: `${r.min_per_class}장`, where: '시나리오' },
+    { name: '클래스를 가르치는 데 필요한 라벨', value: `${r.min_per_class}장`, where: '시나리오' },
     { name: '새 라벨이 이만큼 모이면 배운다', value: `${r.rebuild_min_new_labels}장`, where: '시나리오' },
     { name: '스스로 배우기', value: r.auto_retrain ? '켜짐' : '꺼짐', where: setting('AutoRetrain') },
     { name: '학습 사이 최소 간격', value: `${r.min_interval_hours}시간`, where: setting('AutoRetrainMinIntervalHours') },

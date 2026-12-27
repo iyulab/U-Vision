@@ -16,9 +16,11 @@ public interface ILabelStore
     /// <paramref name="via"/>=라벨이 들어온 통로(<see cref="Services.Label.LabelVia"/>) — null 이면 남기지 않음.
     /// <paramref name="seen"/>=쓰는 이가 보고 있던 라벨(빈 문자열 = 라벨 없음) — 그 사이 다른 라벨로 바뀌었으면 쓰지 않고
     /// <see cref="LabelChangedException"/>. null 이면 견주지 않는다. 지금 라벨이 쓰려는 라벨과 이미 같으면 어긋난 것이 아니다.
+    /// <paramref name="exam"/>=시험 몫의 묶음에 온 답(<see cref="LabelEvent.Exam"/>), <paramref name="sawPrediction"/>=예측을 보고 답했는가.
     Task AppendLabelAsync(
         string scenarioId, string date, string imageId, string label, string by,
-        CancellationToken cancellationToken = default, string? stream = null, string? via = null, string? seen = null);
+        CancellationToken cancellationToken = default, string? stream = null, string? via = null, string? seen = null,
+        bool exam = false, bool? sawPrediction = null);
 
     /// <summary>
     /// 블라인드 재라벨을 append 하고 감사 상태를 계산한다(C1) — operative 라벨은 불변(측정).

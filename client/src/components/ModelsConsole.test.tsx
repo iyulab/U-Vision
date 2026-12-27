@@ -12,7 +12,7 @@ const getTraining = vi.fn()
 const startTraining = vi.fn()
 const listModels = vi.fn()
 const getModelDuel = vi.fn()
-const READINESS = { scenario_id: 's1', classes: [{ id: 'OK', count: 3 }, { id: 'NG', count: 1 }], min_per_class: 20, build_ready: false, rebuild_min_new_labels: 50 }
+const READINESS = { scenario_id: 's1', classes: [{ id: 'OK', count: 3 }, { id: 'NG', count: 1 }], min_per_class: 20, build_ready: false, opening: { id: 'NG', count: 1 }, rebuild_min_new_labels: 50 }
 const ADVISORY = { scenario_id: 's1', stage: 'advisory', previous_stage: null, updated_at: '', updated_by: '', reason: null, history: [] }
 
 vi.mock('../lib/api', () => ({

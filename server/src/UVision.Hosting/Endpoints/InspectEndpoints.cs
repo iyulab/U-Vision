@@ -144,6 +144,7 @@ public static class InspectEndpoints
         [FromForm(Name = "captured_at")] string? capturedAt,
         [FromForm(Name = "origin")] string? origin,
         [FromForm(Name = "origin_ref")] string? originRef,
+        [FromForm(Name = "group_id")] string? groupId,
         [FromHeader(Name = InspectionReplays.KeyHeader)] string? idempotencyKey,
         InspectionPipeline pipeline,
         InspectionReplays replays,
@@ -152,6 +153,7 @@ public static class InspectEndpoints
     {
         var invalidContext = InspectionContext.Validate(expectedPart, "expected_part")
             ?? InspectionContext.Validate(observedCode, "observed_code")
+            ?? InspectionContext.Validate(groupId, "group_id")
             ?? CaptureOrigin.Validate(origin, originRef);
         if (invalidContext is not null)
             return Results.Problem(statusCode: 400, detail: invalidContext);
@@ -172,7 +174,7 @@ public static class InspectEndpoints
                 InspectionOutcome.RecordFailed => (Results.Problem(statusCode: 500, detail: "검사 결과 저장 실패"), null),
                 _ => throw new InvalidOperationException($"처리하지 않은 판정 결과: {outcome.GetType().Name}"),
             },
-            pipeline, replays, options, cancellationToken);
+            pipeline, replays, options, cancellationToken, string.IsNullOrWhiteSpace(groupId) ? null : groupId);
     }
 
     /// <summary>
@@ -184,7 +186,7 @@ public static class InspectEndpoints
         string operation, IFormFile image, string scenarioId, string? deviceId, string? deviceLabel, string? capturedAt,
         InspectionContext? context, CaptureOrigin? origin, string? idempotencyKey,
         Func<InspectionOutcome, (IResult Result, object? Replayable)> respond,
-        InspectionPipeline pipeline, InspectionReplays replays, VlmOptions options, CancellationToken cancellationToken)
+        InspectionPipeline pipeline, InspectionReplays replays, VlmOptions options, CancellationToken cancellationToken, string? groupId = null)
     {
         if (idempotencyKey is not null && !InspectionReplays.IsValidKey(idempotencyKey))
             return Results.Problem(statusCode: 400,
@@ -226,13 +228,13 @@ public static class InspectEndpoints
         if (data is null)
             return Results.Problem(statusCode: 400, detail: "빈 이미지");
 
-        var capture = new InspectionCapture(data, image.ContentType, deviceId, deviceLabel, context, capturedAtUtc, origin);
+        var capture = new InspectionCapture(data, image.ContentType, deviceId, deviceLabel, context, capturedAtUtc, origin, groupId);
         if (idempotencyKey is null)
             return respond(await pipeline.RunAsync(scenario, capture, cancellationToken)).Result;
 
-        var fingerprint = InspectionReplays.Fingerprint(
-            operation, data, scenario.ScenarioId, image.ContentType, deviceId, deviceLabel,
-            context?.ExpectedPart, context?.ObservedCode, capturedAtUtc);
+        // 묶음 열쇠는 보냈을 때만 지문에 든다 — 보내지 않는 요청의 지문이 앞 판과 같아야 이미 저장된 응답을 돌려준다.
+        string?[] fields = [scenario.ScenarioId, image.ContentType, deviceId, deviceLabel, context?.ExpectedPart, context?.ObservedCode, capturedAtUtc];
+        var fingerprint = InspectionReplays.Fingerprint(operation, data, groupId is null ? fields : [.. fields, groupId]);
         return await replays.RunAsync(
             scenario.ScenarioId, idempotencyKey, fingerprint,
             async () => respond(await pipeline.RunAsync(scenario, capture, cancellationToken)),

@@ -29,6 +29,11 @@ public sealed record DatasetItem
     [JsonPropertyName("stream")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? Stream { get; init; }
+
+    /// <summary>같은 물건을 찍은 사진들의 묶음 열쇠 — 학습기가 평가 몫을 따로 뗄 때 한 묶음을 가르지 않게. 없으면 생략.</summary>
+    [JsonPropertyName("group_id")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? GroupId { get; init; }
 }
 
 /// <summary>클래스별 표본 수 집계.</summary>
@@ -98,6 +103,14 @@ public sealed record DatasetSelection
     [JsonPropertyName("held_for_exam")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public int? HeldForExam { get; init; }
+
+    /// <summary>
+    /// 표본이 기준(<c>min_per_class</c>)에 못 미쳐 이번에 가르치지 않는 클래스와 지금 표본 수 — 이 데이터셋으로 배운 모델은 그 클래스를 모르고,
+    /// 그 클래스의 사진은 VLM 이 맡는다. 모두 가르치면 생략.
+    /// </summary>
+    [JsonPropertyName("untaught")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyList<TrainingClassCountDto>? Untaught { get; init; }
 }
 
 /// <summary>
@@ -108,15 +121,21 @@ public sealed record TrainingReadinessResponse
 {
     [JsonPropertyName("scenario_id")] public required string ScenarioId { get; init; }
 
-    /// <summary>시나리오 클래스마다 학습에 넣을 수 있는 사람 확정 표본 수(선정 규칙 적용 뒤).</summary>
+    /// <summary>시나리오 클래스마다 학습에 쓸 수 있는 사람 확정 표본 수(선정 규칙 적용 뒤) — 기준에 못 미쳐 이번에 빠지는 클래스의 것도 센다.</summary>
     [JsonPropertyName("classes")] public required IReadOnlyList<TrainingClassCountDto> Classes { get; init; }
 
     [JsonPropertyName("min_per_class")] public required int MinPerClass { get; init; }
 
-    /// <summary>쓰는 모델이 없을 때만 — 모든 클래스가 기준에 닿았나.</summary>
+    /// <summary>쓰는 모델이 없을 때만 — 기준에 닿은 클래스가 둘 이상인가(검사는 <c>OK</c> 포함). 나머지 클래스는 <c>selection.untaught</c>.</summary>
     [JsonPropertyName("build_ready")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public bool? BuildReady { get; init; }
+
+    /// <summary>쓰는 모델이 없을 때만 — 첫 모델을 여는 클래스와 지금 표본 수(둘째로 많은 클래스, 검사는 <c>OK</c> 와 가장 많은 불량 가운데 적은 쪽).
+    /// 이 수가 <c>min_per_class</c> 에 닿으면 <c>build_ready</c> 가 된다.</summary>
+    [JsonPropertyName("opening")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public TrainingClassCountDto? Opening { get; init; }
 
     [JsonPropertyName("active_version")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]

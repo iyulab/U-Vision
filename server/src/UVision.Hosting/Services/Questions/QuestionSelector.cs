@@ -1,6 +1,7 @@
 using System.Globalization;
 using HoneAI;
 using HoneAI.Learning;
+using UVision.Api.Configuration;
 
 namespace UVision.Api.Services.Questions;
 
@@ -15,7 +16,11 @@ namespace UVision.Api.Services.Questions;
 /// 선별은 이 거리를 클래스마다 다른 문턱에 견준다(<see cref="ClassMemoryUncertainty"/>).
 public sealed record QuestionCandidate(
     string ImageId, string Date, double? Uncertainty, double? PatchScore = null, string? PredictedClass = null, bool Abstained = false,
-    double? MemoryDistance = null, bool MemorySplit = false);
+    double? MemoryDistance = null, bool MemorySplit = false, string? GroupId = null)
+{
+    /// <summary>시험 몫을 가르는 열쇠 — 묶음이 있으면 묶음, 없으면 사진.</summary>
+    public string ExamKey => GroupId ?? ImageId;
+}
 
 /// <summary>
 /// 고른 후보와 그 이유. <see cref="Score"/> 는 불확실도(확률이 아니다) — 무작위로 골랐으면 null.
@@ -99,7 +104,7 @@ public static class QuestionSelector
 }
 
 /// <summary>
-/// 시험 몫 — 어느 사진을 학습용으로 묻지 않고 시험지로 남기는가. 묻기 <b>전에</b> 사진 id 의 해시로 정한다(HoneAI <see cref="LabelSplit"/>):
+/// 시험 몫 — 어느 사진을 학습용으로 묻지 않고 시험지로 남기는가. 묻기 <b>전에</b> 묶음 열쇠(없으면 사진 id)의 해시로 정한다(HoneAI <see cref="LabelSplit"/>):
 /// 낼 때마다 추첨하면 학습용 출제가 헷갈리는 사진을 먼저 가져가 시험지에 쉬운 사진만 남는다.
 /// </summary>
 public static class ExamPhotos
@@ -107,8 +112,11 @@ public static class ExamPhotos
     // 바꾸면 모든 사진의 몫이 다시 갈린다 — 이미 배운 사진이 시험 몫이 될 수 있어 바꾸지 않는다.
     private const string Salt = "u-vision-exam";
 
-    public static bool Holds(string scenarioId, string imageId, double share) =>
-        share > 0 && new LabelSplit { EvaluationShare = share, Salt = Salt }.Assign(imageId, scenarioId).Share == LabelShare.Evaluation;
+    /// <summary>학습기가 켜져 있을 때만 뗀다 — 겨룰 모델이 없으면 라벨을 떼어 둘 까닭이 없다.</summary>
+    public static double ShareOf(QuestionsOptions options, Training.IModelTrainer? trainer) => trainer?.IsEnabled == true ? options.ExamShare : 0;
+
+    public static bool Holds(string scenarioId, string key, double share) =>
+        share > 0 && new LabelSplit { EvaluationShare = share, Salt = Salt }.Assign(key, scenarioId).Share == LabelShare.Evaluation;
 }
 
 /// <summary>

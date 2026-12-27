@@ -27,6 +27,9 @@ public sealed record MlClassification
     /// </summary>
     public string? ModelSha256 { get; init; }
 
+    /// <summary>답한 판이 배운 클래스(<c>classes</c>) — 모르면 null. 시나리오에 여기 없는 클래스가 있으면 이 답을 쓸 수 있는 사진이 줄어든다.</summary>
+    public IReadOnlyList<string>? TaughtClasses { get; init; }
+
     /// <summary>
     /// 이 사진의 «불량 점수» — 문턱 · 작동점에 기대지 않는 순위 지표(AUROC · 오경보 고정 재현율)의 입력이다.
     /// <paramref name="isNg"/> 를 주면(불량 유형을 나누는 시나리오) 그 규칙이 NG 로 읽는 클래스들의 확률 합. 주지 않으면 이진(OK/NG)

@@ -44,6 +44,16 @@ public sealed record ModelDuel
     [JsonPropertyName("unknown_training_data")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public IReadOnlyList<string>? UnknownTrainingData { get; init; }
+
+    /// <summary>쓰는 판이 배우지 않은 클래스의 시험지라 견주지 않은 장수 — 없으면 생략.</summary>
+    [JsonPropertyName("untaught")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public int? Untaught { get; init; }
+
+    /// <summary>답한 사람이 예측을 보고 답한 시험지 장수 — 없으면 생략. 보고 답한 정답은 그때 보인 판정 쪽으로 끌린다.</summary>
+    [JsonPropertyName("saw_prediction")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public int? SawPrediction { get; init; }
 }
 
 /// <summary>시험지 한 장 — 정답과 두 판의 답.</summary>
@@ -57,6 +67,11 @@ public sealed record DuelItem
 
     [JsonPropertyName("candidate")] public required string Candidate { get; init; }
     [JsonPropertyName("champion")] public required string Champion { get; init; }
+
+    /// <summary>같은 물건을 찍은 사진들의 묶음 — 오차 구간이 묶음을 증거 하나로 센다. 없으면 생략.</summary>
+    [JsonPropertyName("group_id")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? GroupId { get; init; }
 }
 
 /// <summary>규칙 하나의 값 · 허용 · 통과 여부.</summary>

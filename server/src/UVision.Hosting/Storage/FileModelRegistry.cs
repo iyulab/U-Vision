@@ -44,6 +44,7 @@ public sealed class FileModelRegistry : IModelRegistry
                 CreatedBy = registration.By,
                 Note = registration.Note,
                 Experiment = registration.Experiment,
+                Classes = registration.Classes,
             };
             await StoragePaths.AtomicWriteJsonAsync(_paths.ModelManifest(scenarioId, version), manifest, ct);
             return version;

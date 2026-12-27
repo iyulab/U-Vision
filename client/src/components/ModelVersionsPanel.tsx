@@ -7,6 +7,7 @@ import { getAuthority, promoteModel, registerModel } from '../lib/api'
 import { givesMlAuthority, stageLabel } from '../lib/authority'
 import { shortTime } from '../lib/judges'
 import { accuracyText, actionText, roleText, tryPromote, versionRows } from '../lib/models'
+import { untaughtClasses } from '../lib/modelsNow'
 import type { DatasetSummary, ModelList } from '../lib/types'
 import { ModelAcknowledgeBox } from './ModelAcknowledgeBox'
 import { StaleNote } from './StaleNote'
@@ -30,6 +31,8 @@ export function ModelVersionsPanel({
   scenarioId,
   models,
   datasets,
+  classes = [],
+  nameOf = (id) => id,
   runWithPin,
   onChanged,
 }: {
@@ -38,6 +41,9 @@ export function ModelVersionsPanel({
   models: Resource<ModelList>
   /** 근거 데이터셋의 장수와 후보 등록의 데이터셋 고르기 — 탭이 읽은 목록. */
   datasets: DatasetSummary[] | undefined
+  /** 시나리오가 지금 선언한 클래스 — 판이 배우지 않은 것을 보인다. */
+  classes?: readonly { id: string }[]
+  nameOf?: (id: string) => string
   runWithPin?: RunWithPin
   /** 승격 · 등록 뒤 — 목록 · 데이터셋 «쓰인 모델» · 학습 준비를 다시 읽게 한다. */
   onChanged?: () => void
@@ -179,6 +185,7 @@ export function ModelVersionsPanel({
               {shown!.map(({ version: v, role }) => {
                 const action = actionText(role)
                 const count = v.export_id ? totals.get(v.export_id) : undefined
+                const unknown = role === 'past' ? [] : untaughtClasses(v, classes)
                 return (
                   <tr key={v.version} data-testid={`model-${v.version}`} className="border-t border-slate-700 align-top">
                     <td className="py-2 pr-3 font-semibold">
@@ -201,6 +208,7 @@ export function ModelVersionsPanel({
                       ) : (
                         <span className="text-slate-400">기록 없음</span>
                       )}
+                      {unknown.length > 0 && <span className="block text-xs text-amber-200">모르는 클래스 {unknown.map((c) => nameOf(c.id)).join(' · ')}</span>}
                     </td>
                     <td className="py-2 pr-3">{accuracyText(v.metrics)}</td>
                     {/* 옛 서버(칸 없음)는 «—» — 0 과 «모른다» 를 가른다. */}

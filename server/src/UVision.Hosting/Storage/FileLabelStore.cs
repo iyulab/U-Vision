@@ -60,19 +60,22 @@ public sealed class FileLabelStore : ILabelStore
 
     public async Task AppendLabelAsync(
         string scenarioId, string date, string imageId, string label, string by,
-        CancellationToken cancellationToken = default, string? stream = null, string? via = null, string? seen = null)
+        CancellationToken cancellationToken = default, string? stream = null, string? via = null, string? seen = null,
+        bool exam = false, bool? sawPrediction = null)
     {
         if (!LabelStream.IsValid(stream))
             throw new ArgumentException($"알 수 없는 출제 흐름 표식: '{stream}'", nameof(stream));
         if (!LabelVia.IsValid(via))
             throw new ArgumentException($"알 수 없는 라벨 통로: '{via}'", nameof(via));
         var path = _paths.LabelJson(scenarioId, date, imageId); // 형식 위반 → ArgumentException(→400)
-        var written = await WithPathLockAsync(path, () => AppendLabelLockedAsync(path, imageId, label, by, stream, via, seen, cancellationToken), cancellationToken);
+        var written = await WithPathLockAsync(path, () => AppendLabelLockedAsync(
+            path, imageId, label, by, stream, via, seen, exam, sawPrediction, cancellationToken), cancellationToken);
         await IndexPutAsync(scenarioId, date, written, cancellationToken);
     }
 
     private static async Task<StoredLabel> AppendLabelLockedAsync(
-        string path, string imageId, string label, string by, string? stream, string? via, string? seen, CancellationToken cancellationToken)
+        string path, string imageId, string label, string by, string? stream, string? via, string? seen,
+        bool exam, bool? sawPrediction, CancellationToken cancellationToken)
     {
         var now = DateTime.UtcNow.ToString("o", CultureInfo.InvariantCulture);
         var existing = await ReadNormalizedAsync(path, cancellationToken);
@@ -81,7 +84,11 @@ public sealed class FileLabelStore : ILabelStore
 
         var history = new List<LabelEvent>(existing?.History ?? [])
         {
-            new() { Label = label, By = by, At = now, Mode = LabelMode.Label, Stream = stream, Via = via },
+            new()
+            {
+                Label = label, By = by, At = now, Mode = LabelMode.Label, Stream = stream, Via = via,
+                SawPrediction = sawPrediction, Exam = exam ? true : null,
+            },
         };
         // 충돌 상태에서의 라벨 쓰기 = 사람 해소 → resolved. 그 외엔 직전 audit 보존.
         var prevStatus = existing?.Audit?.Status ?? LabelAuditStatus.Unaudited;

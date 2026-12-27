@@ -4,6 +4,7 @@ import type { Resource } from '../hooks/useResource'
 import { resultImageUrl } from '../lib/api'
 import { shortTime } from '../lib/judges'
 import { bySide, DUEL_SIDES, duelWaitText, ruleText, type DuelSide } from '../lib/modelDuel'
+import { josa } from '../lib/modelsNow'
 import { whyNotText } from '../lib/modelSwap'
 import type { ModelDuel, ModelDuelStatus, ModelSwapStatus, ModelWatch } from '../lib/types'
 import { StaleNote } from './StaleNote'
@@ -158,7 +159,7 @@ export function DuelResult({
       <p data-testid="duel-verdict" className={`rounded-lg px-3 py-2 font-semibold ${duel.passed ? 'bg-emerald-500/15 text-emerald-300' : 'bg-slate-700/50 text-slate-200'}`}>
         {said ?? (watch ? watchVerdict(duel, watch) : verdict(duel, activeVersion, swap))}
       </p>
-      {(duel.unknown_training_data || duel.learned || duel.skipped) && (
+      {(duel.unknown_training_data || duel.learned || duel.skipped || duel.untaught || duel.saw_prediction) && (
         <div className="space-y-1 text-xs text-slate-400">
           {duel.unknown_training_data && (
             <p className="text-amber-300">
@@ -167,6 +168,8 @@ export function DuelResult({
           )}
           {duel.learned ? <p>둘 중 한 모델이 학습에 쓴 사진 {duel.learned}장은 뺐습니다.</p> : null}
           {duel.skipped ? <p>둘 중 한 모델이 읽지 못한 사진 {duel.skipped}장은 뺐습니다.</p> : null}
+          {duel.untaught ? <p>{josa(duel.champion, '이', '가')} 배우지 않은 클래스의 사진 {duel.untaught}장은 뺐습니다. 맞힐 수 없는 문제라 견줄 수 없습니다.</p> : null}
+          {duel.saw_prediction ? <p>정답 {duel.saw_prediction}장은 그때의 판정을 보고 확인한 것입니다. 그 판정 쪽으로 기울 수 있습니다.</p> : null}
         </div>
       )}
 

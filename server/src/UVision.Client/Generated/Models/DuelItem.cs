@@ -38,6 +38,14 @@ namespace UVision.Client.Models
 #else
         public string Date { get; set; }
 #endif
+        /// <summary>The group_id property</summary>
+#if NETSTANDARD2_1_OR_GREATER || NETCOREAPP3_1_OR_GREATER
+#nullable enable
+        public string? GroupId { get; set; }
+#nullable restore
+#else
+        public string GroupId { get; set; }
+#endif
         /// <summary>The image_id property</summary>
 #if NETSTANDARD2_1_OR_GREATER || NETCOREAPP3_1_OR_GREATER
 #nullable enable
@@ -82,6 +90,7 @@ namespace UVision.Client.Models
                 { "candidate", n => { Candidate = n.GetStringValue(); } },
                 { "champion", n => { Champion = n.GetStringValue(); } },
                 { "date", n => { Date = n.GetStringValue(); } },
+                { "group_id", n => { GroupId = n.GetStringValue(); } },
                 { "image_id", n => { ImageId = n.GetStringValue(); } },
                 { "truth", n => { Truth = n.GetStringValue(); } },
             };
@@ -96,6 +105,7 @@ namespace UVision.Client.Models
             writer.WriteStringValue("candidate", Candidate);
             writer.WriteStringValue("champion", Champion);
             writer.WriteStringValue("date", Date);
+            writer.WriteStringValue("group_id", GroupId);
             writer.WriteStringValue("image_id", ImageId);
             writer.WriteStringValue("truth", Truth);
             writer.WriteAdditionalData(AdditionalData);

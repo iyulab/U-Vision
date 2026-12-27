@@ -14,6 +14,7 @@ public static class AutoRetrainWhy
     public const string InFlight = "in_flight";
     public const string Interval = "interval";
     public const string NewLabels = "new_labels";
+    public const string NewClass = "new_class";
     public const string NotEnoughLabels = "not_enough_labels";
     public const string FirstBuild = "first_build";
     public const string FirstBuildNotReady = "first_build_not_ready";
@@ -30,24 +31,26 @@ public static class AutoRetrainWhy
 /// 실패한 학습은 기준이 아니다(배운 것이 없다) — 최소 간격에만 센다.
 /// </param>
 /// <param name="Selected">지금 학습에 쓸 확정 라벨(<see cref="TrainingSetSelector"/>).</param>
-/// <param name="ClassIds">시나리오가 받는 클래스 — 첫 모델은 클래스마다 기준을 채워야 한다.</param>
+/// <param name="Scope">시나리오의 규칙과 받는 클래스.</param>
+/// <param name="BasisClasses">그 기준의 학습이 배운 클래스 — 모르면 null(새 클래스를 가리지 않는다).</param>
 /// <param name="LastAttempt">마지막 자동 시작 시도(시작하지 못한 시도는 학습 기록이 없어 여기로만 안다).</param>
 public sealed record AutoRetrainInput(
     IReadOnlyList<TrainingRun> Runs,
     bool HasModel,
     string? BasisCreatedAt,
     IReadOnlyList<TrainingCandidate> Selected,
-    IReadOnlyList<string> ClassIds,
-    ScenarioTraining Rules,
-    TrainingAutoAttempt? LastAttempt);
+    TrainingScope Scope,
+    TrainingAutoAttempt? LastAttempt,
+    IReadOnlyList<string>? BasisClasses = null);
 
 /// <summary>판정 — <see cref="Start"/> 면 지금 시작한다.</summary>
 public sealed record AutoRetrainPlan(
-    bool Start, string Why, int? NewLabels, int Threshold, DateTimeOffset? NextEligibleAt, string PolicyReason);
+    bool Start, string Why, int? NewLabels, int Threshold, DateTimeOffset? NextEligibleAt, string PolicyReason,
+    IReadOnlyList<string>? NewClasses = null);
 
 /// <summary>
 /// 자동 재학습 판정(순수) — 재학습은 HoneAI <see cref="RetrainPolicy"/>(새 라벨 · 최소 간격 · 한 번에 하나)가 정하고, 첫 모델은 학습 준비의
-/// 기준(클래스마다 <c>min_per_class</c>)이 정한다. 낡음 · 강등 신호는 아직 재지 않는다(false) — 새 라벨만 재학습을 연다.
+/// 기준(<c>min_per_class</c> 를 채운 클래스가 둘 이상)이 정한다. 배운 적 없는 클래스가 기준을 채우면 새 라벨 수와 상관없이 다시 배운다. 낡음 · 강등 신호는 아직 재지 않는다(false) — 새 라벨과 새 클래스만 재학습을 연다.
 /// </summary>
 public static class AutoRetrainPlanner
 {
@@ -62,16 +65,16 @@ public static class AutoRetrainPlanner
 
         if (!input.HasModel)
         {
-            var least = input.ClassIds.Count == 0 ? 0 : input.ClassIds.Min(id => input.Selected.Count(c => SameClass(c.Label, id)));
-            var threshold = input.Rules.MinPerClass;
+            var least = input.Scope.Opening(input.Scope.Count(input.Selected));
+            var threshold = input.Scope.Rules.MinPerClass;
             if (inFlight) return new(false, AutoRetrainWhy.InFlight, least, threshold, null, "a run is under way");
             if (nextEligible is { } at && now < at) return new(false, AutoRetrainWhy.Interval, least, threshold, at, "under the minimum interval");
-            return input.ClassIds.Count > 0 && least >= threshold
-                ? new(true, AutoRetrainWhy.FirstBuild, input.Selected.Count, threshold, null, $"every class has at least {threshold} labels")
-                : new(false, AutoRetrainWhy.FirstBuildNotReady, least, threshold, null, $"a class has {least} labels, under {threshold}");
+            return least >= threshold
+                ? new(true, AutoRetrainWhy.FirstBuild, input.Selected.Count, threshold, null, $"two or more classes have at least {threshold} labels")
+                : new(false, AutoRetrainWhy.FirstBuildNotReady, least, threshold, null, $"the second class has {least} labels, under {threshold}");
         }
 
-        var minimum = input.Rules.RebuildMinNewLabels;
+        var minimum = input.Scope.Rules.RebuildMinNewLabels;
         int? fresh = TryParse(input.BasisCreatedAt, out var since)
             ? input.Selected.Count(c => TryParse(c.LabeledAt, out var labeledAt) && labeledAt > since)
             : null;
@@ -82,12 +85,16 @@ public static class AutoRetrainPlanner
         if (nextEligible is { } eligible && now < eligible) return new(false, AutoRetrainWhy.Interval, fresh, minimum, eligible, decision.Reason);
         // 무엇에 견줘 «새» 인지 모르면 세지 않는다 — 0 으로 세어 «아직 아니다» 로 보이지 않게 이유를 따로 둔다.
         if (fresh is null) return new(false, AutoRetrainWhy.BasisUnknown, null, minimum, null, "the model's training data is unknown");
+        // 모델이 모르던 클래스가 기준을 채웠다 — 배우기 전까지 그 클래스는 전용 모델이 답할 수 없으니 새 라벨 수를 기다리지 않는다.
+        if (input.BasisClasses is { } known
+            && input.Selected.Select(c => c.Label).Distinct(StringComparer.OrdinalIgnoreCase).Where(l => !known.Contains(l, StringComparer.OrdinalIgnoreCase)).ToList()
+                is { Count: > 0 } learnable)
+            return new(true, AutoRetrainWhy.NewClass, input.Selected.Count(c => learnable.Contains(c.Label, StringComparer.OrdinalIgnoreCase)),
+                input.Scope.Rules.MinPerClass, null, "a class the model was not taught has enough labels", learnable);
         return decision.Start
             ? new(true, AutoRetrainWhy.NewLabels, fresh, minimum, null, decision.Reason)
             : new(false, AutoRetrainWhy.NotEnoughLabels, fresh, minimum, null, decision.Reason);
     }
-
-    private static bool SameClass(string a, string b) => string.Equals(a, b, StringComparison.OrdinalIgnoreCase);
 
     private static DateTimeOffset? Latest(IEnumerable<string?> isoTimes)
     {
@@ -140,10 +147,10 @@ public sealed class AutoRetrainer(
                 hasModel ? effective.Training.RebuildMinNewLabels : effective.Training.MinPerClass, null, "a run is under way"), lastAttempt);
 
         var candidates = await new TrainingCandidateSource(inspections, labels).LoadAsync(scenarioId, ct);
-        var selection = TrainingSetSelector.Select(candidates.Items, TrainingScope.Of(effective));
-
-        var input = new AutoRetrainInput(all, hasModel, await BasisAsync(scenarioId, all, ct), selection.Selected,
-            effective.Labels, effective.Training, lastAttempt);
+        var scope = TrainingScope.Of(effective);
+        var basis = await BasisAsync(scenarioId, all, ct);
+        var input = new AutoRetrainInput(all, hasModel, basis?.CreatedAt, TrainingSetSelector.Select(candidates.Items, scope).Selected,
+            scope, lastAttempt, basis is null ? null : ModelClasses.Of(basis));
         return (AutoRetrainPlanner.Decide(input, TimeSpan.FromHours(options.AutoRetrainMinIntervalHours), _clock.GetUtcNow()), lastAttempt);
     }
 
@@ -158,7 +165,7 @@ public sealed class AutoRetrainer(
         try
         {
             var run = await training.StartAsync(scenarioId, exportId: null, by: null, ct,
-                new TrainingAutoStart { Why = plan.Why, NewLabels = plan.NewLabels ?? 0, Threshold = plan.Threshold });
+                new TrainingAutoStart { Why = plan.Why, NewLabels = plan.NewLabels ?? 0, Threshold = plan.Threshold, Classes = plan.NewClasses });
             await WriteAttemptAsync(scenarioId, new TrainingAutoAttempt { At = at, Outcome = "started", RunId = run.RunId }, ct);
             logger.LogInformation("자동 학습 시작 (scenario={ScenarioId}, run={RunId}, why={Why}, new_labels={NewLabels})",
                 scenarioId, run.RunId, plan.Why, plan.NewLabels);
@@ -174,8 +181,8 @@ public sealed class AutoRetrainer(
         }
     }
 
-    /// <summary>마지막으로 완료한 학습이 배운 데이터셋의 생성 시각, 없으면 서빙 판의 데이터셋 — 모르면 null.</summary>
-    private async Task<string?> BasisAsync(string scenarioId, IReadOnlyList<TrainingRun> all, CancellationToken ct)
+    /// <summary>마지막으로 완료한 학습이 배운 데이터셋, 없으면 서빙 판의 데이터셋 — 모르면 null.</summary>
+    private async Task<DatasetExportManifest?> BasisAsync(string scenarioId, IReadOnlyList<TrainingRun> all, CancellationToken ct)
     {
         var lastCompleted = all.Where(r => r.State == TrainingStates.Completed)
             .OrderByDescending(r => r.StartedAt, StringComparer.Ordinal).FirstOrDefault();
@@ -184,7 +191,7 @@ public sealed class AutoRetrainer(
             && (await registry.ReadPointerAsync(scenarioId, ct))?.ActiveVersion is { } active
             && await registry.ReadManifestAsync(scenarioId, active, ct) is { ExportId: { } served })
             exportId = served;
-        return exportId is null ? null : (await exporter.ReadManifestAsync(scenarioId, exportId, ct))?.CreatedAt;
+        return exportId is null ? null : await exporter.ReadManifestAsync(scenarioId, exportId, ct);
     }
 
     private async Task<TrainingAutoAttempt?> ReadAttemptAsync(string scenarioId, CancellationToken ct)

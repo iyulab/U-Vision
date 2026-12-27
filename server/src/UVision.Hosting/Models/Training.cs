@@ -113,14 +113,20 @@ public sealed record TrainingRun
 /// <summary>엔진이 스스로 학습을 시작한 근거(wire).</summary>
 public sealed record TrainingAutoStart
 {
-    /// <summary><c>first_build</c>(첫 모델 — 클래스마다 기준을 채움) | <c>new_labels</c>(새 라벨이 재학습 기준에 닿음).</summary>
+    /// <summary><c>first_build</c>(첫 모델 — 기준을 채운 클래스가 둘 이상) | <c>new_labels</c>(새 라벨이 재학습 기준에 닿음) |
+    /// <c>new_class</c>(모델이 배운 적 없는 클래스가 <c>min_per_class</c> 를 채움).</summary>
     [JsonPropertyName("why")] public required string Why { get; init; }
 
-    /// <summary>근거가 된 새 확정 라벨 수 — 첫 모델이면 학습에 쓸 확정 라벨 전부.</summary>
+    /// <summary>근거가 된 새 확정 라벨 수 — 첫 모델이면 학습에 쓸 확정 라벨 전부, 새 클래스면 그 클래스의 라벨.</summary>
     [JsonPropertyName("new_labels")] public required int NewLabels { get; init; }
 
-    /// <summary>그때의 기준 — 재학습이면 <c>rebuild_min_new_labels</c>, 첫 모델이면 <c>min_per_class</c>.</summary>
+    /// <summary>그때의 기준 — 재학습이면 <c>rebuild_min_new_labels</c>, 첫 모델 · 새 클래스면 <c>min_per_class</c>.</summary>
     [JsonPropertyName("threshold")] public required int Threshold { get; init; }
+
+    /// <summary>기준을 채운 새 클래스 — <c>why</c> 가 <c>new_class</c> 일 때.</summary>
+    [JsonPropertyName("classes")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyList<string>? Classes { get; init; }
 }
 
 /// <summary>자동 재학습의 지금 판정(wire) — 콘솔은 이 값으로 문장을 짓는다.</summary>
@@ -131,14 +137,14 @@ public sealed record TrainingAutoStatus
 
     /// <summary>
     /// 지금 시작할 것인가(다음 점검에서). <c>why</c> 가 이유: <c>in_flight</c>(진행 중인 학습이 있다) · <c>interval</c>(마지막 학습 뒤 최소 간격 전) ·
-    /// <c>new_labels</c>(새 라벨이 기준에 닿음 — 시작) · <c>not_enough_labels</c> · <c>first_build</c>(첫 모델 — 시작) · <c>first_build_not_ready</c>
-    /// (어느 클래스가 기준 미만) · <c>basis_unknown</c>(지금 모델이 어떤 데이터로 학습했는지 몰라 새 라벨을 셀 수 없다 — 스스로 시작하지 않는다).
+    /// <c>new_labels</c>(새 라벨이 기준에 닿음 — 시작) · <c>new_class</c>(배운 적 없는 클래스가 기준을 채움 — 시작) · <c>not_enough_labels</c> · <c>first_build</c>(첫 모델 — 시작) · <c>first_build_not_ready</c>
+    /// (기준을 채운 클래스가 둘이 안 됨) · <c>basis_unknown</c>(지금 모델이 어떤 데이터로 학습했는지 몰라 새 라벨을 셀 수 없다 — 스스로 시작하지 않는다).
     /// </summary>
     [JsonPropertyName("start")] public required bool Start { get; init; }
 
     [JsonPropertyName("why")] public required string Why { get; init; }
 
-    /// <summary>새 확정 라벨 수(재학습) 또는 가장 적은 클래스의 수(첫 모델). 셀 수 없으면 없다.</summary>
+    /// <summary>새 확정 라벨 수(재학습) 또는 첫 모델을 여는 둘째 클래스의 수(검사는 OK 와 가장 많은 불량 가운데 적은 쪽). 셀 수 없으면 없다.</summary>
     [JsonPropertyName("new_labels")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public int? NewLabels { get; init; }

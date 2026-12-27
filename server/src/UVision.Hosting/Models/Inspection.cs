@@ -237,6 +237,11 @@ public sealed record StoredResult
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? OriginRef { get; init; }
 
+    /// <summary>같은 물건을 찍은 사진들의 묶음 열쇠 — 요청이 보냈을 때만.</summary>
+    [JsonPropertyName("group_id")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? GroupId { get; init; }
+
     /// <summary>
     /// 판정한 클래스(불량 유형) — 시나리오가 NG 를 유형으로 나눌 때만. 그 밖에는 <c>verdict</c> 가 곧 클래스라 생략한다.
     /// </summary>

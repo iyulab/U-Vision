@@ -81,7 +81,7 @@ export function ModelHistoryPanel({
         <ul className="space-y-2">
           {events.slice(0, shown).map((e) => {
             const key = keyOf(e)
-            const text = historyText(e, photosOf)
+            const text = historyText(e, photosOf, nameOf)
             return (
               <li key={key} className="space-y-3">
                 <div className="flex gap-2">

@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using UVision.Api.Configuration;
 using UVision.Api.Models;
+using UVision.Api.Services.Dataset;
 using UVision.Api.Services.Mloop;
 using UVision.Api.Services.Models;
 using UVision.Api.Services.Training;
@@ -322,7 +323,7 @@ public class TrainingTests
             var paths = new StoragePaths(new StorageOptions { DataPath = dir.FullName }, dir.FullName);
             var runs = new FileTrainingRunStore(paths);
             var trainer = new CompletedTrainer { RefuseRelease = true };
-            var service = new TrainingService(trainer, runs, null!, null!, null!, new FileModelRegistry(paths), paths,
+            var service = new TrainingService(trainer, runs, null!, new FileDatasetExporter(paths, null!, null!), null!, new FileModelRegistry(paths), paths,
                 Microsoft.Extensions.Logging.Abstractions.NullLogger<TrainingService>.Instance);
             const string now = "2026-11-28T00:00:00.0000000Z";
             await runs.WriteAsync(new TrainingRun
@@ -362,7 +363,7 @@ public class TrainingTests
             var paths = new StoragePaths(new StorageOptions { DataPath = dir.FullName }, dir.FullName);
             var registry = new FileModelRegistry(paths);
             var runs = new FileTrainingRunStore(paths);
-            var service = new TrainingService(new CompletedTrainer(), runs, null!, null!, null!, registry, paths,
+            var service = new TrainingService(new CompletedTrainer(), runs, null!, new FileDatasetExporter(paths, null!, null!), null!, registry, paths,
                 Microsoft.Extensions.Logging.Abstractions.NullLogger<TrainingService>.Instance);
             const string now = "2026-11-13T00:00:00.0000000Z";
             // 사건: 후보 v1 이 레지스트리에 올라갔는데 학습 기록에는 아직 «진행 중» 으로 남은 채 엔진이 죽었다.
@@ -393,7 +394,7 @@ public class TrainingTests
             var paths = new StoragePaths(new StorageOptions { DataPath = dir.FullName }, dir.FullName);
             var registry = new FileModelRegistry(paths);
             var runs = new FileTrainingRunStore(paths);
-            var service = new TrainingService(new CompletedTrainer(), runs, null!, null!, null!, registry, paths,
+            var service = new TrainingService(new CompletedTrainer(), runs, null!, new FileDatasetExporter(paths, null!, null!), null!, registry, paths,
                 Microsoft.Extensions.Logging.Abstractions.NullLogger<TrainingService>.Instance);
             const string now = "2026-11-13T00:00:00.0000000Z";
             foreach (var id in new[] { "r1", "r2" })

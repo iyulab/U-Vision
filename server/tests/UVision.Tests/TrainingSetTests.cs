@@ -25,6 +25,11 @@ public class TrainingSetTests : IClassFixture<PinFactory>
         string id, string label, bool conflicted = false, bool hard = false, string at = "2026-10-20T00:00:00Z") =>
         new(id, "2026-10-20", label, at, conflicted, hard);
 
+    private static readonly TrainingScope Binary = new(Rules, ["OK", "NG"]);
+
+    private static TrainingReadinessResult Evaluate(IEnumerable<TrainingCandidate> labels, string? active, string? datasetAt) =>
+        TrainingReadiness.Evaluate(Binary, TrainingSetSelector.Select(labels, Binary), active, datasetAt);
+
     [Fact]
     public void Select_DropsOpenAuditConflicts()
     {
@@ -90,12 +95,12 @@ public class TrainingSetTests : IClassFixture<PinFactory>
     [Fact]
     public void Readiness_ColdStart_BuildReadyWhenEveryClassReachesTheMinimum()
     {
-        var notYet = TrainingReadiness.Evaluate(["OK", "NG"], [C("a", "OK"), C("b", "OK"), C("c", "NG")], Rules, null, null);
+        var notYet = Evaluate([C("a", "OK"), C("b", "OK"), C("c", "NG")], null, null);
         Assert.False(notYet.BuildReady);
         Assert.Equal([new TrainingClassCount("OK", 2), new TrainingClassCount("NG", 1)], notYet.Classes);
         Assert.Null(notYet.RebuildSuggested);
 
-        var ready = TrainingReadiness.Evaluate(["OK", "NG"], [C("a", "OK"), C("b", "OK"), C("c", "NG"), C("d", "ng")], Rules, null, null);
+        var ready = Evaluate([C("a", "OK"), C("b", "OK"), C("c", "NG"), C("d", "ng")], null, null);
         Assert.True(ready.BuildReady);
     }
 
@@ -109,7 +114,7 @@ public class TrainingSetTests : IClassFixture<PinFactory>
             C("n2", "OK", at: "2026-10-22T00:00:00Z"),
         };
 
-        var r = TrainingReadiness.Evaluate(["OK", "NG"], selected, Rules, "v1", "2026-10-10T00:00:00Z");
+        var r = Evaluate(selected, "v1", "2026-10-10T00:00:00Z");
 
         Assert.Null(r.BuildReady);
         Assert.Equal(2, r.NewLabelsSinceModel);
@@ -119,10 +124,51 @@ public class TrainingSetTests : IClassFixture<PinFactory>
     [Fact]
     public void Readiness_ModelWithoutKnownDataset_IsUnknownNotFalse()
     {
-        var r = TrainingReadiness.Evaluate(["OK", "NG"], [C("a", "NG")], Rules, "v1", null);
+        var r = Evaluate([C("a", "NG")], "v1", null);
 
         Assert.Null(r.NewLabelsSinceModel);
         Assert.Null(r.RebuildSuggested);
+    }
+
+    [Fact]
+    public void ARareClass_DoesNotBlockTheOthers_AndIsReportedAsUntaught()
+    {
+        TrainingCandidate[] labels = [C("a", "OK"), C("b", "OK"), C("c", "scratch"), C("d", "scratch"), C("e", "dent")];
+
+        var s = TrainingSetSelector.Select(labels, Scope);
+        var r = TrainingReadiness.Evaluate(Scope, s, null, null);
+
+        Assert.DoesNotContain(s.Selected, c => c.Label == "dent");
+        Assert.Equal([new TrainingClassCount("NG", 0), new TrainingClassCount("dent", 1)], s.Untaught);
+        Assert.Equal(["NG", "dent"], s.ToRecord(Rules).Untaught!.Select(c => c.Id));
+        Assert.True(r.BuildReady);
+        Assert.Contains(new TrainingClassCount("dent", 1), r.Classes); // 빠진 클래스의 진척도 보인다
+    }
+
+    [Fact]
+    public void AnInspectionModel_NeedsOk_AClassificationModelNeedsAnyTwo()
+    {
+        TrainingCandidate[] labels = [C("a", "x"), C("b", "x"), C("c", "y"), C("d", "y"), C("e", "OK")];
+        var inspection = new TrainingScope(Rules, ["OK", "x", "y"]);
+        var sorting = new TrainingScope(Rules, ["z", "x", "y"], NeedsOk: false);
+
+        var waits = TrainingSetSelector.Select(labels, inspection);
+        var opens = TrainingSetSelector.Select(labels, sorting);
+
+        Assert.False(TrainingReadiness.Evaluate(inspection, waits, null, null).BuildReady);
+        Assert.Empty(waits.Untaught); // 아직 가르지 않는다 — 사람이 시작하면 모은 것을 모두 담는다
+        Assert.True(TrainingReadiness.Evaluate(sorting, opens, null, null).BuildReady);
+        Assert.Equal(["z"], opens.Untaught.Select(c => c.Id));
+    }
+
+    [Fact]
+    public void AGroupWithOneExamPhoto_IsHeldOutWhole()
+    {
+        var s = TrainingSetSelector.Select(
+            [C("a", "OK") with { GroupId = "g1", Exam = true }, C("b", "OK") with { GroupId = "g1" }, C("c", "OK") with { GroupId = "g2" }, C("d", "NG")], Scope);
+
+        Assert.Equal(["c", "d"], s.Selected.Select(c => c.ImageId));
+        Assert.Equal(2, s.HeldForExam);
     }
 
     [Fact]

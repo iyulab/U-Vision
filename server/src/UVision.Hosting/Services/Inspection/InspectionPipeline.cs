@@ -12,6 +12,7 @@ using UVision.Api.Services.Metrics;
 using UVision.Api.Services.Ml;
 using UVision.Api.Services.Posture;
 using UVision.Api.Services.Scenarios;
+using UVision.Api.Services.Training;
 using UVision.Api.Services.Vlm;
 using UVision.Api.Storage;
 
@@ -93,7 +94,7 @@ public sealed partial class InspectionPipeline(
 
             var failedAt = DateTime.UtcNow.ToString("o", CultureInfo.InvariantCulture);
             await WriteFailClosedMetricSafelyAsync(
-                scenario.ScenarioId, ml, failedAt, vlmOnly: !mlActive, MatchOf(effective, capture.Context), capture.Origin?.Kind,
+                scenario.ScenarioId, ml, failedAt, vlmOnly: !mlActive || evidence.Ml?.StoodDown is not null, MatchOf(effective, capture.Context), capture.Origin?.Kind,
                 cancellationToken, mlNgScore: ml?.NgScore(effective.NgLabelRule), timings: evidence.Timings);
             var failedSubject = new LedgerSubject(
                 $"dec_{Guid.NewGuid():N}", effective, failedAt, result, evidence.Ml, capture.Context, evidence.Memory, capture.Origin,
@@ -123,6 +124,7 @@ public sealed partial class InspectionPipeline(
                     CapturedAt = capture.CapturedAt,
                     Origin = capture.Origin?.Kind,
                     OriginRef = capture.Origin?.Ref,
+                    GroupId = capture.GroupId,
                 });
         }
 
@@ -178,6 +180,7 @@ public sealed partial class InspectionPipeline(
             CapturedAt = capture.CapturedAt,
             Origin = capture.Origin?.Kind,
             OriginRef = capture.Origin?.Ref,
+            GroupId = capture.GroupId,
             // 불량 유형을 나누는 시나리오만 — 이분 판정 · 오투입 확인의 레코드는 verdict 가 곧 클래스(byte 보존).
             Class = effective.IsMultiClass ? decidedClass : null,
             Alert = alert,
@@ -218,7 +221,7 @@ public sealed partial class InspectionPipeline(
         // 결정 장부(관찰 전용) — 레코드가 생긴 뒤에 적어 장부가 없는 레코드를 가리키지 않게 한다.
         var subject = new LedgerSubject(
             imageId, effective, timestamp, result, evidence.Ml, capture.Context, evidence.Memory, capture.Origin,
-            evidence.TeacherEdition);
+            evidence.TeacherEdition, GroupId: capture.GroupId);
         var route = await ledger.DecideAsync(subject, cancellationToken);
         await ledger.RecordAsync(
             subject, route,
@@ -231,7 +234,7 @@ public sealed partial class InspectionPipeline(
         // 영속화(must-succeed) 후 기록 — 메트릭은 관측이지 system-of-record 아니므로 실패는 degrade.
         await WriteMetricsSafelyAsync(
             scenario.ScenarioId, imageId, timestamp, verdict, confidence, evidence.Ml, dual,
-            posture, vlmOnly: !mlActive, MatchOf(effective, capture.Context), contested: contests.Count > 0,
+            posture, vlmOnly: !mlActive || evidence.Ml?.StoodDown is not null, MatchOf(effective, capture.Context), contested: contests.Count > 0,
             capture.Origin?.Kind, cancellationToken, decidedClass: effective.IsClassification ? decidedClass : null,
             mlNgScore: dual is null ? null : evidence.Ml?.Result?.NgScore(effective.NgLabelRule),
             timings: evidence.Timings);
@@ -265,6 +268,7 @@ public sealed partial class InspectionPipeline(
             CapturedAt = capture.CapturedAt,
             Origin = capture.Origin?.Kind,
             OriginRef = capture.Origin?.Ref,
+            GroupId = capture.GroupId,
         };
 
         // 판정 사건(P4) — outbox 에 남기기만 한다(보내기는 따로). 관측 · 통합 경로라 실패는 degrade.
@@ -337,6 +341,7 @@ public sealed partial class InspectionPipeline(
             CapturedAt = capture.CapturedAt,
             Origin = capture.Origin?.Kind,
             OriginRef = capture.Origin?.Ref,
+            GroupId = capture.GroupId,
             Abstained = true,
         };
         try
@@ -355,7 +360,7 @@ public sealed partial class InspectionPipeline(
 
         var subject = new LedgerSubject(
             imageId, effective, timestamp, null, evidence.Ml, capture.Context, evidence.Memory, capture.Origin,
-            evidence.TeacherEdition, VlmAbstain: reason);
+            evidence.TeacherEdition, VlmAbstain: reason, GroupId: capture.GroupId);
         var route = await ledger.DecideAsync(subject, cancellationToken);
         await ledger.RecordAsync(
             subject, route,
@@ -374,7 +379,8 @@ public sealed partial class InspectionPipeline(
             MlVersion = ml?.ModelVersion,
             MlDegraded = evidence.Ml?.Failed ?? false,
             Posture = Posture,
-            VlmOnly = !mlActive,
+            VlmOnly = !mlActive || evidence.Ml?.StoodDown is not null,
+            MlUntaught = evidence.Ml?.StoodDown is not null,
             Match = MatchOf(effective, capture.Context),
             Origin = capture.Origin?.Kind,
             Abstained = true,
@@ -404,6 +410,7 @@ public sealed partial class InspectionPipeline(
             CapturedAt = capture.CapturedAt,
             Origin = capture.Origin?.Kind,
             OriginRef = capture.Origin?.Ref,
+            GroupId = capture.GroupId,
         };
         try
         {
@@ -497,6 +504,7 @@ public sealed partial class InspectionPipeline(
                     CapturedAt = capture.CapturedAt,
                     Origin = capture.Origin?.Kind,
                     OriginRef = capture.Origin?.Ref,
+                    GroupId = capture.GroupId,
                 });
         }
 
@@ -550,6 +558,7 @@ public sealed partial class InspectionPipeline(
             CapturedAt = capture.CapturedAt,
             Origin = capture.Origin?.Kind,
             OriginRef = capture.Origin?.Ref,
+            GroupId = capture.GroupId,
             Count = info,
             Alert = ScenarioClass.AlertOf(effective.Classes, decidedClass),
         };
@@ -594,6 +603,7 @@ public sealed partial class InspectionPipeline(
             CapturedAt = capture.CapturedAt,
             Origin = capture.Origin?.Kind,
             OriginRef = capture.Origin?.Ref,
+            GroupId = capture.GroupId,
         };
         try
         {
@@ -682,7 +692,7 @@ public sealed partial class InspectionPipeline(
         var vlm = AcceptVlm(vlmTimed.Value, effective);
         return new JudgeEvidence(
             vlm.Answer,
-            mlTimed is { } ml ? AcceptMl(ml.Value, effective) : null,
+            mlTimed is { } ml ? StandDownIfUntaught(AcceptMl(ml.Value, effective), vlm.Answer, effective) : null,
             memoryTimed?.Value,
             TeacherEdition.Of(
                 $"{provider.Name}:{vlmOptions.Model}", vlmOptions, context, scenario.MaxImageDimension, loadedReferences),
@@ -823,6 +833,22 @@ public sealed partial class InspectionPipeline(
     }
 
     /// <summary>
+    /// 모델이 배우지 않은 클래스가 시나리오에 남아 있으면, VLM 이 그 클래스로 답했거나 답하지 못한 사진에서 모델의 답을 쓰지 않는다 — 모델은 모르는
+    /// 클래스의 사진에도 아는 클래스 하나로 자신 있게 답하므로, 그 답과 견주면 엇갈림이 아닌 것이 엇갈림이 된다. VLM 이 아는 클래스로 답했을 때만 둘을 견준다.
+    /// 배운 클래스를 모르는 판(<see cref="MlClassification.TaughtClasses"/> 없음)은 그대로 쓴다.
+    /// </summary>
+    private static MlOutcome StandDownIfUntaught(MlOutcome outcome, InspectionResult? vlm, EffectiveScenario effective)
+    {
+        if (outcome.Result is not { TaughtClasses: { } taught } ml || effective.Labels.All(l => ModelClasses.Knows(taught, l)))
+            return outcome;
+        var seen = vlm is null ? null : effective.ClassOf(vlm);
+        return seen is not null && ModelClasses.Knows(taught, seen) ? outcome : MlOutcome.StandDown(UntaughtReason, ml.ModelVersion);
+    }
+
+    /// <summary>모델이 물러난 사유(장부 · v2 <c>path</c> 의 기권 사유).</summary>
+    internal const string UntaughtReason = "class not taught to the model";
+
+    /// <summary>
     /// ② 판정 결정 — 2중체크(둘 다 답했을 때)와 시나리오의 권한 단계로 판정 자세·출처를 정한다.
     /// 권한 단계 읽기 실패는 Advisory(현재 동작)로 폴백한다.
     /// </summary>
@@ -844,8 +870,10 @@ public sealed partial class InspectionPipeline(
         }
         var stage = AuthorityResolver.Resolve(authorityState);
 
+        // 모델이 주 판정원인 단계라도 모델이 물러난 사진은 VLM 이 맡는다 — 모델이 고장 난 것(판정 불가)과 다르다.
+        var judging = stage == AuthorityStage.MlPrimary && evidence.Ml?.StoodDown is not null ? AuthorityStage.Advisory : stage;
         var decision = AuthorityLadder.Evaluate(
-            stage, vlmSucceeded: result is not null, mlSucceeded: ml is not null, dual);
+            judging, vlmSucceeded: result is not null, mlSucceeded: ml is not null, dual);
         return (stage, decision, dual);
     }
 
@@ -1025,6 +1053,7 @@ public sealed partial class InspectionPipeline(
             Agreement = dual?.Agreement,
             RequiresReview = dual?.RequiresReview,
             MlDegraded = degraded,
+            MlUntaught = outcome?.StoodDown is not null,
             Posture = posture, // review_block 관측(B3) — null 이면 생략, 집계는 비-fail_closed 로 카운트
             VlmOnly = vlmOnly,
             Match = match,
@@ -1115,9 +1144,10 @@ public sealed partial class InspectionPipeline(
 /// <param name="Context">요청 맥락 — 오투입 확인의 기대 품번 · 읽은 코드(선택).</param>
 /// <param name="CapturedAt">장치가 캡처한 시각, 정규화된 UTC ISO 8601(선택 — <see cref="CaptureTime"/>).</param>
 /// <param name="Origin">캡처 출처 — 시험 데이터셋 주입이면(선택, 없으면 현장 촬영 — <see cref="CaptureOrigin"/>).</param>
+/// <param name="GroupId">같은 물건을 찍은 사진들의 묶음 열쇠(선택) — 시험지를 묶음 단위로 뗀다.</param>
 public sealed record InspectionCapture(
     ReadOnlyMemory<byte> Image, string ContentType, string? DeviceId, string? DeviceLabel,
-    InspectionContext? Context = null, string? CapturedAt = null, CaptureOrigin? Origin = null);
+    InspectionContext? Context = null, string? CapturedAt = null, CaptureOrigin? Origin = null, string? GroupId = null);
 
 /// <summary>판정 파이프라인의 결과 — 호출부(HTTP·다른 진입점)가 자기 표현으로 옮긴다.</summary>
 public abstract record InspectionOutcome

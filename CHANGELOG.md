@@ -6,11 +6,16 @@ Changes to the `UVision.Hosting` and `UVision.Client` NuGet packages. Versions 0
 
 ### Added
 - The console has a «하루 요약» tab: for every scenario of one day, the number of inspections, the NG rate next to the day before, abstentions, corrections, an hour-by-hour bar and the most frequent defect classes. Pressing a bar opens the history of that hour.
+- The first model no longer waits for the rarest class. It trains as soon as two classes (for inspections, `OK` and one defect class) reach `min_per_class`; the classes left out are listed in `selection.untaught`, and training starts again when one of them reaches it (`why: "new_class"`). A version records the `classes` it learned. While a class is still unknown to the serving model, its answer is ignored on photos where the VLM names that class or gives no answer, also at the stage where the model judges. A photo of such a class that the VLM mistakes for a known class is not caught.
+- `/v2/inspect` takes an optional `group_id`, one key for the photos of the same part. Exam photos are then set aside by group, so the same part never appears both in training and in the exam, and the duel counts a group as one piece of evidence.
+- A label sent through `PUT /results/label` for a group that is set aside becomes an exam photo. `saw_prediction` tells whether the person saw the prediction; a duel reports how many of its answers did.
+- `GET /datasets/readiness` names the class the first model is waiting for (`opening`).
 - `GET /results/summary?from&to` returns those counts for every scenario. `from` and `to` are times with an offset, at most 31 days apart.
 - The history can be filtered by verdict (with counts), hour and tablet, and moves day by day. An empty day offers to go to the last day that has records.
 - The CSV export has two more columns after `timestamp`: `captured_at` and `local_time`, the capture time on the clock of the device that exports. Importers that read columns by position need the new order.
 
 ### Changed
+- A duel compares only photos of classes the serving version learned, and a must-catch class it never learned no longer keeps the candidate waiting.
 - The results screen picks a day of the device's own clock instead of a server date folder (UTC), and lists records by capture time, newest first.
 - Upgraded `HoneAI.Core` from 0.26.1 to 0.27.0. No change it makes is used by the engine.
 

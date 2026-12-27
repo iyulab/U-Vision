@@ -25,6 +25,8 @@ describe('readinessLine', () => {
       text: '전용 모델 빌드까지 사람 확인 라벨이 더 필요합니다 — OK 40/30 · NG 12/30',
     })
     expect(readinessLine({ ...base, build_ready: true }).tone).toBe('ready')
+    const partly = { ok_ratio_cap: 3, hard_negatives: 0, dropped_conflicted: 0, dropped_ok_over_cap: 0, untaught: [{ id: 'dent', count: 2 }] }
+    expect(readinessLine({ ...base, build_ready: true, selection: partly }).text).toContain('첫 전용 모델을 빌드할 수 있습니다(아직 빼는 클래스: dent)')
   })
 
   it('모델 있음 — 새 라벨 수와 재빌드 제안', () => {
@@ -135,6 +137,9 @@ describe('자동 재학습 — 서버 판정을 옮긴 한 줄', () => {
     const run = { run_id: 'r', scenario_id: 's', state: 'completed', export_id: 'e', model_name: 'm', started_by: '', started_at: '', updated_at: '' } as TrainingRun
     expect(autoStartText(run)).toBeNull()
     expect(autoStartText({ ...run, auto: { why: 'new_labels', new_labels: 31, threshold: 30 } })).toBe('자동 시작 — 새 라벨 31장(기준 30장)')
-    expect(autoStartText({ ...run, auto: { why: 'first_build', new_labels: 64, threshold: 30 } })).toBe('자동 시작 — 클래스마다 기준 30장을 채워 첫 모델')
+    expect(autoStartText({ ...run, auto: { why: 'first_build', new_labels: 64, threshold: 30 } })).toBe('자동 시작 — 두 클래스 이상이 기준 30장을 채워 첫 모델')
+    expect(autoStartText({ ...run, auto: { why: 'new_class', new_labels: 31, threshold: 30, classes: ['dent'] } }, () => '찍힘')).toBe(
+      '자동 시작 — 새로 배울 클래스(찍힘)가 기준 30장을 채움',
+    )
   })
 })

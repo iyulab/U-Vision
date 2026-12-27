@@ -30,13 +30,13 @@ public class AutoRetrainTests
 
     private static AutoRetrainPlan Decide(
         IReadOnlyList<TrainingRun> runs, bool hasModel, DateTimeOffset? basis, IReadOnlyList<TrainingCandidate> labels,
-        TrainingAutoAttempt? attempt = null, double intervalHours = 24) =>
+        TrainingAutoAttempt? attempt = null, double intervalHours = 24, IReadOnlyList<string>? basisClasses = null) =>
         AutoRetrainPlanner.Decide(
-            new AutoRetrainInput(runs, hasModel, basis?.ToString("O", CultureInfo.InvariantCulture), labels, ["OK", "NG"], Rules, attempt),
+            new AutoRetrainInput(runs, hasModel, basis?.ToString("O", CultureInfo.InvariantCulture), labels, new TrainingScope(Rules, ["OK", "NG", "dent"]), attempt, basisClasses),
             TimeSpan.FromHours(intervalHours), Now);
 
     [Fact]
-    public void FirstModel_StartsOnlyWhenEveryClassReachesTheThreshold()
+    public void FirstModel_StartsWhenTwoClassesReachTheThreshold()
     {
         var some = new[] { Label("OK", Now, 1), Label("OK", Now, 2), Label("NG", Now, 3) };
 
@@ -62,6 +62,23 @@ public class AutoRetrainTests
 
         Assert.Equal((false, AutoRetrainWhy.NotEnoughLabels, 2, 3), (two.Start, two.Why, two.NewLabels, two.Threshold));
         Assert.Equal((true, AutoRetrainWhy.NewLabels, 3), (three.Start, three.Why, three.NewLabels));
+    }
+
+    [Fact]
+    public void AClassTheModelNeverLearned_StartsRetrainingWithoutWaitingForNewLabels_ButKeepsTheInterval()
+    {
+        var basis = Now.AddDays(-3);
+        // 라벨은 모두 배운 데이터보다 먼저 붙었다 — «새 라벨» 로는 0 장이다.
+        var labels = new[] { Label("OK", basis.AddDays(-1), 1), Label("NG", basis.AddDays(-1), 2), Label("dent", basis.AddDays(-1), 3), Label("dent", basis.AddDays(-1), 4) };
+
+        var starts = Decide([Run(TrainingStates.Completed, basis)], true, basis, labels, basisClasses: ["ok", "NG"]);
+        var known = Decide([Run(TrainingStates.Completed, basis)], true, basis, labels, basisClasses: ["OK", "NG", "dent"]);
+        var tooSoon = Decide([Run(TrainingStates.Completed, Now.AddHours(-1))], true, basis, labels, basisClasses: ["OK", "NG"]);
+
+        Assert.Equal((true, AutoRetrainWhy.NewClass, 2, 2), (starts.Start, starts.Why, starts.NewLabels, starts.Threshold));
+        Assert.Equal(["dent"], starts.NewClasses);
+        Assert.Equal((false, AutoRetrainWhy.NotEnoughLabels), (known.Start, known.Why));
+        Assert.Equal((false, AutoRetrainWhy.Interval), (tooSoon.Start, tooSoon.Why));
     }
 
     [Fact]

@@ -90,6 +90,13 @@ public sealed record MetricsRow
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public bool VlmOnly { get; init; }
 
+    /// <summary>
+    /// ML 이 답했지만 배운 적 없는 클래스가 걸린 사진이라 쓰지 않았다 — <see cref="VlmOnly"/> 와 함께 서고 ML 비율의 분모에 들지 않는다.
+    /// </summary>
+    [JsonPropertyName("ml_untaught")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool MlUntaught { get; init; }
+
     /// <summary>대조 단(오투입 확인)의 답 — <c>MATCH</c> · <c>MISMATCH</c> · <c>abstained</c>(읽은 코드 없음). 대조 단이 없으면 생략.</summary>
     [JsonPropertyName("match")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]

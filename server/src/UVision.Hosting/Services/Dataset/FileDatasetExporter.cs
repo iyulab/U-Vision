@@ -62,6 +62,7 @@ public sealed class FileDatasetExporter : IDatasetExporter
                 ClassDir = classDir,
                 ImageFile = $"images/{classDir}/{candidate.ImageId}{ext}",
                 Stream = candidate.Stream,
+                GroupId = candidate.GroupId,
             });
             counts[classDir] = counts.GetValueOrDefault(classDir) + 1;
         }

@@ -2,6 +2,7 @@ using System.Globalization;
 using HoneAI;
 using UVision.Api.Configuration;
 using UVision.Api.Models;
+using UVision.Api.Services.Inspection;
 using UVision.Api.Services.Label;
 using UVision.Api.Services.Scenarios;
 using UVision.Api.Services.Training;
@@ -48,7 +49,8 @@ public sealed class LedgerQuestionCandidateSource : IQuestionCandidateSource
                     record.SubjectId, date, QuestionSignals.UncertaintyFromAnnotations(annotations),
                     QuestionSignals.PatchScoreFromAnnotations(annotations),
                     abstained ? null : annotations?.GetValueOrDefault("operative:class"), abstained,
-                    memoryDistance, memoryDistance is not null && annotations?.ContainsKey("memory:agreed_class") != true));
+                    memoryDistance, memoryDistance is not null && annotations?.ContainsKey("memory:agreed_class") != true,
+                    annotations?.GetValueOrDefault(DecisionLedger.Annotations.Group)));
             }
         }
         return candidates;
@@ -189,8 +191,8 @@ public sealed class QuestionService
 
             // 시험 몫의 사진은 학습용으로 묻지 않는다. 이번이 시험 차례이면(또는 학습용으로 물을 것이 없으면) 그 가운데 하나를 균등하게 낸다.
             // 문제를 낼 수 있는 유형(검사 · 선별)은 모두 학습하는 유형이라 학습기가 켜졌는지만 본다.
-            var examShare = _trainer?.IsEnabled == true ? _options.ExamShare : 0;
-            var examPool = pool.Where(c => ExamPhotos.Holds(scenarioId, c.ImageId, examShare)).ToList();
+            var examShare = ExamPhotos.ShareOf(_options, _trainer);
+            var examPool = pool.Where(c => ExamPhotos.Holds(scenarioId, c.ExamKey, examShare)).ToList();
             pool = pool.Except(examPool).ToList();
             pool = effective.IsClassification
                 ? WithClassMemoryUncertainty(pool, candidates, asked, effective)

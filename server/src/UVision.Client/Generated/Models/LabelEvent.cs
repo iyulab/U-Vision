@@ -30,6 +30,8 @@ namespace UVision.Client.Models
 #else
         public string By { get; set; }
 #endif
+        /// <summary>The exam property</summary>
+        public bool? Exam { get; set; }
         /// <summary>The label property</summary>
 #if NETSTANDARD2_1_OR_GREATER || NETCOREAPP3_1_OR_GREATER
 #nullable enable
@@ -46,6 +48,8 @@ namespace UVision.Client.Models
 #else
         public string Mode { get; set; }
 #endif
+        /// <summary>The saw_prediction property</summary>
+        public bool? SawPrediction { get; set; }
         /// <summary>The stream property</summary>
 #if NETSTANDARD2_1_OR_GREATER || NETCOREAPP3_1_OR_GREATER
 #nullable enable
@@ -89,8 +93,10 @@ namespace UVision.Client.Models
             {
                 { "at", n => { At = n.GetStringValue(); } },
                 { "by", n => { By = n.GetStringValue(); } },
+                { "exam", n => { Exam = n.GetBoolValue(); } },
                 { "label", n => { Label = n.GetStringValue(); } },
                 { "mode", n => { Mode = n.GetStringValue(); } },
+                { "saw_prediction", n => { SawPrediction = n.GetBoolValue(); } },
                 { "stream", n => { Stream = n.GetStringValue(); } },
                 { "via", n => { Via = n.GetStringValue(); } },
             };
@@ -104,8 +110,10 @@ namespace UVision.Client.Models
             if(ReferenceEquals(writer, null)) throw new ArgumentNullException(nameof(writer));
             writer.WriteStringValue("at", At);
             writer.WriteStringValue("by", By);
+            writer.WriteBoolValue("exam", Exam);
             writer.WriteStringValue("label", Label);
             writer.WriteStringValue("mode", Mode);
+            writer.WriteBoolValue("saw_prediction", SawPrediction);
             writer.WriteStringValue("stream", Stream);
             writer.WriteStringValue("via", Via);
             writer.WriteAdditionalData(AdditionalData);

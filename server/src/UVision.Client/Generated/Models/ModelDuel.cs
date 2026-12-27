@@ -64,6 +64,8 @@ namespace UVision.Client.Models
 #else
         public List<global::UVision.Client.Models.DuelRule> Rules { get; set; }
 #endif
+        /// <summary>The saw_prediction property</summary>
+        public int? SawPrediction { get; set; }
         /// <summary>The skipped property</summary>
         public int? Skipped { get; set; }
         /// <summary>The unknown_training_data property</summary>
@@ -74,6 +76,8 @@ namespace UVision.Client.Models
 #else
         public List<string> UnknownTrainingData { get; set; }
 #endif
+        /// <summary>The untaught property</summary>
+        public int? Untaught { get; set; }
         /// <summary>
         /// Instantiates a new <see cref="global::UVision.Client.Models.ModelDuel"/> and sets the default values.
         /// </summary>
@@ -109,8 +113,10 @@ namespace UVision.Client.Models
                 { "passed", n => { Passed = n.GetBoolValue(); } },
                 { "photos", n => { Photos = n.GetIntValue(); } },
                 { "rules", n => { Rules = n.GetCollectionOfObjectValues<global::UVision.Client.Models.DuelRule>(global::UVision.Client.Models.DuelRule.CreateFromDiscriminatorValue)?.AsList(); } },
+                { "saw_prediction", n => { SawPrediction = n.GetIntValue(); } },
                 { "skipped", n => { Skipped = n.GetIntValue(); } },
                 { "unknown_training_data", n => { UnknownTrainingData = n.GetCollectionOfPrimitiveValues<string>()?.AsList(); } },
+                { "untaught", n => { Untaught = n.GetIntValue(); } },
             };
         }
         /// <summary>
@@ -130,8 +136,10 @@ namespace UVision.Client.Models
             writer.WriteBoolValue("passed", Passed);
             writer.WriteIntValue("photos", Photos);
             writer.WriteCollectionOfObjectValues<global::UVision.Client.Models.DuelRule>("rules", Rules);
+            writer.WriteIntValue("saw_prediction", SawPrediction);
             writer.WriteIntValue("skipped", Skipped);
             writer.WriteCollectionOfPrimitiveValues<string>("unknown_training_data", UnknownTrainingData);
+            writer.WriteIntValue("untaught", Untaught);
             writer.WriteAdditionalData(AdditionalData);
         }
     }

@@ -105,7 +105,7 @@ public sealed record ScenarioTargets
 /// </summary>
 public sealed record ScenarioTraining
 {
-    /// <summary>클래스마다 있어야 할 사람 확정 라벨 수 — 모든 클래스가 닿아야 첫 빌드가 가능하다.</summary>
+    /// <summary>클래스마다 있어야 할 사람 확정 라벨 수 — 두 클래스 이상(검사는 <c>OK</c> 포함)이 닿으면 첫 빌드가 가능하고, 못 닿은 클래스는 닿을 때까지 가르치지 않는다.</summary>
     [JsonPropertyName("min_per_class")] public int MinPerClass { get; init; }
 
     /// <summary>OK 표본 상한 — NG 쪽(불량 유형 전부) 건수의 몇 배까지 OK 를 넣는가. 희소한 NG 가 묻히지 않게.</summary>

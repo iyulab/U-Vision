@@ -184,7 +184,7 @@ public static class ModelEndpoints
     }
 
     private static async Task<IResult> RegisterAsync(
-        string id, RegisterModelInput input, IModelRegistry registry, IScenarioStore scenarioStore,
+        string id, RegisterModelInput input, IModelRegistry registry, IScenarioStore scenarioStore, IDatasetExporter exporter,
         HttpRequest request, UVisionOptions options, CancellationToken ct)
     {
         if (await PhotoSurface.RejectMissingOrMonitoringAsync(scenarioStore, id, "모델 버전", ct) is { } rejected)
@@ -201,6 +201,8 @@ public static class ModelEndpoints
                 Metrics = input.Metrics,
                 Note = input.Note,
                 Experiment = input.Experiment,
+                Classes = input.ExportId is { } export && await exporter.ReadManifestAsync(id, export, ct) is { } dataset
+                    ? Services.Training.ModelClasses.Of(dataset) : null,
                 By = input.By ?? "",
             }, ct);
             return Results.Created(ApiLocation.For(request, options, $"scenarios/{id}/models/{Uri.EscapeDataString(version)}"), new ModelRegisteredResponse { Version = version });

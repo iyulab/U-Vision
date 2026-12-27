@@ -46,6 +46,8 @@ namespace UVision.Client.Models
 #else
         public string Label { get; set; }
 #endif
+        /// <summary>The saw_prediction property</summary>
+        public bool? SawPrediction { get; set; }
         /// <summary>The scenario_id property</summary>
 #if NETSTANDARD2_1_OR_GREATER || NETCOREAPP3_1_OR_GREATER
 #nullable enable
@@ -99,6 +101,7 @@ namespace UVision.Client.Models
                 { "date", n => { Date = n.GetStringValue(); } },
                 { "image_id", n => { ImageId = n.GetStringValue(); } },
                 { "label", n => { Label = n.GetStringValue(); } },
+                { "saw_prediction", n => { SawPrediction = n.GetBoolValue(); } },
                 { "scenario_id", n => { ScenarioId = n.GetStringValue(); } },
                 { "seen_label", n => { SeenLabel = n.GetStringValue(); } },
                 { "via", n => { Via = n.GetStringValue(); } },
@@ -115,6 +118,7 @@ namespace UVision.Client.Models
             writer.WriteStringValue("date", Date);
             writer.WriteStringValue("image_id", ImageId);
             writer.WriteStringValue("label", Label);
+            writer.WriteBoolValue("saw_prediction", SawPrediction);
             writer.WriteStringValue("scenario_id", ScenarioId);
             writer.WriteStringValue("seen_label", SeenLabel);
             writer.WriteStringValue("via", Via);

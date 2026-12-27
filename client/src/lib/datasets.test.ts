@@ -25,6 +25,7 @@ describe('selectionPreview — 만들기 전에 무엇이 들고 왜 빠지나',
   it('클래스별 선정 수와 뺀 이유별 수를 보인다', () => {
     const p = selectionPreview(
       {
+        min_per_class: 5,
         classes: [{ id: 'OK', count: 20 }, { id: 'NG', count: 10 }],
         selection: { ok_ratio_cap: 2, hard_negatives: 3, dropped_conflicted: 2, dropped_ok_over_cap: 5 },
       },
@@ -39,6 +40,7 @@ describe('selectionPreview — 만들기 전에 무엇이 들고 왜 빠지나',
   it('시험지로 뗀 라벨도 뺀 이유로 보인다', () => {
     const p = selectionPreview(
       {
+        min_per_class: 5,
         classes: [{ id: 'OK', count: 20 }, { id: 'NG', count: 10 }],
         selection: { ok_ratio_cap: 3, hard_negatives: 0, dropped_conflicted: 0, dropped_ok_over_cap: 0, held_for_exam: 6 },
       },
@@ -47,9 +49,22 @@ describe('selectionPreview — 만들기 전에 무엇이 들고 왜 빠지나',
     expect(p.excluded).toBe('제외 6장: 모델을 겨룰 시험지로 뗀 라벨 6')
   })
 
+  it('기준에 못 미친 클래스는 선정에서 빼고 따로 말한다', () => {
+    const p = selectionPreview(
+      {
+        min_per_class: 10,
+        classes: [{ id: 'OK', count: 20 }, { id: 'NG', count: 10 }, { id: 'dent', count: 3 }],
+        selection: { ok_ratio_cap: 3, hard_negatives: 0, dropped_conflicted: 0, dropped_ok_over_cap: 0, untaught: [{ id: 'dent', count: 3 }] },
+      },
+      nameOf,
+    )
+    expect(p.included).toBe('지금 만들면 — 클래스 2개 · 선정 30장(정상 20 · 불량 10)')
+    expect(p.waiting).toContain('dent 3/10장')
+  })
+
   it('뺀 것이 없으면 제외 줄이 없고, 선정이 비면 만들 것이 없다', () => {
     const p = selectionPreview(
-      { classes: [{ id: 'OK', count: 0 }], selection: { ok_ratio_cap: 3, hard_negatives: 0, dropped_conflicted: 0, dropped_ok_over_cap: 0 } },
+      { min_per_class: 5, classes: [{ id: 'OK', count: 0 }], selection: { ok_ratio_cap: 3, hard_negatives: 0, dropped_conflicted: 0, dropped_ok_over_cap: 0 } },
       nameOf,
     )
     expect(p.excluded).toBeNull()
@@ -58,7 +73,7 @@ describe('selectionPreview — 만들기 전에 무엇이 들고 왜 빠지나',
   })
 
   it('선정 기록이 없는 옛 서버에서는 뺀 수를 지어내지 않는다', () => {
-    const p = selectionPreview({ classes: [{ id: 'NG', count: 4 }] }, nameOf)
+    const p = selectionPreview({ min_per_class: 5, classes: [{ id: 'NG', count: 4 }] }, nameOf)
     expect(p.excluded).toBeNull()
   })
 })

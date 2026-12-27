@@ -321,6 +321,7 @@ public sealed class TrainingService(
                     ExportId = run.ExportId,
                     Experiment = updated.Experiment,
                     Metrics = updated.Metrics,
+                    Classes = await exporter.ReadManifestAsync(run.ScenarioId, run.ExportId, ct) is { } dataset ? ModelClasses.Of(dataset) : null,
                     Note = $"학습 {run.RunId}",
                     By = run.StartedBy,
                 }, ct);

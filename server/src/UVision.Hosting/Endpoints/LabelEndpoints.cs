@@ -3,7 +3,9 @@ using Microsoft.Extensions.Options;
 using UVision.Api.Configuration;
 using UVision.Api.Models;
 using UVision.Api.Services.Label;
+using UVision.Api.Services.Questions;
 using UVision.Api.Services.Scenarios;
+using UVision.Api.Services.Training;
 using UVision.Api.Storage;
 
 namespace UVision.Api.Endpoints;
@@ -81,7 +83,8 @@ public static class LabelEndpoints
             extensions: new Dictionary<string, object?> { ["current_label"] = e.CurrentLabel ?? "", ["changed_at"] = e.ChangedAt });
 
     private static async Task<IResult> PutLabelAsync(
-        LabelInput input, ILabelStore labelStore, IScenarioStore scenarioStore, IInspectionStore inspections, CancellationToken cancellationToken)
+        LabelInput input, ILabelStore labelStore, IScenarioStore scenarioStore, IInspectionStore inspections,
+        QuestionsOptions questions, IModelTrainer trainer, CancellationToken cancellationToken)
     {
         if (await PhotoSurface.RejectMonitoringAsync(scenarioStore, input.ScenarioId, "사람 라벨", cancellationToken) is { } monitoring)
             return monitoring;
@@ -96,10 +99,14 @@ public static class LabelEndpoints
 
         try
         {
+            // 시험 몫의 묶음에 온 답은 어느 통로로 왔든 시험지다 — 같은 물건의 사진이 학습과 시험에 갈리지 않는다. 묶음 열쇠가 없는 사진은 지금처럼 학습에 쓴다.
+            var group = (await inspections.ReadResultAsync(input.ScenarioId, input.Date, input.ImageId, cancellationToken))?.GroupId;
+            var exam = group is not null && ExamPhotos.Holds(input.ScenarioId, group, ExamPhotos.ShareOf(questions, trainer));
             // 운영 화면 즉시 보정은 작업자가 알아챈 것만 고치는 선택 편향이라 학습용 흐름 — 측정이 읽지 않는다.
             await labelStore.AppendLabelAsync(
                 input.ScenarioId, input.Date, input.ImageId, input.Label, input.By ?? "", cancellationToken,
-                stream: input.Via == LabelVia.Operator ? LabelStream.Learn : null, via: input.Via, seen: input.SeenLabel);
+                stream: input.Via == LabelVia.Operator ? LabelStream.Learn : null, via: input.Via, seen: input.SeenLabel,
+                exam: exam, sawPrediction: input.SawPrediction);
         }
         catch (LabelChangedException e) { return Changed(e); }
         catch (ArgumentException) // 형식 위반 scenario_id/date/image_id → 400

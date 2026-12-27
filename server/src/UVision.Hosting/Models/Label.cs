@@ -65,11 +65,11 @@ public sealed record StoredLabel
     public bool IsLearnStream => OperativeStream == LabelStream.Learn;
 
     /// <summary>
-    /// 시험지로 뗀 사진인가 — 측정용(<see cref="LabelStream.Measure"/>) 문제로 라벨을 받은 적이 있다. 효력 있는 라벨이 아니라 이력 전체를 본다:
+    /// 시험지로 뗀 사진인가 — 측정용(<see cref="LabelStream.Measure"/>) 문제로, 또는 시험 몫의 묶음에 밖에서 온 답(<see cref="LabelEvent.Exam"/>)으로 라벨을 받은 적이 있다. 효력 있는 라벨이 아니라 이력 전체를 본다:
     /// 나중에 사람이 고쳐 표식 없는 라벨이 되어도, 거뒀다 다시 붙여도 시험지의 사진은 학습에 들어가지 않는다.
     /// </summary>
     [JsonIgnore]
-    public bool IsExam => History?.Any(e => e.Mode == LabelMode.Label && e.Stream == LabelStream.Measure) ?? false;
+    public bool IsExam => History?.Any(e => e.Mode == LabelMode.Label && (e.Stream == LabelStream.Measure || e.Exam == true)) ?? false;
 
     /// <summary>
     /// operative 라벨이 시험 데이터셋의 정답인가 — 라벨러가 <see cref="CaptureOrigin.LabelerPrefix"/> 로 시작한다(주입 도구가
@@ -142,6 +142,19 @@ public sealed record LabelEvent
     [JsonPropertyName("via")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? Via { get; init; }
+
+    /// <summary>답한 사람이 예측을 보고 답했는가 — 부르는 쪽이 알려 줬을 때만. 보고 답한 것은 예측 쪽으로 끌린다.</summary>
+    [JsonPropertyName("saw_prediction")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public bool? SawPrediction { get; init; }
+
+    /// <summary>
+    /// 시험 몫의 묶음(<c>group_id</c>)에 문제 큐 밖에서 온 답 — 시험지가 되고 학습에 들지 않는다. 측정 표식(<see cref="Stream"/>)과 따로 두는
+    /// 까닭: 화면에서 고친 답은 눈에 띈 것만 고친 것이라 재현율 같은 측정에는 여전히 쓰지 않는다. 아니면 생략.
+    /// </summary>
+    [JsonPropertyName("exam")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public bool? Exam { get; init; }
 }
 
 /// <summary>감사 상태 요약(C1) — <see cref="LabelAuditStatus"/>.</summary>
@@ -195,6 +208,12 @@ public sealed record LabelInput
     /// <c>current_label</c>(없으면 빈 문자열) · <c>changed_at</c> 을 돌려준다. 생략하면 견주지 않는다(마지막 쓰기가 이긴다).
     /// </summary>
     [JsonPropertyName("seen_label")] public string? SeenLabel { get; init; }
+
+    /// <summary>
+    /// 답한 사람이 예측을 보고 답했으면 <c>true</c>, 가리고 물었으면 <c>false</c>. 모르면 생략한다. 사진의 묶음(<c>group_id</c>)이 시험 몫이면
+    /// 이 답은 시험지가 되고, 겨루기 결과가 «보고 답한 것» 의 수를 따로 적는다.
+    /// </summary>
+    [JsonPropertyName("saw_prediction")] public bool? SawPrediction { get; init; }
 }
 
 /// <summary><c>POST {api}/results/audit</c> 블라인드 재라벨 제출 본문(C1).</summary>

@@ -38,6 +38,14 @@ namespace UVision.Client.Models
         public int? MinPerClass { get; set; }
         /// <summary>The new_labels_since_model property</summary>
         public int? NewLabelsSinceModel { get; set; }
+        /// <summary>The opening property</summary>
+#if NETSTANDARD2_1_OR_GREATER || NETCOREAPP3_1_OR_GREATER
+#nullable enable
+        public global::UVision.Client.Models.TrainingClassCountDto? Opening { get; set; }
+#nullable restore
+#else
+        public global::UVision.Client.Models.TrainingClassCountDto Opening { get; set; }
+#endif
         /// <summary>The rebuild_min_new_labels property</summary>
         public int? RebuildMinNewLabels { get; set; }
         /// <summary>The rebuild_suggested property</summary>
@@ -89,6 +97,7 @@ namespace UVision.Client.Models
                 { "dropped_undeclared", n => { DroppedUndeclared = n.GetIntValue(); } },
                 { "min_per_class", n => { MinPerClass = n.GetIntValue(); } },
                 { "new_labels_since_model", n => { NewLabelsSinceModel = n.GetIntValue(); } },
+                { "opening", n => { Opening = n.GetObjectValue<global::UVision.Client.Models.TrainingClassCountDto>(global::UVision.Client.Models.TrainingClassCountDto.CreateFromDiscriminatorValue); } },
                 { "rebuild_min_new_labels", n => { RebuildMinNewLabels = n.GetIntValue(); } },
                 { "rebuild_suggested", n => { RebuildSuggested = n.GetBoolValue(); } },
                 { "scenario_id", n => { ScenarioId = n.GetStringValue(); } },
@@ -108,6 +117,7 @@ namespace UVision.Client.Models
             writer.WriteIntValue("dropped_undeclared", DroppedUndeclared);
             writer.WriteIntValue("min_per_class", MinPerClass);
             writer.WriteIntValue("new_labels_since_model", NewLabelsSinceModel);
+            writer.WriteObjectValue<global::UVision.Client.Models.TrainingClassCountDto>("opening", Opening);
             writer.WriteIntValue("rebuild_min_new_labels", RebuildMinNewLabels);
             writer.WriteBoolValue("rebuild_suggested", RebuildSuggested);
             writer.WriteStringValue("scenario_id", ScenarioId);

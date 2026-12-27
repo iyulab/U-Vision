@@ -104,7 +104,9 @@ function nowOf(i: NowInput): ModelsNow | null {
       }
     const began = latest.auto
       ? latest.auto.why === 'first_build'
-        ? `클래스마다 라벨이 ${latest.auto.threshold}장을 채워`
+        ? `두 클래스 이상이 라벨 ${latest.auto.threshold}장을 채워`
+        : latest.auto.why === 'new_class'
+          ? `새로 배울 ${(latest.auto.classes ?? []).map((id) => `«${nameOf(id)}»`).join(' · ')} 라벨이 ${latest.auto.threshold}장을 채워`
         : `새 라벨 ${latest.auto.new_labels}장이 기준(${latest.auto.threshold}장)에 닿아`
       : '관리자가'
     return {
@@ -218,7 +220,7 @@ function nowOf(i: NowInput): ModelsNow | null {
     }
 
   if (!auto && (serving ? r.rebuild_suggested === true : r.build_ready === true)) {
-    const gathered = serving ? `새 라벨 ${fresh}장이 모였습니다(기준 ${r.rebuild_min_new_labels}장).` : `클래스마다 라벨이 ${r.min_per_class}장을 넘었습니다.`
+    const gathered = serving ? `새 라벨 ${fresh}장이 모였습니다(기준 ${r.rebuild_min_new_labels}장).` : `두 클래스 이상이 라벨 ${r.min_per_class}장을 넘었습니다.`
     return t.enabled
       ? { tone: 'off', now: '배울 라벨이 모였지만 자동 학습이 꺼져 있습니다.', why: `${gathered} 켜는 것은 설치 설정입니다.`, you: { title: '학습 시작하기', note: '끝나면 결과를 여기서 봅니다.', action: retry('학습 시작') } }
       : {
@@ -268,16 +270,19 @@ function nowOf(i: NowInput): ModelsNow | null {
   if (candidate && result && !result.passed)
     return { tone: 'wait', now: `새 모델 ${subject(candidate)} ${object(serving ?? '')} 이기지 못해 그대로 둡니다.`, why: `${score(result)} ${keep}`, you }
 
-  if (auto && (auto.why === 'new_labels' || auto.why === 'first_build'))
+  if (auto && (auto.why === 'new_labels' || auto.why === 'new_class' || auto.why === 'first_build'))
     return { tone: 'go', now: '라벨이 모여 곧 스스로 배웁니다.', why: `${nextCheck}에 시작합니다. ${keep}`, you: none('끝나면 결과를 여기서 봅니다.') }
 
   if (!serving) {
-    const short = r.classes.reduce((sum, c) => sum + Math.max(0, r.min_per_class - c.count), 0)
+    // 첫 모델에는 두 클래스가 있으면 된다 — 서버가 고른 «여는 클래스» 와 나머지 가운데 가장 많은 것.
+    const opening = r.opening
+    const lead = Math.max(0, ...r.classes.filter((c) => c.id !== opening?.id).map((c) => c.count))
+    const short = opening ? Math.max(0, r.min_per_class - opening.count) + Math.max(0, r.min_per_class - lead) : 0
     const counts = r.classes.map((c) => `${nameOf(c.id)} ${c.count}`).join(' · ')
     return {
       tone: 'off',
       now: short > 0 ? `첫 모델까지 라벨 ${short}장이 남았습니다.` : '아직 쓰는 모델이 없습니다.',
-      why: `클래스마다 ${r.min_per_class}장이 모이면 ${auto ? '스스로 첫 모델을 배웁니다' : '첫 모델을 배울 수 있습니다'}(지금 ${counts || '없음'}). 그때까지는 VLM 이 판정합니다.`,
+      why: `두 클래스가 ${r.min_per_class}장씩 모이면 ${auto ? '스스로 첫 모델을 배웁니다' : '첫 모델을 배울 수 있습니다'}(지금 ${counts || '없음'}). 모자란 클래스는 나중에 배우고, 그때까지는 VLM 이 판정합니다.`,
       you: short > 0 ? { title: '문제 풀기', note: '답이 라벨이 됩니다. 결과 조회에서 확정해도 쌓입니다.', action: QUESTIONS } : none(''),
     }
   }
@@ -285,12 +290,21 @@ function nowOf(i: NowInput): ModelsNow | null {
     return { tone: 'go', now: '라벨이 모여 다음 학습을 기다립니다.', why: `학습 사이 최소 간격이 있어 ${shortTime(auto.next_eligible_at)} 뒤에 시작합니다. ${keep}`, you }
   const left = Math.max(0, (auto?.threshold ?? r.rebuild_min_new_labels) - (fresh ?? 0))
   const last = t.runs.find((x) => x.state === 'completed')
+  const unknown = untaughtClasses(m.versions.find((v) => v.version === serving), r.classes)
+    .map((c) => `«${nameOf(c.id)}» ${c.count} / ${r.min_per_class}장`)
+    .join(' · ')
   return {
     tone: 'go',
     now: auto ? `새 라벨이 ${left}장 더 모이면 스스로 다시 배웁니다.` : `새 라벨이 ${left}장 더 모이면 다시 배울 때입니다.`,
-    why: `${keep}${last ? ` 마지막 학습은 ${shortTime(last.completed_at ?? last.started_at)}에 끝났습니다.` : ''}`,
+    why: `${keep}${last ? ` 마지막 학습은 ${shortTime(last.completed_at ?? last.started_at)}에 끝났습니다.` : ''}${unknown ? ` 아직 모르는 클래스가 있습니다(${unknown}). 그 사진은 VLM 이 맡습니다.` : ''}`,
     you,
   }
+}
+
+/** 판이 배우지 않은 클래스 — 무엇을 배웠는지 기록이 없는 판은 빈 목록(모른다는 것을 «모르는 클래스» 로 바꿔 말하지 않는다). */
+export function untaughtClasses<T extends { id: string }>(version: { classes?: string[] | null } | undefined, declared: readonly T[]): T[] {
+  const taught = version?.classes?.map((c) => c.toLowerCase())
+  return taught ? declared.filter((c) => !taught.includes(c.id.toLowerCase())) : []
 }
 
 function cellsOf(i: NowInput): NowCell[] {
@@ -314,13 +328,12 @@ function labelsCell({ readiness: r, training: t, models: m, failed, nameOf = (id
 
   const auto = t.enabled ? t.auto : undefined
   const first = auto ? auto.why === 'first_build' || auto.why === 'first_build_not_ready' || m.versions.length === 0 : m.versions.length === 0
-  const least = [...r.classes].sort((a, b) => a.count - b.count)[0]
-  const [value, of] = first ? [least?.count ?? 0, r.min_per_class] : auto ? [auto.new_labels, auto.threshold] : [r.new_labels_since_model, r.rebuild_min_new_labels]
+  const [value, of] = first ? [r.opening?.count ?? 0, r.min_per_class] : auto ? [auto.new_labels, auto.threshold] : [r.new_labels_since_model, r.rebuild_min_new_labels]
   if (value === undefined) return { ...base, value: '셀 수 없음', detail: `학습에 쓸 확정 라벨은 모두 ${total}장`, state: 'stopped' }
   return {
     ...base,
     value: `${value} / ${of}장`,
-    detail: first ? (least ? `가장 적은 «${nameOf(least.id)}»` : '아직 없음') : value >= of ? '새 라벨 — 기준에 닿음' : '마지막 학습 뒤 새 라벨',
+    detail: first ? (r.opening ? value >= of ? '첫 모델 — 두 클래스가 기준에 닿음' : `첫 모델까지 «${nameOf(r.opening.id)}»` : '아직 없음') : auto?.why === 'new_class' ? '새로 배울 클래스 — 기준에 닿음' : value >= of ? '새 라벨 — 기준에 닿음' : '마지막 학습 뒤 새 라벨',
     state: value >= of ? 'done' : 'idle',
     gauge: { value, of },
   }

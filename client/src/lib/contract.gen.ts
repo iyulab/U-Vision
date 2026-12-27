@@ -478,6 +478,7 @@ export interface DatasetItem {
   class_dir: string
   image_file: string
   stream?: string
+  group_id?: string
 }
 /**
  * This interface was referenced by `Contract`'s JSON-Schema
@@ -490,6 +491,15 @@ export interface DatasetSelection {
   dropped_ok_over_cap: number
   dropped_undeclared?: number
   held_for_exam?: number
+  untaught?: TrainingClassCountDto[]
+}
+/**
+ * This interface was referenced by `Contract`'s JSON-Schema
+ * via the `definition` "TrainingClassCountDto".
+ */
+export interface TrainingClassCountDto {
+  id: string
+  count: number
 }
 /**
  * This interface was referenced by `Contract`'s JSON-Schema
@@ -665,6 +675,7 @@ export interface DuelItem {
   truth: string
   candidate: string
   champion: string
+  group_id?: string
 }
 /**
  * This interface was referenced by `Contract`'s JSON-Schema
@@ -1147,6 +1158,7 @@ export interface InspectResultV2 {
   captured_at?: string
   origin?: string
   origin_ref?: string
+  group_id?: string
   unlisted_anomaly?: string
 }
 /**
@@ -1230,6 +1242,8 @@ export interface LabelEvent {
   mode: string
   stream?: string
   via?: string
+  saw_prediction?: boolean
+  exam?: boolean
 }
 /**
  * This interface was referenced by `Contract`'s JSON-Schema
@@ -1243,6 +1257,7 @@ export interface LabelInput {
   by?: null | string
   via?: null | string
   seen_label?: null | string
+  saw_prediction?: null | boolean
 }
 /**
  * This interface was referenced by `Contract`'s JSON-Schema
@@ -1441,6 +1456,8 @@ export interface ModelDuel {
   skipped?: number
   learned?: number
   unknown_training_data?: string[]
+  untaught?: number
+  saw_prediction?: number
 }
 /**
  * This interface was referenced by `Contract`'s JSON-Schema
@@ -1494,6 +1511,7 @@ export interface TrainingAutoStart {
   why: string
   new_labels: number
   threshold: number
+  classes?: string[]
 }
 /**
  * This interface was referenced by `Contract`'s JSON-Schema
@@ -1536,6 +1554,7 @@ export interface ModelVersionManifest {
   created_by: string
   note: null | string
   experiment?: string
+  classes?: string[]
 }
 /**
  * This interface was referenced by `Contract`'s JSON-Schema
@@ -2010,6 +2029,7 @@ export interface StoredResult {
   captured_at?: string
   origin?: string
   origin_ref?: string
+  group_id?: string
   class?: string
   alert?: string
   count?: CountInfo
@@ -2040,14 +2060,6 @@ export interface TrainingAutoStatus {
   next_eligible_at?: string
   check_minutes: number
   last_attempt?: TrainingAutoAttempt
-}
-/**
- * This interface was referenced by `Contract`'s JSON-Schema
- * via the `definition` "TrainingClassCountDto".
- */
-export interface TrainingClassCountDto {
-  id: string
-  count: number
 }
 /**
  * This interface was referenced by `Contract`'s JSON-Schema
@@ -2097,6 +2109,7 @@ export interface TrainingReadinessResponse {
   classes: TrainingClassCountDto[]
   min_per_class: number
   build_ready?: boolean
+  opening?: TrainingClassCountDto
   active_version?: string
   new_labels_since_model?: number
   rebuild_min_new_labels: number

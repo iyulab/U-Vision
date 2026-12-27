@@ -30,6 +30,14 @@ namespace UVision.Client.Models
 #else
         public string Date { get; set; }
 #endif
+        /// <summary>The group_id property</summary>
+#if NETSTANDARD2_1_OR_GREATER || NETCOREAPP3_1_OR_GREATER
+#nullable enable
+        public string? GroupId { get; set; }
+#nullable restore
+#else
+        public string GroupId { get; set; }
+#endif
         /// <summary>The image_file property</summary>
 #if NETSTANDARD2_1_OR_GREATER || NETCOREAPP3_1_OR_GREATER
 #nullable enable
@@ -89,6 +97,7 @@ namespace UVision.Client.Models
             {
                 { "class_dir", n => { ClassDir = n.GetStringValue(); } },
                 { "date", n => { Date = n.GetStringValue(); } },
+                { "group_id", n => { GroupId = n.GetStringValue(); } },
                 { "image_file", n => { ImageFile = n.GetStringValue(); } },
                 { "image_id", n => { ImageId = n.GetStringValue(); } },
                 { "label", n => { Label = n.GetStringValue(); } },
@@ -104,6 +113,7 @@ namespace UVision.Client.Models
             if(ReferenceEquals(writer, null)) throw new ArgumentNullException(nameof(writer));
             writer.WriteStringValue("class_dir", ClassDir);
             writer.WriteStringValue("date", Date);
+            writer.WriteStringValue("group_id", GroupId);
             writer.WriteStringValue("image_file", ImageFile);
             writer.WriteStringValue("image_id", ImageId);
             writer.WriteStringValue("label", Label);

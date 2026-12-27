@@ -17,9 +17,10 @@ function readinessCore(
   nameOf: (id: string) => string,
 ): { tone: 'ready' | 'pending'; text: string } {
   const perClass = r.classes.map((c) => `${nameOf(c.id)} ${c.count}/${r.min_per_class}`).join(' · ')
+  const left = r.selection?.untaught?.map((c) => nameOf(c.id)).join(' · ')
   if (r.active_version === undefined) {
     return r.build_ready
-      ? { tone: 'ready', text: `첫 전용 모델을 빌드할 수 있습니다 — ${perClass}` }
+      ? { tone: 'ready', text: `첫 전용 모델을 빌드할 수 있습니다${left ? `(아직 빼는 클래스: ${left})` : ''} — ${perClass}` }
       : { tone: 'pending', text: `전용 모델 빌드까지 사람 확인 라벨이 더 필요합니다 — ${perClass}` }
   }
   if (r.new_labels_since_model === undefined)
@@ -100,11 +101,12 @@ export function trainingLine(
 }
 
 /** 학습 한 번을 누가 왜 시작했나 — 엔진이 스스로 시작했으면 그 근거, 사람이 시작했으면 `null`. */
-export function autoStartText(run: TrainingRun): string | null {
+export function autoStartText(run: TrainingRun, nameOf: (id: string) => string = (id) => id): string | null {
   const a = run.auto
   if (!a) return null
-  return a.why === 'first_build'
-    ? `자동 시작 — 클래스마다 기준 ${a.threshold}장을 채워 첫 모델`
+  if (a.why === 'first_build') return `자동 시작 — 두 클래스 이상이 기준 ${a.threshold}장을 채워 첫 모델`
+  return a.why === 'new_class'
+    ? `자동 시작 — 새로 배울 클래스(${(a.classes ?? []).map(nameOf).join(' · ')})가 기준 ${a.threshold}장을 채움`
     : `자동 시작 — 새 라벨 ${a.new_labels}장(기준 ${a.threshold}장)`
 }
 
@@ -137,9 +139,11 @@ function autoNow(a: TrainingAutoStatus): string {
     case 'not_enough_labels':
       return `마지막 학습 이후 새 라벨 ${a.new_labels ?? 0}/${a.threshold}장 — 기준에 닿으면 스스로 시작합니다.`
     case 'first_build':
-      return `클래스마다 기준 ${a.threshold}장을 채워 다음 점검에서 첫 모델을 학습합니다.`
+      return `두 클래스 이상이 기준 ${a.threshold}장을 채워 다음 점검에서 첫 모델을 학습합니다.`
+    case 'new_class':
+      return `모델이 아직 모르는 클래스가 기준 ${a.threshold}장을 채워 다음 점검에서 다시 학습합니다.`
     case 'first_build_not_ready':
-      return `첫 모델은 클래스마다 ${a.threshold}장이 모이면 스스로 학습합니다(지금 가장 적은 클래스 ${a.new_labels ?? 0}장).`
+      return `첫 모델은 두 클래스가 ${a.threshold}장씩 모이면 스스로 학습합니다(지금 둘째 클래스 ${a.new_labels ?? 0}장).`
     case 'basis_unknown':
       return '지금 모델이 어떤 데이터로 학습했는지 몰라 새 라벨을 셀 수 없습니다 — 스스로 시작하지 않습니다(«학습 시작» 으로).'
     default:

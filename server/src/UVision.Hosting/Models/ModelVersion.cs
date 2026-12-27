@@ -39,6 +39,14 @@ public sealed record ModelVersionManifest
     [JsonPropertyName("experiment")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? Experiment { get; init; }
+
+    /// <summary>
+    /// 이 판이 배운 클래스 — 등록할 때 학습 데이터셋에서 읽는다. 시나리오의 클래스 가운데 여기 없는 것은 «이 모델이 모르는 클래스» 이고, 판정은 그런
+    /// 클래스가 걸린 사진에서 이 모델의 답을 쓰지 않는다. 데이터셋 없이 등록한 판과 옛 판은 없다(모두 아는 것으로 본다).
+    /// </summary>
+    [JsonPropertyName("classes")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyList<string>? Classes { get; init; }
 }
 
 /// <summary>
@@ -73,6 +81,7 @@ public sealed record ModelRegistration
     public IReadOnlyDictionary<string, double>? Metrics { get; init; }
     public string? Note { get; init; }
     public string? Experiment { get; init; }
+    public IReadOnlyList<string>? Classes { get; init; }
     public string By { get; init; } = "";
 }
 
@@ -96,4 +105,7 @@ public sealed record ModelBinding
 
     /// <summary>MLoop 실험 id — 있으면 예측이 그 실험을 부른다.</summary>
     public string? Experiment { get; init; }
+
+    /// <summary>배운 클래스 — 모르면 null.</summary>
+    public IReadOnlyList<string>? Classes { get; init; }
 }

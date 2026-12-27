@@ -26,6 +26,14 @@ namespace UVision.Client.Models
         public int? HeldForExam { get; set; }
         /// <summary>The ok_ratio_cap property</summary>
         public double? OkRatioCap { get; set; }
+        /// <summary>The untaught property</summary>
+#if NETSTANDARD2_1_OR_GREATER || NETCOREAPP3_1_OR_GREATER
+#nullable enable
+        public List<global::UVision.Client.Models.TrainingClassCountDto>? Untaught { get; set; }
+#nullable restore
+#else
+        public List<global::UVision.Client.Models.TrainingClassCountDto> Untaught { get; set; }
+#endif
         /// <summary>
         /// Instantiates a new <see cref="global::UVision.Client.Models.DatasetSelection"/> and sets the default values.
         /// </summary>
@@ -57,6 +65,7 @@ namespace UVision.Client.Models
                 { "hard_negatives", n => { HardNegatives = n.GetIntValue(); } },
                 { "held_for_exam", n => { HeldForExam = n.GetIntValue(); } },
                 { "ok_ratio_cap", n => { OkRatioCap = n.GetDoubleValue(); } },
+                { "untaught", n => { Untaught = n.GetCollectionOfObjectValues<global::UVision.Client.Models.TrainingClassCountDto>(global::UVision.Client.Models.TrainingClassCountDto.CreateFromDiscriminatorValue)?.AsList(); } },
             };
         }
         /// <summary>
@@ -72,6 +81,7 @@ namespace UVision.Client.Models
             writer.WriteIntValue("hard_negatives", HardNegatives);
             writer.WriteIntValue("held_for_exam", HeldForExam);
             writer.WriteDoubleValue("ok_ratio_cap", OkRatioCap);
+            writer.WriteCollectionOfObjectValues<global::UVision.Client.Models.TrainingClassCountDto>("untaught", Untaught);
             writer.WriteAdditionalData(AdditionalData);
         }
     }

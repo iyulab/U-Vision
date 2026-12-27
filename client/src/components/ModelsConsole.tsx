@@ -219,7 +219,12 @@ export function ModelsConsole({
           runWithPin={runWithPin}
           onChanged={refresh}
           datasets={datasets.data?.datasets}
-          freshCount={readiness.data ? readiness.data.classes.reduce((sum, c) => sum + c.count, 0) : null}
+          freshCount={
+            readiness.data
+              ? readiness.data.classes.reduce((sum, c) => sum + c.count, 0) - (readiness.data.selection?.untaught ?? []).reduce((sum, c) => sum + c.count, 0)
+              : null
+          }
+          nameOf={classNameOf(scenario)}
         />
       )}
 
@@ -228,6 +233,8 @@ export function ModelsConsole({
           scenarioId={scenarioId}
           models={models}
           datasets={datasets.data?.datasets}
+          classes={readiness.data?.classes}
+          nameOf={classNameOf(scenario)}
           runWithPin={runWithPin}
           onChanged={refresh}
         />

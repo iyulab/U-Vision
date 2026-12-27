@@ -503,6 +503,14 @@
                         "type": "string"
                       }
                     }
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "group_id": {
+                        "type": "string"
+                      }
+                    }
                   }
                 ]
               }
@@ -6154,6 +6162,9 @@
           },
           "stream": {
             "type": "string"
+          },
+          "group_id": {
+            "type": "string"
           }
         }
       },
@@ -6189,6 +6200,12 @@
           "held_for_exam": {
             "type": "integer",
             "format": "int32"
+          },
+          "untaught": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TrainingClassCountDto"
+            }
           }
         }
       },
@@ -6461,6 +6478,9 @@
             "type": "string"
           },
           "champion": {
+            "type": "string"
+          },
+          "group_id": {
             "type": "string"
           }
         }
@@ -7535,6 +7555,9 @@
           "origin_ref": {
             "type": "string"
           },
+          "group_id": {
+            "type": "string"
+          },
           "unlisted_anomaly": {
             "type": "string"
           }
@@ -7717,6 +7740,12 @@
           },
           "via": {
             "type": "string"
+          },
+          "saw_prediction": {
+            "type": "boolean"
+          },
+          "exam": {
+            "type": "boolean"
           }
         }
       },
@@ -7757,6 +7786,12 @@
             "type": [
               "null",
               "string"
+            ]
+          },
+          "saw_prediction": {
+            "type": [
+              "null",
+              "boolean"
             ]
           }
         }
@@ -8471,6 +8506,14 @@
             "items": {
               "type": "string"
             }
+          },
+          "untaught": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "saw_prediction": {
+            "type": "integer",
+            "format": "int32"
           }
         }
       },
@@ -8872,6 +8915,12 @@
           },
           "experiment": {
             "type": "string"
+          },
+          "classes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           }
         }
       },
@@ -10493,6 +10542,9 @@
           "origin_ref": {
             "type": "string"
           },
+          "group_id": {
+            "type": "string"
+          },
           "class": {
             "type": "string"
           },
@@ -10553,6 +10605,12 @@
           "threshold": {
             "type": "integer",
             "format": "int32"
+          },
+          "classes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           }
         }
       },
@@ -10672,6 +10730,9 @@
           },
           "build_ready": {
             "type": "boolean"
+          },
+          "opening": {
+            "$ref": "#/components/schemas/TrainingClassCountDto"
           },
           "active_version": {
             "type": "string"

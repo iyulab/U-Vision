@@ -35,7 +35,7 @@ public sealed class ModelBindingResolver
                     scenarioId, pointer.ActiveVersion);
                 return null;
             }
-            return new ModelBinding { Version = manifest.Version, ModelName = manifest.ModelName, Experiment = manifest.Experiment };
+            return new ModelBinding { Version = manifest.Version, ModelName = manifest.ModelName, Experiment = manifest.Experiment, Classes = manifest.Classes };
         }
         catch (Exception ex)
         {

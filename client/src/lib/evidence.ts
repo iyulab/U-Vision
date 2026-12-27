@@ -39,6 +39,8 @@ export function abstainText(reason: string): { text: string; raw?: string } {
       return { text: '기억을 준비하는 중' }
     case 'memory disabled':
       return { text: '기억이 꺼져 있음' }
+    case 'class not taught to the model':
+      return { text: '모델이 아직 배우지 않은 클래스일 수 있어 답을 쓰지 않음' }
     case 'ml disabled':
       return { text: '전용 모델이 꺼져 있음' }
     case 'detector unavailable':

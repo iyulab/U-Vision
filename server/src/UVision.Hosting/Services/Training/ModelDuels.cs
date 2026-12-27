@@ -36,10 +36,11 @@ public sealed class ModelDuels(
 
     private sealed record Plan(ModelDuelStatus Status, ExamSheet? Sheet = null);
 
-    /// <summary>두 판이 배운 적 없는 시험지 — <paramref name="Learned"/> 는 배워서 뺀 장수, <paramref name="UnknownData"/> 는 학습 데이터를 모르는 판.</summary>
+    /// <summary>두 판이 배운 적 없는 시험지 — 쓰는 판이 배운 클래스의 사진만이다(<paramref name="Untaught"/> 는 배우지 않은 클래스라 뺀 장수). <paramref name="Learned"/> 는 배워서 뺀 장수, <paramref name="UnknownData"/> 는 학습 데이터를 모르는 판.</summary>
     internal sealed record ExamSheet(
         EffectiveScenario Scenario, ModelVersionManifest Candidate, ModelVersionManifest Champion,
-        IReadOnlyList<TrainingCandidate> Exam, int Learned, IReadOnlyList<string> UnknownData);
+        IReadOnlyList<TrainingCandidate> Exam, int Learned, IReadOnlyList<string> UnknownData,
+        IReadOnlyList<string>? ChampionTaught, int Untaught);
 
     /// <summary>지금의 상태와 결과 — 없는 시나리오면 null.</summary>
     public async Task<ModelDuelStatus?> StatusAsync(string scenarioId, CancellationToken ct) =>
@@ -52,17 +53,18 @@ public sealed class ModelDuels(
         if (await PlanAsync(scenarioId, ct) is not
             { Status.State: DuelStates.Ready or DuelStates.Failed, Sheet: { } sheet })
             return null;
-        var (scenario, candidate, champion, exam, learned, unknown) = sheet;
+        var (scenario, candidate, champion, exam, learned, unknown, taught, untaught) = sheet;
 
         try
         {
             var items = await AskBothAsync(scenarioId, sheet, exam, ct);
             var skipped = exam.Count - items.Count;
             var mustCatch = MustCatch(scenario);
-            if (items.Count < options.DuelMinPhotos || Missing(mustCatch, items.Select(i => i.Truth)).Count > 0)
+            if (items.Count < options.DuelMinPhotos || Missing(mustCatch, taught, items.Select(i => i.Truth)).Count > 0)
                 throw new InvalidOperationException($"시험지 {exam.Count}장 가운데 {skipped}장을 모델이 읽지 못해 겨룰 만큼 남지 않았다");
 
-            var rules = DuelJudge.Judge(items, mustCatch, options.DuelMinPhotos, options.DuelMargin);
+            var rules = DuelJudge.Judge(items, mustCatch, options.DuelMinPhotos, options.DuelMargin, taught);
+            var seen = exam.Where(c => c.SawPrediction == true).Select(c => c.ImageId).ToHashSet(StringComparer.Ordinal);
             var duel = new ModelDuel
             {
                 Candidate = candidate.Version,
@@ -77,6 +79,8 @@ public sealed class ModelDuels(
                 Skipped = skipped > 0 ? skipped : null,
                 Learned = learned > 0 ? learned : null,
                 UnknownTrainingData = unknown.Count > 0 ? unknown : null,
+                Untaught = untaught > 0 ? untaught : null,
+                SawPrediction = items.Count(i => seen.Contains(i.ImageId)) is > 0 and var n ? n : null,
             };
             await WriteAsync(paths.ModelDuelFile(scenarioId, duel.Candidate, duel.Champion), duel, ct);
             logger.LogInformation("겨루기 끝 (scenario={ScenarioId}, {Candidate} vs {Champion}, photos={Photos}, wrong={New}/{Old}, passed={Passed})",
@@ -111,17 +115,26 @@ public sealed class ModelDuels(
         string scenarioId, EffectiveScenario effective, ModelVersionManifest candidate, ModelVersionManifest champion, CancellationToken ct)
     {
         var learned = new HashSet<string>(StringComparer.Ordinal);
+        var learnedGroups = new HashSet<string>(StringComparer.Ordinal);
         var unknown = new List<string>();
+        var taught = champion.Classes;
         foreach (var version in new[] { candidate, champion })
         {
             var manifest = version.ExportId is { } export ? await exporter.ReadManifestAsync(scenarioId, export, ct) : null;
             if (manifest is null) unknown.Add(version.Version);
-            else learned.UnionWith(manifest.Items.Select(i => i.ImageId));
+            else
+            {
+                learned.UnionWith(manifest.Items.Select(i => i.ImageId));
+                learnedGroups.UnionWith(manifest.Items.Select(i => i.GroupId).OfType<string>());
+                if (version == champion) taught ??= ModelClasses.Of(manifest);
+            }
         }
+        // 쓰는 판이 배우지 않은 클래스의 사진은 그 판이 맞힐 수 없다 — 섞으면 아는 클래스에서 나빠진 새 판이 그 점수로 이긴다. 그 클래스는 지금 VLM 이 맡는다.
         var usable = (await new TrainingCandidateSource(inspections, labels).LoadAsync(scenarioId, ct)).Items
             .Where(c => c.Exam && !c.Conflicted && effective.Declares(c.Label)).ToList();
-        var exam = usable.Where(c => !learned.Contains(c.ImageId)).ToList();
-        return new(effective, candidate, champion, exam, usable.Count - exam.Count, unknown);
+        var untaught = usable.RemoveAll(c => !ModelClasses.Knows(taught, c.Label));
+        var exam = usable.Where(c => !learned.Contains(c.ImageId) && !(c.GroupId is { } g && learnedGroups.Contains(g))).ToList();
+        return new(effective, candidate, champion, exam, usable.Count - exam.Count, unknown, taught, untaught);
     }
 
     private async Task<Plan?> PlanAsync(string scenarioId, CancellationToken ct)
@@ -150,7 +163,7 @@ public sealed class ModelDuels(
 
         var sheet = await SheetAsync(scenarioId, EffectiveScenario.Resolve(scenario, mlEnabled: false), candidate, champion, ct);
         var exam = sheet.Exam;
-        var missing = Missing(MustCatch(sheet.Scenario), exam.Select(c => c.Label));
+        var missing = Missing(MustCatch(sheet.Scenario), sheet.ChampionTaught, exam.Select(c => c.Label));
         var attempt = await ReadAsync<DuelAttempt>(paths.ModelDuelAttemptFile(scenarioId), ct);
         if (attempt?.Candidate != candidate.Version || attempt.Champion != champion.Version) attempt = null;
         var state = exam.Count < options.DuelMinPhotos || missing.Count > 0 ? DuelStates.Waiting
@@ -163,7 +176,7 @@ public sealed class ModelDuels(
     internal async Task<List<DuelItem>> AskBothAsync(
         string scenarioId, ExamSheet sheet, IReadOnlyList<TrainingCandidate> photosToAsk, CancellationToken ct)
     {
-        var (scenario, candidate, champion, _, _, _) = sheet;
+        var (scenario, candidate, champion, _, _, _, _, _) = sheet;
         var items = new List<DuelItem>();
         foreach (var batch in photosToAsk.Chunk(BatchSize))
         {
@@ -186,6 +199,7 @@ public sealed class ModelDuels(
                         Truth = scenario.ClassFor(photos[i].Row.Label) ?? photos[i].Row.Label,
                         Candidate = scenario.ClassFor(a) ?? a,
                         Champion = scenario.ClassFor(b) ?? b,
+                        GroupId = photos[i].Row.GroupId,
                     });
         }
         return items;
@@ -193,10 +207,10 @@ public sealed class ModelDuels(
 
     internal static List<string> MustCatch(EffectiveScenario scenario) => [.. scenario.Classes.Where(c => c.MustCatch).Select(c => c.Id)];
 
-    private static List<string> Missing(List<string> mustCatch, IEnumerable<string> truths)
+    private static List<string> Missing(List<string> mustCatch, IReadOnlyList<string>? taught, IEnumerable<string> truths)
     {
         var seen = truths.ToHashSet(StringComparer.OrdinalIgnoreCase);
-        return [.. mustCatch.Where(id => !seen.Contains(id))];
+        return [.. mustCatch.Where(id => ModelClasses.Knows(taught, id) && !seen.Contains(id))];
     }
 
     internal async Task<List<ModelDuel>> ListAsync(string scenarioId, CancellationToken ct)

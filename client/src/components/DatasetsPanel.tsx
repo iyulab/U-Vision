@@ -97,6 +97,7 @@ export function DatasetsPanel({
             <>
               <p className="text-sky-100">{preview.included}</p>
               {preview.excluded && <p className="text-slate-300">{preview.excluded}</p>}
+              {preview.waiting && <p className="text-amber-200">{preview.waiting}</p>}
               {preview.hardNegatives && <p className="text-slate-300">{preview.hardNegatives}</p>}
               {preview.empty && <p className="text-amber-300">선정된 사진이 없습니다 — 확정 라벨이 쌓인 뒤에 만드세요.</p>}
             </>

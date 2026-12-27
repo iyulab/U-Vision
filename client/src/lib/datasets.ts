@@ -52,6 +52,8 @@ export interface SelectionPreview {
   included: string
   /** «제외 7장: 감사 충돌 2 · 정상 상한 초과 5» — 뺀 것이 없으면 null. */
   excluded: string | null
+  /** 표본이 기준에 못 미쳐 이번에 가르치지 않는 클래스 — 없으면 null. */
+  waiting: string | null
   /** 검토 건(판정원이 엇갈렸거나 검토가 필요했던 건)을 상한 없이 넣었다는 한 줄 — 없으면 null. */
   hardNegatives: string | null
   /** 선정이 비었으면 true — 만들 것이 없다. */
@@ -62,13 +64,19 @@ export interface SelectionPreview {
  * 만들기 전 미리보기 — 학습 준비의 `classes`(선정 뒤 클래스별 수)와 `selection`(다음 export 가 남길 선정 기록, 같은 값)으로.
  * `selection` 이 없으면(옛 서버) 뺀 수는 말하지 않는다.
  */
-export function selectionPreview(r: Pick<TrainingReadiness, 'classes' | 'selection'>, nameOf: (id: string) => string): SelectionPreview {
-  const total = r.classes.reduce((sum, c) => sum + c.count, 0)
-  const parts = r.classes.map((c) => `${nameOf(c.id)} ${c.count}`).join(' · ')
-  const included = `지금 만들면 — 클래스 ${r.classes.length}개 · 선정 ${total}장${parts ? `(${parts})` : ''}`
+export function selectionPreview(r: Pick<TrainingReadiness, 'classes' | 'selection' | 'min_per_class'>, nameOf: (id: string) => string): SelectionPreview {
+  // 기준에 못 미친 클래스는 이번에 가르치지 않는다 — 센 수에는 있지만 만들어질 데이터셋에는 없다.
+  const untaught = r.selection?.untaught ?? []
+  const taught = r.classes.filter((c) => !untaught.some((u) => u.id === c.id))
+  const total = taught.reduce((sum, c) => sum + c.count, 0)
+  const parts = taught.map((c) => `${nameOf(c.id)} ${c.count}`).join(' · ')
+  const included = `지금 만들면 — 클래스 ${taught.length}개 · 선정 ${total}장${parts ? `(${parts})` : ''}`
   const s = r.selection
   let excluded: string | null = null
   let hardNegatives: string | null = null
+  const waiting = untaught.length
+    ? `이번에 가르치지 않는 클래스: ${untaught.map((c) => `${nameOf(c.id)} ${c.count}/${r.min_per_class}장`).join(' · ')} — 다 모일 때까지 그 사진은 VLM 이 맡습니다.`
+    : null
   if (s) {
     const reasons: [string, number][] = [
       ['감사 충돌이 풀리지 않은 라벨', s.dropped_conflicted],
@@ -81,5 +89,5 @@ export function selectionPreview(r: Pick<TrainingReadiness, 'classes' | 'selecti
     if (dropped > 0) excluded = `제외 ${dropped}장: ${shown.map(([what, n]) => `${what} ${n}`).join(' · ')}`
     if (s.hard_negatives > 0) hardNegatives = `판정원이 엇갈렸거나 검토가 필요했던 ${s.hard_negatives}장은 상한 없이 넣습니다.`
   }
-  return { included, excluded, hardNegatives, empty: total === 0 }
+  return { included, excluded, waiting, hardNegatives, empty: total === 0 }
 }

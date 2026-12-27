@@ -113,6 +113,9 @@ public sealed class DecisionLedger(
         public const string MlLabel = "ml:label";
         public const string MlConfidence = "ml:confidence";
         public const string MatchClass = "match:class";
+
+        /// <summary>같은 물건을 찍은 사진들의 묶음 열쇠 — 문제 후보가 시험 몫을 묶음으로 가른다.</summary>
+        public const string Group = "capture:group";
     }
 
     /// <summary>
@@ -146,6 +149,8 @@ public sealed class DecisionLedger(
                 if (origin.Ref is { } originRef)
                     annotations["origin:ref"] = originRef;
             }
+            if (subject.GroupId is { } group)
+                annotations[Annotations.Group] = group;
             var record = provenance with { Annotations = annotations };
             var date = StoragePaths.DateBucketOf(subject.Timestamp);
             var sink = _sinks.GetOrAdd(paths.LedgerJsonl(subject.Scenario.ScenarioId, date), p => new JsonlProvenanceSink(p));
@@ -187,10 +192,10 @@ public sealed class DecisionLedger(
                 // ML 비활성이면 그 단은 없다(구성에 적혀 있어도). 활성인데 실패했으면 기권한 단으로 남는다.
                 case ScenarioVocabulary.MlTier when subject.Ml is { } ml:
                     yield return new AnsweredJudge(
-                        new Tier { Id = tier, Kind = JudgeKind.Ml, Version = ml.Result?.ModelVersion ?? ml.Result?.ModelSha256 ?? classifier.Name, CostRank = 1 },
+                        new Tier { Id = tier, Kind = JudgeKind.Ml, Version = ml.Result?.ModelVersion ?? ml.Result?.ModelSha256 ?? ml.StoodDownVersion ?? classifier.Name, CostRank = 1 },
                         ml.Result is { } c
                             ? JudgeVerdict<string>.Answer(c.Label, c.Confidence)
-                            : JudgeVerdict<string>.Abstain("ml failed: " + ml.FailureReason));
+                            : JudgeVerdict<string>.Abstain(ml.StoodDown ?? "ml failed: " + ml.FailureReason));
                     break;
                 // 계수의 검출기 — 상자를 세어 낸 OK/NG. 검출기가 닿지 않으면(Count 없음) 기권한 단으로 남아 아무도 확정하지 못한다.
                 case ScenarioVocabulary.DetectorTier:
@@ -234,7 +239,7 @@ public sealed class DecisionLedger(
 public sealed record LedgerSubject(
     string DecisionId, EffectiveScenario Scenario, string Timestamp, InspectionResult? Vlm, MlOutcome? Ml,
     InspectionContext? Context = null, MemoryOutcome? Memory = null, CaptureOrigin? Origin = null,
-    string? TeacherEdition = null, CountDecision? Count = null, string? VlmAbstain = null);
+    string? TeacherEdition = null, CountDecision? Count = null, string? VlmAbstain = null, string? GroupId = null);
 
 /// <summary>
 /// 계수 시나리오의 판정 — 센 결과와, 그것이 낸 클래스 · 신뢰도 · 소견. 파이프라인이 한 번 정하고 레코드 · 응답 · 장부가 같은 값을 본다.

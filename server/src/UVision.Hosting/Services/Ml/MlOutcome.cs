@@ -25,6 +25,18 @@ public sealed record MlOutcome
     /// <summary>분류가 실패했는가(enabled 인데 예외).</summary>
     public bool Failed => FailureReason is not null;
 
+    /// <summary>
+    /// 모델은 답했지만 이 사진에서는 쓰지 않는 까닭 — 배운 적 없는 클래스의 사진일 수 있다. 실패가 아니다(degrade 로 세지 않는다). 쓰면 null.
+    /// </summary>
+    public string? StoodDown { get; private init; }
+
+    /// <summary>답을 쓰지 않은 판 — <see cref="StoodDown"/> 일 때 장부가 어느 판이 물러났는지 남긴다.</summary>
+    public string? StoodDownVersion { get; private init; }
+
+    /// <summary>답을 쓰지 않는다 — 배우지 않은 클래스가 걸린 사진.</summary>
+    public static MlOutcome StandDown(string reason, string? version) =>
+        new() { StoodDown = reason, StoodDownVersion = version };
+
     /// <summary>분류 성공 결과를 감싼다.</summary>
     public static MlOutcome Success(MlClassification result) =>
         new() { Result = result };

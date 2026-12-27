@@ -14,6 +14,14 @@ namespace UVision.Client.Models
     {
         /// <summary>Stores additional data not described in the OpenAPI description found when deserializing. Can be used for serialization as well.</summary>
         public IDictionary<string, object> AdditionalData { get; set; }
+        /// <summary>The classes property</summary>
+#if NETSTANDARD2_1_OR_GREATER || NETCOREAPP3_1_OR_GREATER
+#nullable enable
+        public List<string>? Classes { get; set; }
+#nullable restore
+#else
+        public List<string> Classes { get; set; }
+#endif
         /// <summary>The new_labels property</summary>
         public int? NewLabels { get; set; }
         /// <summary>The threshold property</summary>
@@ -51,6 +59,7 @@ namespace UVision.Client.Models
         {
             return new Dictionary<string, Action<IParseNode>>
             {
+                { "classes", n => { Classes = n.GetCollectionOfPrimitiveValues<string>()?.AsList(); } },
                 { "new_labels", n => { NewLabels = n.GetIntValue(); } },
                 { "threshold", n => { Threshold = n.GetIntValue(); } },
                 { "why", n => { Why = n.GetStringValue(); } },
@@ -63,6 +72,7 @@ namespace UVision.Client.Models
         public virtual void Serialize(ISerializationWriter writer)
         {
             if(ReferenceEquals(writer, null)) throw new ArgumentNullException(nameof(writer));
+            writer.WriteCollectionOfPrimitiveValues<string>("classes", Classes);
             writer.WriteIntValue("new_labels", NewLabels);
             writer.WriteIntValue("threshold", Threshold);
             writer.WriteStringValue("why", Why);
