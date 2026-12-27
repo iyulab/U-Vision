@@ -8,10 +8,11 @@ import {
   abstainText,
   agreementText,
   evidenceSummary,
-  kindText,
   notableAnnotations,
+  operativeRows,
   opinionText,
   outcomeText,
+  stepName,
   tierText,
   votesText,
 } from '../lib/evidence'
@@ -75,6 +76,7 @@ function EvidenceView({
   runWithPin?: RunWithPin
 }) {
   const annotations = notableAnnotations(e.annotations)
+  const operative = operativeRows(e.annotations)
   // 이 화면에서 방금 한 재판정 — 서버 기록(e.rejudges) 뒤에 이어 붙인다.
   const [fresh, setFresh] = useState<RejudgeResponse[]>([])
   const rejudges = [...(e.rejudges ?? []), ...fresh]
@@ -86,10 +88,7 @@ function EvidenceView({
         <ol className="space-y-1">
           {e.path.map((step) => (
             <li key={step.tier} className="flex items-baseline justify-between gap-3">
-              <span className="text-slate-300">
-                <span className="font-mono">{step.tier}</span>{' '}
-                <span className="text-xs text-slate-400">{kindText(step.kind)}</span>
-              </span>
+              <span className="text-slate-300">{stepName(step)}</span>
               <span className="text-right">
                 <span className={step.outcome === 'settled' ? 'font-medium text-emerald-300' : 'text-amber-300'}>
                   {outcomeText(step.outcome)}
@@ -103,7 +102,7 @@ function EvidenceView({
 
       {e.ml !== undefined && (
         <p className="text-xs text-slate-300">
-          전용 ML 의 답 <span className="font-mono text-slate-100">{e.ml.label}</span> ({scoreText(e.ml.confidence, 'probability')})
+          전용 모델의 답 <span className="font-mono text-slate-100">{e.ml.label}</span> ({scoreText(e.ml.confidence, 'probability')})
           {e.agreement !== undefined && (
             <span className={e.agreement ? ' text-emerald-300' : ' text-amber-300'}>
               {' '}
@@ -121,18 +120,30 @@ function EvidenceView({
       )}
       {e.oracle_opinion !== undefined && (
         <p className="text-xs text-slate-300">
-          오라클의 2차 소견 <span className="font-mono text-slate-100">{e.oracle_opinion}</span>
-          <span className="text-slate-400"> · 판정을 바꾸지 않는다</span>
+          더 센 판정자(오라클)의 소견 <span className="font-mono text-slate-100">{e.oracle_opinion}</span>
+          <span className="text-slate-400"> · 판정을 바꾸지 않습니다</span>
         </p>
       )}
 
-      {e.tier_version !== undefined && (
-        <p className="break-all text-xs text-slate-400">
-          확정한 단의 판 <span className="font-mono">{e.tier_version}</span>
-        </p>
+      {operative.length > 0 && (
+        <dl data-testid="operative-rows" className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 text-xs">
+          {operative.map(({ label, value }) => (
+            <div key={label} className="contents">
+              <dt className="text-slate-400">{label}</dt>
+              <dd className="min-w-0 break-words text-right text-slate-200">{value}</dd>
+            </div>
+          ))}
+        </dl>
       )}
 
-      {annotations.length > 0 && (
+      {(annotations.length > 0 || e.tier_version !== undefined) && (
+        <details className="text-xs text-slate-400">
+          <summary className="flex min-h-11 cursor-pointer items-center">기록 원문(설치 담당자용)</summary>
+          {e.tier_version !== undefined && (
+            <p className="break-all">
+              확정한 판정원의 판 <span className="font-mono">{e.tier_version}</span>
+            </p>
+          )}
         <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 text-xs">
           {annotations.map(({ key, value }) => (
             <div key={key} className="contents">
@@ -141,6 +152,7 @@ function EvidenceView({
             </div>
           ))}
         </dl>
+        </details>
       )}
 
       {rejudges.length > 0 && (

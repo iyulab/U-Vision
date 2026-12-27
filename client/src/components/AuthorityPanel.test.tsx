@@ -207,7 +207,15 @@ describe('AuthorityPanel', () => {
     getMetrics.mockResolvedValue({})
     render(<AuthorityPanel scenarios={scenarios} initialScenarioId="photo" runWithPin={vi.fn()} />)
     expect(await screen.findByText(/ML 불량 재현율 0.85/)).toBeTruthy()
-    expect(screen.getByText(/자동 격하 ·/)).toBeTruthy()
+    expect(screen.getByText(/동등 — 불일치 시 차단 → 의견\(기본\) · 자동으로 내림 ·/)).toBeTruthy()
+  })
+
+  it('지금 단계와 다음 단계가 라인에서 하는 일을 말한다', async () => {
+    getAuthority.mockResolvedValue({ stage: 'advisory', history: [], evidence: EVIDENCE })
+    getMetrics.mockResolvedValue({})
+    render(<AuthorityPanel scenarios={scenarios} initialScenarioId="photo" runWithPin={vi.fn()} />)
+    expect((await screen.findByTestId('stage-hint')).textContent).toContain('라인은 계속 갑니다')
+    expect(screen.getByTestId('next-stage-hint').textContent).toContain('촬영을 멈춥니다')
   })
 
   it('전이 이력에서 확인하고 올린 격상에만 «근거 없이 올림» 표지를 보인다', async () => {

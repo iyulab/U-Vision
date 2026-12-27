@@ -3,7 +3,7 @@ import { useState } from 'react'
 import { demoteAuthority, getAuthority, getMetrics, listScenarioTypes, promoteAuthority } from '../lib/api'
 import type { PinRunResult } from '../hooks/usePin'
 import { useResource } from '../hooks/useResource'
-import { checkRow, criteriaLine, evidenceSummary, givesMlAuthority, needsAcknowledgement, nextStageUp, stageLabel, unverifiedMark } from '../lib/authority'
+import { checkRow, criteriaLine, evidenceSummary, givesMlAuthority, needsAcknowledgement, nextStageUp, stageHint, stageLabel, stageName, transitionText, unverifiedMark } from '../lib/authority'
 import type { AuthorityStage } from '../lib/authority'
 import { typeOf } from '../lib/scenarioTypes'
 import type { Scenario } from '../lib/types'
@@ -107,6 +107,7 @@ export function AuthorityPanel({
           <div>
             <p className="text-xs text-slate-400">현재 권한 단계</p>
             <p className="mt-1 text-lg font-bold text-white">{stageLabel(auth.stage)}</p>
+            <p data-testid="stage-hint" className="mt-1 text-sm text-slate-300">{stageHint(auth.stage)}</p>
             {auth.reason && <p className="mt-1 text-xs text-slate-400">{auth.reason}</p>}
           </div>
 
@@ -133,6 +134,12 @@ export function AuthorityPanel({
               </button>
             )}
           </div>
+
+          {up && (
+            <p data-testid="next-stage-hint" className="text-xs text-slate-400">
+              올리면 «{stageLabel(up)}» — {stageHint(up)}
+            </p>
+          )}
 
           {mlBlocked && (
             <p data-testid="no-ml-judge" className="text-sm text-slate-400">
@@ -235,7 +242,7 @@ export function AuthorityPanel({
                   .reverse()
                   .map((h, i) => (
                     <li key={i}>
-                      {h.from} → {h.to} · {h.mode === 'demote-auto' ? '자동 격하' : h.mode} · {h.at.slice(0, 19)}
+                      {stageName(h.from)} → {stageName(h.to)} · {transitionText(h.mode)} · {new Date(h.at).toLocaleString('ko-KR')}
                       {h.mode === 'demote-auto' && h.reason && <span className="ml-2 text-amber-300">{h.reason}</span>}
                       {unverifiedMark(h) && (
                         <span data-testid="unverified-mark" className="ml-2 rounded bg-amber-500/20 px-1.5 py-0.5 text-amber-300">

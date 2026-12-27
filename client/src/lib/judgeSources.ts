@@ -85,9 +85,9 @@ export function judgeCell(source: JudgeSources | undefined, tier: string): Judge
 export function channelText(event: Pick<LabelEvent, 'via'> | undefined): string | null {
   switch (event?.via) {
     case 'operator':
-      return '운영 즉시 · 학습용'
+      return '작업 화면에서 고침 · 학습에만 씀'
     case 'results':
-      return '결과 조회'
+      return '결과 조회에서 정함'
     case 'question':
       return '문제 큐'
     default:

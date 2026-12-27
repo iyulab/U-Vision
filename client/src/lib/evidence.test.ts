@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import type { DecisionEvidence } from './types'
-import { abstainText, outcomeText, kindText, evidenceSummary, notableAnnotations, tierText, agreementText, opinionText, votesText } from './evidence'
+import { abstainText, outcomeText, kindText, evidenceSummary, notableAnnotations, operativeRows, stepName, tierText, agreementText, opinionText, votesText } from './evidence'
 
 const BASE: DecisionEvidence = {
   image_id: 'img_1',
@@ -25,8 +25,8 @@ describe('outcomeText', () => {
 describe('kindText', () => {
   it('판정자 종류', () => {
     expect(kindText('vlm')).toBe('VLM')
-    expect(kindText('ml')).toBe('전용 ML')
-    expect(kindText('system1')).toBe('system 1(기억·대조)')
+    expect(kindText('ml')).toBe('전용 모델')
+    expect(kindText('system1')).toBe('기억·대조')
     expect(kindText('human')).toBe('사람')
     expect(kindText('x')).toBe('x')
   })
@@ -36,7 +36,7 @@ describe('evidenceSummary', () => {
   it('장부가 있으면 확정한 단을 한 줄로', () => {
     expect(
       evidenceSummary({ ...BASE, settled_by: { tier: 'vlm', kind: 'vlm' } }),
-    ).toBe('VLM(vlm 단)이 확정')
+    ).toBe('VLM의 답으로 확정')
   })
 
   it('경로가 여러 단이면 아래 단이 어떻게 됐는지 덧붙인다', () => {
@@ -49,7 +49,7 @@ describe('evidenceSummary', () => {
           { tier: 'vlm', kind: 'vlm', outcome: 'settled' },
         ],
       }),
-    ).toBe('VLM(vlm 단)이 확정 · 다른 1단은 답했으나 확정 권한 없음')
+    ).toBe('VLM의 답으로 확정 · 다른 1단은 답했으나 확정 권한 없음')
   })
 
   it('실제로 확정한 단이 아닌 단의 라우터 «확정» 은 «답함» 으로 — 전용 모델이 주판정일 때', () => {
@@ -62,7 +62,7 @@ describe('evidenceSummary', () => {
           { tier: 'vlm', kind: 'vlm', outcome: 'settled' },
         ],
       }),
-    ).toBe('전용 ML(ml 단)이 확정 · 다른 1단은 답함')
+    ).toBe('전용 모델의 답으로 확정 · 다른 1단은 답함')
   })
 
   it('장부가 없으면 지어내지 않고 그렇게 말한다', () => {
@@ -93,12 +93,41 @@ describe('notableAnnotations', () => {
   })
 })
 
+describe('operativeRows', () => {
+  it('실제로 쓴 결정을 말로 — 어휘에 없는 값은 그대로', () => {
+    expect(
+      operativeRows({ 'operative:verdict': 'NG', 'operative:source': 'ml', 'operative:stage': 'ml_primary', 'operative:posture': 'review_block', 'operative:class': 'scratch', 'ml:label': 'ng' }),
+    ).toEqual([
+      { label: '답을 쓴 판정원', value: '전용 모델' },
+      { label: '쓴 답', value: 'NG' },
+      { label: '불량 유형', value: 'scratch' },
+      { label: '그때의 권한 단계', value: 'ML 주판정' },
+      { label: '라인에 한 일', value: '멈추고 사람 확인을 기다림' },
+    ])
+    expect(operativeRows({ 'operative:stage': 'later', 'operative:posture': 'later' }).map((r) => r.value)).toEqual(['later', 'later'])
+  })
+
+  it('답이 없던 판정 — 기권과 실패를 가른다', () => {
+    expect(operativeRows({ 'operative:verdict': 'none', 'operative:abstained': 'true' })[0].value).toBe('없음(기권)')
+    expect(operativeRows({ 'operative:verdict': 'none' })[0].value).toBe('없음')
+    expect(operativeRows(undefined)).toEqual([])
+  })
+})
+
+describe('stepName', () => {
+  it('아는 단은 이름만, 모르는 단은 서버 이름을 함께', () => {
+    expect(stepName({ tier: 'memory', kind: 'system1' })).toBe('기억')
+    expect(stepName({ tier: 'match', kind: 'system1' })).toBe('품번 대조')
+    expect(stepName({ tier: 'x', kind: 'ml' })).toBe('전용 모델(x)')
+  })
+})
+
 describe('tierText', () => {
   it('재판정으로 물을 수 있는 판정원 이름', () => {
     expect(tierText('vlm')).toBe('VLM 다시')
     expect(tierText('oracle')).toBe('더 센 판정자(오라클)')
-    expect(tierText('ml')).toBe('전용 ML')
-    expect(tierText('memory')).toBe('기억(system 1)')
+    expect(tierText('ml')).toBe('전용 모델')
+    expect(tierText('memory')).toBe('기억')
     expect(tierText('x')).toBe('x')
   })
 })
@@ -111,7 +140,7 @@ describe('agreementText', () => {
   it('갈림은 다른 판정원을 이름으로', () => {
     expect(
       agreementText({ agreement: 'split', answered: 2, differing_tiers: ['oracle', 'ml'], votes: { OK: 1, NG: 2 } }),
-    ).toBe('더 센 판정자(오라클) · 전용 ML 이(가) 원 판정과 다릅니다')
+    ).toBe('더 센 판정자(오라클) · 전용 모델 이(가) 원 판정과 다릅니다')
   })
   it('아무도 답하지 못함', () => {
     expect(agreementText({ agreement: 'none_answered', answered: 0, differing_tiers: [], votes: { OK: 1 } })).toBe(

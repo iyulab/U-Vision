@@ -1,3 +1,4 @@
+import { stageName } from './authority'
 import type { DecisionEvidence, RejudgeOpinion, RejudgeSynthesis } from './types'
 
 /** 경로 단의 결과(서버 어휘, 결과 v2 와 같다)를 사람이 읽는 말로 — 모르는 값은 그대로 보여 준다. */
@@ -63,13 +64,30 @@ export function kindText(kind: string): string {
     case 'vlm':
       return 'VLM'
     case 'ml':
-      return '전용 ML'
+      return '전용 모델'
     case 'system1':
-      return 'system 1(기억·대조)'
+      return '기억·대조'
     case 'human':
       return '사람'
     default:
       return kind
+  }
+}
+
+/** 경로의 단 하나를 부르는 이름 — 이름이 종류로 충분하면 종류만, 모르는 단은 서버의 이름을 함께. */
+export function stepName(step: { tier: string; kind: string }): string {
+  switch (step.tier) {
+    case 'vlm':
+    case 'ml':
+      return kindText(step.kind)
+    case 'memory':
+      return '기억'
+    case 'match':
+      return '품번 대조'
+    case 'detector':
+      return '검출기'
+    default:
+      return `${kindText(step.kind)}(${step.tier})`
   }
 }
 
@@ -81,7 +99,7 @@ export function evidenceSummary(e: DecisionEvidence): string {
   if (e.abstained) return '판정원이 기권했습니다(«모름») — 아무도 확정하지 않았고 사람 확인을 기다립니다'
   if (!e.ledger_recorded || e.settled_by === undefined)
     return '결정 장부에 이 판정의 기록이 없어 경로를 알 수 없습니다'
-  const head = `${kindText(e.settled_by.kind)}(${e.settled_by.tier} 단)이 확정`
+  const head = `${stepName(e.settled_by)}의 답으로 확정`
   const others = (e.path ?? []).filter((s) => s.tier !== e.settled_by!.tier)
   if (others.length === 0) return head
   // 경로는 관찰 전용 라우터의 것이다 — 실제로 확정한 단(settled_by)이 아닌 단의 «settled» 는 «답했다» 는 뜻일 뿐이다
@@ -104,6 +122,36 @@ export function notableAnnotations(
     })
 }
 
+const POSTURE: Record<string, string> = {
+  review_block: '멈추고 사람 확인을 기다림',
+  review_hold: '검토 대기로 표시',
+  fail_closed: '판정하지 못해 멈춤',
+}
+
+/**
+ * «실제로 쓴 결정»(`operative:*`)을 말로 — 원문 키는 화면의 «기록 원문» 에 그대로 남는다. 모르는 값은 지어내지 않고 그대로 보인다.
+ */
+export function operativeRows(
+  annotations: Readonly<Record<string, string>> | undefined,
+): { label: string; value: string }[] {
+  if (annotations === undefined) return []
+  const at = (key: string) => annotations[`operative:${key}`]
+  const rows: { label: string; value: string }[] = []
+  const add = (label: string, value: string | undefined) => {
+    if (value !== undefined) rows.push({ label, value })
+  }
+  const source = at('source')
+  add('답을 쓴 판정원', source === undefined ? undefined : stepName({ tier: source, kind: source }))
+  const verdict = at('verdict')
+  add('쓴 답', verdict === 'none' ? (at('abstained') === 'true' ? '없음(기권)' : '없음') : verdict)
+  add('불량 유형', at('class'))
+  const stage = at('stage')
+  add('그때의 권한 단계', stage === undefined ? undefined : stageName(stage))
+  const posture = at('posture')
+  add('라인에 한 일', posture === undefined ? undefined : (POSTURE[posture] ?? posture))
+  return rows
+}
+
 /** 재판정으로 물을 수 있는 판정원의 이름. */
 export function tierText(tier: string): string {
   switch (tier) {
@@ -112,9 +160,9 @@ export function tierText(tier: string): string {
     case 'oracle':
       return '더 센 판정자(오라클)'
     case 'ml':
-      return '전용 ML'
+      return '전용 모델'
     case 'memory':
-      return '기억(system 1)'
+      return '기억'
     default:
       return tier
   }

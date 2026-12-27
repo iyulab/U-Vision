@@ -5,13 +5,44 @@ export const AUTHORITY_STAGES: AuthorityStage[] = ['shadow', 'advisory', 'co_pri
 
 const LABEL: Record<AuthorityStage, string> = {
   shadow: '그림자(기록만)',
-  advisory: '의견(현재 기본)',
+  advisory: '의견(기본)',
   co_primary: '동등 — 불일치 시 차단',
   ml_primary: 'ML 주판정',
 }
 
 export function stageLabel(stage: AuthorityStage): string {
   return LABEL[stage]
+}
+
+const HINT: Record<AuthorityStage, string> = {
+  shadow: '판정은 VLM 이 합니다. 전용 모델의 답은 기록에만 남고 작업 화면에는 나오지 않습니다.',
+  advisory: '판정은 VLM 이 합니다. 전용 모델의 답이 다르거나 확신이 낮으면 «검토 대기» 로 표시하고, 라인은 계속 갑니다.',
+  co_primary: '판정은 VLM 이 합니다. 전용 모델의 답이 다르거나 확신이 낮으면 사람이 확인할 때까지 촬영을 멈춥니다.',
+  ml_primary: '판정을 전용 모델이 합니다. VLM 의 답이 다르거나 확신이 낮으면 멈추고 사람에게 묻습니다. 전용 모델이 답하지 못하면 판정하지 않습니다.',
+}
+
+/** 단계가 라인에서 실제로 하는 일 한 줄 — 서버 `AuthorityLadder` 의 규칙을 말로 옮긴 것이다. */
+export function stageHint(stage: AuthorityStage): string {
+  return HINT[stage]
+}
+
+/** 이력이 싣는 단계 원문을 이름으로 — 모르는 값은 그대로 보인다. */
+export function stageName(stage: string): string {
+  return (LABEL as Record<string, string>)[stage] ?? stage
+}
+
+/** 단계가 어떻게 바뀌었나(서버 어휘). */
+export function transitionText(mode: string): string {
+  switch (mode) {
+    case 'promote':
+      return '사람이 올림'
+    case 'demote-manual':
+      return '사람이 내림'
+    case 'demote-auto':
+      return '자동으로 내림'
+    default:
+      return mode
+  }
 }
 
 /** 한 단계 위(격상 대상). 최상위면 null. */

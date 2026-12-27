@@ -979,7 +979,7 @@ function ScenarioForm({
           </p>
           <PresetSelect
             label="이미지 해상도"
-            hint="VLM 전송 전 longest-side 축소(px). 낮을수록 빠르나 미세 결함을 놓칠 수 있음."
+            hint="VLM 에 보내기 전에 사진의 긴 변을 이 픽셀로 줄입니다. 작을수록 빠르지만 작은 결함을 놓칠 수 있습니다."
             options={RESOLUTION_PRESETS}
             value={draft.maxImageDimension}
             onChange={(v) => onChange({ ...draft, maxImageDimension: v })}
@@ -988,8 +988,8 @@ function ScenarioForm({
             label="기준 이미지 장수"
             hint={
               draft.type === 'classification'
-                ? '클래스당 few-shot 장수 — 0=zero-shot, 많을수록 정확↑ 느림↑'
-                : '라벨(OK/NG)당 few-shot 장수 — 0=zero-shot, 많을수록 정확↑ 느림↑'
+                ? '판정할 때마다 클래스마다 이만큼의 기준 사진을 함께 보여 줍니다. 0 이면 기준 글만 봅니다. 많을수록 대체로 정확하고 느립니다.'
+                : '판정할 때마다 정상 · 불량 각각 이만큼의 기준 사진을 함께 보여 줍니다. 0 이면 기준 글만 봅니다. 많을수록 대체로 정확하고 느립니다.'
             }
             min={0}
             max={8}
@@ -1007,7 +1007,7 @@ function ScenarioForm({
             className="mt-1 accent-amber-400"
           />
           <span className="space-y-0.5">
-            <span className="block text-sm text-slate-200">외부(클라우드) 오라클로 사진 내보내기 허용</span>
+            <span className="block text-sm text-slate-200">더 센 외부(클라우드) 모델에 사진을 보내 재확인하기 허용</span>
             <span className="block text-xs text-slate-400">
               {draft.allowCloudEgress
                 ? '이 시나리오의 사진이 설치 밖 클라우드 모델로 나갈 수 있습니다. 저장할 때마다 이 값이 그대로 이어지며, 바꾸면 변경 기록에 남습니다.'

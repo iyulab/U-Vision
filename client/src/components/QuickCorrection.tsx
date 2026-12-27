@@ -18,7 +18,7 @@ type State =
   | { kind: 'failed'; undoing: boolean; reason: string; retry: () => void }
 
 /**
- * 운영 화면 즉시 보정 — 직전 판정 카드에서 «아니요, 실은 ○○». 다음 촬영이 오면 사라진다(부모가 판정마다
+ * 운영 화면 즉시 보정 — 직전 판정 카드에서 «네, 고치기» → 다른 답. 다음 촬영이 오면 사라진다(부모가 판정마다
  * `key` 로 새로 그린다). 보정은 판정 레코드를 바꾸지 않고 사람 라벨로 쌓이며(통로 `operator`), 서버가 학습용 흐름으로 둬
  * 성능 평가에는 쓰이지 않는다 — 작업자가 알아챈 것만 고치는 선택 편향이라서. 흐름을 막지 않는다.
  */
@@ -76,7 +76,7 @@ export function QuickCorrection({
             onClick={() => setState({ kind: 'picking' })}
             className="min-h-11 min-w-11 rounded-full bg-slate-700 px-4 py-1 font-semibold hover:bg-slate-600"
           >
-            {result.abstained ? '정하기' : '아니요, 실은…'}
+            {result.abstained ? '정하기' : '네, 고치기'}
           </button>
         </div>
       )

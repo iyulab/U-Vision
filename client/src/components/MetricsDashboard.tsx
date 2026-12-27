@@ -459,31 +459,31 @@ function Cards({ summary }: { summary: MetricsSummary }) {
       {(summary.oracle_evaluated > 0 || summary.oracle_pending > 0) && (
         <div className="rounded-2xl border border-slate-700 bg-slate-800/50 p-5">
           <div className="mb-3 flex items-center justify-between">
-            <h2 className="text-sm font-semibold text-slate-200">오라클 2차 검증 (④-B)</h2>
-            <span className="text-xs text-slate-400">독립 고성능 모델의 비동기 소견 — 라벨 신뢰성 교차검증</span>
+            <h2 className="text-sm font-semibold text-slate-200">더 센 모델의 재확인(오라클)</h2>
+            <span className="text-xs text-slate-400">검토 대기 사진을 따로 다시 물은 답 — 판정은 바꾸지 않습니다</span>
           </div>
           <div className="grid grid-cols-2 gap-4 sm:grid-cols-3">
             <Stat
-              label="오라클↔사람 일관성"
+              label="사람 라벨과 같은 비율"
               value={formatPercent(summary.oracle_consistency_rate)}
               sub={`${fraction(summary.oracle_evaluated - summary.oracle_conflicts, summary.oracle_evaluated)} 일치`}
               warn={summary.oracle_conflicts > 0}
             />
             <Stat
-              label="오라클 커버리지"
+              label="재확인한 비율"
               value={formatPercent(summary.oracle_coverage_rate)}
               sub={`${fraction(summary.reviews_required - summary.oracle_pending, summary.reviews_required)} 처리`}
             />
             <Stat
-              label="오라클 대기"
+              label="재확인 대기"
               value={String(summary.oracle_pending)}
-              sub="검토 큐 미처리(스윕 백로그)"
+              sub="아직 묻지 않은 검토 대기 사진"
               warn={summary.oracle_pending > 0}
             />
           </div>
           {summary.oracle_conflicts > 0 && (
             <p className="mt-3 text-xs text-slate-400">
-              ⚠ 오라클이 사람 라벨과 {summary.oracle_conflicts}건 불일치 — 계통편향 가능성(기록만, 자동 정정 안 함).
+              ⚠ 사람 라벨과 답이 다른 사진 {summary.oracle_conflicts}건 — 사람 쪽이 한결같이 틀렸을 수도 있으니 다시 보세요(라벨은 자동으로 고치지 않습니다).
             </p>
           )}
         </div>

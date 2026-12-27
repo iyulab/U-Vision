@@ -51,14 +51,16 @@ describe('EvidencePanel', () => {
   it('펼치면 확정한 단 · 단별 경로 · ML 답을 보인다', async () => {
     getDecisionEvidence.mockResolvedValue(BASE)
     open()
-    await waitFor(() => expect(screen.getByText(/VLM\(vlm 단\)이 확정/)).toBeTruthy())
+    await waitFor(() => expect(screen.getByText(/VLM의 답으로 확정/)).toBeTruthy())
     expect(getDecisionEvidence).toHaveBeenCalledWith('demo', '2026-11-04', 'img_1')
     expect(screen.getByText('답했으나 확정 권한 없음')).toBeTruthy()
     expect(screen.getByText('확정')).toBeTruthy()
     // 아래 단의 답은 레코드의 ML 결과 — VLM 과 다르면 «불일치» 로 드러난다.
     expect(screen.getByText(/ng/)).toBeTruthy()
     expect(screen.getByText(/불일치/)).toBeTruthy()
-    expect(screen.getByText('operative:source')).toBeTruthy()
+    expect(screen.getByTestId('operative-rows').textContent).toContain('답을 쓴 판정원VLM')
+    // 원문은 지우지 않고 접어 둔다.
+    expect(screen.getByText('operative:source').closest('details')?.open).toBe(false)
   })
 
   it('장부가 없으면 경로를 지어내지 않고 사유를 말한다', async () => {
@@ -97,7 +99,7 @@ describe('EvidencePanel', () => {
       })
       open()
       await waitFor(() => expect(screen.getByText(/사람이 정한 라벨/)).toBeTruthy())
-      expect(screen.getByText(/오라클의 2차 소견/)).toBeTruthy()
+      expect(screen.getByText(/더 센 판정자\(오라클\)의 소견/)).toBeTruthy()
       expect(screen.getByText(/더 센 판정자\(오라클\) 이\(가\) 원 판정과 다릅니다/)).toBeTruthy()
     })
   })
@@ -125,7 +127,7 @@ describe('EvidencePanel', () => {
     it('PIN 러너가 없으면(작업자 화면) 조작이 없다', async () => {
       getDecisionEvidence.mockResolvedValue(BASE)
       open()
-      await waitFor(() => expect(screen.getByText(/VLM\(vlm 단\)이 확정/)).toBeTruthy())
+      await waitFor(() => expect(screen.getByText(/VLM의 답으로 확정/)).toBeTruthy())
       expect(screen.queryByRole('button', { name: '다시 판정' })).toBeNull()
     })
 
@@ -141,7 +143,7 @@ describe('EvidencePanel', () => {
       rejudgeResult.mockResolvedValue(RESPONSE)
       openWithPin()
       fireEvent.click(await screen.findByLabelText('VLM 다시'))
-      fireEvent.click(screen.getByLabelText('전용 ML'))
+      fireEvent.click(screen.getByLabelText('전용 모델'))
       fireEvent.click(screen.getByRole('button', { name: '다시 판정' }))
       await waitFor(() => expect(screen.getByText('답한 1곳 모두 원 판정과 같습니다')).toBeTruthy())
       expect(rejudgeResult).toHaveBeenCalledWith('demo', '2026-11-04', 'img_1', ['vlm', 'ml'], '1234')

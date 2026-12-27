@@ -92,8 +92,8 @@ describe('judgeCell', () => {
 
 describe('channelText', () => {
   it('통로를 말하고, 운영 즉시 보정은 학습용임을 밝힌다', () => {
-    expect(channelText({ via: 'operator' })).toBe('운영 즉시 · 학습용')
-    expect(channelText({ via: 'results' })).toBe('결과 조회')
+    expect(channelText({ via: 'operator' })).toBe('작업 화면에서 고침 · 학습에만 씀')
+    expect(channelText({ via: 'results' })).toBe('결과 조회에서 정함')
     expect(channelText({ via: 'question' })).toBe('문제 큐')
     expect(channelText({})).toBeNull()
   })

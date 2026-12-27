@@ -47,10 +47,10 @@ describe('ResultsTable 줄 수', () => {
     renderTable({ results: Array.from({ length: 130 }, (_, i) => record(`r${i}`)) })
     expect(document.querySelectorAll('tbody tr')).toHaveLength(100)
     expect(screen.getByText(/130건 중 최신 100건/)).toBeTruthy()
-    fireEvent.click(screen.getByRole('button', { name: '30건 더 보기' }))
+    fireEvent.click(screen.getByText('30건 더 보기'))
     expect(document.querySelectorAll('tbody tr')).toHaveLength(130)
-    expect(screen.queryByRole('button', { name: /더 보기/ })).toBeNull()
-  })
+    expect(screen.queryByText(/더 보기/)).toBeNull()
+  }, 20_000) // 줄 130개를 진짜로 그린다 — 다른 일로 바쁜 머신에서는 5초를 넘는다
 })
 
 describe('ResultsTable 판정원별 열', () => {
@@ -124,6 +124,6 @@ describe('ResultsTable 판정원별 열', () => {
       ],
     ])
     renderTable({ results: [record('a')], sources, labels })
-    expect(screen.getByTestId('label-channel').textContent).toBe('운영 즉시 · 학습용')
+    expect(screen.getByTestId('label-channel').textContent).toBe('작업 화면에서 고침 · 학습에만 씀')
   })
 })

@@ -42,9 +42,9 @@ function renderIt() {
 }
 
 describe('QuickCorrection 운영 화면 즉시 보정', () => {
-  it('«아니요, 실은…» → 판정과 다른 클래스만 고를 수 있다', () => {
+  it('«네, 고치기» → 판정과 다른 클래스만 고를 수 있다', () => {
     renderIt()
-    fireEvent.click(screen.getByText('아니요, 실은…'))
+    fireEvent.click(screen.getByText('네, 고치기'))
     expect(screen.getByText('긁힘')).toBeTruthy()
     expect(screen.getByText('구멍 없음')).toBeTruthy()
     expect(screen.queryByRole('button', { name: 'OK' })).toBeNull()
@@ -54,14 +54,14 @@ describe('QuickCorrection 운영 화면 즉시 보정', () => {
     putLabel.mockResolvedValue(undefined)
     deleteLabel.mockResolvedValue(undefined)
     renderIt()
-    fireEvent.click(screen.getByText('아니요, 실은…'))
+    fireEvent.click(screen.getByText('네, 고치기'))
     fireEvent.click(screen.getByText('긁힘'))
 
     expect(await screen.findByText(/성능 평가에는 쓰이지 않습니다/)).toBeTruthy()
     expect(putLabel).toHaveBeenCalledWith('flange', '2026-11-28', 'img_1', 'scratch', 'device-1', 'operator', '')
 
     fireEvent.click(screen.getByText('되돌리기'))
-    expect(await screen.findByText('아니요, 실은…')).toBeTruthy()
+    expect(await screen.findByText('네, 고치기')).toBeTruthy()
     expect(deleteLabel).toHaveBeenCalledWith('flange', '2026-11-28', 'img_1', 'device-1', 'scratch') // 거둔 장치가 이력에 남는다
   })
 
@@ -86,7 +86,7 @@ describe('QuickCorrection 운영 화면 즉시 보정', () => {
   it('저장 실패는 사유와 «다시» — 흐름은 막지 않는다', async () => {
     putLabel.mockRejectedValueOnce(new Error('라벨 저장 실패 (500)'))
     renderIt()
-    fireEvent.click(screen.getByText('아니요, 실은…'))
+    fireEvent.click(screen.getByText('네, 고치기'))
     fireEvent.click(screen.getByText('구멍 없음'))
     expect(await screen.findByText(/저장하지 못했습니다 — 라벨 저장 실패 \(500\)/)).toBeTruthy()
 
@@ -99,7 +99,7 @@ describe('QuickCorrection 운영 화면 즉시 보정', () => {
   it('이미 다른 라벨이 있으면 덮지 않고 묻는다 — 바꾼 뒤의 되돌리기는 그 라벨로 돌린다', async () => {
     putLabel.mockRejectedValueOnce(new LabelConflictError('no_hole', '2026-11-28T06:31:00Z', '바뀜'))
     renderIt()
-    fireEvent.click(screen.getByText('아니요, 실은…'))
+    fireEvent.click(screen.getByText('네, 고치기'))
     fireEvent.click(screen.getByText('긁힘'))
     expect(await screen.findByText(/로 바꿀까요/)).toBeTruthy()
     expect(screen.getByTestId('quick-correction').textContent).toContain('이미 구멍 없음')
@@ -107,7 +107,7 @@ describe('QuickCorrection 운영 화면 즉시 보정', () => {
     putLabel.mockResolvedValue(undefined)
     fireEvent.click(screen.getByText('바꾸기'))
     fireEvent.click(await screen.findByText('되돌리기'))
-    expect(await screen.findByText('아니요, 실은…')).toBeTruthy()
+    expect(await screen.findByText('네, 고치기')).toBeTruthy()
     expect(putLabel.mock.calls.slice(1).map((c) => [c[3], c[6]])).toEqual([['scratch', 'no_hole'], ['no_hole', 'scratch']])
     expect(deleteLabel).not.toHaveBeenCalled()
   })
@@ -117,7 +117,7 @@ describe('QuickCorrection 운영 화면 즉시 보정', () => {
     deleteLabel.mockRejectedValueOnce(new Error('끊김'))
     deleteLabel.mockRejectedValueOnce(new LabelConflictError('no_hole', '2026-11-28T06:31:00Z', '바뀜'))
     renderIt()
-    fireEvent.click(screen.getByText('아니요, 실은…'))
+    fireEvent.click(screen.getByText('네, 고치기'))
     fireEvent.click(screen.getByText('긁힘'))
     fireEvent.click(await screen.findByText('되돌리기'))
     expect(await screen.findByText(/되돌리지 못했습니다 — 끊김/)).toBeTruthy()

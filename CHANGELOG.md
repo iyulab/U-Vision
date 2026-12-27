@@ -6,6 +6,10 @@ Changes to the `UVision.Hosting` and `UVision.Client` NuGet packages. Versions 0
 
 ### Fixed
 - The results table and the evidence panel say in plain words why a judge abstained. A failed call used to fill the table with the raw error text of the model server; that text is now only in the evidence panel.
+- The authority tab says what the current stage and the next one do on the line, and its history uses the stage names instead of the wire values.
+- The evidence panel states the decision that was used in words: which judge, the answer, the authority stage and what the line did. The raw ledger keys are still there, folded.
+- The correction card asks «is the verdict wrong?» and its button now answers «yes, correct it» instead of «no, it is actually …». The labels in the results table say where a correction was made and that corrections from the operator screen are used for training only.
+- The performance settings and the second-opinion figures are described without few-shot, longest-side and oracle jargon.
 
 ## [0.13.0] - 2026-12-27
 
