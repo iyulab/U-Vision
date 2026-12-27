@@ -4,6 +4,8 @@ Changes to the `UVision.Hosting` and `UVision.Client` NuGet packages. Versions 0
 
 ## [Unreleased]
 
+## [0.14.0] - 2026-12-28
+
 ### Added
 - The console has a «하루 요약» tab: for every scenario of one day, the number of inspections, the NG rate next to the day before, abstentions, corrections, an hour-by-hour bar and the most frequent defect classes. Pressing a bar opens the history of that hour.
 - The first model no longer waits for the rarest class. It trains as soon as two classes (for inspections, `OK` and one defect class) reach `min_per_class`; the classes left out are listed in `selection.untaught`, and training starts again when one of them reaches it (`why: "new_class"`). A version records the `classes` it learned. While a class is still unknown to the serving model, its answer is ignored on photos where the VLM names that class or gives no answer, also at the stage where the model judges. A photo of such a class that the VLM mistakes for a known class is not caught.
