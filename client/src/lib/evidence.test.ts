@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import type { DecisionEvidence } from './types'
-import { outcomeText, kindText, evidenceSummary, notableAnnotations, tierText, agreementText, opinionText, votesText } from './evidence'
+import { abstainText, outcomeText, kindText, evidenceSummary, notableAnnotations, tierText, agreementText, opinionText, votesText } from './evidence'
 
 const BASE: DecisionEvidence = {
   image_id: 'img_1',
@@ -120,10 +120,19 @@ describe('agreementText', () => {
   })
 })
 
+describe('abstainText', () => {
+  it('아는 사유는 쉬운 말로, 실패는 원문을 따로, 모르는 사유는 그대로', () => {
+    expect(abstainText('neighbors disagree')).toEqual({ text: '비슷한 사례들의 답이 갈림' })
+    const raw = 'ml failed: MLoop /predict failed (404): {"title": "Model Not Found"}'
+    expect(abstainText(raw)).toEqual({ text: '전용 모델 서버가 답하지 못함', raw })
+    expect(abstainText('something new')).toEqual({ text: 'something new' })
+  })
+})
+
 describe('opinionText', () => {
   it('답은 클래스와 신뢰도, 기권은 사유', () => {
     expect(opinionText({ tier: 'vlm', kind: 'vlm', status: 'answered', class: 'NG', confidence: 0.912 })).toBe('NG (91%)')
-    expect(opinionText({ tier: 'ml', kind: 'ml', status: 'abstained', reason: 'ml disabled' })).toBe('기권 — ml disabled')
+    expect(opinionText({ tier: 'ml', kind: 'ml', status: 'abstained', reason: 'ml disabled' })).toBe('기권 — 전용 모델이 꺼져 있음')
   })
 })
 

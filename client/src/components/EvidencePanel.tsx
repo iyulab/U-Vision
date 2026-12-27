@@ -5,6 +5,7 @@ import type { RunWithPin } from '../hooks/usePin'
 import { getDecisionEvidence, rejudgeResult } from '../lib/api'
 import { scoreText } from '../lib/judgeSources'
 import {
+  abstainText,
   agreementText,
   evidenceSummary,
   kindText,
@@ -93,7 +94,7 @@ function EvidenceView({
                 <span className={step.outcome === 'settled' ? 'font-medium text-emerald-300' : 'text-amber-300'}>
                   {outcomeText(step.outcome)}
                 </span>
-                {step.detail !== undefined && <span className="ml-2 text-xs text-slate-400">{step.detail}</span>}
+                {step.detail !== undefined && <StepDetail abstained={step.outcome === 'abstained'} detail={step.detail} />}
               </span>
             </li>
           ))}
@@ -155,6 +156,17 @@ function EvidenceView({
         <RejudgeForm target={target} runWithPin={runWithPin} onDone={(r) => setFresh((f) => [...f, r])} />
       )}
     </div>
+  )
+}
+
+/** 단의 상세 — 기권이면 사유를 쉬운 말로, 실패의 원문은 설치 담당자가 볼 수 있게 아래에 작게. */
+function StepDetail({ abstained, detail }: { abstained: boolean; detail: string }) {
+  const { text, raw } = abstained ? abstainText(detail) : { text: detail, raw: undefined }
+  return (
+    <>
+      <span className="ml-2 text-xs text-slate-400">{text}</span>
+      {raw !== undefined && <span className="block break-all text-xs text-slate-500">{raw}</span>}
+    </>
   )
 }
 

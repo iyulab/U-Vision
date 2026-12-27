@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { resultImageUrl } from '../lib/api'
 import { agreementOf, decidedClassOf, latestOracleOpinion, sameClass } from '../lib/labels'
 import { hasReviewQueue, reviewReasonOf, reviewStateOf, type ReviewState } from '../lib/review'
+import { abstainText } from '../lib/evidence'
 import { channelText, judgeCell, judgeColumns, judgeTitle, scoreText } from '../lib/judgeSources'
 import type { JudgeSources, Scenario, StoredLabel, StoredResult } from '../lib/types'
 import { verdictPillText } from '../lib/verification'
@@ -238,7 +239,7 @@ function JudgeCellView({
       return (
         <span className="flex flex-col text-xs text-slate-300">
           기권
-          {cell.detail && <span className="hidden text-slate-400 sm:inline">{cell.detail}</span>}
+          {cell.detail && <span className="hidden text-slate-400 sm:inline">{abstainText(cell.detail).text}</span>}
         </span>
       )
     default:

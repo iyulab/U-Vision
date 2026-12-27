@@ -145,7 +145,7 @@ describe('EvidencePanel', () => {
       fireEvent.click(screen.getByRole('button', { name: '다시 판정' }))
       await waitFor(() => expect(screen.getByText('답한 1곳 모두 원 판정과 같습니다')).toBeTruthy())
       expect(rejudgeResult).toHaveBeenCalledWith('demo', '2026-11-04', 'img_1', ['vlm', 'ml'], '1234')
-      expect(screen.getByText('기권 — ml disabled')).toBeTruthy()
+      expect(screen.getByText('기권 — 전용 모델이 꺼져 있음')).toBeTruthy()
       expect(screen.getByText('OK 2')).toBeTruthy()
     })
 

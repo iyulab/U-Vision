@@ -4,6 +4,9 @@ Changes to the `UVision.Hosting` and `UVision.Client` NuGet packages. Versions 0
 
 ## [Unreleased]
 
+### Fixed
+- The results table and the evidence panel say in plain words why a judge abstained. A failed call used to fill the table with the raw error text of the model server; that text is now only in the evidence panel.
+
 ## [0.13.0] - 2026-12-27
 
 ### Added

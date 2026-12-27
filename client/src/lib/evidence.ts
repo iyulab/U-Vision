@@ -16,6 +16,47 @@ export function outcomeText(outcome: string): string {
   }
 }
 
+/**
+ * 기권 사유(서버 원문)를 사람이 읽는 말로. 앞머리만 맞춰 본다 — 연결 실패는 뒤에 상대 서버의 응답 원문이 붙는다.
+ * `raw` 는 화면의 말에 담기지 않은 원문이 있을 때만 온다(실패 상세 · 모르는 사유) — 표는 쓰지 않고, 근거 패널이 작게 보인다.
+ */
+export function abstainText(reason: string): { text: string; raw?: string } {
+  const failed: [prefix: string, text: string][] = [
+    ['ml failed:', '전용 모델 서버가 답하지 못함'],
+    ['embed unavailable:', '기억 서버가 답하지 못함'],
+    ['memory unreadable:', '기억을 읽지 못함'],
+    ['oracle failed:', '더 센 판정자가 답하지 못함'],
+  ]
+  const hit = failed.find(([prefix]) => reason.startsWith(prefix))
+  if (hit) return { text: hit[1], raw: reason }
+  switch (reason) {
+    case 'neighbors disagree':
+      return { text: '비슷한 사례들의 답이 갈림' }
+    case 'nearest case beyond threshold':
+      return { text: '충분히 비슷한 사례가 없음' }
+    case 'memory not built yet':
+      return { text: '기억을 준비하는 중' }
+    case 'memory disabled':
+      return { text: '기억이 꺼져 있음' }
+    case 'ml disabled':
+      return { text: '전용 모델이 꺼져 있음' }
+    case 'detector unavailable':
+      return { text: '검출기가 답하지 못함' }
+    case 'no observed code':
+      return { text: '읽은 코드가 없음' }
+    case 'vlm unavailable':
+      return { text: 'VLM 이 답하지 못함' }
+    case 'vlm abstained':
+      return { text: 'VLM 이 «모름» 으로 답함' }
+    case 'vlm answered an undeclared class':
+      return { text: 'VLM 이 선언하지 않은 클래스로 답함' }
+    case 'vlm answered an undeclared defect class':
+      return { text: 'VLM 이 선언하지 않은 불량 유형으로 답함' }
+    default:
+      return { text: reason }
+  }
+}
+
 /** 판정자 종류(서버 어휘)를 사람이 읽는 말로. */
 export function kindText(kind: string): string {
   switch (kind) {
@@ -98,7 +139,7 @@ export function agreementText(s: RejudgeSynthesis, originalAbstained = false): s
 
 /** 판정원 하나의 소견 — 답은 «클래스 (신뢰도)», 기권은 사유. */
 export function opinionText(o: RejudgeOpinion): string {
-  if (o.status !== 'answered') return `기권 — ${o.reason ?? '사유 없음'}`
+  if (o.status !== 'answered') return `기권 — ${o.reason === undefined ? '사유 없음' : abstainText(o.reason).text}`
   const pct = o.confidence === undefined ? '' : ` (${(o.confidence * 100).toFixed(0)}%)`
   return `${o.class ?? '?'}${pct}`
 }
