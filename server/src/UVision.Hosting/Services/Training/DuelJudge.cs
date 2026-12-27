@@ -6,8 +6,8 @@ namespace UVision.Api.Services.Training;
 /// 겨루기의 판결(순수) — 같은 사진끼리 짝지은 비열등 검정. 규칙은 HoneAI <c>EvidencePromotionGate</c> 와 같고(최소 장수 · 오답률 차이의 95% 구간
 /// 위 끝 · 놓치면 안 되는 클래스의 재현율 — 관문은 그 클래스들을 묶어 보고 여기서는 클래스마다 본다), 구간은 MLoop 의 짝 비교와 같은 부트스트랩이다(같은 답이면 같은 구간이 나온다).
 /// <para>
-/// TODO(upstream: MLoop <c>POST /evaluate</c> 는 이미지 분류를 짝지어 견주지 않고(<c>notPaired</c>), HoneAI <c>EvidencePromotionGate</c> 는 MLoop 의
-/// production 모델하고만 견준다) — 둘이 되면 구간 계산을 걷고 관문을 쓴다. 낱장 답은 화면이 쓰므로 그때도 엔진이 묻는다.
+/// TODO(upstream: MLoop <c>POST /evaluate</c> 는 이미지 분류를 짝지어 견주지 않는다(<c>notPaired</c>)) — 되면 구간 계산을 걷고 HoneAI
+/// 관문을 쓴다(쓰는 판은 <c>BaselineExperimentId</c> 로 적는다). 낱장 답은 화면이 쓰므로 그때도 엔진이 묻는다.
 /// </para>
 /// </summary>
 public static class DuelJudge

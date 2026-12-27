@@ -12,6 +12,7 @@ Changes to the `UVision.Hosting` and `UVision.Client` NuGet packages. Versions 0
 
 ### Changed
 - The results screen picks a day of the device's own clock instead of a server date folder (UTC), and lists records by capture time, newest first.
+- Upgraded `HoneAI.Core` from 0.26.1 to 0.27.0. No change it makes is used by the engine.
 
 ### Fixed
 - The results table and the evidence panel say in plain words why a judge abstained. A failed call used to fill the table with the raw error text of the model server; that text is now only in the evidence panel.

@@ -103,7 +103,7 @@ public class ModelDuelTests
 
         protected override object? Invoke(MethodInfo? method, object?[]? args) => method!.Name switch
         {
-            nameof(IMLoopClient.GetInfoAsync) => Task.FromResult<MLoopModelInfo?>(new MLoopModelInfo("uv-s")),
+            nameof(IMLoopClient.GetInfoAsync) => Task.FromResult<MLoopModelInfo?>(null), // 엔진은 production 을 세우지 않는다
             nameof(IMLoopClient.EvaluateAsync) => Task.FromResult(Evaluate((MLoopEvaluationRequest)args![0]!)),
             _ => throw new NotSupportedException(method.Name),
         };
@@ -133,7 +133,7 @@ public class ModelDuelTests
             var gate = new EvidencePromotionGate(mloop, new EvidenceCriteria
             { EvaluationDataPath = "exam", Margin = 0.02, MinimumRows = 30, MustCatch = ["NG"], MustCatchRecallMargin = 0 });
 
-            var theirs = (await gate.JudgeAsync(new PromotionCandidate("r", "uv-s", "candidate"), TestContext.Current.CancellationToken)).Decision
+            var theirs = (await gate.JudgeAsync(new PromotionCandidate("r", "uv-s", "candidate") { BaselineExperimentId = "champion" }, TestContext.Current.CancellationToken)).Decision
                 == PromotionDecision.Promote;
             var ours = DuelJudge.Judge(items, ["NG"], 30, 0.02).All(r => r.Passed);
 

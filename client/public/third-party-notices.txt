@@ -18,8 +18,8 @@ Google.Apis 1.69.0 - Apache-2.0
 Google.Apis.Auth 1.69.0 - Apache-2.0
 Google.Apis.Core 1.69.0 - Apache-2.0
 Google.GenAI 2.2.0 - Apache-2.0
-HoneAI.Abstractions 0.26.1 - Apache-2.0
-HoneAI.Core 0.26.1 - Apache-2.0
+HoneAI.Abstractions 0.27.0 - Apache-2.0
+HoneAI.Core 0.27.0 - Apache-2.0
 IronHive.Abstractions 0.87.0 - MIT
 IronHive.Core 0.87.0 - MIT
 IronHive.Providers.GoogleAI 0.87.0 - MIT
@@ -83,8 +83,8 @@ zxing-wasm 3.1.8 - MIT
 Apache-2.0
 
 Google.GenAI 2.2.0 - Google LLC
-HoneAI.Abstractions 0.26.1 - iyulab
-HoneAI.Core 0.26.1 - iyulab
+HoneAI.Abstractions 0.27.0 - iyulab
+HoneAI.Core 0.27.0 - iyulab
 MimeTypes 2.5.2 - Copyright © Kristian Hellang 2024
 Superpower 3.0.0 - Datalust,Superpower Contributors,Sprache Contributors
 zxing-cpp (compiled into zxing-wasm) as pinned by zxing-wasm 3.1.8 - The ZXing-C++ and ZXing authors, https://github.com/zxing-cpp/zxing-cpp
