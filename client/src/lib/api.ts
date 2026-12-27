@@ -330,6 +330,16 @@ export async function answerQuestion(input: QuestionAnswerInput): Promise<Questi
   return (await res.json()) as QuestionAnswer
 }
 
+/** 이 사진을 «모르겠음» 으로 다른 사람의 사진 확인 줄에 넘긴다(무인증). 이미 줄에 있으면 그대로다. */
+export async function referResult(scenarioId: string, date: string, imageId: string, by: string): Promise<void> {
+  const res = await fetch(`${API_BASE}/questions/refer`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ scenario_id: scenarioId, date, image_id: imageId, by }),
+  })
+  await ensureOk(res, '사진 넘기기')
+}
+
 // --- 라벨 감사 (C1 — 블라인드 재라벨, 무인증 운영 데이터) --------------------
 
 /** 블라인드 재감사 표본(image_id 배열 — 직전 라벨 미포함). */
@@ -360,32 +370,35 @@ export async function putAudit(
 
 // --- 메트릭/관측성 (B3, 무인증 읽기 — 서버 /api/metrics 계약) ---------------
 
+/** 이 기기의 하루로 세라는 시차 — 옛 서버는 모르는 값이라 무시하고 날짜 폴더로 센다. */
+const offsetQuery = (utcOffset?: number) => (utcOffset === undefined ? '' : `&utc_offset=${utcOffset}`)
+
 /** 시나리오·날짜의 메트릭 집계(agreement·degrade·검토율·NG recall). 데이터 없으면 0 집계. */
-export async function getMetrics(scenarioId: string, date: string, days = 1): Promise<MetricsSummary> {
+export async function getMetrics(scenarioId: string, date: string, days = 1, utcOffset?: number): Promise<MetricsSummary> {
   // days 가 2 이상이면 date 가 마지막 날인 창 전체를 한 집계로 — 기본(1)은 날짜 하나, 서버 응답도 그대로.
   const window = days > 1 ? `&days=${days}` : ''
   const res = await fetch(
-    `${API_BASE}/metrics?scenario_id=${encodeURIComponent(scenarioId)}&date=${encodeURIComponent(date)}${window}`,
+    `${API_BASE}/metrics?scenario_id=${encodeURIComponent(scenarioId)}&date=${encodeURIComponent(date)}${window}${offsetQuery(utcOffset)}`,
   )
   await ensureOk(res, '메트릭 조회')
   return (await res.json()) as MetricsSummary
 }
 
 /** 확정 사례 기억의 상태와 그날의 문턱 재생(무인증 읽기). 꺼져 있으면 `enabled: false`. */
-export async function getMemory(scenarioId: string, date: string, days = 1): Promise<MemoryReport> {
+export async function getMemory(scenarioId: string, date: string, days = 1, utcOffset?: number): Promise<MemoryReport> {
   // 하루(기본)는 `days` 를 싣지 않는다 — 서버의 기본과 같고, 옛 서버(창 파라미터가 없던 판)에도 그대로 통한다.
   const window = days > 1 ? `&days=${days}` : ''
   const res = await fetch(
-    `${API_BASE}/memory?scenario_id=${encodeURIComponent(scenarioId)}&date=${encodeURIComponent(date)}${window}`,
+    `${API_BASE}/memory?scenario_id=${encodeURIComponent(scenarioId)}&date=${encodeURIComponent(date)}${window}${offsetQuery(utcOffset)}`,
   )
   await ensureOk(res, '기억 조회')
   return (await res.json()) as MemoryReport
 }
 
 /** 플라이휠 곡선(무인증 읽기) — 사람 확정 라벨이 쌓이는 순서대로 실제 판정 · 기억 단의 정확도. `date` 까지 `days` 일을 읽는다. */
-export async function getFlywheel(scenarioId: string, date: string, bucket: number, days = 30): Promise<FlywheelReport> {
+export async function getFlywheel(scenarioId: string, date: string, bucket: number, days = 30, utcOffset?: number): Promise<FlywheelReport> {
   const res = await fetch(
-    `${API_BASE}/flywheel?scenario_id=${encodeURIComponent(scenarioId)}&date=${encodeURIComponent(date)}&days=${days}&bucket=${bucket}`,
+    `${API_BASE}/flywheel?scenario_id=${encodeURIComponent(scenarioId)}&date=${encodeURIComponent(date)}&days=${days}&bucket=${bucket}${offsetQuery(utcOffset)}`,
   )
   await ensureOk(res, '플라이휠 곡선 조회')
   return (await res.json()) as FlywheelReport

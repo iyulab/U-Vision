@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { addDays, boundsOfLocalDay, dayText, localDayOf, utcDatesOfLocalDay } from './localDay'
+import { addDays, boundsOfLocalDay, dayText, folderSpanText, localDayOf, utcDatesOfLocalDay, utcOffsetOf } from './localDay'
 
 afterEach(() => vi.unstubAllEnvs())
 
@@ -15,6 +15,14 @@ describe('현지 하루', () => {
   it('UTC 보다 늦은 곳에서는 다음 날 폴더에 걸친다', () => {
     vi.stubEnv('TZ', 'America/New_York')
     expect(utcDatesOfLocalDay('2026-12-31')).toEqual(['2027-01-01', '2026-12-31'])
+  })
+
+  it('서버에 알리는 시차는 동쪽이 + 이고, 서버 날짜 구간을 이 기기 시각으로 읽어 준다', () => {
+    vi.stubEnv('TZ', 'Asia/Seoul')
+    expect(utcOffsetOf('2026-12-25')).toBe(540)
+    expect(folderSpanText('2026-12-01', '2026-12-03')).toBe('12월 1일 오전 9:00 ~ 12월 4일 오전 9:00')
+    vi.stubEnv('TZ', 'America/New_York')
+    expect(utcOffsetOf('2026-12-25')).toBe(-300)
   })
 
   it('현지가 UTC 면 폴더 하나다', () => {

@@ -1,9 +1,11 @@
 import { useState } from 'react'
 
 import { useResource } from '../hooks/useResource'
+import { useLocalToday } from '../hooks/useToday'
 
 import { getAmbiguity, getFlywheel, getMemory, getMetrics, getSolverTrust, listMetricsDates } from '../lib/api'
 import { classNameOf } from '../lib/labels'
+import { utcDatesOfLocalDay, utcOffsetOf } from '../lib/localDay'
 import { canApplyRecommendation, formatDistance, hasMiss, MEMORY_WINDOWS, memoryStatusLine, neighborCurveView, recommendationView } from '../lib/memory'
 import { auditAgreementLine, datasetNotice, emptyMetricsNotice, falseAlarmLead, formatPercent, fraction, hasNoMetricData, hasVlmMlMetrics, recallLead } from '../lib/metrics'
 import { hasClosedQuestions } from '../lib/ambiguity'
@@ -12,13 +14,14 @@ import type { MemoryReport, MetricsSummary, Scenario } from '../lib/types'
 import { AmbiguityPanel } from './AmbiguityPanel'
 import { ClassificationPanel } from './ClassificationPanel'
 import { CountingPanel } from './CountingPanel'
+import { DayNav } from './DayNav'
 import { FlywheelPanel } from './FlywheelPanel'
 import { SolverTrustPanel } from './SolverTrustPanel'
 
 /**
  * 메트릭 대시보드(신뢰성 플라이휠 B3 소비) — 시나리오·날짜의 2중체크 관측 신호를 본다(무인증 읽기).
  * agreement·검토·ML degrade 율 + **VLM↔ML NG recall 비교**(전용 ML 이 VLM 보다 NG 를 잘 잡는지 운영
- * 데이터로 확인 — ML 권한 단계를 올릴 근거). 날짜 목록은 메트릭 파일이 있는 날(`GET /metrics/dates`)이다.
+ * 데이터로 확인 — ML 권한 단계를 올릴 근거). 하루는 이 기기의 자정 ~ 자정이다(서버의 날짜 폴더는 UTC).
  */
 /** 기억 문턱 적용 결과 — 관리 PIN 흐름(`usePin`)의 결과와 같다. */
 export type ApplyDistanceResult = 'ok' | 'cancelled' | 'unauthorized'
@@ -36,15 +39,19 @@ export function MetricsDashboard({
   const [scenarioId, setScenarioId] = useState(
     () => initialScenarioId ?? scenarios[0]?.scenario_id ?? '',
   )
-  // 날짜 목록은 메트릭이 있는 날이다(검사 결과 날짜가 아니다 — 하루 종일 검출기 불능이던 날은 레코드가 없다).
-  // 고른 날짜가 목록에 없으면(시나리오를 바꿨거나 아직 안 골랐으면) 최신 날짜.
+  // 처음 여는 날은 오늘, 오늘 걸친 폴더에 메트릭이 없으면 메트릭이 있는 가장 늦은 날이다(검사 결과 날짜가 아니다 — 하루 종일
+  // 검출기 불능이던 날은 레코드가 없다).
   const datesRes = useResource(scenarioId || null, () => listMetricsDates(scenarioId), '날짜 목록 로드 실패')
   const dates = datesRes.data ?? []
   const [pickedDate, setPickedDate] = useState('')
-  const date = dates.includes(pickedDate) ? pickedDate : (dates[0] ?? '')
+  const today = useLocalToday()
+  const newest = dates[0]
+  const opening = newest === undefined ? '' : utcDatesOfLocalDay(today).includes(newest) || newest > today ? today : newest
+  const date = newest === undefined ? '' : pickedDate || opening
+  const offset = date ? utcOffsetOf(date) : 0
   const metrics = useResource(
     scenarioId && date ? `${scenarioId}|${date}` : null,
-    () => getMetrics(scenarioId, date),
+    () => getMetrics(scenarioId, date, 1, offset),
     '메트릭 로드 실패',
   )
   const summary = metrics.data ?? null
@@ -54,14 +61,14 @@ export function MetricsDashboard({
   const [memoryDays, setMemoryDays] = useState(1)
   const memory = useResource(
     scenarioId && date ? `${scenarioId}|${date}|${memoryDays}` : null,
-    () => getMemory(scenarioId, date, memoryDays),
+    () => getMemory(scenarioId, date, memoryDays, offset),
     '기억 조회 실패',
   )
   // 플라이휠 곡선 — 사람 확정 라벨이 쌓인 순서대로 본 정확도. 라벨이 없으면 칸이 없고, 실패해도 대시보드는 그대로 보인다.
   const [flywheelBucket, setFlywheelBucket] = useState(25)
   const flywheel = useResource(
     scenarioId && date ? `${scenarioId}|${date}|flywheel|${flywheelBucket}` : null,
-    () => getFlywheel(scenarioId, date, flywheelBucket),
+    () => getFlywheel(scenarioId, date, flywheelBucket, 30, offset),
     '플라이휠 곡선 조회 실패',
   )
   const activeScenario = scenarios.find((s) => s.scenario_id === scenarioId)
@@ -98,23 +105,11 @@ export function MetricsDashboard({
             </option>
           ))}
         </select>
-        <select
-          aria-label="날짜"
-          value={date}
-          onChange={(e) => setPickedDate(e.target.value)}
-          disabled={dates.length === 0}
-          className="rounded-lg border border-slate-600 bg-slate-800 px-3 py-2 text-sm text-white disabled:opacity-50"
-        >
-          {dates.length === 0 ? (
-            <option value="">기록 없음</option>
-          ) : (
-            dates.map((d) => (
-              <option key={d} value={d}>
-                {d}
-              </option>
-            ))
-          )}
-        </select>
+        {date ? (
+          <DayNav day={date} today={today} onChange={setPickedDate} />
+        ) : (
+          datesRes.data && <span className="text-sm text-slate-400">아직 판정한 기록이 없습니다.</span>
+        )}
         {loading && <span className="text-sm text-slate-400">불러오는 중…</span>}
       </div>
 

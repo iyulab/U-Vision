@@ -150,6 +150,8 @@ export interface Contract {
   PromotionCheck?: PromotionCheck
   QuestionAnswerInput?: QuestionAnswerInput
   QuestionAnswerResponse?: QuestionAnswerResponse
+  QuestionReferInput?: QuestionReferInput
+  QuestionReferResponse?: QuestionReferResponse
   QuestionResponse?: QuestionResponse
   ReferenceInfo?: ReferenceInfo
   ReferenceLabel?: ReferenceLabel
@@ -1761,6 +1763,23 @@ export interface QuestionAnswerInput {
 export interface QuestionAnswerResponse {
   question_id: string
   recorded: string
+}
+/**
+ * This interface was referenced by `Contract`'s JSON-Schema
+ * via the `definition` "QuestionReferInput".
+ */
+export interface QuestionReferInput {
+  scenario_id: string
+  date: string
+  image_id: string
+  by?: string
+}
+/**
+ * This interface was referenced by `Contract`'s JSON-Schema
+ * via the `definition` "QuestionReferResponse".
+ */
+export interface QuestionReferResponse {
+  question_id: string
 }
 /**
  * This interface was referenced by `Contract`'s JSON-Schema

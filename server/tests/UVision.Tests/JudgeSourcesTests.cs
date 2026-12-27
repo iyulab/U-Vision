@@ -174,7 +174,7 @@ public class JudgeSourcesTests
 
         var entries = new Dictionary<string, string?>();
         await foreach (var e in UVision.Api.Services.Memory.ReplaySource.ReadAsync(
-            "demo", [Today()], factory.Services.GetRequiredService<ILabelStore>(), factory.Services.GetRequiredService<StoragePaths>()))
+            "demo", UVision.Api.Services.Memory.ReplayWindow.Of(Today(), 1, null), factory.Services.GetRequiredService<ILabelStore>(), factory.Services.GetRequiredService<StoragePaths>()))
             entries[e.SubjectId] = e.HumanLabel;
 
         Assert.Null(entries[corrected]);

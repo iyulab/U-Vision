@@ -59,7 +59,7 @@ public sealed record StoredQuestion
     /// <summary>이 문제로 모은 라벨의 출제 흐름(<c>learn</c> · 시험 문제는 <c>measure</c>) — 라벨 이벤트의 표식과 같은 값.</summary>
     [JsonPropertyName("stream")] public required string Stream { get; init; }
 
-    /// <summary>출제 이유(<c>random</c> · <c>uncertain</c> · <c>random_floor</c> · <c>cold_start</c> · <c>exam</c>).</summary>
+    /// <summary>출제 이유(<c>random</c> · <c>uncertain</c> · <c>random_floor</c> · <c>cold_start</c> · <c>exam</c> · <c>referred</c>).</summary>
     [JsonPropertyName("reason")] public required string Reason { get; init; }
 
     /// <summary>선택 점수(불확실도 — 확률이 아니다). 무작위로 골랐으면 없다.</summary>
@@ -121,7 +121,12 @@ public sealed record StoredQuestion
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public bool? RejectedPredicted { get; init; }
 
-    /// <summary>문제를 받은 풀이자(장치 id). 없으면 "".</summary>
+    /// <summary>이 사진을 «모르겠음» 으로 넘긴 장치 id(<c>referred</c> 문제에만) — 다른 풀이자에게 먼저 묻고, 넘긴 장치에는 물을 것이 더 없을 때만 묻는다.</summary>
+    [JsonPropertyName("referred_by")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? ReferredBy { get; init; }
+
+    /// <summary>문제를 받은 풀이자(장치 id). 아직 아무도 받지 않은 넘긴 사진이면 "".</summary>
     [JsonPropertyName("asked_to")] public required string AskedTo { get; init; }
 
     /// <summary><see cref="QuestionState"/>.</summary>
@@ -166,6 +171,27 @@ public sealed record QuestionResponse
     public string? PredictedClass { get; init; }
 
     [JsonPropertyName("created_at")] public required string CreatedAt { get; init; }
+}
+
+/// <summary><c>POST {api}/questions/refer</c> 요청 본문(snake_case wire) — 결과 한 건을 다른 사람의 사진 확인 줄로 넘긴다.</summary>
+public sealed record QuestionReferInput
+{
+    [JsonPropertyName("scenario_id")] public required string ScenarioId { get; init; }
+
+    [JsonPropertyName("date")] public required string Date { get; init; }
+
+    [JsonPropertyName("image_id")] public required string ImageId { get; init; }
+
+    /// <summary>넘기는 장치 id. 선택 — 누락 시 "".</summary>
+    [JsonPropertyName("by")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? By { get; init; }
+}
+
+/// <summary>사진 확인 줄에 오른 문제 — 이미 줄에 있던 사진이면 그 문제의 id 다.</summary>
+public sealed record QuestionReferResponse
+{
+    [JsonPropertyName("question_id")] public required string QuestionId { get; init; }
 }
 
 /// <summary><c>POST {api}/questions/answer</c> 요청 본문(snake_case wire) — <c>choice</c> 와 <c>abstain</c> 중 정확히 하나.</summary>

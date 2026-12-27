@@ -36,6 +36,12 @@ public static class QuestionEndpoints
             .Produces<AmbiguityResponse>()
             .ProducesProblem(400)
             .ProducesProblem(404);
+        group.MapPost("/questions/refer", ReferAsync)
+            .WithName("PostQuestionRefer")
+            .Produces<QuestionReferResponse>()
+            .ProducesProblem(400)
+            .ProducesProblem(404)
+            .ProducesProblem(409);
         group.MapPost("/questions/answer", AnswerAsync)
             .WithName("PostQuestionAnswer")
             .Produces<QuestionAnswerResponse>()
@@ -159,6 +165,28 @@ public static class QuestionEndpoints
         catch (ArgumentException) // 형식 위반 scenario_id → 400
         {
             return Results.Problem(statusCode: 400, detail: "유효하지 않은 scenario_id");
+        }
+    }
+
+    private static async Task<IResult> ReferAsync(
+        QuestionReferInput input, QuestionService questions, IInspectionStore inspections, CancellationToken cancellationToken)
+    {
+        try
+        {
+            if (await inspections.ReadImageAsync(input.ScenarioId, input.Date, input.ImageId, cancellationToken) is null)
+                return Results.Problem(statusCode: 404, detail: $"사진 없음: {input.ImageId}");
+            return await questions.ReferAsync(input.ScenarioId, input.Date, input.ImageId, input.By ?? "", cancellationToken) switch
+            {
+                ReferOutcome.Referred r => Results.Ok(new QuestionReferResponse { QuestionId = r.QuestionId }),
+                ReferOutcome.ScenarioMissing => Results.Problem(statusCode: 404, detail: $"시나리오 없음: {input.ScenarioId}"),
+                ReferOutcome.AlreadyLabeled => Results.Problem(statusCode: 409, detail: "이미 사람이 정한 사진 — 넘기려면 라벨을 먼저 지운다"),
+                ReferOutcome.Unsupported u => Results.Problem(statusCode: 400, detail: u.Reason),
+                var other => throw new InvalidOperationException($"처리하지 않은 결과: {other.GetType().Name}"),
+            };
+        }
+        catch (ArgumentException) // 형식 위반 scenario_id / date / image_id → 400
+        {
+            return Results.Problem(statusCode: 400, detail: "유효하지 않은 scenario_id/date/image_id");
         }
     }
 

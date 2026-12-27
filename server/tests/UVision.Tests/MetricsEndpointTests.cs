@@ -160,6 +160,34 @@ public class MetricsEndpointTests
         Assert.Equal(tomorrow, window.GetProperty("date").GetString());
     }
 
+    [Fact]
+    public async Task GetMetrics_UtcOffset_CountsTheLocalDay_AcrossTwoDateFolders()
+    {
+        await using var factory = new UVisionApiFactory();
+        var client = factory.CreateClient();
+        var rows = factory.Services.GetRequiredService<IMetricsStore>();
+        var labels = factory.Services.GetRequiredService<ILabelStore>();
+        // UTC+9 의 6월 22일 = 21일 15:00Z ~ 22일 15:00Z.
+        foreach (var (id, at) in new[] { ("before", "2026-06-21T14:59:59Z"), ("dawn", "2026-06-21T15:00:00Z"), ("noon", "2026-06-22T03:00:00Z"), ("after", "2026-06-22T15:00:00Z") })
+        {
+            await rows.AppendAsync("demo", new MetricsRow { ImageId = id, Timestamp = at, Verdict = Verdict.OK, MlDegraded = false });
+            await labels.AppendLabelAsync("demo", at[..10], id, "NG", "tester");
+        }
+
+        async Task<(int Judged, int Labeled)> Count(string query)
+        {
+            var s = await client.GetFromJsonAsync<JsonElement>($"/api/u-vision/metrics?scenario_id=demo&{query}");
+            return (s.GetProperty("inspections").GetInt32(), s.GetProperty("labeled").GetInt32());
+        }
+
+        Assert.Equal((2, 2), await Count("date=2026-06-22&utc_offset=540"));
+        Assert.Equal((3, 3), await Count("date=2026-06-22&days=2&utc_offset=540"));
+        Assert.Equal((2, 2), await Count("date=2026-06-22")); // 시차가 없으면 날짜 폴더 그대로 — noon · after
+        foreach (var route in new[] { "metrics", "memory", "flywheel" })
+            Assert.Equal(System.Net.HttpStatusCode.BadRequest,
+                (await client.GetAsync($"/api/u-vision/{route}?scenario_id=demo&date=2026-06-22&utc_offset=841")).StatusCode);
+    }
+
     [Theory]
     [InlineData(0)]
     [InlineData(91)]

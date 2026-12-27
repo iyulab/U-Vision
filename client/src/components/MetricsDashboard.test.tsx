@@ -51,7 +51,7 @@ beforeEach(() => {
 afterEach(cleanup)
 
 describe('MetricsDashboard', () => {
-  it('날짜는 메트릭이 있는 날에서 고른다 — 레코드가 없는 검출기 불능의 날도 읽힌다', async () => {
+  it('오늘 메트릭이 없으면 메트릭이 있는 가장 늦은 날을 연다 — 레코드가 없는 검출기 불능의 날도 읽힌다', async () => {
     listMetricsDates.mockResolvedValue(['2026-10-30'])
     getMetrics.mockResolvedValue({ scenario_id: 's1', date: '2026-10-30', counting: DOWN_ALL_DAY } as unknown as MetricsSummary)
 
@@ -62,13 +62,13 @@ describe('MetricsDashboard', () => {
     expect(listMetricsDates).toHaveBeenCalledWith('s1')
   })
 
-  it('메트릭이 있는 날이 없으면 날짜 선택이 꺼지고 메트릭을 묻지 않는다', async () => {
+  it('메트릭이 있는 날이 없으면 그렇게 말하고 메트릭을 묻지 않는다', async () => {
     listMetricsDates.mockResolvedValue([])
 
     render(<MetricsDashboard scenarios={scenarios} initialScenarioId="s1" />)
 
-    await waitFor(() => expect(listMetricsDates).toHaveBeenCalled())
-    expect((screen.getByLabelText('날짜') as HTMLSelectElement).disabled).toBe(true)
+    expect(await screen.findByText('아직 판정한 기록이 없습니다.')).toBeTruthy()
+    expect(screen.queryByLabelText('날짜 고르기')).toBeNull()
     expect(getMetrics).not.toHaveBeenCalled()
   })
 

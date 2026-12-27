@@ -74,6 +74,45 @@ public class QuestionEndpointTests : IClassFixture<UVisionApiFactory>
     }
 
     [Fact]
+    public async Task Refer_AsksAnotherDeviceFirst_AndComesBackToTheSenderOnlyWhenNothingElseIsLeft()
+    {
+        var client = _factory.CreateClient();
+        var scenario = NewScenario();
+        var unclear = await InspectAsync(client, scenario);
+        var other = await InspectAsync(client, scenario);
+        var date = DateTime.UtcNow.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
+        async Task<HttpResponseMessage> Refer(string image) => await client.PostAsJsonAsync(
+            "/api/u-vision/questions/refer", new QuestionReferInput { ScenarioId = scenario, Date = date, ImageId = image, By = "tablet-1" });
+        async Task<JsonElement> Next(string by) => await (await client.GetAsync($"/api/u-vision/questions/next?scenario_id={scenario}&by={by}"))
+            .Content.ReadFromJsonAsync<JsonElement>();
+        async Task Answer(JsonElement q, string by) => (await client.PostAsJsonAsync("/api/u-vision/questions/answer", new QuestionAnswerInput
+        { ScenarioId = scenario, QuestionId = q.GetProperty("question_id").GetString()!, Choice = "NG", By = by })).EnsureSuccessStatusCode();
+
+        var first = await (await Refer(unclear)).Content.ReadFromJsonAsync<JsonElement>();
+        var again = await (await Refer(unclear)).Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal(first.GetProperty("question_id").GetString(), again.GetProperty("question_id").GetString());
+
+        // 넘긴 장치에는 다른 사진을 먼저, 다른 장치에는 넘긴 사진을 먼저 묻는다.
+        var own = await Next("tablet-1");
+        Assert.Equal(other, own.GetProperty("image_id").GetString());
+        var asked = await Next("tablet-2");
+        Assert.Equal(unclear, asked.GetProperty("image_id").GetString());
+        Assert.Equal("referred", asked.GetProperty("reason").GetString());
+        Assert.False(asked.TryGetProperty("referred_by", out _));
+        await Answer(asked, "tablet-2");
+        await Answer(own, "tablet-1");
+
+        // 이미 정한 사진은 넘길 수 없고, 없는 사진은 404.
+        Assert.Equal(HttpStatusCode.Conflict, (await Refer(unclear)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await Refer("img_missing")).StatusCode);
+
+        // 태블릿이 하나뿐이어도 넘긴 사진은 사라지지 않는다 — 물을 것이 더 없으면 돌아온다.
+        var alone = await InspectAsync(client, scenario);
+        (await Refer(alone)).EnsureSuccessStatusCode();
+        Assert.Equal(alone, (await Next("tablet-1")).GetProperty("image_id").GetString());
+    }
+
+    [Fact]
     public async Task Next_Is204_WhenThereIsNothingToAsk()
     {
         var client = _factory.CreateClient();

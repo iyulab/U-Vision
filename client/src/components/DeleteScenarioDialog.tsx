@@ -2,6 +2,7 @@ import { useState } from 'react'
 
 import { useResource } from '../hooks/useResource'
 import { getScenarioRecords } from '../lib/api'
+import { folderSpanText } from '../lib/localDay'
 import type { Scenario } from '../lib/types'
 import { ConfirmDialog } from './ConfirmDialog'
 
@@ -22,7 +23,7 @@ export function DeleteScenarioDialog({
   const [typed, setTyped] = useState('')
   const { data, error, loading } = useResource(id, () => getScenarioRecords(id), '기록 수 로드 실패')
   const mustType = data?.records !== 0
-  const days = data?.first_date === data?.last_date ? data?.first_date : `${data?.first_date} ~ ${data?.last_date}`
+  const span = data?.first_date && data.last_date ? `(${folderSpanText(data.first_date, data.last_date)} 사이)` : ''
   return (
     <ConfirmDialog
       title={`«${scenario.name}» 시나리오를 지울까요?`}
@@ -38,7 +39,7 @@ export function DeleteScenarioDialog({
             ? `쌓인 기록이 몇 건인지 읽지 못했습니다 — ${error}`
             : data?.records === 0
               ? '쌓인 판정 기록이 없습니다.'
-              : `판정 기록 ${data?.records.toLocaleString('ko-KR')}건(${days}, UTC)이 함께 지워집니다.`}
+              : `판정 기록 ${data?.records.toLocaleString('ko-KR')}건${span}이 함께 지워집니다.`}
       </p>
       <p>사진 · 사람 라벨 · 기준 이미지를 비롯해 서버의 이 시나리오 폴더가 통째로 지워지고, 되돌릴 수 없습니다.</p>
       {!loading && mustType && (

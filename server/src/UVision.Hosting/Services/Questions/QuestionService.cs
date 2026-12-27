@@ -73,6 +73,18 @@ public abstract record QuestionOutcome
 }
 
 /// <summary>답을 기록한 일의 결과.</summary>
+public abstract record ReferOutcome
+{
+    public sealed record ScenarioMissing : ReferOutcome;
+
+    public sealed record Unsupported(string Reason) : ReferOutcome;
+
+    /// <summary>이미 사람이 정한 사진 — 넘기려면 라벨을 먼저 지운다.</summary>
+    public sealed record AlreadyLabeled : ReferOutcome;
+
+    public sealed record Referred(string QuestionId) : ReferOutcome;
+}
+
 public abstract record AnswerOutcome
 {
     public sealed record ScenarioMissing : AnswerOutcome;
@@ -133,13 +145,10 @@ public sealed class QuestionService
         if (scenario is null)
             return new QuestionOutcome.ScenarioMissing();
         var effective = EffectiveScenario.Resolve(scenario, mlEnabled: false);
-        if (effective.IsVerification)
-            return new QuestionOutcome.Unsupported("오투입 확인 시나리오는 기대 품번 상대로 판정하므로 사진 하나로 묻는 문제를 내지 않는다");
+        if (UnsupportedReason(effective) is { } unsupported)
+            return new QuestionOutcome.Unsupported(unsupported);
         // 선별의 문제 모양은 «클래스 확인» 이다: 결정된 클래스가 있으면 «○○가 맞나요?», 기권한 사진이면 «무엇인가요?». 불확실 규칙의
         // 문턱은 선언 클래스마다 잡고(검사의 «대표 OK» 대신), 정답 심기는 클래스 폴더의 기준 이미지가 정답을 안다.
-        // 계수의 OK/NG 는 센 개수가 허용 범위 안인가에서 나온 파생값이라 «이 사진은 무엇인가» 의 답이 아니고(카드에는 기대 개수도 없다), 개수 정답도 아니다.
-        if (effective.IsCounting)
-            return new QuestionOutcome.Unsupported("계수 시나리오의 OK/NG 는 센 개수에서 나온 값이라 사진 하나로 묻는 문제를 내지 않는다 — 개수는 결과 화면의 근거 상자로 확인한다");
 
         await _gate.WaitAsync(cancellationToken);
         try
@@ -150,6 +159,14 @@ public sealed class QuestionService
                 .OrderBy(q => q.CreatedAt, StringComparer.Ordinal).FirstOrDefault();
             if (open is not null)
                 return new QuestionOutcome.Asked(open, effective.Labels, ShownReason(open, effective, asked));
+
+            // 다른 작업자가 넘긴 사진이 먼저다 — 사람이 답을 기다린다. 이 장치가 넘긴 것은 물을 것이 더 없을 때만 돌아온다.
+            if (await TakeReferredAsync(asked, by, mine: false, cancellationToken) is { } referred)
+                return new QuestionOutcome.Asked(referred, effective.Labels, referred.Reason);
+            async Task<QuestionOutcome> OwnReferralOrNothingAsync() =>
+                await TakeReferredAsync(asked, by, mine: true, cancellationToken) is { } own
+                    ? new QuestionOutcome.Asked(own, effective.Labels, own.Reason)
+                    : new QuestionOutcome.NothingToAsk();
 
             // 정답 심기 — 켜져 있고(기본 꺼짐) 이번이 심을 차례이면 일반 문제 대신 정답을 아는 기준 이미지 한 장. 심을 이미지가 없으면 일반 문제로.
             if (_plants is not null && PlantPicker.ShouldPlant(_options.PlantRate, _rng)
@@ -184,7 +201,7 @@ public sealed class QuestionService
             if (effective.IsClassification)
                 pool = pool.Where(c => c.Abstained || (c.PredictedClass is { } p && effective.Declares(p))).ToList();
             if (pool.Count == 0)
-                return new QuestionOutcome.NothingToAsk();
+                return await OwnReferralOrNothingAsync();
 
             // 시험 몫의 사진은 학습용으로 묻지 않는다. 이번이 시험 차례이면(또는 학습용으로 물을 것이 없으면) 그 가운데 하나를 균등하게 낸다.
             // 학습기가 없어도 뗀다 — 판정 기준 글을 시험할 때도 쓰고, 나중에 학습기를 켜면 첫 겨루기의 시험지가 이미 있다.
@@ -204,7 +221,7 @@ public sealed class QuestionService
                 : await PickUnlabeledAsync(scenarioId, pool, dates, PickLearn, cancellationToken)
                     ?? await PickUnlabeledAsync(scenarioId, examPool, dates, PickExam, cancellationToken);
             if (pick is null)
-                return new QuestionOutcome.NothingToAsk();
+                return await OwnReferralOrNothingAsync();
             var exam = pick.Reason == QuestionReason.Exam;
             // 결정된 클래스가 있는 선별 사진은 «○○가 맞나요?», 기권한 사진(클래스 없음)과 선별이 아닌 시나리오는 «무엇인가요?».
             // 시험 문제는 언제나 예측을 가린다 — 보이면 «맞다» 로 쏠려 그 판정원에게 유리한 시험지가 된다.
@@ -260,6 +277,71 @@ public sealed class QuestionService
                     labeled.Add((date, l.ImageId));
         pool = pool.Where(c => !labeled.Contains((c.Date, c.ImageId))).ToList();
         return pool.Count > 0 ? pick(pool) : null;
+    }
+
+    /// <summary>사진 하나로 묻는 문제를 내지 않는 유형이면 그 까닭.</summary>
+    private static string? UnsupportedReason(EffectiveScenario effective) =>
+        effective.IsVerification ? "오투입 확인 시나리오는 기대 품번 상대로 판정하므로 사진 하나로 묻는 문제를 내지 않는다"
+        // 계수의 OK/NG 는 센 개수가 허용 범위 안인가에서 나온 파생값이라 «이 사진은 무엇인가» 의 답이 아니고(카드에는 기대 개수도 없다), 개수 정답도 아니다.
+        : effective.IsCounting ? "계수 시나리오의 OK/NG 는 센 개수에서 나온 값이라 사진 하나로 묻는 문제를 내지 않는다 — 개수는 결과 화면의 근거 상자로 확인한다"
+        : null;
+
+    /// <summary>넘긴 사진 가운데 가장 오래 기다린 것을 이 풀이자에게 배정한다. 그 사이 라벨이 붙은 것은 거둬들인다.</summary>
+    private async Task<StoredQuestion?> TakeReferredAsync(
+        IReadOnlyList<StoredQuestion> asked, string by, bool mine, CancellationToken cancellationToken)
+    {
+        foreach (var q in asked
+            .Where(q => q.State == QuestionState.Open && q.Reason == QuestionReason.Referred && q.AskedTo == "" && (q.ReferredBy == by) == mine)
+            .OrderBy(q => q.CreatedAt, StringComparer.Ordinal))
+        {
+            if ((await _labels.ReadAsync(q.ScenarioId, q.Date, q.ImageId, cancellationToken))?.OperativeLabel is not null)
+                await _questions.TryCloseAsync(q.ScenarioId, q.QuestionId, QuestionState.Withdrawn, null, by, cancellationToken);
+            else if (await _questions.TryAssignAsync(q.ScenarioId, q.QuestionId, by, cancellationToken) is { } taken)
+                return taken;
+        }
+        return null;
+    }
+
+    /// <summary>
+    /// 작업자가 «모르겠음» 으로 넘긴 사진을 확인 줄에 올린다. 라벨도 기권도 적지 않는다 — 넘긴 사실은 문제 기록에만 남는다.
+    /// 이미 열린 문제가 있는 사진이면 새로 만들지 않는다.
+    /// </summary>
+    public async Task<ReferOutcome> ReferAsync(
+        string scenarioId, string date, string imageId, string by, CancellationToken cancellationToken)
+    {
+        var scenario = await _scenarios.GetAsync(scenarioId, cancellationToken);
+        if (scenario is null)
+            return new ReferOutcome.ScenarioMissing();
+        if (UnsupportedReason(EffectiveScenario.Resolve(scenario, mlEnabled: false)) is { } unsupported)
+            return new ReferOutcome.Unsupported(unsupported);
+
+        await _gate.WaitAsync(cancellationToken);
+        try
+        {
+            if ((await _labels.ReadAsync(scenarioId, date, imageId, cancellationToken))?.OperativeLabel is not null)
+                return new ReferOutcome.AlreadyLabeled();
+            var open = (await _questions.ListAsync(scenarioId, cancellationToken))
+                .FirstOrDefault(q => q.State == QuestionState.Open && q.Date == date && q.ImageId == imageId);
+            if (open is not null)
+                return new ReferOutcome.Referred(open.QuestionId);
+            var question = new StoredQuestion
+            {
+                QuestionId = Guid.NewGuid().ToString("N"),
+                ScenarioId = scenarioId,
+                Date = date,
+                ImageId = imageId,
+                Form = QuestionForm.Single,
+                Stream = LabelStream.Learn,
+                Reason = QuestionReason.Referred,
+                CreatedAt = _clock.GetUtcNow().UtcDateTime.ToString("o", CultureInfo.InvariantCulture),
+                AskedTo = "",
+                ReferredBy = by,
+                State = QuestionState.Open,
+            };
+            await _questions.CreateAsync(question, cancellationToken);
+            return new ReferOutcome.Referred(question.QuestionId);
+        }
+        finally { _gate.Release(); }
     }
 
     public async Task<AnswerOutcome> AnswerAsync(

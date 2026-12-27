@@ -10,7 +10,7 @@ import { ApiError, setupAdmin } from '../lib/api'
  * 신뢰 루트, 네트워크상 선점 탈취 방지). 서버 머신에 접근 가능한 관리자가 그 토큰과 새 PIN 을 입력하면
  * 부트스트랩이 완료된다.
  */
-export function AdminSetup({ onDone }: { onDone: () => void }) {
+export function AdminSetup({ onDone }: { onDone: (pin: string) => void }) {
   const [token, setToken] = useState('')
   const [pin, setPin] = useState('')
   const [confirm, setConfirm] = useState('')
@@ -28,7 +28,7 @@ export function AdminSetup({ onDone }: { onDone: () => void }) {
     setError(null)
     try {
       await setupAdmin(token.trim(), pin.trim())
-      onDone()
+      onDone(pin.trim())
     } catch (err) {
       setError(messageFor(err))
     } finally {

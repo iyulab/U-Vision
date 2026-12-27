@@ -10,6 +10,7 @@ using UVision.Client.Questions.Ambiguity;
 using UVision.Client.Questions.Answer;
 using UVision.Client.Questions.Image;
 using UVision.Client.Questions.Next;
+using UVision.Client.Questions.Refer;
 using UVision.Client.Questions.SolverTrust;
 namespace UVision.Client.Questions
 {
@@ -38,6 +39,11 @@ namespace UVision.Client.Questions
         public global::UVision.Client.Questions.Next.NextRequestBuilder Next
         {
             get => new global::UVision.Client.Questions.Next.NextRequestBuilder(PathParameters, RequestAdapter);
+        }
+        /// <summary>The refer property</summary>
+        public global::UVision.Client.Questions.Refer.ReferRequestBuilder Refer
+        {
+            get => new global::UVision.Client.Questions.Refer.ReferRequestBuilder(PathParameters, RequestAdapter);
         }
         /// <summary>The solverTrust property</summary>
         public global::UVision.Client.Questions.SolverTrust.SolverTrustRequestBuilder SolverTrust

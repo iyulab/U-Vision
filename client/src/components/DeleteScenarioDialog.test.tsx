@@ -23,7 +23,7 @@ describe('DeleteScenarioDialog', () => {
     const onConfirm = open()
     expect(button().disabled).toBe(true)
     await settled()
-    expect(screen.getByTestId('delete-records').textContent).toContain('1,234건(2026-11-01 ~ 2026-12-26')
+    expect(screen.getByTestId('delete-records').textContent).toMatch(/1,234건\(11월 1일 .+ ~ 12월 27일 .+ 사이\)이 함께/)
     fireEvent.click(button())
     fireEvent.change(screen.getByRole('textbox'), { target: { value: 'flang' } })
     expect(button().disabled).toBe(true)

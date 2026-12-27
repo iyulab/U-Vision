@@ -1,12 +1,23 @@
 import { useState } from 'react'
 
 import { useResource } from '../hooks/useResource'
+import { useLocalToday } from '../hooks/useToday'
 
-import { listAuditSample, putAudit, resultImageUrl } from '../lib/api'
+import { listAuditSample, listResults, putAudit, resultImageUrl } from '../lib/api'
 import { getDeviceId } from '../lib/deviceIdentity'
 import { classNameOf, labelsOf, labelToneOf } from '../lib/labels'
+import { localDayOf, utcDatesOfLocalDay } from '../lib/localDay'
 import type { Scenario } from '../lib/types'
 import { auditResultText } from './auditResultText'
+import { DayNav } from './DayNav'
+
+/** 날짜 폴더 하나의 감사 표본 가운데 그 현지 하루의 것 — 제출과 사진은 폴더로 찾으므로 함께 둔다. */
+async function sampleOf(scenarioId: string, folder: string, day: string) {
+  const ids = await listAuditSample(scenarioId, folder)
+  if (ids.length === 0) return []
+  const dayOf = new Map((await listResults(scenarioId, folder)).map((r) => [r.image_id, localDayOf(r.timestamp)]))
+  return ids.filter((id) => dayOf.get(id) === day).map((imageId) => ({ folder, imageId }))
+}
 
 /**
  * 라벨 감사(C1) — 블라인드 재라벨 패스. 직전 라벨을 가린 채 표본 이미지를 다시 판정시켜
@@ -25,10 +36,11 @@ export function LabelAudit({
   const scenario = scenarios.find((s) => s.scenario_id === scenarioId)
   const nameOf = classNameOf(scenario)
   const toneOf = labelToneOf(scenario)
-  const [date, setDate] = useState(() => new Date().toISOString().slice(0, 10))
+  const today = useLocalToday()
+  const [date, setDate] = useState(today)
   const sample = useResource(
     scenarioId && date ? `${scenarioId}|${date}` : null,
-    () => listAuditSample(scenarioId, date),
+    async () => (await Promise.all(utcDatesOfLocalDay(date).map((folder) => sampleOf(scenarioId, folder, date)))).flat(),
     '감사 표본 로드 실패',
   )
   const queue = sample.data ?? []
@@ -56,7 +68,7 @@ export function LabelAudit({
     setBusy(true)
     setSubmitError(null)
     try {
-      const out = await putAudit(scenarioId, date, current, label, getDeviceId())
+      const out = await putAudit(scenarioId, current.folder, current.imageId, label, getDeviceId())
       setResult(out) // 제출 후에야 직전 라벨/결과 공개(블라인드)
     } catch (e) {
       setSubmitError(e instanceof Error ? e.message : '감사 제출 실패')
@@ -96,15 +108,10 @@ export function LabelAudit({
             ))}
           </select>
         </label>
-        <label className="space-y-1">
-          <span className="block text-xs text-slate-400">날짜 (UTC)</span>
-          <input
-            type="date"
-            value={date}
-            onChange={(e) => changeView({ date: e.target.value })}
-            className="rounded-lg border border-slate-600 bg-slate-900 px-3 py-2 text-sm text-white"
-          />
-        </label>
+        <div className="space-y-1">
+          <span className="block text-xs text-slate-400">날짜</span>
+          <DayNav day={date} today={today} onChange={(day) => changeView({ date: day })} />
+        </div>
       </div>
 
       {error && <div className="rounded-lg bg-red-600/90 px-4 py-2 text-sm">{error}</div>}
@@ -124,7 +131,7 @@ export function LabelAudit({
             {idx + 1} / {queue.length} · 직전 라벨을 보지 말고 다시 판정하세요(블라인드).
           </p>
           <img
-            src={resultImageUrl(scenarioId, date, current)}
+            src={resultImageUrl(scenarioId, current.folder, current.imageId)}
             alt="감사 대상"
             className="max-h-96 w-full rounded-lg bg-black object-contain"
           />

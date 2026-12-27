@@ -166,7 +166,8 @@ export function Console({ onClose, onChanged, activeScenarioId, onActivate }: Co
   if (setupRequired) {
     return (
       <AdminSetup
-        onDone={() => {
+        onDone={(pin) => {
+          rememberPin(pin) // 방금 정한 PIN 을 첫 저장에서 다시 묻지 않는다
           setSetupRequired(false)
           setPinChangeable(true)
           void reload()

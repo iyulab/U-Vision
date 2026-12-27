@@ -13,12 +13,12 @@ public sealed record LedgerEntry(string SubjectId, IReadOnlyDictionary<string, s
 /// </summary>
 public static class ReplaySource
 {
-    /// <param name="days">읽을 날짜(<c>yyyy-MM-dd</c>) — 주어진 순서대로 읽는다(시간순이려면 오래된 날부터).</param>
+    /// <param name="window">읽을 날짜 폴더와 그 안에서 셀 시각 — 폴더의 순서대로 읽는다(오래된 날부터).</param>
     public static async IAsyncEnumerable<LedgerEntry> ReadAsync(
-        string scenarioId, IEnumerable<string> days, ILabelStore labelStore, StoragePaths paths,
+        string scenarioId, DayWindow window, ILabelStore labelStore, StoragePaths paths,
         [EnumeratorCancellation] CancellationToken cancellationToken = default)
     {
-        foreach (var day in days)
+        foreach (var day in window.Folders)
         {
             // 재생 · 곡선은 측정이다 — 학습용 흐름의 라벨(문제 큐의 능동 선택 · 운영 화면 즉시 보정)은 어려운 사례로 치우쳐 있어
             // 정답으로 읽지 않는다(메트릭과 같은 규칙). 그 판정은 라벨 없는 판정으로 남는다.
@@ -30,6 +30,8 @@ public static class ReplaySource
                 continue;
             await foreach (var record in new JsonlProvenanceSink(ledger).ReadAsync(cancellationToken: cancellationToken))
             {
+                if (!window.Holds(record.RecordedAt))
+                    continue;
                 labels.TryGetValue(record.SubjectId, out var label);
                 yield return new LedgerEntry(record.SubjectId, record.Provenance.Annotations, label);
             }

@@ -31,6 +31,8 @@ export function ResultsTable({
   toneOf = (value) => (value === 'OK' ? 'ok' : 'ng'),
   colorOf,
   touch = false,
+  onRefer,
+  referred,
 }: {
   results: StoredResult[]
   /** 판정마다 판정원별 답(`GET /results/sources`, image_id → 답) — 읽는 중이면 undefined. */
@@ -47,6 +49,10 @@ export function ResultsTable({
   colorOf?: (classId: string) => string | undefined
   /** 작업자 화면(장갑 낀 손) — 라벨 단추를 44px 이상으로. 관리 화면의 같은 표는 빽빽하게 둔다. */
   touch?: boolean
+  /** «모르겠음» — 다른 사람의 사진 확인 줄로 넘긴다. 사진 하나로 묻지 않는 유형이면 주지 않는다. */
+  onRefer?: (imageId: string) => void
+  /** 이 화면에서 넘긴 사진들. */
+  referred?: ReadonlySet<string>
   /** 시나리오 유형 — 오투입 확인이면 OK/NG 를 일치/불일치로 읽는다(저장값은 그대로). */
   scenarioType?: Scenario['type']
   labels: Map<string, StoredLabel>
@@ -160,6 +166,18 @@ export function ResultsTable({
                       </button>
                     ))}
                   </div>
+                  {onRefer && current === undefined && (
+                    referred?.has(r.image_id) ? (
+                      <span className="mt-1 block text-xs text-sky-300">다른 사람에게 넘겼습니다 — 사진 확인에서 묻습니다</span>
+                    ) : (
+                      <button
+                        onClick={() => onRefer(r.image_id)}
+                        className={`mt-1 whitespace-nowrap rounded bg-slate-800 text-slate-300 ring-1 ring-slate-600 hover:bg-slate-700 ${touch ? 'min-h-11 px-3 text-sm' : 'min-h-6 px-2 py-1 text-xs'}`}
+                      >
+                        모르겠음 — 다른 사람에게
+                      </button>
+                    )
+                  )}
                   {channelText(operativeEventOf(labels.get(r.image_id))) && (
                     <span className="mt-1 block text-xs text-slate-400" data-testid="label-channel">
                       {channelText(operativeEventOf(labels.get(r.image_id)))}

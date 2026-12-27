@@ -37,7 +37,8 @@ public static class FlywheelEndpoints
         CancellationToken cancellationToken,
         [FromQuery(Name = "date")] string? date = null,
         [FromQuery(Name = "days")] int days = 30,
-        [FromQuery(Name = "bucket")] int bucket = DefaultBucketSize)
+        [FromQuery(Name = "bucket")] int bucket = DefaultBucketSize,
+        [FromQuery(Name = "utc_offset")] int? utcOffset = null)
     {
         date ??= DateTime.UtcNow.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
         if (days is < 1 or > ReplayWindow.MaxDays)
@@ -52,10 +53,10 @@ public static class FlywheelEndpoints
             var effective = EffectiveScenario.Resolve(scenario, mlEnabled: false);
             var threshold = effective.MemoryMaxDistance ?? options.MaxDistance;
 
-            var window = ReplayWindow.Dates(date, days);
+            var window = ReplayWindow.Of(date, days, utcOffset);
             // 전용 ML 의 답은 장부 annotation 이 아니라 판정마다 한 줄 남는 메트릭 행에 있다 — 날마다 한 파일을 읽어 이미지 id 로 잇는다.
             var mlLabels = new Dictionary<string, string>(StringComparer.Ordinal);
-            foreach (var day in window)
+            foreach (var day in window.Folders)
                 foreach (var row in await metricsStore.ReadAsync(scenarioId, day, cancellationToken))
                     if (row.MlLabel is not null)
                         mlLabels[row.ImageId] = row.MlLabel;

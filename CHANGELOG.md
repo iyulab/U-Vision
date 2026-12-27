@@ -4,6 +4,14 @@ Changes to the `UVision.Hosting` and `UVision.Client` NuGet packages. Versions 0
 
 ## [Unreleased]
 
+### Added
+- A photo in the history can be handed over with «모르겠음 — 다른 사람에게» when the person looking at it suspects the verdict but does not know the answer. It goes to the front of the photo check of the other tablets, and comes back to the tablet that sent it only when nothing else is left to ask. `POST /questions/refer` does the same.
+- `GET /metrics`, `/memory` and `/flywheel` take an optional `utc_offset` (minutes, east positive) and then count the local day from midnight to midnight instead of a server date folder (UTC).
+
+### Changed
+- The metrics and label audit screens pick a day of the device's own clock, like the history. The retention and delete screens still work on server dates, and say from when to when that is on the device's clock.
+- The PIN set on first use is not asked for again at the first save.
+
 ## [0.14.0] - 2026-12-28
 
 ### Added

@@ -70,6 +70,25 @@ public sealed class FileQuestionStore : IQuestionStore
         finally { _gate.Release(); }
     }
 
+    public async Task<StoredQuestion?> TryAssignAsync(
+        string scenarioId, string questionId, string askedTo, CancellationToken cancellationToken = default)
+    {
+        var path = _paths.QuestionJson(scenarioId, questionId);
+        await _gate.WaitAsync(cancellationToken);
+        try
+        {
+            var existing = await ReadFileAsync(path, cancellationToken);
+            if (existing is null || existing.State != QuestionState.Open || existing.AskedTo != "")
+                return null;
+            var assigned = existing with { AskedTo = askedTo };
+            await StoragePaths.AtomicWriteJsonAsync(path, assigned, cancellationToken);
+            if (_index.TryGetValue(scenarioId, out var loaded))
+                loaded[questionId] = assigned;
+            return assigned;
+        }
+        finally { _gate.Release(); }
+    }
+
     public async Task<IReadOnlyList<StoredQuestion>> ListAsync(
         string scenarioId, CancellationToken cancellationToken = default)
     {

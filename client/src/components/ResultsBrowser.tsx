@@ -2,7 +2,7 @@ import { useRef, useState } from 'react'
 
 import { useResource } from '../hooks/useResource'
 
-import { deleteLabel, LabelConflictError, listLabels, listResultDates, listResults, listSources, putLabel } from '../lib/api'
+import { deleteLabel, LabelConflictError, listLabels, listResultDates, listResults, listSources, putLabel, referResult } from '../lib/api'
 import { useLocalToday } from '../hooks/useToday'
 import { getDeviceId } from '../lib/deviceIdentity'
 import { localDayOf, utcDatesOfLocalDay } from '../lib/localDay'
@@ -138,6 +138,7 @@ export function ResultsBrowser({
   }
   const [reviewOnly, setReviewOnly] = useState(false)
   const [labelError, setLabelError] = useState<string | null>(null)
+  const [referred, setReferred] = useState<ReadonlySet<string>>(new Set())
   /** 라벨 쓰기는 한 번에 하나씩. */
   const writes = useRef<Promise<void>>(Promise.resolve())
   /**
@@ -187,6 +188,17 @@ export function ResultsBrowser({
     if (viewKey !== null && label?.label && decision?.by && decision.by !== getDeviceId())
       setConflict({ key: viewKey, imageId, wanted, current: label.label, at: decision.at, by: decision.by })
     else handleLabel(imageId, wanted)
+  }
+
+  /** 의심은 가는데 답을 모르는 사진 — 라벨을 지어내지 않고 다른 사람의 사진 확인 줄로 넘긴다. */
+  async function refer(imageId: string) {
+    setLabelError(null)
+    try {
+      await referResult(scenarioId, dateOf(imageId), imageId, getDeviceId())
+      setReferred((prev) => new Set(prev).add(imageId))
+    } catch (e) {
+      setLabelError(e instanceof Error ? e.message : '사진 넘기기 실패')
+    }
   }
 
   /** 라벨을 정한 장치를 부르는 말 — 그날 기록에 있으면 태블릿 이름으로. */
@@ -379,6 +391,8 @@ export function ResultsBrowser({
           labels={labelMap}
           dateOf={dateOf}
           onLabel={requestLabel}
+          onRefer={scenarioType === 'verification' || scenarioType === 'counting' ? undefined : (id) => void refer(id)}
+          referred={referred}
           onSelect={setSelected}
         />
       )}

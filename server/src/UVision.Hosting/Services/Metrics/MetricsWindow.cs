@@ -24,16 +24,25 @@ public static class MetricsWindow
     public static async Task<MetricsSummary> SummarizeAsync(
         string scenarioId, string? date, int days,
         IMetricsStore metricsStore, ILabelStore labelStore, IScenarioStore scenarioStore, AuthorityOptions authorityOptions,
-        CancellationToken cancellationToken, Func<IReadOnlyList<MetricsRow>, IReadOnlyList<MetricsRow>>? selectRows = null)
+        CancellationToken cancellationToken, Func<IReadOnlyList<MetricsRow>, IReadOnlyList<MetricsRow>>? selectRows = null,
+        int? utcOffset = null)
     {
         // date 생략 시 오늘(UTC) — /results 와 동일 규약.
         date ??= DateTime.UtcNow.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
         var rows = new List<MetricsRow>();
         var labels = new List<StoredLabel>();
-        foreach (var day in ReplayWindow.Dates(date, days))
+        var window = ReplayWindow.Of(date, days, utcOffset);
+        foreach (var day in window.Folders)
         {
             rows.AddRange(await metricsStore.ReadAsync(scenarioId, day, cancellationToken));
             labels.AddRange(await labelStore.ListAsync(scenarioId, day, cancellationToken));
+        }
+        if (window.From is not null)
+        {
+            // 걸친 폴더의 다른 날 판정과 거기 붙은 라벨을 함께 뺀다.
+            var outside = rows.Where(r => !window.Holds(r.Timestamp)).Select(r => r.ImageId).ToHashSet(StringComparer.Ordinal);
+            rows.RemoveAll(r => outside.Contains(r.ImageId));
+            labels.RemoveAll(l => outside.Contains(l.ImageId));
         }
         // 삭제된 시나리오의 지난 메트릭은 이분 판정으로 읽는다.
         var scenario = await scenarioStore.GetAsync(scenarioId, cancellationToken);

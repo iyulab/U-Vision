@@ -52,6 +52,9 @@ public static class QuestionReason
     /// <summary>판정원이 기권해 결정된 클래스가 없는 사진 — 어려운 사진이라 먼저 묻는다(선별). 어려운 쪽에 치우친 표본이다.</summary>
     public const string Abstained = "abstained";
 
+    /// <summary>작업자가 «모르겠음» 으로 다른 사람에게 넘긴 사진 — 사람이 의심해 고른 것이라 어려운 쪽에 치우친 표본이다.</summary>
+    public const string Referred = "referred";
+
     /// <summary>시험 몫의 사진에서 무작위로 골랐다 — 답은 학습에 쓰지 않고 모델을 겨루는 시험지가 된다. 보이는 응답은 이 값을 가린다.</summary>
     public const string Exam = "exam";
 

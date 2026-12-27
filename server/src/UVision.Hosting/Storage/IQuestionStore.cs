@@ -19,6 +19,9 @@ public interface IQuestionStore
         string scenarioId, string questionId, string state, string? answer, string by,
         CancellationToken cancellationToken = default, bool? rejectedPredicted = null);
 
+    /// <summary>아직 아무도 받지 않은(<see cref="StoredQuestion.AskedTo"/> 가 빈) 열린 문제를 <paramref name="askedTo"/> 에게 배정한다. 그 사이 닫혔거나 다른 풀이자가 받았으면 null.</summary>
+    Task<StoredQuestion?> TryAssignAsync(string scenarioId, string questionId, string askedTo, CancellationToken cancellationToken = default);
+
     /// <summary>시나리오의 모든 문제. 없으면 빈 목록.</summary>
     Task<IReadOnlyList<StoredQuestion>> ListAsync(string scenarioId, CancellationToken cancellationToken = default);
 }

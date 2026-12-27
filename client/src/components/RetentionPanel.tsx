@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { ApiError, runRetention } from '../lib/api'
 import type { PinRunResult } from '../hooks/usePin'
 import { useUtcToday } from '../hooks/useToday'
+import { folderSpanText } from '../lib/localDay'
 import {
   RETENTION_KINDS,
   exportAdvice,
@@ -135,7 +136,7 @@ export function RetentionPanel({
 
       <div className="grid grid-cols-2 gap-3">
         <label className="block space-y-1">
-          <span className="text-sm text-slate-300">시작일 (UTC)</span>
+          <span className="text-sm text-slate-300">시작일 (서버 날짜)</span>
           <input
             type="date"
             value={from}
@@ -145,7 +146,7 @@ export function RetentionPanel({
           />
         </label>
         <label className="block space-y-1">
-          <span className="text-sm text-slate-300">종료일 (UTC, 포함)</span>
+          <span className="text-sm text-slate-300">종료일 (서버 날짜, 포함)</span>
           <input
             type="date"
             value={to}
@@ -155,6 +156,10 @@ export function RetentionPanel({
           />
         </label>
       </div>
+
+      <p className="text-xs text-slate-400">
+        서버는 날짜를 세계 표준시(UTC)로 나눕니다{from && to && from <= to ? ` — 고른 구간은 이 기기 시각으로 ${folderSpanText(from, to)} 입니다.` : '.'}
+      </p>
 
       <fieldset className="space-y-2">
         <legend className="text-sm text-slate-300">지울 부류</legend>
@@ -196,6 +201,7 @@ export function RetentionPanel({
           <h2 id="retention-plan" className="text-sm font-semibold text-slate-200">
             계획 — {livePlan.from} ~ {livePlan.to}
           </h2>
+          <p className="text-sm text-slate-200">이 기기 시각으로 {folderSpanText(livePlan.from, livePlan.to)} 의 기록입니다.</p>
           <ul className="space-y-1 text-sm">
             {kindRows(livePlan).map((r) => (
               <li key={r.label}>

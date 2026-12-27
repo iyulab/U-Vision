@@ -33,6 +33,16 @@ export const boundsOfLocalDay = (day: string): { from: string; to: string } => (
   to: midnight(day, 1).toISOString(),
 })
 
+/** 그 현지 하루의 시차(분, 동쪽이 +) — 서버에 «이 기기의 하루로 세라» 고 알리는 값. */
+export const utcOffsetOf = (day: string): number => 0 - midnight(day).getTimezoneOffset()
+
+/** 서버 날짜 폴더들(UTC 하루, 양 끝 포함)이 이 기기 시각으로 언제부터 언제까지인가 — «12월 1일 오전 9:00 ~ 12월 4일 오전 9:00». */
+export function folderSpanText(first: string, last: string): string {
+  const text = (at: number) =>
+    new Date(at).toLocaleString('ko-KR', { month: 'long', day: 'numeric', hour: 'numeric', minute: '2-digit' })
+  return `${text(Date.parse(`${first}T00:00:00Z`))} ~ ${text(Date.parse(`${last}T00:00:00Z`) + 86_400_000)}`
+}
+
 /** 화면에 부르는 이름 — «12월 27일 (일) · 어제». */
 export function dayText(day: string, today: string): string {
   const name = midnight(day).toLocaleDateString('ko-KR', { month: 'long', day: 'numeric', weekday: 'short' })

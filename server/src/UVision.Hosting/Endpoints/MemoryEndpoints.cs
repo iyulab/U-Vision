@@ -33,7 +33,8 @@ public static class MemoryEndpoints
         MemoryOptions options,
         CancellationToken cancellationToken,
         [FromQuery(Name = "date")] string? date = null,
-        [FromQuery(Name = "days")] int days = 1)
+        [FromQuery(Name = "days")] int days = 1,
+        [FromQuery(Name = "utc_offset")] int? utcOffset = null)
     {
         date ??= DateTime.UtcNow.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
         if (days is < 1 or > ReplayWindow.MaxDays)
@@ -50,7 +51,7 @@ public static class MemoryEndpoints
             var neighborRecords = new List<NeighborRecord>();
             // 하루면 지금 동작 그대로 — 여러 날이면 마지막 날(date)부터 거슬러 같은 읽기를 날마다 한다(라벨은 그날의 기록에 붙는다).
             await foreach (var entry in ReplaySource.ReadAsync(
-                scenarioId, days == 1 ? new[] { date } : ReplayWindow.Dates(date, days), labelStore, paths, cancellationToken))
+                scenarioId, ReplayWindow.Of(date, days, utcOffset), labelStore, paths, cancellationToken))
             {
                 if (MemoryReplay.FromAnnotations(entry.Annotations, effective, entry.HumanLabel) is not { } c) continue;
                 cases.Add(c);

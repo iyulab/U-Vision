@@ -14,6 +14,7 @@ vi.mock('../lib/api', async (original) => ({
   listSources: vi.fn(),
   putLabel: vi.fn(),
   deleteLabel: vi.fn(),
+  referResult: vi.fn(),
 }))
 
 const scenario = { scenario_id: 'flange', name: '플랜지', criteria: '', min_sharpness: 0 } as unknown as Scenario
@@ -55,6 +56,16 @@ const shownImages = () => [...document.querySelectorAll('img')].map((i) => i.get
 describe('ResultsBrowser — 현지 하루', () => {
   const open = () =>
     render(<ResultsBrowser scenarios={[scenario]} initialScenarioId="flange" lockedScenarioId="flange" startDay="2026-12-25" />)
+
+  it('모르겠는 사진은 라벨 없이 그 사진이 든 폴더로 넘기고, 넘겼다고 보인다', async () => {
+    vi.mocked(api.referResult).mockResolvedValue(undefined)
+    open()
+    const buttons = await screen.findAllByRole('button', { name: /모르겠음/ })
+    fireEvent.click(buttons[1])
+    expect(await screen.findByText(/다른 사람에게 넘겼습니다/)).toBeTruthy()
+    expect(api.referResult).toHaveBeenCalledWith('flange', '2026-12-24', 'before-nine', getDeviceId())
+    expect(api.putLabel).not.toHaveBeenCalled()
+  })
 
   it('오전 9시 앞뒤의 기록을 최신 먼저 함께 보이고 어제 것은 뺀다', async () => {
     open()

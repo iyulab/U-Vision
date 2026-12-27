@@ -54,7 +54,8 @@ public static class MetricsEndpoints
         AuthorityOptions authorityOptions,
         CancellationToken cancellationToken,
         [FromQuery(Name = "date")] string? date = null,
-        [FromQuery(Name = "days")] int days = 1)
+        [FromQuery(Name = "days")] int days = 1,
+        [FromQuery(Name = "utc_offset")] int? utcOffset = null)
     {
         if (days is < 1 or > ReplayWindow.MaxDays)
             return Results.Problem(statusCode: 400, detail: $"days 는 1 이상 {ReplayWindow.MaxDays} 이하여야 합니다");
@@ -62,9 +63,10 @@ public static class MetricsEndpoints
         try
         {
             // days=1(기본) 은 날짜 하나 — 응답 바이트 그대로. 2 이상이면 date 가 마지막 날인 창 전체의 행 · 라벨을 한 집계로 센다.
+            // utc_offset 이 있으면 그 시차의 현지 하루(자정 ~ 자정)로 센다 — 없으면 서버의 날짜 폴더(UTC) 그대로.
             // 메트릭 없음(ML 비활성·미검사)도 200 빈 집계 — "데이터 없음"을 404 가 아니라 0 으로 정직히.
             return Results.Ok(await MetricsWindow.SummarizeAsync(
-                scenarioId, date, days, metricsStore, labelStore, scenarioStore, authorityOptions, cancellationToken));
+                scenarioId, date, days, metricsStore, labelStore, scenarioStore, authorityOptions, cancellationToken, utcOffset: utcOffset));
         }
         catch (ArgumentException) // 형식 위반 scenario_id/date → 400
         {

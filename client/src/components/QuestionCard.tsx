@@ -97,6 +97,9 @@ function QuestionBody({ question, scenario, queue }: { question: Question; scena
       className={`${compact ? 'max-h-[30vh]' : 'max-h-[60vh]'} w-full rounded-lg bg-black object-contain`}
     />
   )
+  const referredNote = question.reason === 'referred' && (
+    <p className="text-center text-sm text-sky-300">다른 작업자가 판단하기 어려워 넘긴 사진입니다.</p>
+  )
   const error = queue.answerError && (
     <p className="text-center text-sm text-rose-300" role="alert">
       {queue.answerError}
@@ -155,6 +158,7 @@ function QuestionBody({ question, scenario, queue }: { question: Question; scena
       <h2 className="text-center text-base font-semibold">
         {predicted !== null ? '그럼 이 사진은 무엇인가요?' : '이 사진은 무엇인가요?'}
       </h2>
+      {referredNote}
       {error}
       {/* 클래스가 많으면 선택지 영역만 스크롤 — «모르겠음» 은 아래에 고정이라 엄지가 닿는 자리가 바뀌지 않는다. */}
       <div className="max-h-[40vh] overflow-y-auto">
