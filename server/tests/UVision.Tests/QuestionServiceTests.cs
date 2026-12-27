@@ -37,10 +37,9 @@ public class QuestionServiceTests : IDisposable
     private QuestionService Service(QuestionsOptions? options = null, string? type = null, int seed = 1, List<ScenarioClass>? classes = null) =>
         new(new FakeScenarios(type, classes), _labels, _questions, _source, options ?? new QuestionsOptions(), _clock, new Random(seed));
 
-    /// <summary>학습기가 켜진 엔진 — 시험 몫을 뗀다.</summary>
-    private QuestionService Training(double share, string? type = null, int seed = 1, List<ScenarioClass>? classes = null, IModelTrainer? trainer = null) =>
-        new(new FakeScenarios(type, classes), _labels, _questions, _source, new QuestionsOptions { ExamShare = share }, _clock, new Random(seed),
-            trainer: trainer ?? new MockModelTrainer());
+    /// <summary>시험 몫을 정한 엔진.</summary>
+    private QuestionService Training(double share, string? type = null, int seed = 1, List<ScenarioClass>? classes = null) =>
+        new(new FakeScenarios(type, classes), _labels, _questions, _source, new QuestionsOptions { ExamShare = share }, _clock, new Random(seed));
 
     private static QuestionCandidate C(string id, double? u = null, string date = "2026-10-31") => new(id, date, u);
 
@@ -571,16 +570,6 @@ public class QuestionServiceTests : IDisposable
         Assert.Equal(exam.First().PoolSize, exam.Count);      // 뽑힐 확률을 다시 만들 수 있다
         Assert.True((await _labels.ReadAsync(Scenario, exam[0].Date, exam[0].ImageId))!.IsExam);
         Assert.IsType<QuestionOutcome.NothingToAsk>(await s.NextAsync(Scenario, "dev", default));
-    }
-
-    [Fact]
-    public async Task NoExam_WhileTheTrainerIsOff_ThereAreNoModelsToCompare()
-    {
-        _source.Candidates = Enumerable.Range(0, 30).Select(i => C($"p{i}")).ToList();
-        var s = Training(0.9, trainer: new DisabledModelTrainer());
-
-        for (var i = 0; i < 30; i++)
-            Assert.NotEqual(QuestionReason.Exam, (await AskedAsync(s, $"dev{i}")).Reason);
     }
 
     [Fact]

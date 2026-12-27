@@ -84,7 +84,7 @@ public static class LabelEndpoints
 
     private static async Task<IResult> PutLabelAsync(
         LabelInput input, ILabelStore labelStore, IScenarioStore scenarioStore, IInspectionStore inspections,
-        QuestionsOptions questions, IModelTrainer trainer, CancellationToken cancellationToken)
+        QuestionsOptions questions, CancellationToken cancellationToken)
     {
         if (await PhotoSurface.RejectMonitoringAsync(scenarioStore, input.ScenarioId, "사람 라벨", cancellationToken) is { } monitoring)
             return monitoring;
@@ -101,7 +101,7 @@ public static class LabelEndpoints
         {
             // 시험 몫의 묶음에 온 답은 어느 통로로 왔든 시험지다 — 같은 물건의 사진이 학습과 시험에 갈리지 않는다. 묶음 열쇠가 없는 사진은 지금처럼 학습에 쓴다.
             var group = (await inspections.ReadResultAsync(input.ScenarioId, input.Date, input.ImageId, cancellationToken))?.GroupId;
-            var exam = group is not null && ExamPhotos.Holds(input.ScenarioId, group, ExamPhotos.ShareOf(questions, trainer));
+            var exam = group is not null && ExamPhotos.Holds(input.ScenarioId, group, questions.ExamShare);
             // 운영 화면 즉시 보정은 작업자가 알아챈 것만 고치는 선택 편향이라 학습용 흐름 — 측정이 읽지 않는다.
             await labelStore.AppendLabelAsync(
                 input.ScenarioId, input.Date, input.ImageId, input.Label, input.By ?? "", cancellationToken,

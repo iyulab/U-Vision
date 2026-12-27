@@ -14,9 +14,11 @@ Changes to the `UVision.Hosting` and `UVision.Client` NuGet packages. Versions 0
 - The history can be filtered by verdict (with counts), hour and tablet, and moves day by day. An empty day offers to go to the last day that has records.
 - The CSV export has two more columns after `timestamp`: `captured_at` and `local_time`, the capture time on the clock of the device that exports. Importers that read columns by position need the new order.
 - When the judge abstains, the panel that stops capture has a button to photograph the item again, for a hand in the picture or a misplaced item.
+- New criteria can be tried before they are saved. The scenario form asks the model about photos that people have answered, once with the current text and once with the new one, and shows what gets better and worse. It says that the new text is better or worse only when enough photos were set aside at random; corrections alone favour any new text. Every change of the text is kept with its trial, and one button brings an earlier text back. Endpoints: `GET /scenarios/{id}/criteria`, `POST /scenarios/{id}/criteria/trial` and `/criteria/trial/stop`.
 - When verdicts take longer than the items come, the operator screen says so before the backlog fills up and stops capture, with the spacing between items that would keep up.
 
 ### Changed
+- Exam photos (`UVision:Questions:ExamShare`, 0.2) are set aside without a trainer too, because criteria trials use them. Set it to 0 to keep every answered photo for learning.
 - The confidence bound of the promotion signal (`recall_confident`) counts the photos of one part (`group_id`) as one piece of evidence, and the part as missed when any of its photos was. Photos without a group count as before.
 - A duel compares only photos of classes the serving version learned, and a must-catch class it never learned no longer keeps the candidate waiting.
 - The results screen picks a day of the device's own clock instead of a server date folder (UTC), and lists records by capture time, newest first.
@@ -37,6 +39,7 @@ Changes to the `UVision.Hosting` and `UVision.Client` NuGet packages. Versions 0
 - The summary and the verdict buttons of the history follow the chosen hour and tablet, like the list and the CSV. Tablets without a name are shown by the last four characters of their id.
 - The results table and the evidence panel say in plain words why a judge abstained. A failed call used to fill the table with the raw error text of the model server; that text is now only in the evidence panel.
 - Reference images can be deleted on a touch screen: the button is always shown instead of only under a mouse pointer, and it asks once before the file is removed.
+- The class colours in the scenario form wrap on a narrow phone screen instead of running out of their box.
 - Small controls in the scenario form (class colour, reaction, delete, sliders) and the footer links are at least 24 px high.
 - The authority tab says what the current stage and the next one do on the line, and its history uses the stage names instead of the wire values.
 - The evidence panel states the decision that was used in words: which judge, the answer, the authority stage and what the line did. The raw ledger keys are still there, folded.

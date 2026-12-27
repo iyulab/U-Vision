@@ -210,7 +210,7 @@ public sealed class DecisionLedger(
                         new Tier { Id = tier, Kind = JudgeKind.Vlm, Version = subject.TeacherEdition ?? $"{provider.Name}:{vlmOptions.Model}", CostRank = 2 },
                         subject.Vlm is { } v
                             ? JudgeVerdict<string>.Answer(subject.Scenario.ClassOf(v) ?? subject.Scenario.ClassOf(v.Verdict), v.Confidence, v.Findings)
-                            : JudgeVerdict<string>.Abstain(subject.VlmAbstain ?? "vlm unavailable"));
+                            : JudgeVerdict<string>.Abstain(subject.VlmAbstain ?? InspectionPipeline.VlmUnavailable));
                     break;
             }
         }

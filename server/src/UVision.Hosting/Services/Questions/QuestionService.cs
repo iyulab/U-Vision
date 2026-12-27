@@ -108,7 +108,6 @@ public sealed class QuestionService
     private readonly TimeProvider _clock;
     private readonly Random _rng;
     private readonly PlantFlow? _plants;
-    private readonly IModelTrainer? _trainer;
 
     // 문제를 내는 일과 답을 적는 일을 한 줄로 세운다 — 두 풀이자가 같은 사진을 받거나 같은 문제에 두 번 답하지 않게.
     // 저장소는 한 프로세스가 연다(라벨 저장소와 같은 전제).
@@ -116,8 +115,7 @@ public sealed class QuestionService
 
     public QuestionService(
         IScenarioStore scenarios, ILabelStore labels, IQuestionStore questions, IQuestionCandidateSource candidates,
-        QuestionsOptions options, TimeProvider? clock = null, Random? rng = null, PlantFlow? plants = null,
-        IModelTrainer? trainer = null)
+        QuestionsOptions options, TimeProvider? clock = null, Random? rng = null, PlantFlow? plants = null)
     {
         _scenarios = scenarios;
         _labels = labels;
@@ -127,7 +125,6 @@ public sealed class QuestionService
         _clock = clock ?? TimeProvider.System;
         _rng = rng ?? Random.Shared;
         _plants = plants;
-        _trainer = trainer;
     }
 
     public async Task<QuestionOutcome> NextAsync(string scenarioId, string by, CancellationToken cancellationToken)
@@ -190,8 +187,8 @@ public sealed class QuestionService
                 return new QuestionOutcome.NothingToAsk();
 
             // 시험 몫의 사진은 학습용으로 묻지 않는다. 이번이 시험 차례이면(또는 학습용으로 물을 것이 없으면) 그 가운데 하나를 균등하게 낸다.
-            // 문제를 낼 수 있는 유형(검사 · 선별)은 모두 학습하는 유형이라 학습기가 켜졌는지만 본다.
-            var examShare = ExamPhotos.ShareOf(_options, _trainer);
+            // 학습기가 없어도 뗀다 — 판정 기준 글을 시험할 때도 쓰고, 나중에 학습기를 켜면 첫 겨루기의 시험지가 이미 있다.
+            var examShare = _options.ExamShare;
             var examPool = pool.Where(c => ExamPhotos.Holds(scenarioId, c.ExamKey, examShare)).ToList();
             pool = pool.Except(examPool).ToList();
             pool = effective.IsClassification

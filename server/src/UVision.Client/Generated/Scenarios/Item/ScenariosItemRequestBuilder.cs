@@ -10,6 +10,7 @@ using System.Threading;
 using System;
 using UVision.Client.Models;
 using UVision.Client.Scenarios.Item.Authority;
+using UVision.Client.Scenarios.Item.Criteria;
 using UVision.Client.Scenarios.Item.ModelsRequests;
 using UVision.Client.Scenarios.Item.Records;
 using UVision.Client.Scenarios.Item.References;
@@ -27,6 +28,11 @@ namespace UVision.Client.Scenarios.Item
         public global::UVision.Client.Scenarios.Item.Authority.AuthorityRequestBuilder Authority
         {
             get => new global::UVision.Client.Scenarios.Item.Authority.AuthorityRequestBuilder(PathParameters, RequestAdapter);
+        }
+        /// <summary>The criteria property</summary>
+        public global::UVision.Client.Scenarios.Item.Criteria.CriteriaRequestBuilder Criteria
+        {
+            get => new global::UVision.Client.Scenarios.Item.Criteria.CriteriaRequestBuilder(PathParameters, RequestAdapter);
         }
         /// <summary>The models property</summary>
         public global::UVision.Client.Scenarios.Item.ModelsRequests.ModelsRequestBuilder Models

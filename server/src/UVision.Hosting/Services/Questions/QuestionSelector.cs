@@ -112,9 +112,6 @@ public static class ExamPhotos
     // 바꾸면 모든 사진의 몫이 다시 갈린다 — 이미 배운 사진이 시험 몫이 될 수 있어 바꾸지 않는다.
     private const string Salt = "u-vision-exam";
 
-    /// <summary>학습기가 켜져 있을 때만 뗀다 — 겨룰 모델이 없으면 라벨을 떼어 둘 까닭이 없다.</summary>
-    public static double ShareOf(QuestionsOptions options, Training.IModelTrainer? trainer) => trainer?.IsEnabled == true ? options.ExamShare : 0;
-
     public static bool Holds(string scenarioId, string key, double share) =>
         share > 0 && new LabelSplit { EvaluationShare = share, Salt = Salt }.Assign(key, scenarioId).Share == LabelShare.Evaluation;
 }

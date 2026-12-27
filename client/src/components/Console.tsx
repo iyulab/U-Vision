@@ -32,6 +32,9 @@ import { distanceUpdateInput } from '../lib/memory'
 import { DEFAULT_MOTION_CONFIG } from '../lib/motion'
 import { DEFAULT_ROI, fromScenarioRoi, toScenarioRoi, type Roi } from '../lib/roi'
 import type { Scenario } from '../lib/types'
+import { CriteriaTrialPanel } from './CriteriaTrialPanel'
+import { classNameOf } from '../lib/labels'
+import { savedScenarioInput } from '../lib/scenarioInput'
 import { AuthorityPanel } from './AuthorityPanel'
 import { LabelAudit } from './LabelAudit'
 import { DataVolumePanel } from './DataVolumePanel'
@@ -485,6 +488,16 @@ function ScenarioManager({
     )
   }
 
+  /** 앞서 쓰던 판정 기준으로 되돌린다 — 판정 기준만 바뀌고, 이 창에서 고치던 다른 칸은 저장하지 않고 그대로 둔다. */
+  function revertCriteria(s: Scenario, criteria: string) {
+    void mutate(
+      async (pin) => {
+        await updateScenario(s.scenario_id, { ...savedScenarioInput(s), criteria }, pin)
+      },
+      () => setDraft((d) => d && { ...d, criteria }),
+    )
+  }
+
   function remove(s: Scenario) {
     setRemoving(null)
     void mutate((pin) => deleteScenario(s.scenario_id, pin))
@@ -618,6 +631,8 @@ function ScenarioManager({
       {draft && (
         <ScenarioForm
           draft={draft}
+          saved={scenarios.find((s) => s.scenario_id === draft.id)}
+          onRevertCriteria={revertCriteria}
           busy={busy}
           runWithPin={runWithPin}
           onChange={setDraft}
@@ -850,6 +865,8 @@ function CountingFields({ draft, onChange }: { draft: DraftScenario; onChange: (
 
 function ScenarioForm({
   draft,
+  saved,
+  onRevertCriteria,
   busy,
   runWithPin,
   onChange,
@@ -858,6 +875,9 @@ function ScenarioForm({
   onCancel,
 }: {
   draft: DraftScenario
+  /** 고치는 시나리오의 저장된 모습 — 새로 만드는 중이면 없다. */
+  saved: Scenario | undefined
+  onRevertCriteria: (saved: Scenario, criteria: string) => void
   busy: boolean
   runWithPin: (action: (pin: string) => Promise<void>) => Promise<PinRunResult>
   onChange: (d: DraftScenario) => void
@@ -987,6 +1007,18 @@ function ScenarioForm({
               className="w-full rounded-lg border border-slate-600 bg-slate-900 px-3 py-2 text-white placeholder-slate-500 focus:border-emerald-400 focus:outline-none"
             />
           </label>
+        )}
+        {saved && draft.type === draft.originalType && (
+          <CriteriaTrialPanel
+            key={saved.scenario_id}
+            scenarioId={saved.scenario_id}
+            saved={saved.criteria}
+            draft={draft.criteria}
+            busy={busy}
+            nameOf={classNameOf(saved)}
+            runWithPin={runWithPin}
+            onRevert={(criteria) => onRevertCriteria(saved, criteria)}
+          />
         )}
 
         <RoiEditor roi={draft.roi} onChange={(roi) => onChange({ ...draft, roi })} />

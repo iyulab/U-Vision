@@ -70,6 +70,8 @@ public class UVisionApiFactory : WebApplicationFactory<Program>
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         Directory.CreateDirectory(DataPath);
+        // 시험 문제는 확률로 낸다 — 문제의 형식 · 표식을 보는 시험이 가끔 갈리지 않게 끄고, 시험 몫을 보는 시험만 켠다.
+        builder.UseSetting($"{UVisionOptions.SectionName}:Questions:ExamShare", "0");
         builder.UseSetting(
             $"{UVisionOptions.SectionName}:{StorageOptions.SectionName}:DataPath", DataPath);
         // 시험은 한 데이터 폴더에 파생 호스트를 겹쳐 띄운다(WithWebHostBuilder) — 단일 프로세스 잠금은 DataFolderLock 시험이 따로 본다.

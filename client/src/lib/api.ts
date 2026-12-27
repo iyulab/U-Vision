@@ -1,4 +1,4 @@
-import type { AdminStatus, Ambiguity, AnomalyMap, AuthorityState, DatasetExportManifest, DatasetSummaryList, DecisionEvidence, EdgeNode, EdgeNodeEvents, EdgeTokenInput, EdgeTokenIssued, RejudgeResponse, EventsStatus, FlywheelReport, HealthStatus, InspectResultV2, JudgeSources, JudgesStatus, ModelDuel, ModelDuelStatus, ModelHistory, ModelSwapStatus, ModelList, MemoryReport, MetricsSummary, MlResult, Question, QuestionAnswer, Reference, RetentionPurgeInput, RetentionPurgeResponse, Scenario, ResultsSummary, ScenarioRecords, ScenarioTypeInfo, SolverTrust, ScenarioInput, StoredLabel, StoredResult, TrainingList, TrainingReadiness, TrainingRun } from './types'
+import type { CriteriaStatus, AdminStatus, Ambiguity, AnomalyMap, AuthorityState, DatasetExportManifest, DatasetSummaryList, DecisionEvidence, EdgeNode, EdgeNodeEvents, EdgeTokenInput, EdgeTokenIssued, RejudgeResponse, EventsStatus, FlywheelReport, HealthStatus, InspectResultV2, JudgeSources, JudgesStatus, ModelDuel, ModelDuelStatus, ModelHistory, ModelSwapStatus, ModelList, MemoryReport, MetricsSummary, MlResult, Question, QuestionAnswer, Reference, RetentionPurgeInput, RetentionPurgeResponse, Scenario, ResultsSummary, ScenarioRecords, ScenarioTypeInfo, SolverTrust, ScenarioInput, StoredLabel, StoredResult, TrainingList, TrainingReadiness, TrainingRun } from './types'
 import type { QuestionAnswerInput } from './contract.gen'
 import type { AuthorityStage } from './authority'
 import { resolveApiBase } from './runtimeConfig'
@@ -407,6 +407,29 @@ export async function listScenarioTypes(): Promise<ScenarioTypeInfo[]> {
   const res = await fetch(`${API_BASE}/scenario-types`)
   await ensureOk(res, '시나리오 유형 조회')
   return (await res.json()) as ScenarioTypeInfo[]
+}
+
+/** 판정 기준 글을 시험할 수 있는 사진 · 마지막 시험 · 바꾼 기록(무인증). */
+export async function getCriteria(scenarioId: string): Promise<CriteriaStatus> {
+  const res = await fetch(`${API_BASE}/scenarios/${encodeURIComponent(scenarioId)}/criteria`)
+  await ensureOk(res, '판정 기준 조회')
+  return (await res.json()) as CriteriaStatus
+}
+
+/** 새 글을 답이 있는 사진으로 시험한다 — 같은 글의 멈춘 시험이 있으면 이어서 한다. 글은 바뀌지 않는다. */
+export async function startCriteriaTrial(scenarioId: string, criteria: string, pin: string): Promise<void> {
+  const res = await fetch(`${API_BASE}/scenarios/${encodeURIComponent(scenarioId)}/criteria/trial`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', [PIN_HEADER]: pin },
+    body: JSON.stringify({ criteria }),
+  })
+  await ensureOk(res, '판정 기준 시험')
+}
+
+export async function stopCriteriaTrial(scenarioId: string, pin: string): Promise<void> {
+  const res = await fetch(`${API_BASE}/scenarios/${encodeURIComponent(scenarioId)}/criteria/trial/stop`, { method: 'POST', headers: { [PIN_HEADER]: pin } })
+  // 409 는 누르는 사이 끝난 것 — 다시 읽으면 결과가 보인다.
+  if (res.status !== 409) await ensureOk(res, '시험 멈추기')
 }
 
 /** 새 모델 판과 쓰는 판의 겨루기 — 지금 상태와 결과(무인증). */

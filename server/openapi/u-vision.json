@@ -3077,6 +3077,229 @@
         }
       }
     },
+    "/api/u-vision/scenarios/{id}/criteria": {
+      "get": {
+        "tags": [
+          "U-Vision"
+        ],
+        "operationId": "GetCriteria",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CriteriaStatus"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/u-vision/scenarios/{id}/criteria/trial": {
+      "post": {
+        "tags": [
+          "U-Vision"
+        ],
+        "operationId": "StartCriteriaTrial",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CriteriaTrialInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "description": "Accepted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CriteriaTrial"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminSetupRequiredResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/u-vision/scenarios/{id}/criteria/trial/stop": {
+      "post": {
+        "tags": [
+          "U-Vision"
+        ],
+        "operationId": "StopCriteriaTrial",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminSetupRequiredResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/u-vision/scenarios/{id}/references": {
       "get": {
         "tags": [
@@ -6063,6 +6286,219 @@
             "format": "int32"
           },
           "status": {
+            "type": "string"
+          }
+        }
+      },
+      "CriteriaChange": {
+        "required": [
+          "at",
+          "from",
+          "to"
+        ],
+        "type": "object",
+        "properties": {
+          "at": {
+            "type": "string"
+          },
+          "from": {
+            "type": "string"
+          },
+          "to": {
+            "type": "string"
+          },
+          "trial": {
+            "$ref": "#/components/schemas/CriteriaTrialSummary"
+          }
+        }
+      },
+      "CriteriaStatus": {
+        "required": [
+          "photos",
+          "exam_photos",
+          "photos_needed",
+          "changes"
+        ],
+        "type": "object",
+        "properties": {
+          "unavailable": {
+            "type": "string"
+          },
+          "photos": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "exam_photos": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "photos_needed": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "trial": {
+            "$ref": "#/components/schemas/CriteriaTrial"
+          },
+          "trial_summary": {
+            "$ref": "#/components/schemas/CriteriaTrialSummary"
+          },
+          "changes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CriteriaChange"
+            }
+          }
+        }
+      },
+      "CriteriaTrial": {
+        "required": [
+          "number",
+          "current",
+          "proposed",
+          "state",
+          "started_at",
+          "planned",
+          "items"
+        ],
+        "type": "object",
+        "properties": {
+          "number": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "current": {
+            "type": "string"
+          },
+          "proposed": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string"
+          },
+          "started_at": {
+            "type": "string"
+          },
+          "finished_at": {
+            "type": "string"
+          },
+          "planned": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CriteriaTrialItem"
+            }
+          },
+          "skipped": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "verdict": {
+            "type": "string"
+          },
+          "rules": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DuelRule"
+            }
+          },
+          "photos_short": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "missing_classes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "CriteriaTrialInput": {
+        "required": [
+          "criteria"
+        ],
+        "type": "object",
+        "properties": {
+          "criteria": {
+            "type": "string"
+          }
+        }
+      },
+      "CriteriaTrialItem": {
+        "required": [
+          "date",
+          "image_id",
+          "truth",
+          "exam"
+        ],
+        "type": "object",
+        "properties": {
+          "date": {
+            "type": "string"
+          },
+          "image_id": {
+            "type": "string"
+          },
+          "truth": {
+            "type": "string"
+          },
+          "current": {
+            "type": "string"
+          },
+          "proposed": {
+            "type": "string"
+          },
+          "exam": {
+            "type": "boolean"
+          },
+          "saw_prediction": {
+            "type": "boolean"
+          },
+          "group_id": {
+            "type": "string"
+          }
+        }
+      },
+      "CriteriaTrialSummary": {
+        "required": [
+          "number",
+          "photos",
+          "current_wrong",
+          "proposed_wrong",
+          "current_missed",
+          "proposed_missed",
+          "verdict"
+        ],
+        "type": "object",
+        "properties": {
+          "number": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "photos": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "current_wrong": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "proposed_wrong": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "current_missed": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "proposed_missed": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "verdict": {
             "type": "string"
           }
         }

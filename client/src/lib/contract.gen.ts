@@ -57,6 +57,12 @@ export interface Contract {
   CountInfo?: CountInfo
   CountingMetrics?: CountingMetrics
   CountItemInfo?: CountItemInfo
+  CriteriaChange?: CriteriaChange
+  CriteriaStatus?: CriteriaStatus
+  CriteriaTrial?: CriteriaTrial
+  CriteriaTrialInput?: CriteriaTrialInput
+  CriteriaTrialItem?: CriteriaTrialItem
+  CriteriaTrialSummary?: CriteriaTrialSummary
   DatasetClassCount?: DatasetClassCount
   DatasetExportManifest?: DatasetExportManifest
   DatasetItem?: DatasetItem
@@ -446,6 +452,95 @@ export interface CountingMetrics {
 }
 /**
  * This interface was referenced by `Contract`'s JSON-Schema
+ * via the `definition` "CriteriaChange".
+ */
+export interface CriteriaChange {
+  at: string
+  from: string
+  to: string
+  trial?: CriteriaTrialSummary
+}
+/**
+ * This interface was referenced by `Contract`'s JSON-Schema
+ * via the `definition` "CriteriaTrialSummary".
+ */
+export interface CriteriaTrialSummary {
+  number: number
+  photos: number
+  current_wrong: number
+  proposed_wrong: number
+  current_missed: number
+  proposed_missed: number
+  verdict: string
+}
+/**
+ * This interface was referenced by `Contract`'s JSON-Schema
+ * via the `definition` "CriteriaStatus".
+ */
+export interface CriteriaStatus {
+  unavailable?: string
+  photos: number
+  exam_photos: number
+  photos_needed: number
+  trial?: CriteriaTrial
+  trial_summary?: CriteriaTrialSummary
+  changes: CriteriaChange[]
+}
+/**
+ * This interface was referenced by `Contract`'s JSON-Schema
+ * via the `definition` "CriteriaTrial".
+ */
+export interface CriteriaTrial {
+  number: number
+  current: string
+  proposed: string
+  state: string
+  started_at: string
+  finished_at?: string
+  planned: number
+  items: CriteriaTrialItem[]
+  skipped?: number
+  verdict?: string
+  rules?: DuelRule[]
+  photos_short?: number
+  missing_classes?: string[]
+}
+/**
+ * This interface was referenced by `Contract`'s JSON-Schema
+ * via the `definition` "CriteriaTrialItem".
+ */
+export interface CriteriaTrialItem {
+  date: string
+  image_id: string
+  truth: string
+  current?: string
+  proposed?: string
+  exam: boolean
+  saw_prediction?: boolean
+  group_id?: string
+}
+/**
+ * This interface was referenced by `Contract`'s JSON-Schema
+ * via the `definition` "DuelRule".
+ */
+export interface DuelRule {
+  rule: string
+  passed: boolean
+  value: number
+  limit: number
+  low?: number
+  class?: string
+  photos?: number
+}
+/**
+ * This interface was referenced by `Contract`'s JSON-Schema
+ * via the `definition` "CriteriaTrialInput".
+ */
+export interface CriteriaTrialInput {
+  criteria: string
+}
+/**
+ * This interface was referenced by `Contract`'s JSON-Schema
  * via the `definition` "DatasetClassCount".
  */
 export interface DatasetClassCount {
@@ -676,19 +771,6 @@ export interface DuelItem {
   candidate: string
   champion: string
   group_id?: string
-}
-/**
- * This interface was referenced by `Contract`'s JSON-Schema
- * via the `definition` "DuelRule".
- */
-export interface DuelRule {
-  rule: string
-  passed: boolean
-  value: number
-  limit: number
-  low?: number
-  class?: string
-  photos?: number
 }
 /**
  * This interface was referenced by `Contract`'s JSON-Schema

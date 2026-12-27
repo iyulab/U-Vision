@@ -50,6 +50,7 @@ public class PhotoGroupTests
             _app = _factory.WithWebHostBuilder(b => b
                 .UseSetting("UVision:Training:Provider", trainer)
                 .UseSetting("UVision:Training:AutoRetrain", "false")
+                .UseSetting("UVision:Questions:ExamShare", "0.2")
                 .UseSetting("UVision:Training:DuelMinPhotos", "4")
                 .ConfigureTestServices(s => s.AddSingleton<IVersionPredictor>(Predictor)));
             Client = _app.CreateClient();
@@ -128,11 +129,11 @@ public class PhotoGroupTests
     }
 
     [Fact]
-    public async Task WithoutATrainer_NothingIsHeldBack()
+    public async Task WithoutATrainer_PhotosAreStillHeldBack_ForCriteriaTrialsAndTheFirstDuel()
     {
         using var rig = new Rig(trainer: "none");
 
-        Assert.False(await rig.IsExamAsync(await rig.PhotoAsync(Exam, "OK")));
+        Assert.True(await rig.IsExamAsync(await rig.PhotoAsync(Exam, "OK")));
     }
 
     [Fact]

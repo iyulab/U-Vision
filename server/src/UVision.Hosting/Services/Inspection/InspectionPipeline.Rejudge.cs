@@ -11,6 +11,9 @@ namespace UVision.Api.Services.Inspection;
 /// </summary>
 public sealed partial class InspectionPipeline
 {
+    /// <summary>VLM 이 답하지 않았다(시간 초과 · 연결 실패)는 기권 사유 — 모델이 스스로 보류한 것과 다르다.</summary>
+    internal const string VlmUnavailable = "vlm unavailable";
+
     /// <summary>재판정으로 물을 수 있는 이 파이프라인의 판정원.</summary>
     internal static readonly IReadOnlyList<string> RejudgeTiers =
         [ScenarioVocabulary.VlmTier, ScenarioVocabulary.MlTier, ScenarioVocabulary.MemoryTier];
@@ -33,7 +36,7 @@ public sealed partial class InspectionPipeline
                     $"{provider.Name}:{vlmOptions.Model}", vlmOptions, context, scenario.MaxImageDimension, references);
                 var accepted = AcceptVlm(await InspectSafelyAsync(vlmImage, context, cancellationToken), effective);
                 return accepted.Answer is not { } answer
-                    ? Abstained(tier, "vlm", accepted.Abstain ?? "vlm unavailable", version)
+                    ? Abstained(tier, "vlm", accepted.Abstain ?? VlmUnavailable, version)
                     : new RejudgeOpinion
                     {
                         Tier = tier, Kind = "vlm", Status = "answered",

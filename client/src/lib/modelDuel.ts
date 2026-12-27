@@ -26,7 +26,7 @@ function points(ratio: number): string {
 }
 
 /** 규칙 하나를 «값과 허용» 이 함께 읽히는 문장으로 — 통과 · 탈락이 같은 모양이다. */
-export function ruleText(rule: DuelRule, duel: ModelDuel, nameOf: (id: string) => string): string {
+export function ruleText(rule: DuelRule, duel: Pick<ModelDuel, 'candidate' | 'champion'>, nameOf: (id: string) => string): string {
   switch (rule.rule) {
     case 'photos':
       return `시험지 ${rule.value.toLocaleString()}장 — 필요한 장수 ${rule.limit.toLocaleString()}장`

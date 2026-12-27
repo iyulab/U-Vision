@@ -135,7 +135,29 @@ public sealed partial class FileScenarioStore : IScenarioStore
         await StoragePaths.AtomicWriteJsonAsync(path, scenario, cancellationToken);
         await RecordTuningAsync<double>(scenarioId, "memory_max_distance", existing?.MemoryMaxDistance, scenario.MemoryMaxDistance, cancellationToken);
         await RecordTuningAsync<bool>(scenarioId, "allow_cloud_egress", existing?.AllowCloudEgress ?? false, scenario.AllowCloudEgress, cancellationToken);
+        await RecordCriteriaAsync(scenarioId, existing?.Criteria, scenario.Criteria, cancellationToken);
         return scenario;
+    }
+
+    /// <summary>판정 기준 글이 바뀌었으면 앞 글과 새 글을 한 줄로 남긴다 — 되돌릴 근거다. 실패해도 시나리오 저장은 이미 끝났으므로 던지지 않는다.</summary>
+    private async Task RecordCriteriaAsync(string scenarioId, string? from, string to, CancellationToken cancellationToken)
+    {
+        if (from is null || from == to)
+            return;
+        try
+        {
+            var path = _paths.CriteriaLog(scenarioId);
+            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+            var line = JsonSerializer.Serialize(new CriteriaChange
+            {
+                At = DateTimeOffset.UtcNow.ToString("O", System.Globalization.CultureInfo.InvariantCulture), From = from, To = to,
+            }, LineJson);
+            await StoragePaths.AppendJsonlAsync(path, new System.Text.UTF8Encoding(false).GetBytes(line + "\n"), cancellationToken);
+        }
+        catch (IOException)
+        {
+            // degrade — 기록 한 줄을 못 남겨도 저장된 시나리오는 그대로 유효하다.
+        }
     }
 
     /// <summary>

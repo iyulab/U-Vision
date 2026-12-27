@@ -3,6 +3,7 @@
  * 기억은 아직 판정을 바꾸지 않는다(관찰 전용) — 재생 표는 «언제 맡겨도 되나»를 읽는 자리다.
  */
 
+import { savedScenarioInput } from './scenarioInput'
 import { formatPercent } from './metrics'
 import type { MemoryNeighborCurve, MemoryRecommendation, MemoryReplayRow, MemoryReport, Scenario, ScenarioInput } from './types'
 
@@ -122,21 +123,7 @@ export function canApplyRecommendation(rec: MemoryRecommendation, configured: nu
   return configured === undefined || Math.abs(rec.max_distance - configured) > 1e-9
 }
 
-/**
- * 문턱만 바꾸는 시나리오 수정 본문. 서버 PUT 은 v1 필드(이름 · 기준 · 캡처 설정)를 요청에서 그대로 받으므로
- * 저장된 값을 모두 실어 보낸다 — 문턱 하나를 적용하다 다른 설정이 기본값으로 돌아가지 않게. 유형 · 불량 유형 · 계수 필드 ·
- * NG 유형 설명 · 클라우드 송출 허용은 싣지 않는다(생략하면 서버가 저장된 값을 보존한다 — 허용은 보이는 토글로만 바꾼다).
- */
+/** 문턱만 바꾸는 시나리오 수정 본문. */
 export function distanceUpdateInput(scenario: Scenario, distance: number): ScenarioInput {
-  return {
-    name: scenario.name,
-    criteria: scenario.criteria,
-    roi: scenario.roi,
-    motion_threshold: scenario.motion_threshold,
-    still_frames: scenario.still_frames,
-    min_sharpness: scenario.min_sharpness,
-    max_image_dimension: scenario.max_image_dimension,
-    reference_cap: scenario.reference_cap,
-    memory_max_distance: distance,
-  }
+  return { ...savedScenarioInput(scenario), memory_max_distance: distance }
 }

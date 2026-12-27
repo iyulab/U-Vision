@@ -347,6 +347,15 @@ public sealed partial class StoragePaths
     /// <summary>다른 기록에 남지 않는 일 — 줄 추가: <c>{scenario}/training/history/log.jsonl</c>.</summary>
     public string ModelHistoryLog(string scenarioId) => Path.Combine(TrainingDir(scenarioId), "history", "log.jsonl");
 
+    /// <summary>판정 기준 글의 시험들 <c>{scenario}/criteria/trials/{number}.json</c>.</summary>
+    public string CriteriaTrialsDir(string scenarioId) => Path.Combine(ScenarioDir(scenarioId), "criteria", "trials");
+
+    public string CriteriaTrialFile(string scenarioId, int number) =>
+        Path.Combine(CriteriaTrialsDir(scenarioId), number.ToString("D4", System.Globalization.CultureInfo.InvariantCulture) + ".json");
+
+    /// <summary>판정 기준 글을 바꾼 기록 — 줄 추가: <c>{scenario}/criteria/log.jsonl</c>.</summary>
+    public string CriteriaLog(string scenarioId) => Path.Combine(ScenarioDir(scenarioId), "criteria", "log.jsonl");
+
     // --- 권한 이양 단계 (신뢰성 플라이휠 A1) --------------------------------
 
     /// <summary>권한 이양 단계 상태 <c>{scenario}/authority.json</c>(가변·atomic 교체, A1).</summary>

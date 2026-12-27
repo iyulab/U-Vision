@@ -137,7 +137,7 @@ export function ClassesField({
               className={input}
             />
             <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-slate-300">
-              <span className="flex items-center gap-1" role="radiogroup" aria-label={`클래스 ${i + 1} 색`}>
+              <span className="flex flex-wrap items-center gap-1" role="radiogroup" aria-label={`클래스 ${i + 1} 색`}>
                 <span className="mr-1 text-slate-400">색</span>
                 {CLASS_COLOR_TOKENS.map((token) => (
                   <button

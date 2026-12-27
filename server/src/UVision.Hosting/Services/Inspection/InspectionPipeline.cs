@@ -63,6 +63,19 @@ public sealed partial class InspectionPipeline(
     public async Task<InspectionOutcome> RunAsync(
         Scenario scenario, InspectionCapture capture, CancellationToken cancellationToken)
     {
+        Interlocked.Increment(ref _judging);
+        try { return await JudgeAsync(scenario, capture, cancellationToken); }
+        finally { Interlocked.Decrement(ref _judging); }
+    }
+
+    private int _judging;
+
+    /// <summary>지금 판정하고 있는 캡처 수 — 급하지 않은 물음(기준 글 시험)이 라인에 자리를 내준다.</summary>
+    internal int Judging => Volatile.Read(ref _judging);
+
+    private async Task<InspectionOutcome> JudgeAsync(
+        Scenario scenario, InspectionCapture capture, CancellationToken cancellationToken)
+    {
         var effective = EffectiveScenario.Resolve(scenario, classifier.IsEnabled, memory.IsEnabled);
         if (effective.IsCounting)
             return await RunCountingAsync(scenario, effective, capture, cancellationToken);
