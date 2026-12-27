@@ -20,6 +20,7 @@ export function StopGate({
   ago = 0,
   more = 0,
   children,
+  onRetake,
   onConfirm,
 }: {
   result: InspectResult
@@ -36,6 +37,8 @@ export function StopGate({
   more?: number
   /** 이 자리에서 정하기(기권) — 없으면 그리지 않는다. */
   children?: ReactNode
+  /** 판단하지 못한 사진을 버리지 않고 한 장 더 찍는다 — 없으면 그리지 않는다. */
+  onRetake?: () => void
   onConfirm: () => void
 }) {
   const alarm = result.alert === 'stop' && result.posture !== 'review_block'
@@ -79,6 +82,11 @@ export function StopGate({
           </p>
         )}
         {children}
+        {onRetake && (
+          <button onClick={(e) => e.detail <= 1 && onRetake()} className="min-h-14 rounded-full bg-amber-300 px-8 text-lg font-semibold text-slate-900 shadow">
+            다시 찍기 — 가린 것을 치우고 누르세요
+          </button>
+        )}
         {more > 0 && (
           <p data-testid="gate-more" className="text-base font-bold text-amber-300">
             확인할 멈춤이 {more}건 더 있습니다

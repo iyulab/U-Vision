@@ -31,6 +31,8 @@ export interface QueuedCapture {
   reactions?: { classes: ScenarioClass[] }
   /** 캡처 시각(UTC ISO 8601) — 늦게 올라가도 서버 레코드에 실제 시각이 남는다. */
   capturedAt: string
+  /** 카메라가 아니라 사람이 고른 사진 파일 — 카메라 앞의 제품이 아니므로 판정 곁에 그 사진을 보인다. */
+  fromFile?: true
 }
 
 export interface CaptureQueue {

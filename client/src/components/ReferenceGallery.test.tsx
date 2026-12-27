@@ -49,6 +49,28 @@ describe('ReferenceGallery 기준 이미지 없음 안내', () => {
   })
 })
 
+describe('ReferenceGallery 지우기', () => {
+  it('지우기 단추가 늘 보이고, 한 번 물은 뒤에만 지운다', async () => {
+    listReferences.mockResolvedValue([{ ref_id: 'r1', label: 0, ng_label: null }] as unknown as Reference[])
+    deleteReference.mockResolvedValue(undefined)
+    const run = vi.fn(async (action: (pin: string) => Promise<void>) => {
+      await action('1234')
+      return 'ok' as const
+    })
+    render(<ReferenceGallery scenarioId="s1" runWithPin={run} scenarioType="inspection" />)
+
+    const remove = await screen.findByRole('button', { name: '기준 이미지 1 지우기' })
+    expect(remove.className).not.toContain('hidden')
+    fireEvent.click(remove)
+    fireEvent.click(screen.getByRole('button', { name: '취소' }))
+    expect(deleteReference).not.toHaveBeenCalled()
+
+    fireEvent.click(screen.getByRole('button', { name: '기준 이미지 1 지우기' }))
+    fireEvent.click(screen.getByRole('button', { name: '지우기' }))
+    await waitFor(() => expect(deleteReference).toHaveBeenCalledWith('s1', 'ok', 'r1', '1234'))
+  })
+})
+
 describe('ReferenceGallery 다중 분류(classification)', () => {
   const classes = [{ id: 'A100', label: '품번 A' }, { id: 'B200' }, { id: 'reject', must_catch: true }]
   const wire = [
@@ -94,8 +116,9 @@ describe('ReferenceGallery 다중 분류(classification)', () => {
     deleteReference.mockResolvedValue(undefined)
     render(<ReferenceGallery scenarioId="s1" runWithPin={pinRunner} scenarioType="classification" classes={classes} />)
     await screen.findByTestId('class-reference-gallery')
-    const [deleteA] = await screen.findAllByLabelText('삭제')
+    const [deleteA] = await screen.findAllByRole('button', { name: '기준 이미지 1 지우기' })
     fireEvent.click(deleteA)
+    fireEvent.click(screen.getByRole('button', { name: '지우기' }))
     await waitFor(() => expect(deleteReference).toHaveBeenCalledWith('s1', 'A100', 'r1', '1234'))
   })
 

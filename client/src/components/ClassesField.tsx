@@ -120,7 +120,7 @@ export function ClassesField({
                   type="button"
                   onClick={() => onChange(classes.filter((_, j) => j !== i))}
                   aria-label={`클래스 ${i + 1} 지우기`}
-                  className="shrink-0 rounded-lg bg-slate-700 px-2.5 text-sm text-slate-300 hover:bg-red-600/80"
+                  className="min-h-9 min-w-9 shrink-0 rounded-lg bg-slate-700 px-2.5 text-sm text-slate-300 hover:bg-red-600/80"
                 >
                   ✕
                 </button>
@@ -147,7 +147,7 @@ export function ClassesField({
                     aria-checked={c.color === token}
                     aria-label={token}
                     onClick={() => set(i, { color: c.color === token ? null : token })}
-                    className={`h-5 w-5 rounded-full border-2 ${c.color === token ? 'border-white' : 'border-transparent'}`}
+                    className={`h-7 w-7 rounded-full border-2 ${c.color === token ? 'border-white' : 'border-transparent'}`}
                     style={{ background: CLASS_COLORS[token] }}
                   />
                 ))}
@@ -162,7 +162,7 @@ export function ClassesField({
                     role="radio"
                     aria-checked={c.alert === value}
                     onClick={() => set(i, { alert: value })}
-                    className={`rounded-full px-2.5 py-0.5 ${c.alert === value ? on : 'bg-slate-800 text-slate-400 hover:bg-slate-700'}`}
+                    className={`min-h-7 rounded-full px-3 ${c.alert === value ? on : 'bg-slate-800 text-slate-400 hover:bg-slate-700'}`}
                   >
                     {text}
                   </button>
@@ -180,7 +180,7 @@ export function ClassesField({
               </p>
             ) : (
             <div className="flex flex-wrap gap-x-5 gap-y-1 text-xs text-slate-300">
-              <label className="flex items-center gap-1.5">
+              <label className="flex min-h-7 items-center gap-1.5">
                 <input
                   type="checkbox"
                   checked={c.settleable}
@@ -190,7 +190,7 @@ export function ClassesField({
                 />
                 아래 단(전용 모델 · 기억)이 확정해도 됨
               </label>
-              <label className="flex items-center gap-1.5">
+              <label className="flex min-h-7 items-center gap-1.5">
                 <input
                   type="checkbox"
                   checked={c.mustCatch}

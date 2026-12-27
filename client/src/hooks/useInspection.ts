@@ -2,12 +2,13 @@ import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState, type
 
 import { playAlertSound } from '../lib/alertSound'
 import { readCode } from '../lib/barcode'
-import { captureFrame } from '../lib/capture'
+import { captureFrame, frameSharpness } from '../lib/capture'
 import type { QueuedCapture } from '../lib/captureQueue'
 import { getCaptureSender, sendCapture } from '../lib/captureSend'
 import { type InspectionPhase } from '../lib/capturePolicy'
 import { getDeviceId, getDeviceLabel } from '../lib/deviceIdentity'
 import { classifyTriggerError } from '../lib/inspectionError'
+import { itemsAgo } from '../lib/itemOrder'
 import { getPendingLedger } from '../lib/ledgerStore'
 import { arrivalAlertKind, entryFromFailure, entryFromResult, type LedgerEntry } from '../lib/pendingLedger'
 import type { QueueCause, RetryInfo, SendOutcome, SettledOutcome } from '../lib/queueSender'
@@ -23,8 +24,10 @@ export interface JudgedItem {
   result: InspectResult
   photo: { bytes: ArrayBuffer; type: string }
   capturedAt: string
-  /** 찍힌 자리 — 지금 자리(`InspectionState.stage`)와의 차가 «몇 개 앞 제품인가» 다. */
+  /** 찍힌 자리 — 몇 개 앞 제품인지는 `InspectionState.agoOf` 가 센다. */
   stage: number
+  /** 카메라가 아니라 사람이 고른 사진 파일의 판정이다. */
+  fromFile?: true
 }
 
 /** 확인 전까지 촬영을 멈춘 판정 하나. */
@@ -37,14 +40,16 @@ export interface StoppedItem extends JudgedItem {
 
 export interface InspectionState {
   phase: InspectionPhase
-  /** 지금 카메라 앞 자리 번호 — 멈췄던 품목이 떠날 때마다 하나 올라간다. */
-  stage: number
+  /** 이 제품이 지금 카메라 앞에서 몇 개 앞의 것인가 — 사이의 빈 자리는 세지 않는다. 아직 앞에 있으면 0. */
+  agoOf: (item: Pick<JudgedItem, 'stage'>) => number
   /** 지금 품목의 판정을 기다리고 있으면 그 품목을 찍은 시각(ms). */
   waitingSince: number | null
   /** 지금 품목을 뺀, 서버의 답을 기다리는 캡처 가운데 가장 먼저 찍은 시각(ms). */
   oldestWaiting: number | null
   /** **지금 카메라 앞 품목**의 판정(차단 게이트가 걸려 있으면 게이트를 세운 판정). 품목이 떠나면 null — `previous` 로 간다. */
   latest: InspectResult | null
+  /** `latest` 가 사람이 고른 파일의 판정이면 그 사진 — 카메라에 비친 것은 다른 제품이다. */
+  latestFile: JudgedItem['photo'] | null
   /** 차단 게이트를 세운 판정과 그 사진 — 게이트가 걸려 있을 때만. */
   stopped: StoppedItem | null
   /** 지금 창 뒤에 확인을 기다리는 멈춤이 몇 건 더 있는가. */
@@ -86,13 +91,19 @@ export interface InspectionState {
   uploadFile: (file: File) => void
   /** 판정을 기다리는 캡처가 상한(`MAX_BACKLOG`)에 닿았다 — 자동 촬영이 더 찍지 않는다. */
   backlogFull: boolean
-  /** 멈췄던 품목이 카메라에서 떠났다(모션 재개) — 그 품목의 큰 카드를 내리고, 아직 오지 않은 판정은 «지난 품목» 으로 다룬다. */
-  itemLeft: () => void
+  /** 멈췄던 품목이 카메라에서 떠났다(모션 재개) — 그 품목의 큰 카드를 내리고, 아직 오지 않은 판정은 «지난 품목» 으로 다룬다. 제품이 보인 자리였으면 true. */
+  itemLeft: () => boolean
+  /** 멈춘 자리를 한 번 본다 — 제품이 있다고 정해졌으면 true. */
+  look: () => boolean
   /** 차단 게이트(검토 대기 · 경보 클래스) 해제 — 작업자 명시 확인. blocked → done. */
   acknowledge: () => void
+  /** 멈춤을 풀고 지금 카메라 앞의 것을 다시 찍는다. */
+  retake: () => void
 }
 
 const HISTORY_LIMIT = 20
+/** 제품이 보인 자리를 기억하는 수 — «몇 개 앞» 은 대기 상한보다 훨씬 멀리 가지 않는다. */
+const MAX_SEEN = 500
 /**
  * 이 화면에서 찍어 서버의 답을 기다리는 캡처의 상한 — 판정이 제품 속도를 계속 못 따라가면 대기가 끝없이 늘어 불량을 몇십 분 뒤에야
  * 알게 된다. 연결이 끊긴 캡처는 세지 않는다(기다리는 것이 아니라 기기에 남아 연결을 기다린다).
@@ -132,6 +143,11 @@ export function useInspection(
   /** 품목 자리 번호 — ref 는 비동기 흐름이, 상태는 화면이 읽는다(같은 값). */
   const [stage, setStage] = useState(0)
   const stageRef = useRef(0)
+  /** 제품이 보인 자리들 — 빈 자리도 멈춘다. 화면은 상태를, 비동기 흐름은 ref 를 읽는다(같은 값). */
+  const [seen, setSeen] = useState<number[]>([])
+  const seenRef = useRef<number[]>([])
+  /** 바로 앞 살피기에서 또렷했던 자리 — 두 번 이어 또렷해야 제품이다(다음 제품이 막 들어오는 순간을 빈 자리의 것으로 세지 않게). */
+  const glimpsed = useRef<number | null>(null)
   /** 검사 단계와 그것이 속한 자리 — 떠난 품목의 «판정 중 · 완료» 는 지금 품목의 상태가 아니다. */
   const [view, setView] = useState<{ phase: InspectionPhase; stage: number; since?: number }>({ phase: 'idle', stage: 0 })
   const [shown, setShown] = useState<JudgedItem | null>(null)
@@ -166,6 +182,11 @@ export function useInspection(
     setUnavailable(null)
   }
   const setPhase = useCallback((phase: InspectionPhase) => setView({ phase, stage: stageRef.current }), [])
+  const markSeen = useCallback((at: number) => {
+    if (seenRef.current.includes(at)) return
+    seenRef.current = [...seenRef.current, at].slice(-MAX_SEEN)
+    setSeen(seenRef.current)
+  }, [])
   /** 사진을 뜨는 중 — 큐에 넣으면 풀린다(판정은 기다리지 않는다). */
   const inFlight = useRef(false)
   /** 지금 화면의 시나리오 — 앞 시나리오에서 보낸 요청의 답이 새 시나리오 화면에 나오지 않게 한다. */
@@ -243,7 +264,8 @@ export function useInspection(
 
   /** 지금 자리의 품목이 받은 판정 — 큰 카드 · 차단 게이트. */
   const showResult = useCallback((item: QueuedCapture, result: InspectResult) => {
-    const judged = { result, photo: { bytes: item.bytes, type: item.type }, capturedAt: item.capturedAt, stage: stageRef.current }
+    const judged: JudgedItem = { result, photo: { bytes: item.bytes, type: item.type }, capturedAt: item.capturedAt, stage: stageRef.current }
+    if (item.fromFile) judged.fromFile = true
     setShown(judged)
     // 이력의 시각은 언제나 찍은 때다 — 카드 · «앞 제품» · 결과 조회와 같은 시각이어야 그 제품을 찾는다.
     setHistory((h) => [{ ...result, captured_at: item.capturedAt }, ...h].slice(0, HISTORY_LIMIT))
@@ -403,6 +425,7 @@ export function useInspection(
             setPhase('rejected')
             return
           }
+          if (sharpness !== null) markSeen(startedAt)
           const item: QueuedCapture = {
             id: crypto.randomUUID(),
             bytes: await blob.arrayBuffer(),
@@ -412,6 +435,7 @@ export function useInspection(
             deviceLabel: getDeviceLabel(),
             capturedAt: new Date().toISOString(),
           }
+          if (sharpness === null) item.fromFile = true
           if (classes !== null) item.classification = { classes }
           else if (reactionClasses !== null) item.reactions = { classes: reactionClasses }
           if (expectedPart !== null) {
@@ -442,7 +466,7 @@ export function useInspection(
         }
       })()
     },
-    [scenarioId, minSharpness, expectedPart, classes, reactionClasses, deliver, onOutcome, showFailure, refreshPending, setPhase],
+    [scenarioId, minSharpness, expectedPart, classes, reactionClasses, deliver, onOutcome, showFailure, refreshPending, setPhase, markSeen],
   )
 
   const trigger = useCallback(() => {
@@ -471,14 +495,41 @@ export function useInspection(
     if (stopped.passed) acknowledgeLedger([stopped.id]) // 같은 품목을 «확인할 캡처» 에서 또 확인하지 않게
   }, [stopped, acknowledgeLedger])
 
+  const look = useCallback(() => {
+    const at = stageRef.current
+    if (seenRef.current.includes(at)) return true
+    const video = videoRef.current
+    const sharpness = video ? frameSharpness(video, roi) : null
+    if (sharpness === null) return false
+    // 흐림 거부를 끈 시나리오는 빈 자리도 찍는다 — 가를 기준이 없으니 멈춘 자리마다 제품으로 센다.
+    if (minSharpness > 0 && sharpness < minSharpness) {
+      glimpsed.current = null
+      return false
+    }
+    if (minSharpness > 0 && glimpsed.current !== at) {
+      glimpsed.current = at
+      return false
+    }
+    markSeen(at)
+    return true
+  }, [videoRef, roi, minSharpness, markSeen])
+
   const itemLeft = useCallback(() => {
+    const had = seenRef.current.includes(stageRef.current)
     if (currentId.current !== null) {
       passedIds.current.set(currentId.current, stageRef.current)
       currentId.current = null
     }
     stageRef.current += 1
     setStage(stageRef.current)
+    return had
   }, [])
+
+  /** 멈춤을 풀고 지금 카메라 앞의 것을 다시 찍는다 — 손에 가렸거나 잘못 놓인 제품을 사람이 대신 판정하지 않게. */
+  const retake = useCallback(() => {
+    acknowledge()
+    trigger()
+  }, [acknowledge, trigger])
 
   // 떠난 품목의 «판정 중 · 완료» 는 지금 품목의 상태가 아니다. 차단 게이트 · 오류 · 대기 알림은 품목이 떠나도 남는다.
   // «오프라인 — 저장됨» 도 연결이 돌아오면 내린다(남은 것은 대기 알약이 말한다).
@@ -496,10 +547,11 @@ export function useInspection(
 
   return {
     phase,
-    stage,
+    agoOf: (item) => itemsAgo(item.stage, stage, seen),
     waitingSince,
     oldestWaiting,
     latest,
+    latestFile: stopped === null && here && shown.fromFile ? shown.photo : null,
     stopped,
     stoppedMore: Math.max(0, stops.length - 1),
     previous,
@@ -521,6 +573,8 @@ export function useInspection(
     trigger,
     uploadFile,
     acknowledge,
+    retake,
+    look,
     itemLeft,
   }
 }

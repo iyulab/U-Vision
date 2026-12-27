@@ -157,17 +157,17 @@ describe('ResultsBrowser — 날짜와 거르기', () => {
     render(<ResultsBrowser scenarios={[scenario]} initialScenarioId="flange" />)
     await waitFor(() => expect(shownImages()).toHaveLength(2))
     expect(screen.getByTestId('day').textContent).toContain('12월 25일')
-    fireEvent.click(screen.getByRole('button', { name: '‹ 앞날' }))
+    fireEvent.click(screen.getByRole('button', { name: '‹ 전날' }))
     await waitFor(() => expect(shownImages()).toHaveLength(1))
     expect(shownImages()[0]).toContain('image_id=yesterday')
   })
 
-  it('빈 날에서는 기록이 있는 앞날로 바로 가고, 그 앞에 없으면 그렇다고 말한다', async () => {
+  it('빈 날에서는 기록이 있는 이전 날로 바로 가고, 그 앞에 없으면 그렇다고 말한다', async () => {
     render(<ResultsBrowser scenarios={[scenario]} initialScenarioId="flange" lockedScenarioId="flange" startDay="2026-12-27" />)
-    fireEvent.click(await screen.findByRole('button', { name: '기록이 있는 앞날로' }))
+    fireEvent.click(await screen.findByRole('button', { name: '기록이 있는 이전 날로' }))
     await waitFor(() => expect(screen.getByTestId('day').textContent).toContain('12월 25일'))
     fireEvent.change(screen.getByLabelText('날짜 고르기'), { target: { value: '2026-12-20' } })
-    fireEvent.click(await screen.findByRole('button', { name: '기록이 있는 앞날로' }))
+    fireEvent.click(await screen.findByRole('button', { name: '기록이 있는 이전 날로' }))
     await waitFor(() => expect(screen.getByText('이날과 그 앞에는 검사 기록이 없습니다.')).toBeTruthy())
   })
 
@@ -180,10 +180,26 @@ describe('ResultsBrowser — 날짜와 거르기', () => {
     fireEvent.click(bar.getByRole('button', { name: 'NG 1' }))
     expect(shownImages()).toHaveLength(1)
     expect(shownImages()[0]).toContain('bad')
-    fireEvent.click(screen.getByRole('button', { name: '‹ 앞날' }))
+    fireEvent.click(screen.getByRole('button', { name: '‹ 전날' }))
     fireEvent.click(await screen.findByRole('button', { name: '거르기 지우기' }))
     await waitFor(() => expect(shownImages()).toHaveLength(1))
     expect(shownImages()[0]).toContain('yesterday')
+  })
+
+  it('시간이나 태블릿으로 거르면 요약과 단추의 수도 그만큼이다 · 이름 없는 태블릿은 끝 네 자리로 부른다', async () => {
+    const id = '0f8fad5b-d9cb-469f-a165-70867728950e'
+    const ng = { ...record('bad', '2026-12-25T03:00:00Z'), verdict: 'NG', device_id: id } as StoredResult
+    const named = { ...record('named', '2026-12-25T03:01:00Z'), device_id: 'x', device_label: '1호기' } as StoredResult
+    vi.mocked(api.listResults).mockImplementation(async (_s, date) => (date === '2026-12-25' ? [...folders[date], ng, named] : (folders[date] ?? [])))
+    render(<ResultsBrowser scenarios={[scenario]} initialScenarioId="flange" lockedScenarioId="flange" startDay="2026-12-25" />)
+    await waitFor(() => expect(shownImages()).toHaveLength(4))
+    expect(screen.getByRole('option', { name: '이름 없는 태블릿 950e' })).toBeTruthy()
+    fireEvent.change(screen.getByLabelText('태블릿'), { target: { value: '1호기' } })
+    expect(shownImages()).toHaveLength(1)
+    expect(screen.getByLabelText('판정 요약').textContent).toContain('검사1건')
+    const bar = within(screen.getByRole('group', { name: '거르기' }))
+    expect(bar.getByRole('button', { name: '모두 1' })).toBeTruthy()
+    expect(bar.queryByRole('button', { name: /^NG/ })).toBeNull()
   })
 
   it('하루 요약에서 건너오면 그 시간대만 보인다', async () => {

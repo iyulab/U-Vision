@@ -47,22 +47,22 @@ afterEach(() => {
 })
 
 describe('DaySummary', () => {
-  it('비율은 보류를 뺀 판정으로 내고 앞날과 견주며, 시간 막대는 그 시간의 이력을 연다', async () => {
+  it('비율은 보류를 뺀 판정으로 내고 전날과 견주며, 시간 막대는 그 시간의 이력을 연다', async () => {
     answer([busy, sum('idle')], [sum('flange', { total: 100, ng: 5 }), sum('idle')])
     const onOpen = vi.fn()
     render(<DaySummary scenarios={scenarios} onOpen={onOpen} />)
     const card = within(await screen.findByRole('region', { name: '플랜지' }))
     expect(card.getByTestId('rate').textContent).toContain('10%')
-    expect(card.getByTestId('rate').textContent).toContain('앞날보다 +5점')
+    expect(card.getByTestId('rate').textContent).toContain('전날보다 +5점')
     expect(screen.getByText(/이날 검사가 없는 시나리오: 쉬는 라인/)).toBeTruthy()
     fireEvent.click(card.getByRole('button', { name: /^9시 101건/ }))
     expect(onOpen).toHaveBeenCalledWith('flange', '2026-12-28', 9)
   })
 
-  it('앞날 표본이 적으면 견주지 않는다', async () => {
+  it('전날 표본이 적으면 견주지 않는다', async () => {
     answer([busy], [sum('flange', { total: 3, ng: 3 })])
     render(<DaySummary scenarios={scenarios} onOpen={vi.fn()} />)
-    expect((await screen.findByTestId('rate')).textContent).toContain('앞날 표본이 적어 견주지 않음')
+    expect((await screen.findByTestId('rate')).textContent).toContain('전날 표본이 적어 견주지 않음')
   })
 
   it('읽지 못한 것을 «기록이 없습니다» 로 말하지 않는다', async () => {

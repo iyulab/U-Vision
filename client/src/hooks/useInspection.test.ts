@@ -21,6 +21,7 @@ const h = vi.hoisted(() => ({
 
 vi.mock('../lib/capture', () => ({
   captureFrame: async () => ({ blob: new Blob([new Uint8Array([1, 2, 3])], { type: 'image/jpeg' }), sharpness: h.sharpness }),
+  frameSharpness: () => h.sharpness,
 }))
 vi.mock('../lib/barcode', () => ({ readCode: async () => 'P-100' }))
 vi.mock('../lib/captureSend', () => ({
@@ -165,7 +166,7 @@ describe('useInspection — 판정이 제품 간격보다 늦을 때', () => {
     expect(hook.current.phase).toBe('uploading') // 지금 제품은 아직 판정 중이다
     expect(hook.current.previous?.result.image_id).toBe('a')
     expect(hook.current.ledger).toHaveLength(0) // 늦은 OK 는 확인할 것이 없다
-    expect(hook.current.stage - hook.current.previous!.stage).toBe(2) // 지금 제품에서 두 개 앞
+    expect(hook.current.agoOf(hook.current.previous!)).toBe(2) // 지금 제품에서 두 개 앞
     expect(hook.current.waitingSince).not.toBeNull()
     expect(hook.current.oldestWaiting).not.toBeNull() // b 가 아직 기다린다
 
@@ -182,6 +183,59 @@ describe('useInspection — 판정이 제품 간격보다 늦을 때', () => {
     expect(hook.current.history.map((r) => r.image_id)).toEqual(['c', 'b', 'a'])
     expect(await queue.count()).toBe(0)
     expect(h.send).toHaveBeenCalledTimes(3)
+  })
+
+  it('제품 사이에 빈 자리가 멈춰도 «몇 개 앞» 은 제품만 센다 — 찍지 못한 제품은 센다', async () => {
+    await useRealQueue()
+    h.send.mockResolvedValue(result('OK', { image_id: 'a' }))
+    const { result: hook } = await mounted(50)
+    const ago = () => hook.current.agoOf(hook.current.previous!)
+    const leaves = (sharpness: number, looks: number) => {
+      h.sharpness = sharpness
+      let had = false
+      act(() => {
+        for (let i = 0; i < looks; i++) hook.current.look()
+        had = hook.current.itemLeft()
+      })
+      return had
+    }
+    act(() => hook.current.trigger())
+    await waitFor(() => expect(hook.current.phase).toBe('done'))
+
+    expect(leaves(100, 0)).toBe(true) // 찍은 제품이 떠났다
+    expect(ago()).toBe(1)
+    expect(leaves(5, 3)).toBe(false) // 빈 자리
+    expect(ago()).toBe(1)
+    expect(leaves(100, 1)).toBe(false) // 빈 자리 끝에 다음 제품이 막 들어온 한 번은 제품으로 세지 않는다
+    expect(ago()).toBe(1)
+    expect(leaves(100, 2)).toBe(true) // 찍지 못했지만 멈춰 있던 제품
+    expect(ago()).toBe(2)
+  })
+
+  it('판단 보류에서 다시 찍으면 멈춤이 풀리고 지금 앞의 것을 한 장 더 판정한다', async () => {
+    await useRealQueue()
+    h.send.mockResolvedValueOnce(result('NG', { image_id: 'a', abstained: true, posture: 'review_block' }))
+    h.send.mockResolvedValueOnce(result('OK', { image_id: 'b' }))
+    const { result: hook } = await mounted()
+    act(() => hook.current.trigger())
+    await waitFor(() => expect(hook.current.phase).toBe('blocked'))
+    act(() => hook.current.retake())
+    await waitFor(() => expect(hook.current.latest?.image_id).toBe('b'))
+    expect(hook.current.phase).toBe('done')
+    expect(h.send).toHaveBeenCalledTimes(2)
+  })
+
+  it('고른 파일의 판정은 그 사진을 함께 낸다 — 카메라로 찍은 것은 내지 않는다', async () => {
+    await useRealQueue()
+    h.send.mockResolvedValue(result('NG'))
+    const { result: hook } = await mounted()
+    act(() => hook.current.uploadFile(new File([new Uint8Array([1, 2])], 'p.png', { type: 'image/png' })))
+    await waitFor(() => expect(hook.current.phase).toBe('done'))
+    expect(hook.current.latestFile?.type).toBe('image/png')
+    act(() => hook.current.trigger())
+    await waitFor(() => expect(h.send).toHaveBeenCalledTimes(2))
+    await waitFor(() => expect(hook.current.phase).toBe('done'))
+    expect(hook.current.latestFile).toBeNull()
   })
 
   it('제품이 떠나면 큰 카드가 내려가고 «앞 제품» 으로 남는다', async () => {

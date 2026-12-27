@@ -9,7 +9,7 @@ import { localDayOf, utcDatesOfLocalDay } from '../lib/localDay'
 import { classNameOf, labelMapOf, labelsOf, labelToneOf } from '../lib/labels'
 import { hasReviewQueue, pendingReasons, pendingReviewCount, reviewStateOf } from '../lib/review'
 import { classDistribution, percent, summarizeResults } from '../lib/resultSummary'
-import { devicesOf, filterResults, hoursOf, isFiltered, NO_FILTER, takenAt, verdictChoices } from '../lib/resultFilter'
+import { deviceOf, devicesOf, deviceText, filterResults, hoursOf, isFiltered, NO_FILTER, takenAt, verdictChoices } from '../lib/resultFilter'
 import type { ResultFilter } from '../lib/resultFilter'
 import { AnomalyImage } from './AnomalyImage'
 import { ConfirmDialog } from './ConfirmDialog'
@@ -103,7 +103,7 @@ export function ResultsBrowser({
   const date = pickedDay ?? (lockedScenarioId ? today : (openingRes.data ?? ''))
   const folders = date ? utcDatesOfLocalDay(date) : []
   const [filter, setFilter] = useState<ResultFilter>({ ...NO_FILTER, hour: startHour })
-  /** 빈 날에서 «기록이 있는 앞날로» 를 눌렀는데 앞에 아무것도 없었다(그 뷰의 키). */
+  /** 빈 날에서 «기록이 있는 이전 날로» 를 눌렀는데 앞에 아무것도 없었다(그 뷰의 키). */
   const [nothingBefore, setNothingBefore] = useState<string | null>(null)
   const viewKey = scenarioId && date ? `${scenarioId}|${date}` : null
   const view = useResource(
@@ -213,6 +213,8 @@ export function ResultsBrowser({
   const pending = pendingReviewCount(results, labelMap)
   const byClass = scenarioType === 'classification'
   const filtered = filterResults(results, labelMap, filter, byClass)
+  // 요약과 판정 단추의 수는 고른 시간 · 태블릿의 것이다 — 목록은 1건인데 그날 전체의 수가 보이면 어느 쪽도 믿을 수 없다.
+  const scope = filterResults(results, labelMap, { ...filter, verdict: '' }, byClass)
   // 검토할 것이 없던 날짜로 전환되면 토글 UI 가 사라지므로(끌 방법 없음) 필터를 무시해
   // 정상 결과가 "검토 대기 없음"에 가려지지 않게 한다.
   const shown =
@@ -252,7 +254,7 @@ export function ResultsBrowser({
 
       {results.length > 0 && !loading && (
         <SummaryStrip
-          results={results}
+          results={scope}
           labels={labelMap}
           scenarioType={scenarioType}
           nameOf={nameOf}
@@ -263,6 +265,7 @@ export function ResultsBrowser({
       {results.length > 0 && !loading && (
         <FilterBar
           results={results}
+          scope={scope}
           labels={labelMap}
           filter={filter}
           onChange={setFilter}
@@ -323,7 +326,7 @@ export function ResultsBrowser({
               onClick={() => void goToEarlierDay(viewKey)}
               className="min-h-11 rounded-lg bg-slate-700 px-4 py-2 text-sm font-medium text-slate-200 hover:bg-slate-600"
             >
-              기록이 있는 앞날로
+              기록이 있는 이전 날로
             </button>
           )}
         </div>
@@ -398,6 +401,7 @@ const CHOICE_TEXT: Record<string, string> = { held: '판단 보류', corrected: 
 /** 거르기 — 그날 있는 값만 고르게 하고 건수를 함께 보인다. 태블릿 · 시간이 하나뿐이면 그 고르기는 없다. */
 function FilterBar({
   results,
+  scope,
   labels,
   filter,
   onChange,
@@ -405,13 +409,15 @@ function FilterBar({
   textOf,
 }: {
   results: StoredResult[]
+  /** 고른 시간 · 태블릿의 결과 — 판정마다의 건수는 여기서 센다. */
+  scope: StoredResult[]
   labels: Map<string, StoredLabel>
   filter: ResultFilter
   onChange: (f: ResultFilter) => void
   byClass: boolean
   textOf: (value: string) => string
 }) {
-  const choices = verdictChoices(results, labels, byClass)
+  const choices = verdictChoices(scope, labels, byClass)
   // 고른 값이 이날에는 없어도 단추 · 고르기는 남긴다 — 왜 비었는지 보이고 풀 수 있게.
   if (filter.verdict !== '' && !choices.some((c) => c.value === filter.verdict)) choices.push({ value: filter.verdict, count: 0 })
   const hours = hoursOf(results)
@@ -421,7 +427,7 @@ function FilterBar({
   const select = 'min-h-11 rounded-lg border border-slate-600 bg-slate-900 px-3 text-sm text-white'
   return (
     <div className="flex flex-wrap items-center gap-2" role="group" aria-label="거르기">
-      {[{ value: '', count: results.length }, ...choices].map((c) => (
+      {[{ value: '', count: scope.length }, ...choices].map((c) => (
         <button
           key={c.value}
           aria-pressed={filter.verdict === c.value}
@@ -453,7 +459,7 @@ function FilterBar({
           <option value="">모든 태블릿</option>
           {devices.map((d) => (
             <option key={d} value={d}>
-              {d}
+              {deviceText(d)}
             </option>
           ))}
         </select>
@@ -462,7 +468,7 @@ function FilterBar({
   )
 }
 
-/** 그날의 판정 요약 — 필터와 무관하게 그날 전부를 센다. */
+/** 고른 시간 · 태블릿(없으면 그날 전부)의 판정 요약 — 판정 거르기는 따르지 않는다(NG 만 보면 NG 비율이 늘 100% 가 된다). */
 function SummaryStrip({
   results,
   labels,
@@ -621,7 +627,7 @@ function ResultDetail({
           )}
           <dt className="text-slate-400">태블릿</dt>
           <dd className="text-right text-slate-200">
-            {result.device_label || result.device_id || '—'}
+            {deviceText(deviceOf(result))}
           </dd>
           {result.expected_part && (
             <>

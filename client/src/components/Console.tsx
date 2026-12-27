@@ -633,7 +633,7 @@ function Slider({
         max={max}
         value={value}
         onChange={(e) => onChange(Number(e.target.value))}
-        className="w-full accent-emerald-400"
+        className="h-7 w-full accent-emerald-400"
       />
       <span className="text-xs text-slate-400">{hint}</span>
     </label>

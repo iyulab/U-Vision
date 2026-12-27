@@ -54,7 +54,11 @@ export function verdictChoices(
   return [...verdicts, count('held'), count('corrected')].filter((c) => c.count > 0)
 }
 
-const deviceOf = (r: StoredResult) => r.device_label || r.device_id || ''
+/** 태블릿을 부르는 말 — 이름을 적지 않은 태블릿은 끝 네 자리로 가른다(긴 식별자는 사람이 읽을 수 없다). */
+export const deviceText = (device: string) =>
+  device === '' ? '—' : /^[0-9a-f]{8}-([0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(device) ? `이름 없는 태블릿 ${device.slice(-4)}` : device
+
+export const deviceOf = (r: StoredResult) => r.device_label || r.device_id || ''
 
 /** 그날 나온 시(현지)와 태블릿 — 하나뿐이면 고를 것이 없다. */
 export const hoursOf = (results: StoredResult[]) => [...new Set(results.map((r) => takenAt(r).getHours()))].sort((a, b) => a - b)

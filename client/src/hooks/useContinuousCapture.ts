@@ -14,13 +14,19 @@ import type { StillnessState } from '../lib/motion'
  */
 export const RETRY_DELAY_MS = 2000
 export const MAX_RETRIES = 3
+/** 멈춘 자리에 제품이 있는지 다시 보는 간격 — 처음 몇 번은 촘촘히(잠깐 멈췄다 가는 품목), 그 뒤로는 느리게(빈 자리가 오래 이어질 때). */
+export const LOOK_MS = 200
+const LOOK_SLOW_MS = 1000
+const QUICK_LOOKS = 5
 
 export interface ContinuousCaptureOptions {
   /** 판정을 기다리는 캡처가 상한에 닿았다 — 더 찍지 않는다. */
   backlogFull?: boolean
   /** 멈췄던 품목이 카메라에서 떠났다(모션 재개) — 찍었든 못 찍었든, 자동 촬영이 꺼져 있었든. */
   onLeave?: () => void
-  /** 차단 게이트 · 대기 상한 때문에 찍지 못한 품목이 멈췄다 지나갔다. */
+  /** 멈춘 자리를 본다 — 제품이 있다고 정해졌으면 true(더 보지 않는다). 찍지 못하는 동안에도 부른다. */
+  onLook?: () => boolean
+  /** 차단 게이트 · 대기 상한 때문에 찍지 못한 채 멈췄다 지나갔다(`onLeave` 뒤에 온다). */
   onMissed?: () => void
   /** 흐림 · 오류로 다시 찍기를 다 썼는데 품목이 그대로다 — 사람이 바로잡아야 한다. */
   onGiveUp?: () => void
@@ -31,7 +37,7 @@ export function useContinuousCapture(
   phase: InspectionPhase,
   trigger: () => void,
   enabled: boolean,
-  { backlogFull = false, onLeave, onMissed, onGiveUp }: ContinuousCaptureOptions = {},
+  { backlogFull = false, onLeave, onLook, onMissed, onGiveUp }: ContinuousCaptureOptions = {},
 ): void {
   const capturedEpisode = useRef(false)
   const retries = useRef(0)
@@ -43,6 +49,25 @@ export function useContinuousCapture(
   const leave = useEffectEvent(() => onLeave?.())
   const missed = useEffectEvent(() => onMissed?.())
   const giveUp = useEffectEvent(() => onGiveUp?.())
+  const look = useEffectEvent(() => onLook?.() ?? true)
+
+  // 멈춘 자리에 제품이 있는가 — 찍을 수 없는 동안(차단 게이트 · 대기 상한 · 덮인 화면) 지나간 제품도 세야 한다.
+  useEffect(() => {
+    if (!isStill) return
+    let looks = 0
+    let timer = 0
+    const next = () => {
+      timer = window.setTimeout(
+        () => {
+          looks += 1
+          if (!look()) next()
+        },
+        looks < QUICK_LOOKS ? LOOK_MS : LOOK_SLOW_MS,
+      )
+    }
+    next()
+    return () => window.clearTimeout(timer)
+  }, [isStill])
 
   useEffect(() => {
     if (!isStill) {

@@ -148,6 +148,8 @@ function Group({
 }) {
   const fileRef = useRef<HTMLInputElement>(null)
   const [ngLabel, setNgLabel] = useState('')
+  // 지운 파일은 되돌릴 수 없어 한 번 묻는다. 단추는 늘 보인다 — 태블릿에는 마우스를 올리는 동작이 없다.
+  const [asking, setAsking] = useState<string | null>(null)
 
   function pick(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0]
@@ -197,9 +199,9 @@ function Group({
       {items.length === 0 ? (
         <p className="text-xs text-slate-400">없음</p>
       ) : (
-        <div className="flex flex-wrap gap-2">
-          {items.map((r) => (
-            <div key={r.ref_id} className="group relative">
+        <div className="flex flex-wrap gap-4 pt-2">
+          {items.map((r, i) => (
+            <div key={r.ref_id} className="relative">
               <img
                 src={referenceUrl(scenarioId, label, r.ref_id)}
                 alt={r.ng_label ?? r.ref_id}
@@ -210,14 +212,33 @@ function Group({
                   {r.ng_label}
                 </span>
               )}
-              <button
-                type="button"
-                onClick={() => onDelete(r.ref_id)}
-                className="absolute -right-1 -top-1 hidden h-5 w-5 rounded-full bg-red-600 text-xs text-white group-hover:block"
-                aria-label="삭제"
-              >
-                ×
-              </button>
+              {asking === r.ref_id ? (
+                <span className="absolute inset-0 flex flex-col overflow-hidden rounded text-xs font-semibold text-white">
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => {
+                      setAsking(null)
+                      onDelete(r.ref_id)
+                    }}
+                    className="flex-1 bg-red-600"
+                  >
+                    지우기
+                  </button>
+                  <button type="button" onClick={() => setAsking(null)} className="flex-1 bg-slate-700">
+                    취소
+                  </button>
+                </span>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setAsking(r.ref_id)}
+                  className="absolute -right-2 -top-2 h-7 w-7 rounded-full bg-slate-700 text-sm text-white hover:bg-red-600"
+                  aria-label={`기준 이미지 ${i + 1} 지우기`}
+                >
+                  ×
+                </button>
+              )}
             </div>
           ))}
         </div>

@@ -7,7 +7,7 @@ export function DayNav({ day, today, onChange }: { day: string; today: string; o
   return (
     <div className="flex flex-wrap items-center gap-2">
       <button className={button} onClick={() => onChange(addDays(day, -1))}>
-        ‹ 앞날
+        ‹ 전날
       </button>
       <span data-testid="day" className="min-w-36 text-center text-sm font-bold text-white">
         {dayText(day, today)}

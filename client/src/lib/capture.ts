@@ -16,6 +16,24 @@ export async function captureFrame(
   roi?: Roi,
   quality = 0.9,
 ): Promise<CaptureResult> {
+  const { canvas, sharpness } = drawRegion(video, roi)
+  const blob = await new Promise<Blob>((resolve, reject) => {
+    canvas.toBlob(
+      (b) => (b ? resolve(b) : reject(new Error('JPEG 인코딩 실패'))),
+      'image/jpeg',
+      quality,
+    )
+  })
+
+  return { blob, sharpness }
+}
+
+/** 지금 프레임의 선명도만 잰다(사진은 만들지 않는다) — 자리에 볼 것이 있는지 볼 때. 프레임이 없으면 null. */
+export function frameSharpness(video: HTMLVideoElement, roi?: Roi): number | null {
+  return video.videoWidth && video.videoHeight ? drawRegion(video, roi).sharpness : null
+}
+
+function drawRegion(video: HTMLVideoElement, roi?: Roi): { canvas: HTMLCanvasElement; sharpness: number } {
   const vw = video.videoWidth
   const vh = video.videoHeight
   if (!vw || !vh) throw new Error('비디오 프레임이 아직 준비되지 않음')
@@ -34,15 +52,5 @@ export async function captureFrame(
   if (!ctx) throw new Error('캔버스 2D 컨텍스트 획득 실패')
   ctx.drawImage(video, sx, sy, sw, sh, 0, 0, sw, sh)
 
-  const sharpness = laplacianVariance(ctx.getImageData(0, 0, sw, sh).data, sw, sh)
-
-  const blob = await new Promise<Blob>((resolve, reject) => {
-    canvas.toBlob(
-      (b) => (b ? resolve(b) : reject(new Error('JPEG 인코딩 실패'))),
-      'image/jpeg',
-      quality,
-    )
-  })
-
-  return { blob, sharpness }
+  return { canvas, sharpness: laplacianVariance(ctx.getImageData(0, 0, sw, sh).data, sw, sh) }
 }

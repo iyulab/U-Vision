@@ -2,7 +2,7 @@ import { useResource } from '../hooks/useResource'
 import { getHealth } from '../lib/api'
 import { sourceUrl } from '../lib/productNotice'
 
-const link = 'underline decoration-slate-600 underline-offset-2 hover:text-slate-200'
+const link = 'inline-flex min-h-6 items-center underline decoration-slate-600 underline-offset-2 hover:text-slate-200'
 
 /**
  * 제품 이름 · 판 · 라이선스 · 그 판의 소스 · 제3자 고지. 라이선스와 고지는 엔진이 함께 싣고 있는 파일이라 인터넷이 없는

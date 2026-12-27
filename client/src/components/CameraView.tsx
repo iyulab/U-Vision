@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 
 import type { CaptureMode } from '../lib/captureMode'
 import { isInspectionFree } from '../lib/capturePolicy'
@@ -13,7 +13,7 @@ import { useMotionDetection } from '../hooks/useMotionDetection'
 import { useWakeLock } from '../hooks/useWakeLock'
 import { unavailableHintText, unavailableNextStep, unavailableReasonText } from './unavailablePanel'
 import { InspectionHistory } from './InspectionHistory'
-import { ArrivalToast, LedgerChip, LedgerSheet, MissedChip, PendingPill, StuckChip } from './PendingLedger'
+import { ArrivalToast, LedgerChip, LedgerSheet, MissedChip, PendingPill, StuckChip, Thumb } from './PendingLedger'
 import { PreviousItem } from './PreviousItem'
 import { QuickCorrection } from './QuickCorrection'
 import { RoiOverlay } from './RoiOverlay'
@@ -70,14 +70,19 @@ export function CameraView({
   const auto = captureMode === 'auto'
   // 자동 모드만 모션 감지 worker 가동. 수동은 셔터로 trigger.
   const motion = useMotionDetection(videoRef, motionConfig, ready && auto)
+  /** 방금 떠난 자리에 제품이 보였는가 — 빈 자리가 지나간 것은 놓친 제품이 아니다. */
+  const leftItem = useRef(false)
   useContinuousCapture(motion, inspection.phase, inspection.trigger, ready && auto && !paused, {
     backlogFull: inspection.backlogFull,
     onLeave: () => {
       setGaveUp(false)
-      inspection.itemLeft()
+      leftItem.current = inspection.itemLeft()
     },
+    onLook: inspection.look,
     onGiveUp: () => setGaveUp(true),
-    onMissed: () => setMissed((n) => n + 1),
+    onMissed: () => {
+      if (leftItem.current) setMissed((n) => n + 1)
+    },
   })
   useWakeLock(ready)
 
@@ -182,8 +187,11 @@ export function CameraView({
               auto && inspection.phase === 'rejected' && !gaveUp ? 'bg-slate-700/90' : 'bg-red-600/90'
             }`}
           >
-            {inspection.error}
-            {auto && inspection.phase === 'rejected' && (gaveUp ? ' · 제품을 다시 올리거나 초점을 확인하세요' : ' · 곧 다시 찍습니다')}
+            {/* 빈 자리도 흐리게 읽힌다 — 스스로 다시 찍는 동안에는 «흐리다» 고 단정하지 않는다. */}
+            {auto && inspection.phase === 'rejected' && !gaveUp
+              ? '아직 또렷한 제품이 보이지 않습니다 · 곧 다시 찍습니다'
+              : inspection.error}
+            {auto && inspection.phase === 'rejected' && gaveUp && ' · 제품이 놓여 있으면 다시 올리거나 초점을 확인하세요'}
           </div>
         )}
       </div>
@@ -196,7 +204,15 @@ export function CameraView({
         )}
 
         {inspection.previous && inspection.phase !== 'done' && inspection.phase !== 'blocked' && (
-          <PreviousItem item={inspection.previous} ago={inspection.stage - inspection.previous.stage} />
+          <PreviousItem item={inspection.previous} ago={inspection.agoOf(inspection.previous)} />
+        )}
+
+        {/* 고른 파일의 판정 — 카메라에 비친 것은 다른 제품이라, 무엇을 판정했는지 그 사진을 곁에 둔다. */}
+        {inspection.latestFile && inspection.phase === 'done' && (
+          <figure data-testid="judged-file" className="flex items-center gap-3 rounded-2xl bg-slate-900/90 p-2 pr-4 text-white">
+            <Thumb thumb={inspection.latestFile} size="h-28 w-40" />
+            <figcaption className="text-base font-semibold">고른 사진의 판정입니다</figcaption>
+          </figure>
         )}
 
         <VerdictBadge
@@ -281,12 +297,20 @@ export function CameraView({
           auto={auto}
           missed={missed}
           passed={inspection.stopped.passed}
-          ago={inspection.stage - inspection.stopped.stage}
+          ago={inspection.agoOf(inspection.stopped)}
           more={inspection.stoppedMore}
           onConfirm={() => {
             setMissed(0) // 창이 지나간 수를 보였고 작업자가 확인했다
             inspection.acknowledge()
           }}
+          onRetake={
+            inspection.stopped.result.abstained && !inspection.stopped.passed && !inspection.stopped.fromFile
+              ? () => {
+                  setMissed(0)
+                  inspection.retake()
+                }
+              : undefined
+          }
         >
           {/* 기권은 판정이 없어 사람이 정해야 끝난다 — 멈춘 자리에서 바로 정한다(정하지 않고 넘겨도 결과 조회에서 정할 수 있다). */}
           {inspection.stopped.result.abstained && labels.length > 0 && (

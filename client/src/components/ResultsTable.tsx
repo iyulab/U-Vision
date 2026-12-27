@@ -6,6 +6,7 @@ import { hasReviewQueue, reviewReasonOf, reviewStateOf, type ReviewState } from 
 import { abstainText } from '../lib/evidence'
 import { channelText, judgeCell, judgeColumns, judgeTitle, scoreText } from '../lib/judgeSources'
 import type { JudgeSources, Scenario, StoredLabel, StoredResult } from '../lib/types'
+import { deviceOf, deviceText } from '../lib/resultFilter'
 import { verdictPillText } from '../lib/verification'
 import { conflictBadgeLabel } from './conflictBadge'
 
@@ -140,7 +141,7 @@ export function ResultsTable({
                     <ReviewBadge state={review} reason={reviewReasonOf(r)} />
                   </td>
                 )}
-                <td className="min-w-20 break-keep px-2 py-2 text-slate-400">{r.device_label || '—'}</td>
+                <td className="min-w-20 break-keep px-2 py-2 text-slate-400">{deviceText(deviceOf(r))}</td>
                 <td className="px-2 py-2">
                   <div className={`flex ${touch ? 'gap-3' : 'gap-1'}`}>
                     {labelSet.map((value) => (

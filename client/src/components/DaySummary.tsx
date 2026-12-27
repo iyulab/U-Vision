@@ -10,7 +10,7 @@ import type { Scenario, ScenarioResultsSummary } from '../lib/types'
 import { termOf } from '../lib/verification'
 import { DayNav } from './DayNav'
 
-/** 앞날과 견주려면 앞날의 판정이 이만큼은 있어야 한다 — 몇 건의 비율은 한 건에 크게 흔들린다. */
+/** 전날과 견주려면 전날의 판정이 이만큼은 있어야 한다 — 몇 건의 비율은 한 건에 크게 흔들린다. */
 const MIN_COMPARED = 20
 
 const decidedOf = (s: ScenarioResultsSummary) => s.total - s.abstained
@@ -18,7 +18,7 @@ const rateOf = (s: ScenarioResultsSummary) => (decidedOf(s) === 0 ? null : s.ng 
 
 /**
  * 하루 요약 — 시나리오를 가로질러 «그날 몇 건을 검사했고 불량이 얼마였나» 를 한 번에 본다. 서버가 시나리오마다 센 것을 받고
- * (`GET /results/summary`), 앞날과 견준다. 카드의 시간 막대를 누르면 그 시간의 이력으로 간다.
+ * (`GET /results/summary`), 전날과 견준다. 카드의 시간 막대를 누르면 그 시간의 이력으로 간다.
  */
 export function DaySummary({
   scenarios,
@@ -148,12 +148,12 @@ function Card({
 function Change({ now, before }: { now: ScenarioResultsSummary; before: ScenarioResultsSummary | undefined }) {
   const rate = rateOf(now)
   if (rate === null) return null
-  if (before === undefined || decidedOf(before) < MIN_COMPARED) return <span className="text-slate-400">앞날 표본이 적어 견주지 않음</span>
+  if (before === undefined || decidedOf(before) < MIN_COMPARED) return <span className="text-slate-400">전날 표본이 적어 견주지 않음</span>
   const points = Math.round((rate - rateOf(before)!) * 1000) / 10
-  if (points === 0) return <span className="text-slate-400">앞날과 같음</span>
+  if (points === 0) return <span className="text-slate-400">전날과 같음</span>
   return (
     <span className={points > 0 ? 'text-red-300' : 'text-emerald-300'}>
-      앞날보다 {points > 0 ? '+' : '−'}
+      전날보다 {points > 0 ? '+' : '−'}
       {Math.abs(points)}점
     </span>
   )

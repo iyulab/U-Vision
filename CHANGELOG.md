@@ -13,14 +13,22 @@ Changes to the `UVision.Hosting` and `UVision.Client` NuGet packages. Versions 0
 - `GET /results/summary?from&to` returns those counts for every scenario. `from` and `to` are times with an offset, at most 31 days apart.
 - The history can be filtered by verdict (with counts), hour and tablet, and moves day by day. An empty day offers to go to the last day that has records.
 - The CSV export has two more columns after `timestamp`: `captured_at` and `local_time`, the capture time on the clock of the device that exports. Importers that read columns by position need the new order.
+- When the judge abstains, the panel that stops capture has a button to photograph the item again, for a hand in the picture or a misplaced item.
 
 ### Changed
+- The confidence bound of the promotion signal (`recall_confident`) counts the photos of one part (`group_id`) as one piece of evidence, and the part as missed when any of its photos was. Photos without a group count as before.
 - A duel compares only photos of classes the serving version learned, and a must-catch class it never learned no longer keeps the candidate waiting.
 - The results screen picks a day of the device's own clock instead of a server date folder (UTC), and lists records by capture time, newest first.
 - Upgraded `HoneAI.Core` from 0.26.1 to 0.27.0. No change it makes is used by the engine.
 
 ### Fixed
+- «N개 앞 제품» and the number of items that passed while capture was stopped no longer count the empty gaps between items. An empty belt also stands still, so a late verdict pointed at the wrong item on the line. A stop counts as an item when a sharp picture was taken or seen there. Scenarios with `min_sharpness` 0 cannot tell the two apart and still count every stop.
+- While automatic capture keeps trying, an empty belt is no longer reported as a blurred photo.
+- The verdict on a chosen photo file shows that photo. The camera picture behind it is a different item.
+- The summary and the verdict buttons of the history follow the chosen hour and tablet, like the list and the CSV. Tablets without a name are shown by the last four characters of their id.
 - The results table and the evidence panel say in plain words why a judge abstained. A failed call used to fill the table with the raw error text of the model server; that text is now only in the evidence panel.
+- Reference images can be deleted on a touch screen: the button is always shown instead of only under a mouse pointer, and it asks once before the file is removed.
+- Small controls in the scenario form (class colour, reaction, delete, sliders) and the footer links are at least 24 px high.
 - The authority tab says what the current stage and the next one do on the line, and its history uses the stage names instead of the wire values.
 - The evidence panel states the decision that was used in words: which judge, the answer, the authority stage and what the line did. The raw ledger keys are still there, folded.
 - The correction card asks «is the verdict wrong?» and its button now answers «yes, correct it» instead of «no, it is actually …». The labels in the results table say where a correction was made and that corrections from the operator screen are used for training only.
