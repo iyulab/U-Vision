@@ -29,7 +29,7 @@ export function InspectionHistory({
           const fixed = corrected?.get(it.image_id)
           const row = (
             <>
-              <span className={`min-w-0 whitespace-nowrap text-left ${it.verdict === 'NG' ? 'text-red-400' : 'text-emerald-400'}`}>
+              <span className={`min-w-0 break-words text-left ${it.verdict === 'NG' ? 'text-red-400' : 'text-emerald-400'}`}>
                 <span className={fixed ? 'line-through opacity-70' : ''}>{shortVerdictLabel(it)}</span>
                 {fixed && <span className="ml-1 font-semibold text-white">→ {fixed}</span>}
                 {it.late && <span className="ml-1 text-[10px] text-amber-300">지연</span>}
@@ -37,7 +37,7 @@ export function InspectionHistory({
               <span className="shrink-0 text-white/70">{formatTime(it.captured_at ?? it.timestamp)}</span>
             </>
           )
-          const box = 'flex w-full items-center justify-between gap-1 rounded-md bg-white/5 px-2'
+          const box = 'flex w-full flex-wrap items-center justify-between gap-x-2 rounded-md bg-white/5 px-2'
           return (
             <li key={it.image_id}>
               {onOpen ? (
