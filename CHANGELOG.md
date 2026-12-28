@@ -11,6 +11,8 @@ Changes to the `UVision.Hosting` and `UVision.Client` NuGet packages. Versions 0
 ### Changed
 - The metrics and label audit screens pick a day of the device's own clock, like the history. The retention and delete screens still work on server dates, and say from when to when that is on the device's clock.
 - The PIN set on first use is not asked for again at the first save.
+- After a correction, the large verdict card and the recent list show the corrected answer next to the original one. A line of the recent list opens that inspection in the history.
+- The shutter button stays in the middle of the screen when the recent list appears. A new scenario starts with the capture and speed settings folded.
 
 ## [0.14.0] - 2026-12-28
 

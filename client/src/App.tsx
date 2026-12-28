@@ -141,6 +141,10 @@ export default function App() {
             setOpenImageId(entry.imageId)
             setShowTodayList(true)
           }}
+          onOpenRecent={(imageId) => {
+            setOpenImageId(imageId)
+            setShowTodayList(true)
+          }}
         />
       ) : scenarios.length > 0 && loaded ? (
         <ScenarioGone scenarios={scenarios} onPick={selectScenario} />

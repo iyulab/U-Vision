@@ -27,6 +27,7 @@ export function QuickCorrection({
   result,
   labels,
   nameOf,
+  onLabel,
 }: {
   scenarioId: string
   result: InspectResult
@@ -34,6 +35,8 @@ export function QuickCorrection({
   labels: string[]
   /** 라벨 값 → 표시 이름(`classNameOf`). */
   nameOf: (value: string) => string
+  /** 라벨이 저장되거나(그 값) 지워졌다(null) — 화면의 다른 자리가 고친 것을 함께 보인다. */
+  onLabel?: (imageId: string, label: string | null) => void
 }) {
   const [state, setState] = useState<State>({ kind: 'idle' })
   const choices = correctionChoices(result, labels)
@@ -47,6 +50,7 @@ export function QuickCorrection({
     try {
       await putLabel(scenarioId, date, result.image_id, label, getDeviceId(), 'operator', seen)
       setState({ kind: 'saved', label, before: seen })
+      onLabel?.(result.image_id, label)
     } catch (e) {
       if (e instanceof LabelConflictError) setState({ kind: 'taken', label, current: e.currentLabel, at: e.changedAt })
       else setState({ kind: 'failed', undoing: false, reason: reasonOf(e), retry: () => void save(label, seen) })
@@ -59,6 +63,7 @@ export function QuickCorrection({
       if (before) await putLabel(scenarioId, date, result.image_id, before, getDeviceId(), 'operator', label)
       else await deleteLabel(scenarioId, date, result.image_id, getDeviceId(), label)
       setState({ kind: 'idle' })
+      onLabel?.(result.image_id, before || null)
     } catch (e) {
       if (e instanceof LabelConflictError) setState({ kind: 'moved', current: e.currentLabel })
       else setState({ kind: 'failed', undoing: true, reason: reasonOf(e), retry: () => void undo(label, before) })

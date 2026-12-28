@@ -1,7 +1,9 @@
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { InspectionState } from '../hooks/useInspection'
+import * as api from '../lib/api'
+import type { InspectResult } from '../lib/types'
 import { CameraView } from './CameraView'
 
 // 화면의 배선만 본다 — 카메라 · 감지 · 판정 상태머신은 바꿔 끼운다.
@@ -231,6 +233,30 @@ describe('CameraView 지난 품목', () => {
     expect(screen.getByText('판정 중… 12초')).toBeTruthy()
     expect(screen.getByTestId('pending-pill').textContent).toContain('가장 오래된 것 40초째')
     expect(screen.getByTestId('pending-pill').textContent).toContain('판정 대기 2건') // 지금 품목 자신은 세지 않는다
+  })
+
+  it('고치면 큰 판과 «최근» 이 고친 것을 함께 말하고, 되돌리면 그 말이 사라진다', async () => {
+    const put = vi.spyOn(api, 'putLabel').mockResolvedValue(undefined as never)
+    const undo = vi.spyOn(api, 'deleteLabel').mockResolvedValue(undefined as never)
+    const latest = { image_id: 'a', verdict: 'OK', confidence: 0.9, findings: '', timestamp: '2026-12-28T01:00:00Z' } as InspectResult
+    h.inspection = state({ phase: 'done', latest, history: [latest] })
+    render(<CameraView {...props} labels={['OK', 'NG']} />)
+    fireEvent.click(screen.getByRole('button', { name: '네, 고치기' }))
+    fireEvent.click(screen.getByRole('button', { name: 'NG' }))
+    expect((await screen.findByTestId('corrected-mark')).textContent).toBe('사람이 고침 → NG')
+    expect(screen.getByRole('listitem').textContent).toContain('→ NG')
+    fireEvent.click(screen.getByRole('button', { name: '되돌리기' }))
+    await waitFor(() => expect(screen.queryByTestId('corrected-mark')).toBeNull())
+    put.mockRestore()
+    undo.mockRestore()
+  })
+
+  it('«최근» 줄을 누르면 그 판정을 연다', () => {
+    const onOpenRecent = vi.fn()
+    h.inspection = state({ history: [{ image_id: 'b', verdict: 'NG', confidence: 0.9, findings: '', timestamp: '2026-12-28T01:00:00Z' } as InspectResult] })
+    render(<CameraView {...props} onOpenRecent={onOpenRecent} />)
+    fireEvent.click(within(screen.getByRole('listitem')).getByRole('button'))
+    expect(onOpenRecent).toHaveBeenCalledWith('b')
   })
 
   it('방금 떠난 품목은 다음 촬영 전까지 고칠 수 있다 — 늦게 판정된 것은 결과 조회에서', () => {

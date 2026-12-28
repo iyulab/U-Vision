@@ -39,6 +39,8 @@ interface CameraViewProps {
   nameOf?: (value: string) => string
   /** 장부 항목의 «결과 조회에서 열기» — 서버에 레코드가 있는 항목만 부른다. 없으면 그 단추를 그리지 않는다. */
   onOpenResult?: (entry: LedgerEntry) => void
+  /** «최근» 줄에서 그 판정을 이력에서 연다. */
+  onOpenRecent?: (imageId: string) => void
   /** 운영 화면 위에 다른 화면(관리 · 오늘 이력 · 사진 확인)이 덮여 있다 — 자동 촬영을 멈춘다(보이지 않는 화면 뒤에서 찍지 않게). 카메라 · 판정 상태는 그대로 산다. */
   paused?: boolean
 }
@@ -59,6 +61,7 @@ export function CameraView({
   labels = [],
   nameOf = (value) => value,
   onOpenResult,
+  onOpenRecent,
   paused = false,
 }: CameraViewProps) {
   const { videoRef, ready, error, retry: retryCamera } = useCamera()
@@ -96,6 +99,15 @@ export function CameraView({
   })
   useWakeLock(ready)
 
+  /** 이 화면에서 고친 라벨 — 큰 판과 «최근» 이 고치기 전 답만 말하지 않게 한다. 이 화면이 사는 동안만 들고 있다(정본은 이력). */
+  const [corrected, setCorrected] = useState<ReadonlyMap<string, string>>(new Map())
+  const noteLabel = (imageId: string, label: string | null) =>
+    setCorrected((was) => {
+      const next = new Map(was)
+      if (label === null) next.delete(imageId)
+      else next.set(imageId, nameOf(label))
+      return next
+    })
   const [sheetOpen, setSheetOpen] = useState(false)
   const busy = !isInspectionFree(inspection.phase)
   const statusLabel = error
@@ -221,7 +233,7 @@ export function CameraView({
         )}
 
         {inspection.previous && inspection.phase !== 'done' && inspection.phase !== 'blocked' && (
-          <PreviousItem item={inspection.previous} ago={inspection.agoOf(inspection.previous)} />
+          <PreviousItem item={inspection.previous} ago={inspection.agoOf(inspection.previous)} corrected={corrected.get(inspection.previous.result.image_id)} />
         )}
 
         {/* 고른 파일의 판정 — 카메라에 비친 것은 다른 제품이라, 무엇을 판정했는지 그 사진을 곁에 둔다. */}
@@ -237,6 +249,7 @@ export function CameraView({
           phase={inspection.phase}
           queueCause={inspection.queueCause}
           waitingSince={inspection.waitingSince}
+          corrected={inspection.latest ? corrected.get(inspection.latest.image_id) : undefined}
         />
 
         {/* 즉시 보정 — 직전 판정에만, 다음 촬영 전까지(판정마다 새로 그린다). 늦게 판정된 지난 캡처는 결과 조회에서 고친다. */}
@@ -247,13 +260,15 @@ export function CameraView({
             result={correctable}
             labels={labels}
             nameOf={nameOf}
+            onLabel={noteLabel}
           />
         )}
 
-        <div className="flex w-full flex-wrap items-end justify-between gap-3">
+        {/* 세 칸 고정 — 촬영 단추는 «최근» 이 생기거나 길어져도 늘 가운데다. */}
+        <div className="grid w-full grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-end gap-3">
           {/* 카메라 없이 사진 파일로 판정 — 카메라가 없거나 막힌 기기 · 보관된 사진 */}
           <label
-            className={`flex min-h-11 items-center rounded-full bg-black/60 px-4 py-2 text-sm font-medium text-white backdrop-blur ${
+            className={`flex min-h-11 items-center justify-self-start rounded-full bg-black/60 px-4 py-2 text-sm font-medium text-white backdrop-blur ${
               busy ? 'opacity-40' : 'cursor-pointer hover:bg-black/75'
             }`}
           >
@@ -273,7 +288,9 @@ export function CameraView({
           </label>
 
           {/* 수동 셔터 */}
-          {!auto && (
+          {auto ? (
+            <span />
+          ) : (
             <button
               onClick={inspection.trigger}
               disabled={!ready || busy}
@@ -282,7 +299,7 @@ export function CameraView({
             />
           )}
 
-          <InspectionHistory items={inspection.history} />
+          <InspectionHistory items={inspection.history} corrected={corrected} onOpen={onOpenRecent} />
         </div>
       </div>
 
@@ -337,6 +354,7 @@ export function CameraView({
               result={inspection.stopped.result}
               labels={labels}
               nameOf={nameOf}
+              onLabel={noteLabel}
             />
           )}
         </StopGate>

@@ -6,7 +6,7 @@ import { Thumb } from './PendingLedger'
 /**
  * 이미 떠난 품목의 판정 — 사진 · 촬영 시각과 함께 작게. 큰 카드로 남기면 지금 카메라 앞 품목의 결과로 읽힌다(불량이 «OK» 로 보인다).
  */
-export function PreviousItem({ item, ago = 0 }: { item: JudgedItem; /** 카메라 앞을 지나간 순서로 몇 개 앞인가 — 모르면 0. */ ago?: number }) {
+export function PreviousItem({ item, corrected, ago = 0 }: { /** 사람이 고친 이름. */ corrected?: string; item: JudgedItem; /** 카메라 앞을 지나간 순서로 몇 개 앞인가 — 모르면 0. */ ago?: number }) {
   const { result } = item
   const color = result.abstained ? 'text-amber-300' : result.verdict === 'NG' ? 'text-red-300' : 'text-slate-100'
   return (
@@ -16,6 +16,7 @@ export function PreviousItem({ item, ago = 0 }: { item: JudgedItem; /** 카메�
         <p className="text-sm text-slate-300">{agoText(ago)} · {new Date(item.capturedAt).toLocaleTimeString('ko-KR')} 촬영</p>
         <p className={`text-base font-bold ${color}`}>
           {verdictLabel(result)}
+          {corrected && <span className="ml-2 text-white">→ {corrected} (사람)</span>}
           {result.alert && <span className="ml-2 text-amber-300">{result.alert === 'stop' ? '⛔ 경보' : '⚠ 주의'}</span>}
         </p>
         {result.unlisted_anomaly && (

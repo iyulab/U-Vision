@@ -1022,63 +1022,71 @@ function ScenarioForm({
           />
         )}
 
-        <RoiEditor roi={draft.roi} onChange={(roi) => onChange({ ...draft, roi })} />
+        {/* 새로 만들 때는 이름과 기준이면 된다 — 나머지는 기본값으로 돌고 나중에 고친다. 수정할 때는 그것을 고치러 왔을 수 있어 펴 둔다. */}
+        <details open={draft.id !== undefined} className="rounded-lg border border-slate-700" data-testid="capture-settings">
+          <summary className="min-h-11 cursor-pointer px-4 py-3 text-sm font-semibold text-slate-200">
+            촬영 · 속도 설정 <span className="font-normal text-slate-400">— 처음에는 그대로 두고, 저장한 뒤 고칠 수 있습니다</span>
+          </summary>
+          <div className="space-y-4 p-4 pt-1">
+            <RoiEditor roi={draft.roi} onChange={(roi) => onChange({ ...draft, roi })} />
 
-        <div className="space-y-3 rounded-lg border border-slate-700 p-4">
-          <h3 className="text-sm font-semibold text-slate-200">캡처 설정</h3>
-          <Slider
-            label="모션 임계"
-            hint="낮을수록 민감(작은 움직임도 감지)"
-            min={1}
-            max={50}
-            value={draft.motionThreshold}
-            onChange={(v) => onChange({ ...draft, motionThreshold: v })}
-          />
-          <Slider
-            label="정지 프레임"
-            hint="이만큼 연속 정지하면 캡처"
-            min={1}
-            max={30}
-            value={draft.stillFrames}
-            onChange={(v) => onChange({ ...draft, stillFrames: v })}
-          />
-          <Slider
-            label="최소 선명도"
-            hint="이보다 흐린 캡처는 판정에 보내지 않고 다시 찍게 한다(0 = 끔)"
-            min={0}
-            max={300}
-            value={draft.minSharpness}
-            onChange={(v) => onChange({ ...draft, minSharpness: v })}
-          />
-        </div>
+            <div className="space-y-3 rounded-lg border border-slate-700 p-4">
+              <h3 className="text-sm font-semibold text-slate-200">캡처 설정</h3>
+              <Slider
+                label="모션 임계"
+                hint="낮을수록 민감(작은 움직임도 감지)"
+                min={1}
+                max={50}
+                value={draft.motionThreshold}
+                onChange={(v) => onChange({ ...draft, motionThreshold: v })}
+              />
+              <Slider
+                label="정지 프레임"
+                hint="이만큼 연속 정지하면 캡처"
+                min={1}
+                max={30}
+                value={draft.stillFrames}
+                onChange={(v) => onChange({ ...draft, stillFrames: v })}
+              />
+              <Slider
+                label="최소 선명도"
+                hint="이보다 흐린 캡처는 판정에 보내지 않고 다시 찍게 한다(0 = 끔)"
+                min={0}
+                max={300}
+                value={draft.minSharpness}
+                onChange={(v) => onChange({ ...draft, minSharpness: v })}
+              />
+            </div>
 
-        {draft.type !== 'counting' && (
-        <div className="space-y-3 rounded-lg border border-slate-700 p-4">
-          <h3 className="text-sm font-semibold text-slate-200">성능 레버 (속도 ↔ 정확도)</h3>
-          <p className="text-xs text-slate-400">
-            해상도↓·기준 장수↓ = 빠름, 해상도↑·기준 장수↑ = 정확. 부품마다 균형점이 다르니 직접 쓸어보며 맞추세요.
-          </p>
-          <PresetSelect
-            label="이미지 해상도"
-            hint="VLM 에 보내기 전에 사진의 긴 변을 이 픽셀로 줄입니다. 작을수록 빠르지만 작은 결함을 놓칠 수 있습니다."
-            options={RESOLUTION_PRESETS}
-            value={draft.maxImageDimension}
-            onChange={(v) => onChange({ ...draft, maxImageDimension: v })}
-          />
-          <Slider
-            label="기준 이미지 장수"
-            hint={
-              draft.type === 'classification'
-                ? '판정할 때마다 클래스마다 이만큼의 기준 사진을 함께 보여 줍니다. 0 이면 기준 글만 봅니다. 많을수록 대체로 정확하고 느립니다.'
-                : '판정할 때마다 정상 · 불량 각각 이만큼의 기준 사진을 함께 보여 줍니다. 0 이면 기준 글만 봅니다. 많을수록 대체로 정확하고 느립니다.'
-            }
-            min={0}
-            max={8}
-            value={draft.referenceCap}
-            onChange={(v) => onChange({ ...draft, referenceCap: v })}
-          />
-        </div>
-        )}
+            {draft.type !== 'counting' && (
+            <div className="space-y-3 rounded-lg border border-slate-700 p-4">
+              <h3 className="text-sm font-semibold text-slate-200">성능 레버 (속도 ↔ 정확도)</h3>
+              <p className="text-xs text-slate-400">
+                해상도↓·기준 장수↓ = 빠름, 해상도↑·기준 장수↑ = 정확. 부품마다 균형점이 다르니 직접 쓸어보며 맞추세요.
+              </p>
+              <PresetSelect
+                label="이미지 해상도"
+                hint="VLM 에 보내기 전에 사진의 긴 변을 이 픽셀로 줄입니다. 작을수록 빠르지만 작은 결함을 놓칠 수 있습니다."
+                options={RESOLUTION_PRESETS}
+                value={draft.maxImageDimension}
+                onChange={(v) => onChange({ ...draft, maxImageDimension: v })}
+              />
+              <Slider
+                label="기준 이미지 장수"
+                hint={
+                  draft.type === 'classification'
+                    ? '판정할 때마다 클래스마다 이만큼의 기준 사진을 함께 보여 줍니다. 0 이면 기준 글만 봅니다. 많을수록 대체로 정확하고 느립니다.'
+                    : '판정할 때마다 정상 · 불량 각각 이만큼의 기준 사진을 함께 보여 줍니다. 0 이면 기준 글만 봅니다. 많을수록 대체로 정확하고 느립니다.'
+                }
+                min={0}
+                max={8}
+                value={draft.referenceCap}
+                onChange={(v) => onChange({ ...draft, referenceCap: v })}
+              />
+            </div>
+            )}
+          </div>
+        </details>
 
         <label className="flex items-start gap-3 rounded-lg bg-slate-900 p-3">
           <input

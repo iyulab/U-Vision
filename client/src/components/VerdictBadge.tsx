@@ -43,6 +43,7 @@ export function VerdictBadge({
   phase,
   queueCause = null,
   waitingSince = null,
+  corrected,
 }: {
   result: InspectResult | null
   phase: InspectionPhase
@@ -50,6 +51,8 @@ export function VerdictBadge({
   queueCause?: QueueCause | null
   /** 판정을 기다리기 시작한(찍은) 시각(ms) — 오래 걸리면 화면이 멈춘 것인지 기다리는 것인지 흐른 초로 보인다. */
   waitingSince?: number | null
+  /** 사람이 이 판정을 고친 이름 — 큰 판이 고치기 전 답만 말하지 않게. */
+  corrected?: string
 }) {
   const busy = phase === 'capturing' || phase === 'uploading'
   const now = useNow(phase === 'uploading' && waitingSince !== null)
@@ -124,6 +127,11 @@ export function VerdictBadge({
         >
           {verdictLabel(result)}
         </div>
+        {corrected && (
+          <p className="mt-2 rounded-lg bg-white px-3 py-1 text-xl font-bold text-slate-900" data-testid="corrected-mark">
+            사람이 {result.abstained ? '정함' : '고침'} → {corrected}
+          </p>
+        )}
         {/* 소견은 NG 에서 크게(이유를 알아야 분리한다), OK 에서는 작게 — 둘 다 판정의 근거라 숨기지 않는다. */}
         {result.findings && (
           <p className={ng ? 'mt-3 text-base leading-snug text-white/95' : 'mt-2 text-sm leading-snug text-white/85'}>
