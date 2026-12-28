@@ -54,6 +54,7 @@ export function nextStageUp(stage: AuthorityStage): AuthorityStage | null {
 /**
  * 권한 근거의 기준 한 줄 — 서버가 `GET /authority` 의 `evidence` 로 준 설치 설정값을 그대로 옮긴다(화면이 숫자를 따로 적지 않는다).
  * 격상 신호와 자동 격하가 같은 창 · 같은 바닥을 읽는다(자동 격하는 그 창에서 마지막 격상 뒤의 판정만).
+ * 놓치면 안 되는 분류가 없는 선별(`noDefectClass`)에는 채울 수 없는 불량 기준을 적지 않는다.
  */
 export function criteriaLine(c: {
   window_days: number
@@ -63,7 +64,12 @@ export function criteriaLine(c: {
   recall_floor: number
   false_alarm_ceiling: number
   agreement_floor: number
-}): string {
+}, noDefectClass = false): string {
+  if (noDefectClass)
+    return (
+      `기준(설치 설정) — 최근 ${c.window_days}일 창 · 판정 ≥ ${c.min_window}건 · 일치율 ≥ ${c.agreement_floor}. ` +
+      `자동 격하는 같은 창에서 마지막 격상 뒤의 판정만 읽어, 사람 라벨이 붙은 물건에서 VLM 이 분명히 더 맞히면 한 단계 내립니다.`
+    )
   return (
     `기준(설치 설정) — 최근 ${c.window_days}일 창 · 판정 ≥ ${c.min_window}건 · 라벨된 불량 ≥ ${c.min_ng_samples}건 · 정상 ≥ ${c.min_ok_samples}건 · ` +
     `재현율 ≥ ${c.recall_floor} · 정상 오경보 ≤ ${c.false_alarm_ceiling} · 일치율 ≥ ${c.agreement_floor}. ` +
@@ -125,7 +131,15 @@ export type EvidenceMetrics = {
   promotion_checks?: PromotionCheck[] | null
   /** 신호가 읽은 ML 모델 판과 그 판의 사람 라벨 표본 — 행이 모델 신원을 싣지 않으면 생략. */
   promotion_basis?: { model: string; ng_scored: number; ok_scored: number } | null
+  classification?: { ml_vs_vlm?: { compared: number; ml_better: number; vlm_better: number } } | null
 }
+
+/**
+ * 놓치면 안 되는 클래스가 없는 선별인가 — 서버가 불량으로 재는 기준을 목록에서 뺀 응답이다. 격상 신호가 영영 서지 않으므로 «표본 부족» 이라
+ * 말하면 라벨을 더 모으면 될 것처럼 읽힌다.
+ */
+export const hasNoDefectClass = (m: EvidenceMetrics | null | undefined) =>
+  (m?.promotion_checks?.length ?? 0) > 0 && !m!.promotion_checks!.some((c) => c.rule === 'defect_samples')
 
 export type EvidenceSummary = {
   /** 격상 신호의 뜻 — 점추정이라 확정이 아니다. */
@@ -167,10 +181,17 @@ const frac = (a: number | undefined, b: number | undefined) => (b ? `${a ?? 0}/$
 /** 서버 집계(창)를 격상 확인 화면의 읽기 전용 근거 줄로 바꾼다 — 값을 지어내지 않고 서버가 준 것만 옮긴다. */
 export function evidenceSummary(m: EvidenceMetrics): EvidenceSummary {
   const b = m.promotion_basis ?? null
+  const duel = m.classification?.ml_vs_vlm
+  const versus = duel
+    ? [{ label: '사람 라벨과 견줌 (물건 수 · 전용 모델이 더 맞힘 / VLM 이 더 맞힘)', value: `${duel.compared} · ${duel.ml_better} / ${duel.vlm_better}` }]
+    : []
+  if (hasNoDefectClass(m))
+    return { signal: 'insufficient', basis: null, rows: versus.length ? versus : [{ label: '사람 라벨과 견줌', value: '아직 없음' }] }
   return {
     signal: m.promotion_eligible === true ? 'eligible' : m.promotion_eligible === false ? 'unmet' : 'insufficient',
     basis: b ? { model: b.model, ngScored: b.ng_scored, okScored: b.ok_scored } : null,
     rows: [
+      ...versus,
       { label: '사람 라벨 불량 / 정상', value: `${m.labeled_ng ?? 0} / ${m.labeled_ok ?? 0}` },
       { label: 'ML 이 점수 매긴 불량 중 적중 (재현율)', value: `${frac(m.ml_ng_hits, m.ml_ng_scored)} (${pct(m.ml_ng_recall)})` },
       { label: 'ML 이 점수 매긴 정상 중 불량으로 부름 (오경보율)', value: `${frac(m.ml_false_alarms, m.ml_ok_scored)} (${pct(m.ml_false_alarm_rate)})` },

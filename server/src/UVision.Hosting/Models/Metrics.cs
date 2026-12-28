@@ -27,10 +27,25 @@ public sealed record MetricsRow
     /// <summary>inspect 시각(ISO-8601 UTC) — 짝 <see cref="StoredResult"/> 와 동일 값(조인 키).</summary>
     [JsonPropertyName("timestamp")] public required string Timestamp { get; init; }
 
-    /// <summary>VLM 주 판정 — agreement rate·NG recall 집계의 예측 축. fail-closed(VLM-down) 행은 null.</summary>
+    /// <summary>
+    /// 확정한 판정 — 모델이 주 판정원인 행(<see cref="MlJudged"/>)만 ML 의 답이고 나머지는 VLM 의 답이다. fail-closed(VLM-down) 행은 null.
+    /// </summary>
     [JsonPropertyName("verdict")] public Verdict? Verdict { get; init; }
 
-    /// <summary>VLM self-report 신뢰도(raw). fail-closed 행은 null.</summary>
+    /// <summary>
+    /// 이 판정을 전용 모델이 정했다(<c>ml_primary</c>) — 그때 <see cref="Verdict"/> · <see cref="Class"/> 는 모델의 답이라 VLM 의 답은
+    /// <see cref="VlmLabel"/> 에 따로 남긴다. 다른 행과 이 필드가 생기기 전의 옛 행에는 없다.
+    /// </summary>
+    [JsonPropertyName("ml_judged")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool MlJudged { get; init; }
+
+    /// <summary>모델이 정한 판정에서 교차 확인한 VLM 이 답한 클래스 — VLM 이 답하지 못했으면 없다.</summary>
+    [JsonPropertyName("vlm_label")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? VlmLabel { get; init; }
+
+    /// <summary>VLM self-report 신뢰도(raw). fail-closed 행과 VLM 이 답하지 못한 행은 null.</summary>
     [JsonPropertyName("vlm_confidence")] public double? VlmConfidence { get; init; }
 
     /// <summary>ML 분류 라벨. degrade(분류 실패) 시 null.</summary>
@@ -421,6 +436,7 @@ public sealed record MetricsSummary
     /// <summary>
     /// 격상 신호의 기준마다 지금 값 · 설정값 · 충족 여부 — <c>promotion_eligible</c> 은 이 목록에서만 나온다(전부 충족이면 true, 표본이
     /// 모자라거나 잴 수 없는 기준이 있으면 부재). <c>promotion_basis</c> 가 있으면 그 판의 행만 잰 값이다. ML 을 물은 판정이 없으면 생략.
+    /// 놓치면 안 되는 클래스가 없는 선별에는 불량으로 재는 기준이 없다 — <c>judged</c> · <c>agreement</c> 만 나오고 신호는 늘 부재다.
     /// </summary>
     [JsonPropertyName("promotion_checks")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
@@ -485,6 +501,26 @@ public sealed record ClassificationMetrics
     [JsonPropertyName("agreement_rate")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public double? AgreementRate { get; init; }
+
+    /// <summary>같은 사진에 답한 전용 모델과 VLM 을 사람 라벨로 견준 것 — 둘 다 답하고 라벨이 붙은 건이 없으면 생략.</summary>
+    [JsonPropertyName("ml_vs_vlm")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public JudgeComparison? MlVsVlm { get; init; }
+}
+
+/// <summary>
+/// 두 판정원 가운데 누가 맞았나 — 같은 물건의 사진(<c>group_id</c>)은 하나로 센다. 가장 최근에 답한 모델 판의 판정만 센다.
+/// </summary>
+public sealed record JudgeComparison
+{
+    /// <summary>견준 물건 수.</summary>
+    [JsonPropertyName("compared")] public required int Compared { get; init; }
+
+    /// <summary>전용 모델이 더 맞힌 물건 수.</summary>
+    [JsonPropertyName("ml_better")] public required int MlBetter { get; init; }
+
+    /// <summary>VLM 이 더 맞힌 물건 수 — 우연으로 보기 어려울 만큼 많으면 자동 격하의 근거다.</summary>
+    [JsonPropertyName("vlm_better")] public required int VlmBetter { get; init; }
 }
 
 /// <summary>

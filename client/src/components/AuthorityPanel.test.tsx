@@ -128,6 +128,24 @@ describe('AuthorityPanel', () => {
     expect(screen.getByTestId('check-agreement').textContent).toMatch(/≥ 90\.0 %—아직 모름$/)
   })
 
+  it('놓치면 안 되는 분류가 없으면 «표본 부족» 이라 하지 않고 두 판정원을 견준 수를 보인다', async () => {
+    getAuthority.mockResolvedValue({ stage: 'co_primary', history: [], evidence: EVIDENCE })
+    getMetrics.mockResolvedValue({
+      labeled_ng: 0, labeled_ok: 41,
+      promotion_checks: [{ rule: 'judged', value: 60, limit: 50, met: true }, { rule: 'agreement', value: 0.8, limit: 0.9, met: false }],
+      classification: { ml_vs_vlm: { compared: 41, ml_better: 2, vlm_better: 5 } },
+    })
+    render(<AuthorityPanel scenarios={scenarios} initialScenarioId="photo" runWithPin={vi.fn()} />)
+
+    expect((await screen.findByTestId('promotion-evidence')).textContent).toContain('41 · 2 / 5')
+    const signal = screen.getByTestId('promotion-signal').textContent
+    expect(signal).toContain('놓치면 안 되는 분류가 없어')
+    expect(signal).not.toContain('표본 부족')
+    const criteria = screen.getByTestId('evidence-criteria').textContent
+    expect(criteria).not.toMatch(/불량|재현율/)
+    expect(criteria).toContain('VLM 이 분명히 더 맞히면')
+  })
+
   it('신호가 읽는 모델 판과 그 표본을 보이고, 신호가 비어 있으면 모델을 다시 지었을 때의 정상 상태임을 말한다', async () => {
     getAuthority.mockResolvedValue({ stage: 'advisory', history: [], evidence: EVIDENCE })
     getMetrics.mockResolvedValue({

@@ -49,6 +49,65 @@ public class ClassificationMetricsTests
         return MetricsAggregator.Summarize("parts", "2026-11-05", rows, labels, new AuthorityOptions(), effective.NgLabelRule);
     }
 
+    private static MetricsRow Judged(string id, string decided, string ml, string? vlm, bool mlJudged, string? part = null, string? model = null) =>
+        Row(id, decided, ml: ml) with { MlJudged = mlJudged, VlmLabel = mlJudged ? vlm : null, GroupId = part, MlModel = model };
+
+    [Fact]
+    public void MlVsVlm_ReadsTheVlmAnswerAlsoWhereTheModelDecided_AndCountsAPartOnce()
+    {
+        var rows = new[]
+        {
+            Judged("a", "P-100", "P-200", "P-100", mlJudged: false),                 // VLM 이 정했고 맞음 · 모델 틀림
+            Judged("b1", "P-200", "P-200", "P-100", mlJudged: true, part: "x"),      // 모델이 정했고 틀림 · VLM 맞음
+            Judged("b2", "P-200", "P-200", "P-100", mlJudged: true, part: "x"),      // 같은 물건 — 표 하나
+            Judged("c", "P-100", "P-100", "P-200", mlJudged: true),                  // 모델 맞음 · VLM 틀림
+            Judged("d", "P-200", "P-200", null, mlJudged: true),                     // VLM 이 답하지 못함 — 견주지 않는다
+            Judged("e", "P-100", "P-100", "P-100", mlJudged: true),                  // 둘 다 맞음
+        };
+        var versus = Summarize(rows, [.. rows.Select(r => Label(r.ImageId, "P-100"))]).Classification!.MlVsVlm!;
+
+        Assert.Equal((4, 1, 2), (versus.Compared, versus.MlBetter, versus.VlmBetter));
+    }
+
+    [Fact]
+    public void MlVsVlm_CountsOnlyTheModelThatAnsweredLast()
+    {
+        var rows = new[]
+        {
+            Judged("old", "P-100", "P-200", null, mlJudged: false, model: "sha-old"),
+            Judged("new", "P-100", "P-100", null, mlJudged: false, model: "sha-new"),
+        };
+        var versus = Summarize(rows, [Label("old", "P-100"), Label("new", "P-100")]).Classification!.MlVsVlm!;
+
+        Assert.Equal((1, 0, 0), (versus.Compared, versus.MlBetter, versus.VlmBetter));
+    }
+
+    [Fact]
+    public void WhereTheModelDecided_TheVlmRecallIsTheVlmsOwn()
+    {
+        // 모델이 불량을 놓치고 VLM 은 잡았다 — 확정 판정(모델의 답)을 VLM 의 답으로 세면 VLM 재현율이 0 이 된다.
+        var rows = new[]
+        {
+            Judged("a", "P-100", "P-100", "REJECT", mlJudged: true),
+            Judged("b", "P-100", "P-100", null, mlJudged: true), // VLM 이 답하지 못함 — VLM 의 놓침이 아니다
+        };
+        var s = Summarize(rows, [Label("a", "REJECT"), Label("b", "REJECT")]);
+
+        Assert.Equal(1.0, s.VlmNgRecall);
+        Assert.Equal(0.0, s.MlNgRecall);
+    }
+
+    [Fact]
+    public void WithoutAMustCatchClass_TheDefectCriteriaAreNotListed()
+    {
+        var rows = new[] { Row("a", "P-100", ml: "P-100") };
+        var s = MetricsAggregator.Summarize("parts", "2026-11-05", rows, [Label("a", "P-100")], new AuthorityOptions(),
+            _ => false, hasDefectClass: false);
+
+        Assert.Equal(["judged", "agreement"], s.PromotionChecks!.Select(c => c.Rule));
+        Assert.Null(s.PromotionEligible);
+    }
+
     [Fact]
     public void Confusion_PairsTheHumanLabelWithTheDecidedClass_AndOnlyLabeledRowsCount()
     {

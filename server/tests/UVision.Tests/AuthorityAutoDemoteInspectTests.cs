@@ -1,8 +1,10 @@
 using System.Globalization;
 using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using UVision.Api;
 using UVision.Api.Models;
+using UVision.Api.Services.Ml;
 using UVision.Api.Storage;
 using Xunit;
 
@@ -94,6 +96,57 @@ public sealed class AuthorityAutoDemoteInspectTests : IClassFixture<AuthorityAut
     {
         (await _factory.CreateClient().PostAsync("/api/u-vision/inspect", InspectForm(scenarioId))).EnsureSuccessStatusCode();
         return (await _factory.Services.GetRequiredService<IAuthorityStore>().ReadAsync(scenarioId, default))!;
+    }
+
+    private sealed class AlwaysB : IMlClassifier
+    {
+        public string Name => "always-b";
+        public bool IsEnabled => true;
+
+        public Task<MlClassification> ClassifyAsync(ReadOnlyMemory<byte> image, string scenarioId, CancellationToken cancellationToken = default) =>
+            Task.FromResult(new MlClassification { Label = "B", Confidence = 0.9, Scores = new Dictionary<string, double> { ["B"] = 0.9 } });
+    }
+
+    [Theory]
+    [InlineData(6, 0, AuthorityStage.CoPrimary)]   // 여섯이 모두 VLM 쪽으로 갈리면 분명하다
+    [InlineData(5, 0, AuthorityStage.MlPrimary)]   // 다섯은 아직 우연일 수 있다
+    [InlineData(6, 3, AuthorityStage.MlPrimary)]   // 모델만 맞힌 것도 있으면 더 필요하다
+    public async Task ASortingScenarioWithNothingToCatch_StepsDownWhenTheVlmIsClearlyRightMoreOften(int vlmOnly, int mlOnly, AuthorityStage expected)
+    {
+        var scenarioId = $"demcls_{Guid.NewGuid():N}"[..14];
+        _factory.SeedScenario(new Scenario
+        {
+            ScenarioId = scenarioId, Name = "d", Criteria = "c", Type = "classification",
+            Classes = [new ScenarioClass { Id = "A" }, new ScenarioClass { Id = "B" }],
+        });
+        await _factory.Services.GetRequiredService<IAuthorityStore>()
+            .SetStageAsync(scenarioId, AuthorityStage.MlPrimary, "test", "promote", null, default);
+        var metrics = _factory.Services.GetRequiredService<IMetricsStore>();
+        var labels = _factory.Services.GetRequiredService<ILabelStore>();
+        var today = DateTime.UtcNow.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+        for (var i = 0; i < vlmOnly + mlOnly; i++)
+        {
+            await metrics.AppendAsync(scenarioId, new MetricsRow
+            {
+                ImageId = $"s{i}", Timestamp = DateTime.UtcNow.ToString("o", CultureInfo.InvariantCulture),
+                Verdict = Verdict.OK, Class = "B", MlJudged = true, MlLabel = "B", VlmLabel = "A",
+                Agreement = false, RequiresReview = true, MlDegraded = false,
+            });
+            await labels.AppendLabelAsync(scenarioId, today, $"s{i}", i < vlmOnly ? "A" : "B", "test");
+        }
+
+        // 선별은 v2 로만 판정한다. 모의 판정원은 품번을 모르니 늘 B 라고 답하는 모델을 끼운다.
+        using var host = _factory.WithWebHostBuilder(b => b.ConfigureTestServices(s => s.AddSingleton<IMlClassifier>(new AlwaysB())));
+        (await host.CreateClient().PostAsync("/api/u-vision/v2/inspect", InspectForm(scenarioId))).EnsureSuccessStatusCode();
+        var state = (await _factory.Services.GetRequiredService<IAuthorityStore>().ReadAsync(scenarioId, default))!;
+
+        Assert.Equal(expected, state.Stage);
+        if (expected == AuthorityStage.CoPrimary)
+            Assert.Contains($"VLM 만 맞힌 것 {vlmOnly}", Assert.Single(state.History, t => t.Mode == "demote-auto").Reason);
+        // 판정이 남긴 행에도 두 답이 함께 있다 — 모델이 정한 판정에서 VLM 의 답이 사라지지 않는다.
+        var written = (await metrics.ReadAsync(scenarioId, today, default))[^1];
+        Assert.True(written.MlJudged);
+        Assert.NotNull(written.VlmLabel);
     }
 
     [Fact]

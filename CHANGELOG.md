@@ -10,6 +10,8 @@ Changes to the `UVision.Hosting` and `UVision.Client` NuGet packages. Versions 0
 
 ### Changed
 - The metrics and label audit screens pick a day of the device's own clock, like the history. The retention and delete screens still work on server dates, and say from when to when that is on the device's clock.
+- A sorting scenario without a must-catch class now steps down by itself when the model gets worse. The defect recall that the automatic step down used does not exist there, so a stage raised by a person stayed forever. The model and the VLM are compared against the labels, a part counts once, and the stage goes down when the VLM is clearly right more often. `classification.ml_vs_vlm` in the metrics shows the counts, and the authority screen no longer asks for defect samples that can never come.
+- While the model judges (`ml_primary`), the VLM figures in the metrics (`vlm_ng_recall`, `vlm_false_alarm_rate`) come from the answers of the VLM. They repeated the answers of the model before. Records written by earlier versions keep the old reading.
 - The PIN set on first use is not asked for again at the first save.
 - After a correction, the large verdict card and the recent list show the corrected answer next to the original one. A line of the recent list opens that inspection in the history.
 - The shutter button stays in the middle of the screen when the recent list appears. A new scenario starts with the capture and speed settings folded.

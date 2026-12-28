@@ -155,6 +155,9 @@ public sealed record EffectiveScenario(
                 ? Verdict.OK
                 : Verdict.NG;
 
+    /// <summary>불량으로 세는 클래스가 있는가 — 놓치면 안 되는 클래스를 두지 않은 선별만 false 이고, 그때 불량 재현율은 성립하지 않는다.</summary>
+    public bool HasDefectClass => !IsClassification || Classes.Any(c => c.MustCatch);
+
     /// <param name="scenario">저장된 시나리오(경계에서 <see cref="Validate"/> 를 통과한 것).</param>
     /// <param name="mlEnabled">전용 ML 판정원이 켜져 있는가 — 단 순서를 파생할 때만 쓴다.</param>
     /// <param name="memoryEnabled">확정 사례 기억 단이 켜져 있는가 — 단 순서를 파생할 때만 쓴다(검사에만).</param>

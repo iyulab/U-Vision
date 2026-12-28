@@ -1,5 +1,6 @@
 using UVision.Api.Configuration;
 using UVision.Api.Models;
+using UVision.Api.Services.Training;
 
 namespace UVision.Api.Services.Authority;
 
@@ -56,8 +57,17 @@ public static class AutoDemoteEvaluator
     /// 자동 격하 이력의 사유 한 줄 — 창 · 두 재현율 · 바닥 · 표본. 사람이 이력만 보고 «왜 내려갔나» 를 읽게 한다.
     /// </summary>
     public static string Reason(MetricsSummary summary, AuthorityOptions options, int windowDays, DateTimeOffset? since = null) =>
-        string.Create(System.Globalization.CultureInfo.InvariantCulture,
-            $"최근 {windowDays}일 창{(since is { } s ? $"(마지막 격상 {s.UtcDateTime:yyyy-MM-dd HH:mm}Z 뒤)" : "")}: ML 불량 재현율 {summary.MlNgRecall:0.###} — VLM {summary.VlmNgRecall:0.###} 이나 바닥 {options.RecallFloor:0.###} 보다 낮음 (ML 을 물은 판정 {summary.MlChecked}건)");
+        LosesToVlm(summary) && summary.Classification!.MlVsVlm is { } c
+            ? $"{Window(windowDays, since)}: 사람 라벨과 견준 {c.Compared}개 가운데 VLM 만 맞힌 것 {c.VlmBetter} · 전용 모델만 맞힌 것 {c.MlBetter} (ML 을 물은 판정 {summary.MlChecked}건)"
+            : string.Create(System.Globalization.CultureInfo.InvariantCulture,
+                $"{Window(windowDays, since)}: ML 불량 재현율 {summary.MlNgRecall:0.###} — VLM {summary.VlmNgRecall:0.###} 이나 바닥 {options.RecallFloor:0.###} 보다 낮음 (ML 을 물은 판정 {summary.MlChecked}건)");
+
+    private static string Window(int windowDays, DateTimeOffset? since) => string.Create(System.Globalization.CultureInfo.InvariantCulture,
+        $"최근 {windowDays}일 창{(since is { } s ? $"(마지막 격상 {s.UtcDateTime:yyyy-MM-dd HH:mm}Z 뒤)" : "")}");
+
+    /// <summary>VLM 이 더 맞힌 물건이 우연으로 보기 어려울 만큼 많은가 — 갈린 물건만 세는 한쪽 2.5% 부호 검정(판을 되돌릴 때와 같은 규칙).</summary>
+    public static bool LosesToVlm(MetricsSummary summary) =>
+        summary.Classification?.MlVsVlm is { } c && RollbackJudge.ClearlyMore(c.VlmBetter, c.MlBetter);
 
     /// <returns>격하 목표 단계(현재의 1단계 아래) 또는 null(유지).</returns>
     public static AuthorityStage? Evaluate(
@@ -68,6 +78,9 @@ public static class AutoDemoteEvaluator
             return null;
         if (summary.MlChecked < options.MinWindow) // ML 을 물은 건만 — ① 단계 행(vlm_only)은 ML 신뢰의 표본이 아니다
             return null;
+        // 선별은 클래스로도 견준다 — 놓치면 안 되는 클래스가 없으면 불량 재현율이 성립하지 않아 이것이 유일한 근거다.
+        if (LosesToVlm(summary))
+            return (AuthorityStage)((int)stage - 1);
         if (summary.MlNgRecall is not { } ml || summary.VlmNgRecall is not { } vlm)
             return null; // 측정 불가 → 함부로 내리지 않음(정직)
 

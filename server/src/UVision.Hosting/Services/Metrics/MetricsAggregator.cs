@@ -27,11 +27,12 @@ public static class MetricsAggregator
     /// 사람 라벨이 시나리오가 지금 선언한 값인가(<see cref="Scenarios.EffectiveScenario.Declares(string)"/>) — 아니면(지운 클래스) 정답으로
     /// 쓰지 않고 <see cref="MetricsSummary.LabeledUndeclared"/> 로 센다. 생략하면 모든 라벨을 받는다(시나리오가 없는 지난 메트릭).
     /// </param>
+    /// <param name="hasDefectClass">불량으로 세는 클래스가 있는가 — 없으면 채울 수 없는 불량 기준을 격상 신호의 목록에서 뺀다.</param>
     public static MetricsSummary Summarize(
         string scenarioId, string date,
         IReadOnlyList<MetricsRow> rows, IReadOnlyList<StoredLabel> labels,
         AuthorityOptions options, Func<string, bool>? isNg = null, int? windowDays = null,
-        Func<string, bool>? isDeclared = null)
+        Func<string, bool>? isDeclared = null, bool hasDefectClass = true)
     {
         isNg ??= IsBinaryNg;
         // 라벨 일관성 집계(C1) — audit 상태별 카운팅. NG recall 루프와 독립.
@@ -101,6 +102,7 @@ public static class MetricsAggregator
         int matchMismatches = 0, matchAbstained = 0, contested = 0, datasetInspections = 0;
         int degraded = 0, agreements = 0, reviews = 0, oraclePending = 0;
         int labeled = 0, labeledNg = 0, vlmNgHits = 0, mlNgScored = 0, mlNgHits = 0;
+        int vlmNgAnswered = 0, vlmOkAnswered = 0; // VLM 이 답한 건만 — 모델이 정한 판정에서 VLM 이 답하지 못한 건은 VLM 의 놓침이 아니다
         int labeledOk = 0, vlmFalseAlarms = 0, mlOkScored = 0, mlFalseAlarms = 0;
         // 순위 지표의 입력 — ML 불량 점수가 있고 사람 라벨이 붙은 건의 점수. 문턱 · 작동점에 기대지 않는다.
         var rankedNormal = new List<double>();
@@ -186,12 +188,16 @@ public static class MetricsAggregator
             }
             labeled++;
             classification.AddLabeled(r.Class, truth);
+            if (InBasis(r)) classification.Compare(r, truth);
+            // 모델이 정한 행의 verdict 는 모델의 답이다 — VLM 의 재현율 · 오경보는 따로 남긴 VLM 의 답으로 센다(답하지 못했으면 세지 않는다).
+            bool? vlmSaysNg = r.MlJudged ? (r.VlmLabel is { } vlmLabel ? isNg(vlmLabel) : null) : r.Verdict == Verdict.NG;
 
             // NG recall: 정답이 NG 인 건만(ground-truth 양성) 분모에 든다. 정답이 OK 인 건은 오경보율의 분모다.
             if (!isNg(truth))
             {
                 labeledOk++;
-                if (r.Verdict == Verdict.NG)
+                if (vlmSaysNg is not null) vlmOkAnswered++;
+                if (vlmSaysNg == true)
                     vlmFalseAlarms++;
                 if (r.MlLabel is not null)
                 {
@@ -210,7 +216,8 @@ public static class MetricsAggregator
             }
             labeledNg++;
 
-            if (r.Verdict == Verdict.NG)
+            if (vlmSaysNg is not null) vlmNgAnswered++;
+            if (vlmSaysNg == true)
                 vlmNgHits++;
 
             // ML 은 degrade 시 라벨이 null → recall 분모에서 제외(못 본 건 ≠ 틀린 건).
@@ -234,7 +241,7 @@ public static class MetricsAggregator
         }
 
         int nonDegraded = mlChecked - degraded;
-        var vlmRecall = Rate(vlmNgHits, labeledNg);
+        var vlmRecall = Rate(vlmNgHits, vlmNgAnswered);
         var mlRecall = Rate(mlNgHits, mlNgScored);
         var agreementRate = Rate(agreements, nonDegraded);
 
@@ -322,7 +329,7 @@ public static class MetricsAggregator
             DegradeRate = Rate(degraded, mlChecked),
             VlmNgRecall = vlmRecall,
             MlNgRecall = mlRecall,
-            VlmFalseAlarmRate = Rate(vlmFalseAlarms, labeledOk),
+            VlmFalseAlarmRate = Rate(vlmFalseAlarms, vlmOkAnswered),
             MlFalseAlarmRate = mlFalseAlarmRate,
             MlRankedNg = rankedDefect.Count + rankedNormal.Count > 0 ? rankedDefect.Count : null,
             MlRankedOk = rankedDefect.Count + rankedNormal.Count > 0 ? rankedNormal.Count : null,
@@ -335,7 +342,9 @@ public static class MetricsAggregator
             OracleCoverageRate = Rate(reviews - oraclePending, reviews),
             PromotionEligible = eligible,
             PromotionBasis = basisModel is null ? null : new PromotionBasis { Model = basisModel, NgScored = bNgScored, OkScored = bOkScored },
-            PromotionChecks = mlChecked > 0 ? [.. samples, .. quality, recallConfident] : null,
+            PromotionChecks = mlChecked == 0 ? null
+                : hasDefectClass ? [.. samples, .. quality, recallConfident]
+                : [.. samples.Where(c => c.Rule == "judged"), .. quality.Where(c => c.Rule == "agreement")],
             WindowDays = windowDays,
             Counting = counting.ToMetrics(),
             Classification = classification.ToMetrics(),
@@ -371,6 +380,8 @@ public static class MetricsAggregator
     private sealed class ClassificationTally
     {
         private int _checked, _labeled, _agreed;
+        // 물건 → (모델이 맞힌 장수 − VLM 이 맞힌 장수). 같은 물건의 사진은 표 하나다.
+        private readonly Dictionary<string, int> _votes = new(StringComparer.Ordinal);
         private readonly SortedDictionary<string, int> _predicted = new(StringComparer.Ordinal);
         private readonly SortedDictionary<string, SortedDictionary<string, int>> _confusion = new(StringComparer.Ordinal);
 
@@ -391,6 +402,16 @@ public static class MetricsAggregator
             row[predicted] = row.GetValueOrDefault(predicted) + 1;
         }
 
+        /// <summary>둘 다 답한 사진에서만 견준다 — 배우지 않은 클래스 앞에서 물러난 모델은 틀린 것이 아니다.</summary>
+        public void Compare(MetricsRow r, string truth)
+        {
+            var vlm = r.MlJudged ? r.VlmLabel : r.Class;
+            if (r.Class is null || vlm is null || r.MlLabel is null) return;
+            int Right(string answer) => string.Equals(answer, truth, StringComparison.OrdinalIgnoreCase) ? 1 : 0;
+            var part = r.GroupId is { } g ? $"g:{g}" : $"i:{r.ImageId}";
+            _votes[part] = _votes.GetValueOrDefault(part) + Right(r.MlLabel) - Right(vlm);
+        }
+
         public ClassificationMetrics? ToMetrics() =>
             _checked == 0
                 ? null
@@ -402,6 +423,12 @@ public static class MetricsAggregator
                     Agreed = _agreed,
                     Confusion = _confusion.ToDictionary(e => e.Key, e => (IReadOnlyDictionary<string, int>)e.Value, StringComparer.Ordinal),
                     AgreementRate = Rate(_agreed, _labeled),
+                    MlVsVlm = _votes.Count == 0 ? null : new JudgeComparison
+                    {
+                        Compared = _votes.Count,
+                        MlBetter = _votes.Values.Count(v => v > 0),
+                        VlmBetter = _votes.Values.Count(v => v < 0),
+                    },
                 };
     }
 

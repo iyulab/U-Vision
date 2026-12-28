@@ -3,7 +3,7 @@ import { useState } from 'react'
 import { demoteAuthority, getAuthority, getMetrics, listScenarioTypes, promoteAuthority } from '../lib/api'
 import type { PinRunResult } from '../hooks/usePin'
 import { useResource } from '../hooks/useResource'
-import { checkRow, criteriaLine, evidenceSummary, givesMlAuthority, needsAcknowledgement, nextStageUp, stageHint, stageLabel, stageName, transitionText, unverifiedMark } from '../lib/authority'
+import { checkRow, criteriaLine, evidenceSummary, hasNoDefectClass, givesMlAuthority, needsAcknowledgement, nextStageUp, stageHint, stageLabel, stageName, transitionText, unverifiedMark } from '../lib/authority'
 import type { AuthorityStage } from '../lib/authority'
 import { typeOf } from '../lib/scenarioTypes'
 import type { Scenario } from '../lib/types'
@@ -45,6 +45,7 @@ export function AuthorityPanel({
   )
   const ev = evidence.data ? evidenceSummary(evidence.data) : null
   const checks = evidence.data?.promotion_checks ?? []
+  const noDefectClass = hasNoDefectClass(evidence.data)
   // 변경 실패는 조회 실패와 따로 둔다 — 다시 읽기가 성공해도 방금 거절된 이유가 지워지지 않게.
   const [actionError, setActionError] = useState<string | null>(null)
   const error = actionError ?? authority.error ?? types.error
@@ -180,7 +181,7 @@ export function AuthorityPanel({
               <p className="text-xs text-slate-400">격상 근거 — 최근 {windowDays}일 창 집계(점추정 · 읽기 전용)</p>
               {auth?.evidence && (
                 <p data-testid="evidence-criteria" className="text-xs text-slate-400">
-                  {criteriaLine(auth.evidence)}
+                  {criteriaLine(auth.evidence, noDefectClass)}
                 </p>
               )}
               {checks.length > 0 && (
@@ -212,14 +213,15 @@ export function AuthorityPanel({
                 {ev.rows.map((r) => (
                   <div key={r.label} className="flex justify-between gap-4">
                     <dt className="text-slate-400">{r.label}</dt>
-                    <dd className="font-mono text-slate-200">{r.value}</dd>
+                    <dd className="shrink-0 font-mono text-slate-200">{r.value}</dd>
                   </div>
                 ))}
               </dl>
               <p data-testid="promotion-signal" className={ev.signal === 'eligible' ? 'text-emerald-300' : 'text-amber-300'}>
                 {ev.signal === 'eligible' && '격상 가능 신호 — 조건 충족(확정은 사람).'}
                 {ev.signal === 'unmet' && '격상 조건 미충족 — 재현율 · 오경보율 · 일치율 중 기준에 못 미칩니다. 근거가 약한 채 격상하면 라인이 ML 에 더 의존합니다.'}
-                {ev.signal === 'insufficient' && '표본 부족 — 신호를 낼 만큼 쌓이지 않았습니다(적격이라는 뜻이 아닙니다). 불량 점수가 붙은 판정이 아직 적으면 이 칸도 비어 있습니다.'}
+                {noDefectClass && '이 시나리오에는 놓치면 안 되는 분류가 없어 격상 신호가 서지 않습니다 — 라벨을 더 모아도 같습니다. 올리려면 위 견줌을 보고 직접 정하세요. 올린 뒤 VLM 이 분명히 더 맞히면 서버가 한 단계 내립니다.'}
+                {ev.signal === 'insufficient' && !noDefectClass && '표본 부족 — 신호를 낼 만큼 쌓이지 않았습니다(적격이라는 뜻이 아닙니다). 불량 점수가 붙은 판정이 아직 적으면 이 칸도 비어 있습니다.'}
               </p>
               {ev.basis && ev.signal !== 'eligible' && (
                 <p data-testid="promotion-basis-note" className="text-xs text-slate-400">

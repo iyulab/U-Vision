@@ -110,6 +110,7 @@ export interface Contract {
   InspectResultV2?: InspectResultV2
   JsonElement?: JsonElement
   JudgeAnswer?: JudgeAnswer
+  JudgeComparison?: JudgeComparison
   JudgeLatencySummary?: JudgeLatencySummary
   JudgeSources?: JudgeSources
   JudgesStatusResponse?: JudgesStatusResponse
@@ -377,6 +378,16 @@ export interface ClassificationMetrics {
     }
   }
   agreement_rate?: number
+  ml_vs_vlm?: JudgeComparison
+}
+/**
+ * This interface was referenced by `Contract`'s JSON-Schema
+ * via the `definition` "JudgeComparison".
+ */
+export interface JudgeComparison {
+  compared: number
+  ml_better: number
+  vlm_better: number
 }
 /**
  * This interface was referenced by `Contract`'s JSON-Schema

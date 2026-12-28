@@ -30,6 +30,14 @@ namespace UVision.Client.Models
 #endif
         /// <summary>The labeled property</summary>
         public int? Labeled { get; set; }
+        /// <summary>The ml_vs_vlm property</summary>
+#if NETSTANDARD2_1_OR_GREATER || NETCOREAPP3_1_OR_GREATER
+#nullable enable
+        public global::UVision.Client.Models.JudgeComparison? MlVsVlm { get; set; }
+#nullable restore
+#else
+        public global::UVision.Client.Models.JudgeComparison MlVsVlm { get; set; }
+#endif
         /// <summary>The predicted property</summary>
 #if NETSTANDARD2_1_OR_GREATER || NETCOREAPP3_1_OR_GREATER
 #nullable enable
@@ -68,6 +76,7 @@ namespace UVision.Client.Models
                 { "checked", n => { Checked = n.GetIntValue(); } },
                 { "confusion", n => { Confusion = n.GetObjectValue<global::UVision.Client.Models.ClassificationMetrics_confusion>(global::UVision.Client.Models.ClassificationMetrics_confusion.CreateFromDiscriminatorValue); } },
                 { "labeled", n => { Labeled = n.GetIntValue(); } },
+                { "ml_vs_vlm", n => { MlVsVlm = n.GetObjectValue<global::UVision.Client.Models.JudgeComparison>(global::UVision.Client.Models.JudgeComparison.CreateFromDiscriminatorValue); } },
                 { "predicted", n => { Predicted = n.GetObjectValue<global::UVision.Client.Models.ClassificationMetrics_predicted>(global::UVision.Client.Models.ClassificationMetrics_predicted.CreateFromDiscriminatorValue); } },
             };
         }
@@ -83,6 +92,7 @@ namespace UVision.Client.Models
             writer.WriteIntValue("checked", Checked);
             writer.WriteObjectValue<global::UVision.Client.Models.ClassificationMetrics_confusion>("confusion", Confusion);
             writer.WriteIntValue("labeled", Labeled);
+            writer.WriteObjectValue<global::UVision.Client.Models.JudgeComparison>("ml_vs_vlm", MlVsVlm);
             writer.WriteObjectValue<global::UVision.Client.Models.ClassificationMetrics_predicted>("predicted", Predicted);
             writer.WriteAdditionalData(AdditionalData);
         }

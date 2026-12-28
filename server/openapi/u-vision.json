@@ -6128,6 +6128,9 @@
           "agreement_rate": {
             "type": "number",
             "format": "double"
+          },
+          "ml_vs_vlm": {
+            "$ref": "#/components/schemas/JudgeComparison"
           }
         }
       },
@@ -8113,6 +8116,28 @@
           },
           "detail": {
             "type": "string"
+          }
+        }
+      },
+      "JudgeComparison": {
+        "required": [
+          "compared",
+          "ml_better",
+          "vlm_better"
+        ],
+        "type": "object",
+        "properties": {
+          "compared": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "ml_better": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "vlm_better": {
+            "type": "integer",
+            "format": "int32"
           }
         }
       },

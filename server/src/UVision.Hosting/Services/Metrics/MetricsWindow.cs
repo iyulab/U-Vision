@@ -50,6 +50,7 @@ public static class MetricsWindow
         var isNg = effective?.NgLabelRule;
         // 메트릭 없음(ML 비활성·미검사)도 빈 집계 — "데이터 없음"을 오류가 아니라 0 으로 정직히.
         return MetricsAggregator.Summarize(
-            scenarioId, date, selectRows is null ? rows : selectRows(rows), labels, authorityOptions, isNg, days > 1 ? days : null, effective is null ? null : effective.Declares);
+            scenarioId, date, selectRows is null ? rows : selectRows(rows), labels, authorityOptions, isNg, days > 1 ? days : null, effective is null ? null : effective.Declares,
+            hasDefectClass: effective is null || effective.HasDefectClass);
     }
 }
