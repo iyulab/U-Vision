@@ -10,7 +10,8 @@
     "build": "astro build",
     "preview": "astro preview",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "landing": "vitest run test/landing.test.ts --mode landing"
   },
   "engines": {
     "node": ">=22.23.4"

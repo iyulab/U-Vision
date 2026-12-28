@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 370" role="img" aria-label="U-Vision 이 현장 장치, 비전 모델, MES 와 주고받는 것">
+  <style>text{font:500 17px system-ui,sans-serif;fill:#16202b}.strong{font-weight:700;font-size:21px}.sub,.caption text{font-size:14px;fill:#4a5866}.node rect{fill:#fff;stroke:#7b8a99;stroke-width:1.5}.engine rect{fill:#e6f1f4;stroke:#1f6f86;stroke-width:2}.link path{fill:none;stroke:#1f6f86;stroke-width:2}.planned rect,.planned path{stroke-dasharray:6 5}.tip{fill:#1f6f86}</style>
+  <defs>
+    <marker id="arrow-w" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" class="tip" />
+    </marker>
+  </defs>
+  <g class="node"><rect x="10" y="70" width="230" height="70" rx="12" /><text x="125" y="111" text-anchor="middle">태블릿 · 정지 촬영</text></g>
+  <g class="node planned"><rect x="10" y="250" width="230" height="70" rx="12" /><text x="125" y="291" text-anchor="middle">고정 카메라 · 엣지 장치</text></g>
+  <g class="engine">
+    <rect x="340" y="130" width="250" height="140" rx="16" />
+    <text x="465" y="192" text-anchor="middle" class="strong">U-Vision 엔진</text>
+    <text x="465" y="222" text-anchor="middle" class="sub">우리 서버 · 판정 · 기록</text>
+  </g>
+  <g class="node"><rect x="355" y="10" width="220" height="56" rx="12" /><text x="465" y="44" text-anchor="middle">비전 모델 · 자체 GPU</text></g>
+  <g class="node"><rect x="750" y="160" width="200" height="80" rx="12" /><text x="850" y="206" text-anchor="middle">MES · 설비</text></g>
+  <g class="link">
+    <path d="M 240 105 C 295 105, 290 170, 337 170" marker-end="url(#arrow-w)" />
+    <path d="M 465 68 L 465 127" marker-start="url(#arrow-w)" marker-end="url(#arrow-w)" />
+    <path d="M 592 180 L 747 180" marker-end="url(#arrow-w)" />
+  </g>
+  <g class="link planned">
+    <path d="M 240 285 C 295 285, 290 230, 337 230" marker-end="url(#arrow-w)" />
+    <path d="M 592 220 L 747 220" marker-end="url(#arrow-w)" />
+    <path d="M 850 243 C 850 340, 600 350, 520 273" marker-end="url(#arrow-w)" />
+  </g>
+  <g class="caption">
+    <text x="670" y="168" text-anchor="middle">판정 결과 전달</text>
+    <text x="670" y="242" text-anchor="middle" class="planned-text">MQTT · OPC UA</text>
+    <text x="720" y="352" text-anchor="middle" class="planned-text">작업지시 · 기대 품번</text>
+  </g>
+</svg>

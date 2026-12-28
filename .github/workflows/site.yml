@@ -11,6 +11,7 @@ on:
     branches: [main]
     paths:
       - 'site/**'
+      - 'landing/**'
       # The site states facts backed by repository files; claims.test.ts checks those files still exist.
       - 'client/src/**'
       - 'server/src/**'
@@ -19,6 +20,7 @@ on:
   pull_request:
     paths:
       - 'site/**'
+      - 'landing/**'
       - '.github/workflows/site.yml'
   workflow_dispatch:
 
