@@ -18,9 +18,14 @@ describe('operableScenarios', () => {
 })
 
 describe('resolveActiveScenario', () => {
-  it('고른 적이 없으면 첫 시나리오, 고른 것이 지워졌으면 다른 것으로 넘어가지 않는다', () => {
+  it('고른 적이 없으면 하나뿐일 때만 저절로 쓰고, 둘 이상이면 사람이 고른다', () => {
+    expect(resolveActiveScenario([scenario('a')], null)?.scenario_id).toBe('a')
+    expect(resolveActiveScenario([scenario('a'), scenario('b')], null)).toBeNull()
+    expect(resolveActiveScenario([], null)).toBeNull()
+  })
+
+  it('고른 것이 지워졌으면 다른 것으로 넘어가지 않는다', () => {
     const list = [scenario('a'), scenario('b')]
-    expect(resolveActiveScenario(list, null)?.scenario_id).toBe('a')
     expect(resolveActiveScenario(list, 'b')?.scenario_id).toBe('b')
     expect(resolveActiveScenario(list, 'gone')).toBeNull()
   })
