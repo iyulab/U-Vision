@@ -7,6 +7,9 @@ Changes to the `UVision.Hosting` and `UVision.Client` NuGet packages. Versions 0
 ### Changed
 - A device that never picked a scenario waits for the pick when there are two or more, and does not photograph before it. It used to start with the first of the list, so opening the page left verdicts by other criteria in the records. With a single scenario it still starts at once.
 
+### Fixed
+- `server/.env.example` still set `ML_MODEL=default`, so a configuration copied from it brought back the failed call for every item that 0.15.0 removed. It is empty now.
+
 ## [0.15.0] - 2026-12-29
 
 ### Added
