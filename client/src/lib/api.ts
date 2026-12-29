@@ -721,6 +721,16 @@ export async function demoteAuthority(
   await ensureOk(res, '단계 격하')
 }
 
+/** 멈춘 «스스로 올리기» 를 다시 연다(PIN + 메모) — 단계는 그대로이고 내려간 횟수를 다시 센다. */
+export async function reopenAuthority(scenarioId: string, note: string, pin: string, by?: string): Promise<void> {
+  const res = await fetch(`${API_BASE}/scenarios/${encodeURIComponent(scenarioId)}/authority/reopen`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', [PIN_HEADER]: pin },
+    body: JSON.stringify({ note, by }),
+  })
+  await ensureOk(res, '스스로 올리기 다시 열기')
+}
+
 /**
  * «모르겠음» 비율(무인증 읽기) — 대표 집단(무작위로 고른 문제)과 치우친 집단(불확실해서 고른 문제)을 따로. 닫힌 문제가 모자라면 비율이 없다.
  */

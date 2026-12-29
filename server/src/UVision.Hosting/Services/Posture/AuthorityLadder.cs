@@ -27,11 +27,14 @@ public sealed record AuthorityDecision
 /// </summary>
 public static class AuthorityLadder
 {
+    /// <param name="mayStop">
+    /// 두 판정원이 갈렸을 때 라인을 세워도 되는가 — 놓치면 안 되는 클래스가 없는 선별은 세울 까닭이 없어 검토 목록으로만 보낸다.
+    /// </param>
     public static AuthorityDecision Evaluate(
-        AuthorityStage stage, bool vlmSucceeded, bool mlSucceeded, DualCheckResult? dual)
+        AuthorityStage stage, bool vlmSucceeded, bool mlSucceeded, DualCheckResult? dual, bool mayStop = true)
     {
         if (stage == AuthorityStage.MlPrimary)
-            return EvaluateMlPrimary(vlmSucceeded, mlSucceeded, dual);
+            return EvaluateMlPrimary(vlmSucceeded, mlSucceeded, dual, mayStop);
 
         // VLM-primary 단계들(Shadow/Advisory/CoPrimary) — VLM=must-succeed.
         if (!vlmSucceeded)
@@ -48,8 +51,8 @@ public static class AuthorityLadder
         var posture = (stage, mismatch, surfaceMl) switch
         {
             (AuthorityStage.Shadow, _, _) => InspectionPosture.Proceed, // ml 숨김 → 비차단
-            (AuthorityStage.CoPrimary, true, _) => InspectionPosture.ReviewBlock,
-            (_, true, true) => InspectionPosture.ReviewHold, // Advisory 불일치
+            (AuthorityStage.CoPrimary, true, _) when mayStop => InspectionPosture.ReviewBlock,
+            (_, true, true) => InspectionPosture.ReviewHold, // 검토 목록으로 — 라인은 계속
             _ => InspectionPosture.Proceed,
         };
         return new()
@@ -66,7 +69,7 @@ public static class AuthorityLadder
     }
 
     private static AuthorityDecision EvaluateMlPrimary(
-        bool vlmSucceeded, bool mlSucceeded, DualCheckResult? dual)
+        bool vlmSucceeded, bool mlSucceeded, DualCheckResult? dual, bool mayStop)
     {
         if (!mlSucceeded) // 주 검출원(ML) 다운 → fail-closed
             return new()
@@ -85,7 +88,7 @@ public static class AuthorityLadder
         return new()
         {
             VerdictSource = VerdictSource.Ml,
-            Posture = mismatch ? InspectionPosture.ReviewBlock : InspectionPosture.Proceed,
+            Posture = !mismatch ? InspectionPosture.Proceed : mayStop ? InspectionPosture.ReviewBlock : InspectionPosture.ReviewHold,
             SurfaceMl = true,
             Reason = mismatch ? "dual_check_mismatch_or_low_confidence" : null,
         };

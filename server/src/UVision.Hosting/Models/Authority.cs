@@ -57,7 +57,10 @@ public sealed record AuthorityTransition
     [JsonPropertyName("to")] public required string To { get; init; }
     [JsonPropertyName("at")] public required string At { get; init; }
     [JsonPropertyName("by")] public string By { get; init; } = "";
-    /// <summary>promote | demote-manual | demote-auto.</summary>
+    /// <summary>
+    /// <c>promote</c>(사람이 올림) · <c>promote-auto</c>(시험 사진 성적으로 엔진이 올림) · <c>demote-manual</c> · <c>demote-auto</c> ·
+    /// <c>reopen</c>(멈춘 자동 올림을 사람이 다시 엶 — 단계는 그대로라 <c>from</c> 과 <c>to</c> 가 같다).
+    /// </summary>
     [JsonPropertyName("mode")] public required string Mode { get; init; }
     [JsonPropertyName("reason")] public string? Reason { get; init; }
 
@@ -105,6 +108,62 @@ public sealed record AuthorityState
     [JsonPropertyName("ml_authority_blocked")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? MlAuthorityBlocked { get; init; }
+
+    /// <summary>시험 사진 성적으로 스스로 올리고 내리는 일의 지금 — 선별(<c>classification</c>)에만. <c>GET /authority</c> 응답에만 실린다.</summary>
+    [JsonPropertyName("auto_release")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public AutoReleaseStatus? AutoRelease { get; init; }
+}
+
+/// <summary>
+/// 스스로 올리고 내리기의 상태 — 지금 단계에서 지금 판이 답한 시험 사진을 사람의 정답과 견준다. 같은 물건의 사진은 하나로 센다.
+/// </summary>
+public sealed record AutoReleaseStatus
+{
+    /// <summary>
+    /// <c>must_catch</c>(놓치면 안 되는 클래스가 있어 켤 수 없다) · <c>off</c> · <c>no_ml</c>(답할 전용 모델이 없다) · <c>hidden</c>(<c>shadow</c> — 꺼내는 것은
+    /// 사람) · <c>held</c>(잇따라 내려가 멈춤) · <c>person</c>(사람이 내린 단계) · <c>collecting</c>(시험 사진을 모으는 중) · <c>top</c>(맨 위 단계 — 내릴
+    /// 근거만 본다). <c>held</c> · <c>person</c> 은 사람이 다시 열어야 올린다. 내리는 일은 켜져 있으면 멈추지 않는다.
+    /// </summary>
+    [JsonPropertyName("state")] public required string State { get; init; }
+
+    /// <summary>이번 시험지에 모인 물건 수 — 켜져 있을 때만.</summary>
+    [JsonPropertyName("objects")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public int? Objects { get; init; }
+
+    /// <summary>다음에 견주는 물건 수(시험지 하나를 몇 번에 나눠 본다).</summary>
+    [JsonPropertyName("next_look")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public int? NextLook { get; init; }
+
+    /// <summary>시험지 하나의 물건 수 — 다 채워도 분명하지 않으면 새 시험지로 다시 시작한다.</summary>
+    [JsonPropertyName("sheet_size")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public int? SheetSize { get; init; }
+
+    /// <summary>모인 물건 가운데 전용 모델이 더 맞힌 수.</summary>
+    [JsonPropertyName("ml_better")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public int? MlBetter { get; init; }
+
+    /// <summary>모인 물건 가운데 VLM 이 더 맞힌 수.</summary>
+    [JsonPropertyName("vlm_better")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public int? VlmBetter { get; init; }
+
+    /// <summary>예측을 보고 답한 물건 수 — 정답이 보인 예측 쪽으로 끌렸을 수 있다. 없으면 생략.</summary>
+    [JsonPropertyName("saw_prediction")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public int? SawPrediction { get; init; }
+}
+
+/// <summary><c>POST /scenarios/{id}/authority/reopen</c> 요청 본문(wire).</summary>
+public sealed record ReopenAuthorityInput
+{
+    /// <summary>무엇을 확인하고 다시 여는가 — 이력에 남는다(필수).</summary>
+    [JsonPropertyName("note")] public required string Note { get; init; }
+    [JsonPropertyName("by")] public string? By { get; init; }
 }
 
 /// <summary>

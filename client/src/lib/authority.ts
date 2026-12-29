@@ -1,3 +1,5 @@
+import type { AutoReleaseStatus } from './types'
+
 /** 권한 이양 단계(A1) — 서버 AuthorityStage 미러. 서수: shadow<advisory<co_primary<ml_primary. */
 export type AuthorityStage = 'shadow' | 'advisory' | 'co_primary' | 'ml_primary'
 
@@ -10,8 +12,9 @@ const LABEL: Record<AuthorityStage, string> = {
   ml_primary: 'ML 주판정',
 }
 
-export function stageLabel(stage: AuthorityStage): string {
-  return LABEL[stage]
+/** `neverStops` — 놓치면 안 되는 분류가 없는 선별은 갈려도 라인을 세우지 않는다. */
+export function stageLabel(stage: AuthorityStage, neverStops = false): string {
+  return neverStops && stage === 'co_primary' ? '동등 — 불일치 시 검토 목록' : LABEL[stage]
 }
 
 const HINT: Record<AuthorityStage, string> = {
@@ -22,8 +25,44 @@ const HINT: Record<AuthorityStage, string> = {
 }
 
 /** 단계가 라인에서 실제로 하는 일 한 줄 — 서버 `AuthorityLadder` 의 규칙을 말로 옮긴 것이다. */
-export function stageHint(stage: AuthorityStage): string {
-  return HINT[stage]
+export function stageHint(stage: AuthorityStage, neverStops = false): string {
+  return (neverStops && GOES_ON_HINT[stage]) || HINT[stage]
+}
+
+const GOES_ON_HINT: Partial<Record<AuthorityStage, string>> = {
+  co_primary: '판정은 VLM 이 합니다. 전용 모델의 답이 다르거나 확신이 낮으면 «검토 대기» 로 표시하고, 라인은 계속 갑니다.',
+  ml_primary: '판정을 전용 모델이 합니다. VLM 의 답이 다르거나 확신이 낮으면 «검토 대기» 로 표시하고, 라인은 계속 갑니다. 전용 모델이 답하지 못하면 판정하지 않습니다.',
+}
+
+/** 스스로 올리고 내리기의 지금 한 줄(서버 `auto_release`). 모르는 상태는 지어내지 않고 그대로 보인다. */
+export function autoReleaseText(s: AutoReleaseStatus): { text: string; tone: 'calm' | 'go' | 'warn' } {
+  switch (s.state) {
+    case 'off':
+      return { text: '꺼짐 — 단계는 사람이 올립니다.', tone: 'calm' }
+    case 'must_catch':
+      return { text: '놓치면 안 되는 분류가 있어 켤 수 없습니다 — 단계는 사람이 올립니다.', tone: 'calm' }
+    case 'no_ml':
+      return { text: '켜짐 — 답할 전용 모델이 없어 쉬고 있습니다.', tone: 'warn' }
+    case 'hidden':
+      return { text: '켜짐 — 그림자 단계에서는 올리지 않습니다. 먼저 사람이 의견 단계로 올려 주세요.', tone: 'warn' }
+    case 'held':
+      return { text: '멈춤 — 90일 안에 두 번 내려갔습니다. 사람이 다시 열 때까지 올리지 않습니다.', tone: 'warn' }
+    case 'person':
+      return { text: '기다림 — 사람이 내린 단계라 스스로 올리지 않습니다.', tone: 'warn' }
+    case 'top':
+      return { text: '켜짐 — 맨 위 단계입니다. VLM 이 분명히 더 맞히면 한 단계 내립니다.', tone: 'go' }
+    case 'collecting':
+      return { text: '켜짐 — 시험 사진으로 견주는 중입니다.', tone: 'go' }
+    default:
+      return { text: s.state, tone: 'calm' }
+  }
+}
+
+/** 시험지가 얼마나 찼나 — 켜져 있을 때만. */
+export function autoReleaseProgress(s: AutoReleaseStatus): string | null {
+  if (s.objects === undefined || s.next_look === undefined) return null
+  const saw = s.saw_prediction ? ` · 예측을 보고 답한 것 ${s.saw_prediction}` : ''
+  return `시험 사진 물건 ${s.objects}개 (다음 견줌 ${s.next_look}개) · 전용 모델이 더 맞힘 ${s.ml_better ?? 0} / VLM 이 더 맞힘 ${s.vlm_better ?? 0}${saw}`
 }
 
 /** 이력이 싣는 단계 원문을 이름으로 — 모르는 값은 그대로 보인다. */
@@ -36,6 +75,10 @@ export function transitionText(mode: string): string {
   switch (mode) {
     case 'promote':
       return '사람이 올림'
+    case 'promote-auto':
+      return '스스로 올림'
+    case 'reopen':
+      return '사람이 스스로 올리기를 다시 엶'
     case 'demote-manual':
       return '사람이 내림'
     case 'demote-auto':

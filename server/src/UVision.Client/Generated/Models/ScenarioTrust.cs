@@ -14,6 +14,8 @@ namespace UVision.Client.Models
     {
         /// <summary>Stores additional data not described in the OpenAPI description found when deserializing. Can be used for serialization as well.</summary>
         public IDictionary<string, object> AdditionalData { get; set; }
+        /// <summary>The auto_release property</summary>
+        public bool? AutoRelease { get; set; }
         /// <summary>The slice_key property</summary>
 #if NETSTANDARD2_1_OR_GREATER || NETCOREAPP3_1_OR_GREATER
 #nullable enable
@@ -63,6 +65,7 @@ namespace UVision.Client.Models
         {
             return new Dictionary<string, Action<IParseNode>>
             {
+                { "auto_release", n => { AutoRelease = n.GetBoolValue(); } },
                 { "slice_key", n => { SliceKey = n.GetStringValue(); } },
                 { "targets", n => { Targets = n.GetObjectValue<global::UVision.Client.Models.ScenarioTargets>(global::UVision.Client.Models.ScenarioTargets.CreateFromDiscriminatorValue); } },
                 { "training", n => { Training = n.GetObjectValue<global::UVision.Client.Models.ScenarioTraining>(global::UVision.Client.Models.ScenarioTraining.CreateFromDiscriminatorValue); } },
@@ -75,6 +78,7 @@ namespace UVision.Client.Models
         public virtual void Serialize(ISerializationWriter writer)
         {
             if(ReferenceEquals(writer, null)) throw new ArgumentNullException(nameof(writer));
+            writer.WriteBoolValue("auto_release", AutoRelease);
             writer.WriteStringValue("slice_key", SliceKey);
             writer.WriteObjectValue<global::UVision.Client.Models.ScenarioTargets>("targets", Targets);
             writer.WriteObjectValue<global::UVision.Client.Models.ScenarioTraining>("training", Training);

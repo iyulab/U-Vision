@@ -13,7 +13,8 @@ public interface IAuthorityStore
 
     /// <summary>단계를 설정한다 — previous = 직전 단계(없으면 Advisory baseline), history append. atomic.</summary>
     /// <param name="unverifiedBasis">근거 없이 올린 격상이면 서버가 확인을 요구한 이유들 — 이력에 «확인함» 으로 남는다. 아니면 null.</param>
-    Task SetStageAsync(
+    /// <param name="onlyFrom">엔진이 스스로 바꿀 때 근거를 읽은 단계 — 그 사이 단계가 바뀌었으면 쓰지 않고 false.</param>
+    Task<bool> SetStageAsync(
         string scenarioId, AuthorityStage stage, string by, string mode, string? reason,
-        CancellationToken ct = default, IReadOnlyList<string>? unverifiedBasis = null);
+        CancellationToken ct = default, IReadOnlyList<string>? unverifiedBasis = null, AuthorityStage? onlyFrom = null);
 }

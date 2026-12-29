@@ -50,6 +50,7 @@ export interface Contract {
   AuthorityState?: AuthorityState
   AuthorityTransition?: AuthorityTransition
   AuthorityTransitionResponse?: AuthorityTransitionResponse
+  AutoReleaseStatus?: AutoReleaseStatus
   CancelTrainingInput?: CancelTrainingInput
   ClassificationMetrics?: ClassificationMetrics
   ContestedBy?: ContestedBy
@@ -161,6 +162,7 @@ export interface Contract {
   RejudgeRequest?: RejudgeRequest
   RejudgeResponse?: RejudgeResponse
   RejudgeSynthesis?: RejudgeSynthesis
+  ReopenAuthorityInput?: ReopenAuthorityInput
   ResultsClassCount?: ResultsClassCount
   ResultsHour?: ResultsHour
   ResultsSummary?: ResultsSummary
@@ -331,6 +333,7 @@ export interface AuthorityState {
   history: AuthorityTransition[]
   evidence?: AuthorityEvidenceCriteria
   ml_authority_blocked?: string
+  auto_release?: AutoReleaseStatus
 }
 /**
  * This interface was referenced by `Contract`'s JSON-Schema
@@ -345,6 +348,19 @@ export interface AuthorityTransition {
   reason: null | string
   acknowledged_unverified?: boolean
   unverified_basis?: string[]
+}
+/**
+ * This interface was referenced by `Contract`'s JSON-Schema
+ * via the `definition` "AutoReleaseStatus".
+ */
+export interface AutoReleaseStatus {
+  state: string
+  objects?: number
+  next_look?: number
+  sheet_size?: number
+  ml_better?: number
+  vlm_better?: number
+  saw_prediction?: number
 }
 /**
  * This interface was referenced by `Contract`'s JSON-Schema
@@ -1844,6 +1860,14 @@ export interface RejudgeRequest {
 }
 /**
  * This interface was referenced by `Contract`'s JSON-Schema
+ * via the `definition` "ReopenAuthorityInput".
+ */
+export interface ReopenAuthorityInput {
+  note: string
+  by?: null | string
+}
+/**
+ * This interface was referenced by `Contract`'s JSON-Schema
  * via the `definition` "ResultsClassCount".
  */
 export interface ResultsClassCount {
@@ -1994,6 +2018,7 @@ export interface ScenarioTrust {
   slice_key?: string
   targets?: ScenarioTargets
   training?: ScenarioTraining
+  auto_release?: boolean
 }
 /**
  * This interface was referenced by `Contract`'s JSON-Schema

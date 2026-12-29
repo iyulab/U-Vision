@@ -44,4 +44,12 @@ public sealed class AuthorityOptions
 
     /// <summary>자동격하 안전체크 주기 — inspect N건마다 1회 재집계(암종화·핫패스 보호).</summary>
     public int AutoDemoteCheckEvery { get; set; } = 25;
+
+    /// <summary>
+    /// 스스로 올리고 내리기(시나리오의 <c>trust.auto_release</c>)가 견주는 시험 사진의 물건 수 — 이만큼 모일 때마다 한 번, 시험지 하나에 네 번까지 본다.
+    /// </summary>
+    public int AutoReleaseMinObjects { get; set; } = 30;
+
+    /// <summary>스스로 올리고 내리기를 점검하는 간격(분).</summary>
+    public int AutoReleaseCheckMinutes { get; set; } = 10;
 }

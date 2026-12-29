@@ -287,6 +287,7 @@ export function Console({ onClose, onChanged, activeScenarioId, onActivate }: Co
             scenarios={scenarios}
             initialScenarioId={focusScenarioId}
             runWithPin={runWithPin}
+            onScenarioChanged={reload}
           />
         ) : tab === 'retention' ? (
           <RetentionPanel

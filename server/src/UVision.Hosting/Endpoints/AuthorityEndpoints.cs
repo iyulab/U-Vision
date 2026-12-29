@@ -12,7 +12,8 @@ namespace UVision.Api.Endpoints;
 
 /// <summary>
 /// 권한 이양 사다리 엔드포인트(A1). 조회는 무인증(운영 대시보드), 변경(격상·격하)은 관리자 PIN.
-/// 격상=단조 상향·수동 / 격하=1단계 하향(안전쪽). 자동격하는 inspect 인밴드(엔드포인트 아님).
+/// 격상=단조 상향 / 격하=1단계 하향(안전쪽). 엔진이 스스로 바꾸는 일은 여기 없다 — 자동격하는 inspect 인밴드, 켠 시나리오의 스스로 올리기는
+/// <see cref="AutoReleaseService"/>. 멈춘 스스로 올리기를 다시 여는 것만 사람의 몫이라 여기 있다.
 /// </summary>
 public static class AuthorityEndpoints
 {
@@ -35,11 +36,17 @@ public static class AuthorityEndpoints
             .ProducesProblem(400)
             .ProducesProblem(404)
             .ProducesProblem(409);
+        group.MapPost("/reopen", ReopenAsync).RequireAdminPin()
+            .WithName("ReopenAuthority")
+            .Produces<AutoReleaseStatus>()
+            .ProducesProblem(400)
+            .ProducesProblem(404)
+            .ProducesProblem(409);
     }
 
     private static async Task<IResult> GetAsync(
         string id, IAuthorityStore store, IScenarioStore scenarioStore, IMlClassifier classifier, AuthorityOptions authorityOptions,
-        CancellationToken ct)
+        AutoRelease release, CancellationToken ct)
     {
         try
         {
@@ -57,6 +64,7 @@ public static class AuthorityEndpoints
             {
                 Evidence = AuthorityEvidenceCriteria.From(authorityOptions, MetricsWindow.EvidenceDays(authorityOptions)),
                 MlAuthorityBlocked = blocked,
+                AutoRelease = await release.StatusAsync(id, ct),
             });
         }
         catch (ArgumentException)
@@ -101,6 +109,24 @@ public static class AuthorityEndpoints
             await store.SetStageAsync(
                 id, input.Stage, input.By ?? "", "promote", input.Reason, ct, basis.Count > 0 ? basis : null);
             return Results.Ok(new AuthorityTransitionResponse { Stage = input.Stage, PreviousStage = current });
+        }
+        catch (ArgumentException)
+        {
+            return Results.Problem(statusCode: 400, detail: $"유효하지 않은 시나리오 id: {id}");
+        }
+    }
+
+    private static async Task<IResult> ReopenAsync(string id, ReopenAuthorityInput input, AutoRelease release, CancellationToken ct)
+    {
+        if (string.IsNullOrWhiteSpace(input.Note))
+            return Results.Problem(statusCode: 400, detail: "note 는 필수 — 무엇을 확인하고 다시 여는지 적는다");
+        try
+        {
+            if (await release.StatusAsync(id, ct) is null)
+                return Results.Problem(statusCode: 404, detail: $"스스로 올리는 시나리오가 아님: {id}");
+            return await release.ReopenAsync(id, input.Note.Trim(), input.By ?? "", ct)
+                ? Results.Ok(await release.StatusAsync(id, ct))
+                : Results.Problem(statusCode: 409, detail: "멈춰 있지 않습니다.");
         }
         catch (ArgumentException)
         {

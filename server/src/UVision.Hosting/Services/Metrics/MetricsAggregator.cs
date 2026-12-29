@@ -402,14 +402,10 @@ public static class MetricsAggregator
             row[predicted] = row.GetValueOrDefault(predicted) + 1;
         }
 
-        /// <summary>둘 다 답한 사진에서만 견준다 — 배우지 않은 클래스 앞에서 물러난 모델은 틀린 것이 아니다.</summary>
         public void Compare(MetricsRow r, string truth)
         {
-            var vlm = r.MlJudged ? r.VlmLabel : r.Class;
-            if (r.Class is null || vlm is null || r.MlLabel is null) return;
-            int Right(string answer) => string.Equals(answer, truth, StringComparison.OrdinalIgnoreCase) ? 1 : 0;
-            var part = r.GroupId is { } g ? $"g:{g}" : $"i:{r.ImageId}";
-            _votes[part] = _votes.GetValueOrDefault(part) + Right(r.MlLabel) - Right(vlm);
+            if (r.ClassVote(truth) is { } vote)
+                _votes[r.ObjectKey] = _votes.GetValueOrDefault(r.ObjectKey) + vote;
         }
 
         public ClassificationMetrics? ToMetrics() =>

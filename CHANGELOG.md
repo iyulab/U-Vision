@@ -5,12 +5,15 @@ Changes to the `UVision.Hosting` and `UVision.Client` NuGet packages. Versions 0
 ## [Unreleased]
 
 ### Added
+- A sorting scenario without a must-catch class can hand the verdict to its own model by itself (`trust.auto_release`, off by default). The engine compares the model and the VLM on the exam photos people answered, a part counts once, and moves one stage up or down when one of them is clearly right more often. After two automatic steps down within 90 days, or after a person steps down, it stops going up until someone reopens it with a note (`POST /scenarios/{id}/authority/reopen`). `GET /scenarios/{id}/authority` tells where it stands in `auto_release`. A scenario with a must-catch class cannot turn it on.
+- `UVision:Authority:AutoReleaseMinObjects` (30) and `AutoReleaseCheckMinutes` (10).
 - A photo in the history can be handed over with «모르겠음 — 다른 사람에게» when the person looking at it suspects the verdict but does not know the answer. It goes to the front of the photo check of the other tablets, and comes back to the tablet that sent it only when nothing else is left to ask. `POST /questions/refer` does the same.
 - `GET /metrics`, `/memory` and `/flywheel` take an optional `utc_offset` (minutes, east positive) and then count the local day from midnight to midnight instead of a server date folder (UTC).
 
 ### Changed
 - The metrics and label audit screens pick a day of the device's own clock, like the history. The retention and delete screens still work on server dates, and say from when to when that is on the device's clock.
 - A sorting scenario without a must-catch class now steps down by itself when the model gets worse. The defect recall that the automatic step down used does not exist there, so a stage raised by a person stayed forever. The model and the VLM are compared against the labels, a part counts once, and the stage goes down when the VLM is clearly right more often. `classification.ml_vs_vlm` in the metrics shows the counts, and the authority screen no longer asks for defect samples that can never come.
+- When the model and the VLM disagree in a sorting scenario without a must-catch class, the item goes to the review list at every stage. The two stages where the model has a say used to stop capture.
 - While the model judges (`ml_primary`), the VLM figures in the metrics (`vlm_ng_recall`, `vlm_false_alarm_rate`) come from the answers of the VLM. They repeated the answers of the model before. Records written by earlier versions keep the old reading.
 - The PIN set on first use is not asked for again at the first save.
 - After a correction, the large verdict card and the recent list show the corrected answer next to the original one. A line of the recent list opens that inspection in the history.

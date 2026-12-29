@@ -5665,6 +5665,106 @@
           }
         }
       }
+    },
+    "/api/u-vision/scenarios/{id}/authority/reopen": {
+      "post": {
+        "tags": [
+          "U-Vision"
+        ],
+        "operationId": "ReopenAuthority",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReopenAuthorityInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AutoReleaseStatus"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminSetupRequiredResponse"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -6014,6 +6114,9 @@
           },
           "ml_authority_blocked": {
             "type": "string"
+          },
+          "auto_release": {
+            "$ref": "#/components/schemas/AutoReleaseStatus"
           }
         }
       },
@@ -6072,6 +6175,41 @@
           },
           "previous_stage": {
             "$ref": "#/components/schemas/AuthorityStage"
+          }
+        }
+      },
+      "AutoReleaseStatus": {
+        "required": [
+          "state"
+        ],
+        "type": "object",
+        "properties": {
+          "state": {
+            "type": "string"
+          },
+          "objects": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "next_look": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "sheet_size": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "ml_better": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "vlm_better": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "saw_prediction": {
+            "type": "integer",
+            "format": "int32"
           }
         }
       },
@@ -10011,6 +10149,23 @@
           }
         }
       },
+      "ReopenAuthorityInput": {
+        "required": [
+          "note"
+        ],
+        "type": "object",
+        "properties": {
+          "note": {
+            "type": "string"
+          },
+          "by": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
       "ResultsClassCount": {
         "required": [
           "class",
@@ -10825,6 +10980,9 @@
           },
           "training": {
             "$ref": "#/components/schemas/ScenarioTraining"
+          },
+          "auto_release": {
+            "type": "boolean"
           }
         }
       },

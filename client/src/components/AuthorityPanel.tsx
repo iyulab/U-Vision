@@ -1,12 +1,14 @@
 import { useState } from 'react'
 
-import { demoteAuthority, getAuthority, getMetrics, listScenarioTypes, promoteAuthority } from '../lib/api'
+import { demoteAuthority, getAuthority, getMetrics, listScenarioTypes, promoteAuthority, updateScenario } from '../lib/api'
 import type { PinRunResult } from '../hooks/usePin'
 import { useResource } from '../hooks/useResource'
 import { checkRow, criteriaLine, evidenceSummary, hasNoDefectClass, givesMlAuthority, needsAcknowledgement, nextStageUp, stageHint, stageLabel, stageName, transitionText, unverifiedMark } from '../lib/authority'
 import type { AuthorityStage } from '../lib/authority'
+import { savedScenarioInput } from '../lib/scenarioInput'
 import { typeOf } from '../lib/scenarioTypes'
 import type { Scenario } from '../lib/types'
+import { AutoReleaseSection } from './AutoReleaseSection'
 
 const CHECK_STATE = {
   met: { text: '충족', style: 'text-emerald-300' },
@@ -23,16 +25,20 @@ export function AuthorityPanel({
   scenarios,
   initialScenarioId,
   runWithPin,
+  onScenarioChanged,
 }: {
   scenarios: Scenario[]
   initialScenarioId: string | null
   runWithPin: (action: (pin: string) => Promise<void>) => Promise<PinRunResult>
+  /** 시나리오 설정(스스로 올리기)을 바꾼 뒤 — 목록을 다시 읽어 다음 수정이 옛 값을 되돌려 보내지 않게. */
+  onScenarioChanged?: () => Promise<unknown> | void
 }) {
   const [scenarioId, setScenarioId] = useState(initialScenarioId ?? scenarios[0]?.scenario_id ?? '')
   // 유형이 하는 일은 서버의 유형 선언에서 읽는다(유형 이름으로 분기하지 않는다). 사진을 판정하지 않는 유형(스트림 감시)은 권한
   // 사다리가 없다. ML 에 판정 권한을 주는 격상이 되는지는 아래 `ml_authority_blocked`(서버의 판정)를 따른다.
   const types = useResource('scenario-types', listScenarioTypes, '시나리오 유형 조회 실패')
-  const kind = typeOf(types.data, scenarios.find((s) => s.scenario_id === scenarioId))
+  const scenario = scenarios.find((s) => s.scenario_id === scenarioId)
+  const kind = typeOf(types.data, scenario)
   const streamOnly = kind?.takes_photos === false
   const authority = useResource(scenarioId && kind?.takes_photos ? scenarioId : null, () => getAuthority(scenarioId), '권한 단계 로드 실패')
   const auth = authority.data ?? null
@@ -72,6 +78,8 @@ export function AuthorityPanel({
   // 요청을 409 로 거절하는 것과 같은 판정을 응답에 싣는다(`ml_authority_blocked`). 유형 선언만 보면 ML 이 꺼진 설치를 놓친다.
   const mlBlocked = next !== null && givesMlAuthority(next) ? (auth?.ml_authority_blocked ?? null) : null
   const up = mlBlocked ? null : next
+  const release = auth?.auto_release ?? null
+  const neverStops = release !== null && release.state !== 'must_catch'
 
   return (
     <div className="max-w-xl space-y-4">
@@ -107,8 +115,8 @@ export function AuthorityPanel({
         <div className="space-y-4 rounded-2xl border border-slate-700 bg-slate-800/50 p-5">
           <div>
             <p className="text-xs text-slate-400">현재 권한 단계</p>
-            <p className="mt-1 text-lg font-bold text-white">{stageLabel(auth.stage)}</p>
-            <p data-testid="stage-hint" className="mt-1 text-sm text-slate-300">{stageHint(auth.stage)}</p>
+            <p className="mt-1 text-lg font-bold text-white">{stageLabel(auth.stage, neverStops)}</p>
+            <p data-testid="stage-hint" className="mt-1 text-sm text-slate-300">{stageHint(auth.stage, neverStops)}</p>
             {auth.reason && <p className="mt-1 text-xs text-slate-400">{auth.reason}</p>}
           </div>
 
@@ -122,7 +130,7 @@ export function AuthorityPanel({
                 }}
                 className="rounded-lg bg-emerald-700 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-600 disabled:opacity-40"
               >
-                {stageLabel(up)}로 격상
+                {stageLabel(up, neverStops)}로 격상
               </button>
             )}
             {auth.stage !== 'shadow' && (
@@ -138,20 +146,20 @@ export function AuthorityPanel({
 
           {up && (
             <p data-testid="next-stage-hint" className="text-xs text-slate-400">
-              올리면 «{stageLabel(up)}» — {stageHint(up)}
+              올리면 «{stageLabel(up, neverStops)}» — {stageHint(up, neverStops)}
             </p>
           )}
 
           {mlBlocked && (
             <p data-testid="no-ml-judge" className="text-sm text-slate-400">
-              {stageLabel(next!)}로 올릴 수 없습니다 — {mlBlocked}
+              {stageLabel(next!, neverStops)}로 올릴 수 없습니다 — {mlBlocked}
             </p>
           )}
 
           {confirming && (
             <div data-testid="acknowledge-box" className="space-y-3 rounded-xl border border-amber-500/60 bg-amber-950/40 p-4 text-sm">
               <p className="text-amber-200">
-                {stageLabel(confirming)}로 올리는데 격상 신호가 «적격» 이 아닙니다(아래 근거). 올리면 라인이 ML 에 더 의존하고, 근거 없이 올렸다는 사실이
+                {stageLabel(confirming, neverStops)}로 올리는데 격상 신호가 «적격» 이 아닙니다(아래 근거). 올리면 라인이 ML 에 더 의존하고, 근거 없이 올렸다는 사실이
                 격상 이력에 남습니다. 알고 올리시겠습니까?
               </p>
               <div className="flex gap-2">
@@ -174,6 +182,23 @@ export function AuthorityPanel({
                 </button>
               </div>
             </div>
+          )}
+
+          {release && scenario && (
+            <AutoReleaseSection
+              key={scenarioId}
+              scenarioId={scenarioId}
+              status={release}
+              busy={busy}
+              runWithPin={runWithPin}
+              onToggle={(on) =>
+                void mutate(async (pin) => {
+                  await updateScenario(scenarioId, { ...savedScenarioInput(scenario), trust: { ...scenario.trust, auto_release: on } }, pin)
+                  await onScenarioChanged?.()
+                })
+              }
+              onReopened={() => void authority.reload()}
+            />
           )}
 
           {ev && (
@@ -232,7 +257,7 @@ export function AuthorityPanel({
           )}
 
           <p className="text-xs text-slate-400">
-            격상은 데이터 신호(메트릭 탭의 '격상 가능')를 확인한 뒤 사람이 확정합니다. 격하는 ML 열화 시 서버가 자동 수행하기도 합니다.
+            격상은 데이터 신호(메트릭 탭의 '격상 가능')를 확인한 뒤 사람이 확정합니다{neverStops && ' — 위 «스스로 올리고 내리기» 를 켠 시나리오만 엔진이 합니다'}. 격하는 ML 열화 시 서버가 자동 수행하기도 합니다.
           </p>
 
           {auth.history.length > 0 && (
@@ -244,8 +269,10 @@ export function AuthorityPanel({
                   .reverse()
                   .map((h, i) => (
                     <li key={i}>
-                      {stageName(h.from)} → {stageName(h.to)} · {transitionText(h.mode)} · {new Date(h.at).toLocaleString('ko-KR')}
-                      {h.mode === 'demote-auto' && h.reason && <span className="ml-2 text-amber-300">{h.reason}</span>}
+                      {h.from === h.to ? stageName(h.to) : `${stageName(h.from)} → ${stageName(h.to)}`} · {transitionText(h.mode)} · {new Date(h.at).toLocaleString('ko-KR')}
+                      {h.reason && ['demote-auto', 'promote-auto', 'reopen'].includes(h.mode) && (
+                        <span className={`ml-2 ${h.mode === 'demote-auto' ? 'text-amber-300' : 'text-slate-300'}`}>{h.reason}</span>
+                      )}
                       {unverifiedMark(h) && (
                         <span data-testid="unverified-mark" className="ml-2 rounded bg-amber-500/20 px-1.5 py-0.5 text-amber-300">
                           {unverifiedMark(h)}

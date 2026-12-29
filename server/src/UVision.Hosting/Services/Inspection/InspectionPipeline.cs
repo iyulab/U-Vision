@@ -887,7 +887,7 @@ public sealed partial class InspectionPipeline(
         // 모델이 주 판정원인 단계라도 모델이 물러난 사진은 VLM 이 맡는다 — 모델이 고장 난 것(판정 불가)과 다르다.
         var judging = stage == AuthorityStage.MlPrimary && evidence.Ml?.StoodDown is not null ? AuthorityStage.Advisory : stage;
         var decision = AuthorityLadder.Evaluate(
-            judging, vlmSucceeded: result is not null, mlSucceeded: ml is not null, dual);
+            judging, vlmSucceeded: result is not null, mlSucceeded: ml is not null, dual, mayStop: effective.HasDefectClass);
         return (stage, decision, dual);
     }
 
@@ -1125,7 +1125,7 @@ public sealed partial class InspectionPipeline(
             {
                 await authorityStore.SetStageAsync(
                     scenarioId, target, "system", "demote-auto",
-                    AutoDemoteEvaluator.Reason(summary, authorityOptions, days, since), cancellationToken);
+                    AutoDemoteEvaluator.Reason(summary, authorityOptions, days, since), cancellationToken, onlyFrom: stage);
                 logger.LogWarning(
                     "자동격하 — ML 열화 감지 (scenario={ScenarioId}, {From}→{To})", scenarioId, stage, target);
             }

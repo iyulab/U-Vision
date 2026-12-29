@@ -11,6 +11,7 @@ using System;
 using UVision.Client.Models;
 using UVision.Client.Scenarios.Item.Authority.Demote;
 using UVision.Client.Scenarios.Item.Authority.Promote;
+using UVision.Client.Scenarios.Item.Authority.Reopen;
 namespace UVision.Client.Scenarios.Item.Authority
 {
     /// <summary>
@@ -28,6 +29,11 @@ namespace UVision.Client.Scenarios.Item.Authority
         public global::UVision.Client.Scenarios.Item.Authority.Promote.PromoteRequestBuilder Promote
         {
             get => new global::UVision.Client.Scenarios.Item.Authority.Promote.PromoteRequestBuilder(PathParameters, RequestAdapter);
+        }
+        /// <summary>The reopen property</summary>
+        public global::UVision.Client.Scenarios.Item.Authority.Reopen.ReopenRequestBuilder Reopen
+        {
+            get => new global::UVision.Client.Scenarios.Item.Authority.Reopen.ReopenRequestBuilder(PathParameters, RequestAdapter);
         }
         /// <summary>
         /// Instantiates a new <see cref="global::UVision.Client.Scenarios.Item.Authority.AuthorityRequestBuilder"/> and sets the default values.

@@ -14,6 +14,14 @@ namespace UVision.Client.Models
     {
         /// <summary>Stores additional data not described in the OpenAPI description found when deserializing. Can be used for serialization as well.</summary>
         public IDictionary<string, object> AdditionalData { get; set; }
+        /// <summary>The auto_release property</summary>
+#if NETSTANDARD2_1_OR_GREATER || NETCOREAPP3_1_OR_GREATER
+#nullable enable
+        public global::UVision.Client.Models.AutoReleaseStatus? AutoRelease { get; set; }
+#nullable restore
+#else
+        public global::UVision.Client.Models.AutoReleaseStatus AutoRelease { get; set; }
+#endif
         /// <summary>The evidence property</summary>
 #if NETSTANDARD2_1_OR_GREATER || NETCOREAPP3_1_OR_GREATER
 #nullable enable
@@ -91,6 +99,7 @@ namespace UVision.Client.Models
         {
             return new Dictionary<string, Action<IParseNode>>
             {
+                { "auto_release", n => { AutoRelease = n.GetObjectValue<global::UVision.Client.Models.AutoReleaseStatus>(global::UVision.Client.Models.AutoReleaseStatus.CreateFromDiscriminatorValue); } },
                 { "evidence", n => { Evidence = n.GetObjectValue<global::UVision.Client.Models.AuthorityEvidenceCriteria>(global::UVision.Client.Models.AuthorityEvidenceCriteria.CreateFromDiscriminatorValue); } },
                 { "history", n => { History = n.GetCollectionOfObjectValues<global::UVision.Client.Models.AuthorityTransition>(global::UVision.Client.Models.AuthorityTransition.CreateFromDiscriminatorValue)?.AsList(); } },
                 { "ml_authority_blocked", n => { MlAuthorityBlocked = n.GetStringValue(); } },
@@ -108,6 +117,7 @@ namespace UVision.Client.Models
         public virtual void Serialize(ISerializationWriter writer)
         {
             if(ReferenceEquals(writer, null)) throw new ArgumentNullException(nameof(writer));
+            writer.WriteObjectValue<global::UVision.Client.Models.AutoReleaseStatus>("auto_release", AutoRelease);
             writer.WriteObjectValue<global::UVision.Client.Models.AuthorityEvidenceCriteria>("evidence", Evidence);
             writer.WriteCollectionOfObjectValues<global::UVision.Client.Models.AuthorityTransition>("history", History);
             writer.WriteStringValue("ml_authority_blocked", MlAuthorityBlocked);

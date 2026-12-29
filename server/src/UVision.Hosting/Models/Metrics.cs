@@ -45,6 +45,22 @@ public sealed record MetricsRow
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? VlmLabel { get; init; }
 
+    /// <summary>같은 물건의 사진을 하나로 세는 열쇠 — 묶음이 없으면 사진 하나가 한 물건이다.</summary>
+    [JsonIgnore]
+    public string ObjectKey => GroupId is { } g ? $"g:{g}" : $"i:{ImageId}";
+
+    /// <summary>
+    /// 선별에서 정답과 견준 두 판정원의 차이 — 전용 모델만 맞혔으면 1, VLM 만 맞혔으면 −1, 같으면 0. 둘 다 답한 사진에서만 견준다(아니면 null) —
+    /// 배우지 않은 클래스 앞에서 물러난 모델은 틀린 것이 아니다.
+    /// </summary>
+    public int? ClassVote(string truth)
+    {
+        var vlm = MlJudged ? VlmLabel : Class;
+        if (Class is null || vlm is null || MlLabel is null) return null;
+        int Right(string answer) => string.Equals(answer, truth, StringComparison.OrdinalIgnoreCase) ? 1 : 0;
+        return Right(MlLabel) - Right(vlm);
+    }
+
     /// <summary>VLM self-report 신뢰도(raw). fail-closed 행과 VLM 이 답하지 못한 행은 null.</summary>
     [JsonPropertyName("vlm_confidence")] public double? VlmConfidence { get; init; }
 

@@ -24,9 +24,9 @@ public sealed class FileAuthorityStore : IAuthorityStore
         return await JsonSerializer.DeserializeAsync<AuthorityState>(stream, StoragePaths.Json, ct);
     }
 
-    public async Task SetStageAsync(
+    public async Task<bool> SetStageAsync(
         string scenarioId, AuthorityStage stage, string by, string mode, string? reason,
-        CancellationToken ct = default, IReadOnlyList<string>? unverifiedBasis = null)
+        CancellationToken ct = default, IReadOnlyList<string>? unverifiedBasis = null, AuthorityStage? onlyFrom = null)
     {
         StoragePaths.Id(scenarioId); // 화이트리스트 거부(read 전에도 검증)
         await _writeLock.WaitAsync(ct);
@@ -34,6 +34,7 @@ public sealed class FileAuthorityStore : IAuthorityStore
         {
             var current = await ReadAsync(scenarioId, ct);
             var from = current?.Stage ?? AuthorityStage.Advisory; // 부재 baseline = advisory
+            if (onlyFrom is { } expected && expected != from) return false;
             var now = DateTime.UtcNow.ToString("o", CultureInfo.InvariantCulture);
 
             var transition = new AuthorityTransition
@@ -49,13 +50,14 @@ public sealed class FileAuthorityStore : IAuthorityStore
             var state = new AuthorityState
             {
                 Stage = stage,
-                PreviousStage = from,
+                PreviousStage = from == stage ? current?.PreviousStage : from,
                 UpdatedAt = now,
                 UpdatedBy = by,
                 Reason = reason,
                 History = history,
             };
             await StoragePaths.AtomicWriteJsonAsync(_paths.AuthorityFile(scenarioId), state, ct);
+            return true;
         }
         finally
         {

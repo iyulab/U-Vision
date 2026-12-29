@@ -25,7 +25,8 @@ public sealed record EffectiveScenario(
     IReadOnlyList<string>? CountClasses = null,
     IReadOnlyDictionary<string, int>? ExpectedByClass = null,
     string? ExtraPolicy = null,
-    double? MemoryMaxDistance = null)
+    double? MemoryMaxDistance = null,
+    bool AutoRelease = false)
 {
     /// <summary>v1 검사의 클래스 — OK 는 아래 단이 확정할 수 있고, NG 는 언제나 꼭대기로 간다.</summary>
     public static readonly IReadOnlyList<ScenarioClass> InspectionClasses =
@@ -187,7 +188,8 @@ public sealed record EffectiveScenario(
             counting ? scenario.CountClasses : null,
             counting ? scenario.ExpectedByClass : null,
             counting && scenario.ExpectedByClass is not null ? scenario.ExtraPolicy ?? ExtraPolicies.Ng : null,
-            !verification && !counting ? scenario.MemoryMaxDistance : null);
+            !verification && !counting ? scenario.MemoryMaxDistance : null,
+            scenario.Trust?.AutoRelease == true);
     }
 
     /// <summary>
@@ -297,6 +299,15 @@ public sealed record EffectiveScenario(
             if (trust.Training is { } tr
                 && (tr.MinPerClass <= 0 || tr.OkRatioCap <= 0 || tr.RebuildMinNewLabels <= 0))
                 return "trust.training 범위: min_per_class > 0 · ok_ratio_cap > 0 · rebuild_min_new_labels > 0";
+        }
+
+        // 저장된 값을 보존하는 수정도 합친 모양으로 본다 — 켜 둔 채 꼭 잡을 클래스를 더하면 사람 없이 불량 판정이 넘어간다.
+        if ((input.Trust ?? existing?.Trust)?.AutoRelease == true)
+        {
+            if (type != ScenarioVocabulary.Classification)
+                return $"trust.auto_release 는 type 이 classification 일 때만 켤 수 있다: {type}";
+            if ((input.Classes ?? existing?.Classes)?.FirstOrDefault(c => c.MustCatch) is { } mustCatch)
+                return $"놓치면 안 되는 클래스가 있는 시나리오는 trust.auto_release 를 켤 수 없다(먼저 끈다): {mustCatch.Id}";
         }
 
         // 인코더 id 는 MLoop 에 등록한 이름이라 어휘를 미리 못 박지 않는다 — 글자만 화이트리스트로 거른다(변형 없이 거부).

@@ -84,6 +84,7 @@ public sealed partial class FileScenarioStore : IScenarioStore
             _paths.ScenarioJson(scenarioId), scenario, cancellationToken);
         await RecordTuningAsync<double>(scenarioId, "memory_max_distance", null, scenario.MemoryMaxDistance, cancellationToken);
         await RecordTuningAsync<bool>(scenarioId, "allow_cloud_egress", false, scenario.AllowCloudEgress, cancellationToken); // 만들 때의 기준은 deny
+        await RecordTuningAsync<bool>(scenarioId, "auto_release", false, scenario.Trust?.AutoRelease ?? false, cancellationToken);
         return scenario;
     }
 
@@ -135,6 +136,7 @@ public sealed partial class FileScenarioStore : IScenarioStore
         await StoragePaths.AtomicWriteJsonAsync(path, scenario, cancellationToken);
         await RecordTuningAsync<double>(scenarioId, "memory_max_distance", existing?.MemoryMaxDistance, scenario.MemoryMaxDistance, cancellationToken);
         await RecordTuningAsync<bool>(scenarioId, "allow_cloud_egress", existing?.AllowCloudEgress ?? false, scenario.AllowCloudEgress, cancellationToken);
+        await RecordTuningAsync<bool>(scenarioId, "auto_release", existing?.Trust?.AutoRelease ?? false, scenario.Trust?.AutoRelease ?? false, cancellationToken);
         await RecordCriteriaAsync(scenarioId, existing?.Criteria, scenario.Criteria, cancellationToken);
         return scenario;
     }

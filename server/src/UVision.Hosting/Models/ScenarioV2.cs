@@ -133,6 +133,14 @@ public sealed record ScenarioTrust
     [JsonPropertyName("training")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public ScenarioTraining? Training { get; init; }
+
+    /// <summary>
+    /// 전용 모델의 판정 권한을 엔진이 시험 사진 성적만으로 한 단계씩 올리고 내린다(사람 승인 없이). 생략 · false 면 올리는 것은 사람이다.
+    /// 놓치면 안 되는 클래스(<c>must_catch</c>)가 없는 선별(<c>classification</c>)에만 켤 수 있다.
+    /// </summary>
+    [JsonPropertyName("auto_release")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public bool? AutoRelease { get; init; }
 }
 
 /// <summary>

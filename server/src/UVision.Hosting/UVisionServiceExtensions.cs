@@ -103,6 +103,9 @@ public static class UVisionServiceExtensions
         var authorityOptions = configuration.GetSection("UVision:Authority").Get<AuthorityOptions>()
             ?? new AuthorityOptions();
         services.AddSingleton(authorityOptions);
+        services.AddSingleton<Services.Authority.AutoRelease>();
+        services.AddSingleton<Services.Authority.AutoReleaseService>();
+        services.AddHostedService(sp => sp.GetRequiredService<Services.Authority.AutoReleaseService>());
 
         // 관측성 메트릭(신뢰성 플라이휠 B3) — inspect 예측 신호의 append-only 시계열.
         services.AddSingleton<IMetricsStore, FileMetricsStore>();

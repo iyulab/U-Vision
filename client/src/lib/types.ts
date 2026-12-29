@@ -29,6 +29,7 @@ export type TrainingAutoStatus = Wire.TrainingAutoStatus
 export type ModelDuel = Wire.ModelDuel
 export type ModelDuelStatus = Wire.ModelDuelStatus
 export type ModelSwapStatus = Wire.ModelSwapStatus
+export type AutoReleaseStatus = Wire.AutoReleaseStatus
 export type ModelHistory = Wire.ModelHistoryResponse
 export type ModelHistoryEvent = Wire.ModelHistoryEvent
 export type ModelDuelRef = Wire.ModelDuelRef
