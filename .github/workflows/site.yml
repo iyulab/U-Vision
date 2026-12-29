@@ -8,7 +8,8 @@ name: Site
 
 on:
   push:
-    branches: [main]
+    # The deploy step below runs on main only; the branches that collect the next version just check the site.
+    branches: [main, 'next/**']
     paths:
       - 'site/**'
       - 'landing/**'
