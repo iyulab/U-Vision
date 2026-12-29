@@ -78,8 +78,10 @@ export function ArrivalToast({ arrival }: { arrival: { entry: LedgerEntry; seq: 
   const { entry } = arrival
   return (
     <div role="alert" data-testid="ledger-toast" className="w-full rounded-xl border border-red-500 bg-slate-900/95 px-3 py-2 text-sm text-white">
-      <b className="text-red-200">{LEDGER_KIND_NAME[entry.kind]}</b> — 대기했다 처리된 캡처({time(entry.capturedAt)} 촬영).{' '}
-      {entry.kind === 'unjudged' ? '이 품목은 판정되지 않았습니다.' : '지난 품목을 확인하세요.'}
+      <b className="text-red-200">{LEDGER_KIND_NAME[entry.kind]}</b> —{' '}
+      {entry.kind === 'unjudged'
+        ? `${time(entry.capturedAt)}에 찍은 품목은 판정되지 않았습니다.`
+        : `대기했다 처리된 캡처(${time(entry.capturedAt)} 촬영). 지난 품목을 확인하세요.`}
     </div>
   )
 }

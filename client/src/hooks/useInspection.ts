@@ -165,6 +165,8 @@ export function useInspection(
   /** 확인을 기다리는 멈춤 — 먼저 온 것부터 하나씩 확인한다. 비어 있지 않으면 촬영을 멈춘다(`blocked`). */
   const [stops, setStops] = useState<StoppedItem[]>([])
   const [passedResult, setPassedResult] = useState<JudgedItem | null>(null)
+  /** 판정받지 못한 가장 최근 제품을 찍은 시각 — 그보다 앞선 제품의 OK 를 «앞 제품» 으로 남기지 않는다. */
+  const [unjudgedAt, setUnjudgedAt] = useState<string | null>(null)
   /** 서버의 답을 기다리는 캡처들을 찍은 시각(ms) — 찍은 순서대로. */
   const [inProgress, setInProgress] = useState<number[]>([])
   /** 최근 답이 온 캡처들 — 판정이 제품 속도를 따라가는지 본다. 보내지 못한 때가 끼면 처음부터 다시 본다. */
@@ -190,6 +192,7 @@ export function useInspection(
     setShown(null)
     setStops([])
     setPassedResult(null)
+    setUnjudgedAt(null)
     setSettled([])
     setHistory([])
     setError(null)
@@ -205,17 +208,14 @@ export function useInspection(
   const inFlight = useRef(false)
   /** 지금 화면의 시나리오 — 앞 시나리오에서 보낸 요청의 답이 새 시나리오 화면에 나오지 않게 한다. */
   const scenarioRef = useRef(scenarioId)
-  useEffect(() => {
-    scenarioRef.current = scenarioId
-    // 앞 시나리오에서 기다리던 캡처는 «화면이 기다리는 캡처» 가 아니다 — 늦게 판정되면 장부로 간다(확인할 것이 있으면 칩에 오른다).
-    currentId.current = null
-  }, [scenarioId])
   /** 지금 화면이 기다리는 캡처 — 큐 비우기가 먼저 보내도 이 캡처면 화면 판정으로 낸다. */
   const currentId = useRef<string | null>(null)
   /** 판정을 기다리다 떠난 품목의 캡처와 그 자리 — 답이 오면 «앞 제품» 으로 보인다(끊겼다 나중에 간 캡처는 여기 없다: 이력 · 장부만). */
   const passedIds = useRef(new Map<string, number>())
   /** 화면에 내기로 하고 장부에 올리지 않은 캡처 — 큐에서 빠지는 사이 품목이 떠나면 그때 장부에 올린다. */
   const claimedIds = useRef(new Set<string>())
+  /** 지금 자리의 제품이 받지 못한 판정 — 다시 찍어 판정받지 않은 채 제품이 떠나면 장부에 올린다(화면의 안내는 다음 제품이 덮는다). */
+  const failedHere = useRef<SettledOutcome<InspectResult> | null>(null)
   /** 큐를 쓸 수 없는 기기의 바로 보내기도 한 번에 하나씩. */
   const directChain = useRef<Promise<unknown>>(Promise.resolve())
   /** 재시도 타이머가 지금 대기 건수를 읽는다(타이머를 다시 걸지 않고). */
@@ -266,6 +266,20 @@ export function useInspection(
     [recordLate],
   )
 
+  /** 판정받지 못한 제품이 화면을 떠난다 — 서버에도 기록이 없으므로 장부가 유일한 흔적이다. */
+  const leaveUnjudged = useCallback(() => {
+    const failed = failedHere.current
+    failedHere.current = null
+    if (failed !== null) void recordLate(failed)
+  }, [recordLate])
+
+  useEffect(() => {
+    scenarioRef.current = scenarioId
+    // 앞 시나리오에서 기다리던 캡처는 «화면이 기다리는 캡처» 가 아니다 — 늦게 판정되면 장부로 간다(확인할 것이 있으면 칩에 오른다).
+    currentId.current = null
+    leaveUnjudged()
+  }, [scenarioId, leaveUnjudged])
+
   const acknowledgeLedger = useCallback(
     (ids: string[]) => {
       void (async () => {
@@ -312,10 +326,15 @@ export function useInspection(
       const claimed = claimedIds.current.delete(item.id)
       const passedStage = passedIds.current.get(item.id)
       passedIds.current.delete(item.id)
+      if (o.kind === 'failed' && item.scenarioId === scenarioRef.current)
+        setUnjudgedAt((at) => (at !== null && at > item.capturedAt ? at : item.capturedAt))
       if (item.id === currentId.current) {
         currentId.current = null
         if (o.kind === 'sent') showResult(item, o.result)
-        else showFailure(o.error)
+        else {
+          failedHere.current = o
+          showFailure(o.error)
+        }
         return
       }
       if (claimed) void recordLate(o)
@@ -476,7 +495,10 @@ export function useInspection(
           const queued = sender ? await sender.add(item).then(() => true, () => false) : false
           if (live()) {
             // 사진을 뜨는 사이 품목이 이미 떠났으면 화면이 기다리는 캡처가 아니다.
-            if (stageRef.current === startedAt) currentId.current = item.id
+            if (stageRef.current === startedAt) {
+              currentId.current = item.id
+              failedHere.current = null // 같은 제품을 다시 찍었다 — 새 답이 이 제품의 결말이다
+            }
             else passedIds.current.set(item.id, startedAt)
             setView({ phase: 'uploading', stage: startedAt, since: Date.parse(item.capturedAt) })
           }
@@ -544,10 +566,11 @@ export function useInspection(
       passedIds.current.set(currentId.current, stageRef.current)
       currentId.current = null
     }
+    leaveUnjudged()
     stageRef.current += 1
     setStage(stageRef.current)
     return uncaptured
-  }, [])
+  }, [leaveUnjudged])
 
   const itemStayed = useCallback(() => {
     joinedRef.current = [...joinedRef.current, stageRef.current].slice(-MAX_SEEN)
@@ -569,7 +592,9 @@ export function useInspection(
   const oldestWaiting = inProgress.find((t) => t !== waitingSince) ?? null
   const here = shown !== null && shown.stage === stage
   const latest = stopped !== null ? stopped.result : here ? shown.result : null
-  const previous = newerOf(here ? null : shown, passedResult)
+  const passed = newerOf(here ? null : shown, passedResult)
+  // 더 나중에 찍은 제품이 판정받지 못했으면 앞선 제품의 판정을 걷는다 — 남아 있으면 판정받지 못한 제품의 것으로 읽힌다.
+  const previous = passed !== null && unjudgedAt !== null && unjudgedAt > passed.capturedAt ? null : passed
 
   const ledger = useMemo(() => ledgerAll.filter((e) => e.acknowledgedAt === undefined), [ledgerAll])
   const acknowledgedCount = ledgerAll.length - ledger.length

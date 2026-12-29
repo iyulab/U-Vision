@@ -754,7 +754,7 @@ describe('useInspection', () => {
     expect(await queue.count()).toBe(0)
   })
 
-  it('화면이 직접 기다리던 캡처의 판정 불가는 장부에 오르지 않는다 — 화면이 보여 준다', async () => {
+  it('화면이 직접 기다리던 캡처의 판정 불가는 제품이 앞에 있는 동안 화면이 보이고, 떠나면 «판정 못함» 으로 장부에 남는다', async () => {
     await useRealQueue()
     h.send.mockRejectedValue(new DetectionUnavailableError('vlm_unavailable'))
     const { result: hook } = await mounted()
@@ -763,6 +763,43 @@ describe('useInspection', () => {
 
     await waitFor(() => expect(hook.current.phase).toBe('unavailable'))
     expect(hook.current.ledger).toEqual([])
+
+    act(() => void hook.current.itemLeft())
+    await waitFor(() => expect(hook.current.ledger.map((e) => e.kind)).toEqual(['unjudged']))
+    act(() => void hook.current.itemLeft()) // 같은 제품을 두 번 올리지 않는다
+    expect(hook.current.ledger).toHaveLength(1)
+  })
+
+  it('판정받지 못한 제품을 떠나기 전에 다시 찍어 판정받으면 장부에 남기지 않는다', async () => {
+    await useRealQueue()
+    h.send.mockRejectedValueOnce(new DetectionUnavailableError('vlm_unavailable')).mockResolvedValue(result('OK'))
+    const { result: hook } = await mounted()
+
+    act(() => hook.current.trigger())
+    await waitFor(() => expect(hook.current.phase).toBe('unavailable'))
+    act(() => hook.current.trigger())
+    await waitFor(() => expect(hook.current.phase).toBe('done'))
+    act(() => void hook.current.itemLeft())
+    await act(async () => void (await new Promise((r) => setTimeout(r, 40))))
+
+    expect(hook.current.ledger).toEqual([])
+  })
+
+  it('판정받지 못한 제품이 더 나중이면 앞선 제품의 OK 를 «앞 제품» 으로 남기지 않는다', async () => {
+    await useRealQueue()
+    h.send.mockResolvedValueOnce(result('OK')).mockRejectedValueOnce(new DetectionUnavailableError('vlm_unavailable'))
+    const { result: hook } = await mounted()
+
+    act(() => hook.current.trigger())
+    await waitFor(() => expect(hook.current.phase).toBe('done'))
+    act(() => void hook.current.itemLeft())
+    expect(hook.current.previous).not.toBeNull()
+    await new Promise((r) => setTimeout(r, 5)) // 찍은 시각이 갈리게
+
+    act(() => hook.current.trigger())
+    await waitFor(() => expect(hook.current.phase).toBe('unavailable'))
+    expect(hook.current.previous).toBeNull()
+    expect(hook.current.history).toHaveLength(1)
   })
 
   it('기기가 저장을 지켜 주지 않으면 그 사실을 알린다', async () => {
