@@ -4,21 +4,29 @@ import { useResource } from '../hooks/useResource'
 import { useLocalToday } from '../hooks/useToday'
 import { getResultsSummary } from '../lib/api'
 import { classNameOf } from '../lib/labels'
-import { addDays, boundsOfLocalDay } from '../lib/localDay'
+import { addDays, boundsOfLocalDay, shortDayText } from '../lib/localDay'
 import { percent } from '../lib/resultSummary'
 import type { Scenario, ScenarioResultsSummary } from '../lib/types'
 import { termOf } from '../lib/verification'
 import { DayNav } from './DayNav'
 
-/** 전날과 견주려면 전날의 판정이 이만큼은 있어야 한다 — 몇 건의 비율은 한 건에 크게 흔들린다. */
+/** 두 날을 견주려면 양쪽 모두 판정이 이만큼은 있어야 한다 — 몇 건의 비율은 한 건에 크게 흔들린다. */
 const MIN_COMPARED = 20
+/** 견줄 날을 찾아 거슬러 가는 날수 — 주말과 짧은 휴일을 건너뛸 만큼. */
+const LOOK_BACK = 7
+
+/** 견줄 날의 집계 — 그 시나리오가 마지막으로 검사한 날. */
+interface Earlier {
+  day: string
+  sum: ScenarioResultsSummary
+}
 
 const decidedOf = (s: ScenarioResultsSummary) => s.total - s.abstained
 const rateOf = (s: ScenarioResultsSummary) => (decidedOf(s) === 0 ? null : s.ng / decidedOf(s))
 
 /**
  * 하루 요약 — 시나리오를 가로질러 «그날 몇 건을 검사했고 불량이 얼마였나» 를 한 번에 본다. 서버가 시나리오마다 센 것을 받고
- * (`GET /results/summary`), 전날과 견준다. 카드의 시간 막대를 누르면 그 시간의 이력으로 간다.
+ * (`GET /results/summary`), 마지막으로 검사한 날과 견준다(쉬는 날은 건너뛴다). 카드의 시간 막대를 누르면 그 시간의 이력으로 간다.
  */
 export function DaySummary({
   scenarios,
@@ -37,8 +45,15 @@ export function DaySummary({
         const { from, to } = boundsOfLocalDay(d)
         return getResultsSummary(from, to)
       }
-      const [now, before] = await Promise.all([read(day), read(addDays(day, -1))])
-      return { now: now.scenarios, before: new Map(before.scenarios.map((s) => [s.scenario_id, s])) }
+      const [now, yesterday] = await Promise.all([read(day), read(addDays(day, -1))])
+      const before = new Map<string, Earlier>()
+      const wanted = now.scenarios.filter((s) => s.total > 0).map((s) => s.scenario_id)
+      for (let back = 1, sums = yesterday; ; sums = await read(addDays(day, -back))) {
+        for (const sum of sums.scenarios)
+          if (sum.total > 0 && !before.has(sum.scenario_id)) before.set(sum.scenario_id, { day: addDays(day, -back), sum })
+        if (++back > LOOK_BACK || wanted.every((id) => before.has(id))) break
+      }
+      return { now: now.scenarios, before }
     },
     '하루 요약을 읽지 못했습니다',
   )
@@ -69,6 +84,7 @@ export function DaySummary({
               scenario={byId.get(s.scenario_id)}
               now={s}
               before={res.data?.before.get(s.scenario_id)}
+              yesterday={addDays(day, -1)}
               onOpen={(hour) => onOpen(s.scenario_id, day, hour)}
             />
           ))}
@@ -86,12 +102,14 @@ function Card({
   scenario,
   now,
   before,
+  yesterday,
   onOpen,
 }: {
   name: string
   scenario: Scenario | undefined
   now: ScenarioResultsSummary
-  before: ScenarioResultsSummary | undefined
+  before: Earlier | undefined
+  yesterday: string
   onOpen: (hour: number | null) => void
 }) {
   const classification = scenario?.type === 'classification'
@@ -117,7 +135,7 @@ function Card({
         </span>
         {showNg && (
           <span data-testid="rate">
-            {badTerm} <b className="text-xl text-white">{rateOf(now) === null ? '—' : percent(rateOf(now)!)}</b> ({now.ng}건) <Change now={now} before={before} />
+            {badTerm} <b className="text-xl text-white">{rateOf(now) === null ? '—' : percent(rateOf(now)!)}</b> ({now.ng}건) <Change now={now} before={before} yesterday={yesterday} />
           </span>
         )}
         {now.abstained > 0 && (
@@ -126,9 +144,22 @@ function Card({
           </span>
         )}
         {now.corrected > 0 && (
-          <span>
+          <span data-testid="corrected">
             사람이 고침 <b>{now.corrected}</b>
+            {showNg && (now.corrected_to_ng > 0 || now.corrected_to_ok > 0) && (
+              <>
+                {' '}
+                ({[now.corrected_to_ng > 0 && `놓친 것 ${now.corrected_to_ng}`, now.corrected_to_ok > 0 && `잘못 잡은 것 ${now.corrected_to_ok}`]
+                  .filter(Boolean)
+                  .join(' · ')})
+              </>
+            )}
           </span>
+        )}
+        {now.pending > 0 && (
+          <button onClick={() => onOpen(null)} className="min-h-11 text-amber-300 underline">
+            사람 확인을 기다림 <b>{now.pending}</b>
+          </button>
         )}
       </div>
       <Hours hours={now.hours} badTerm={showNg ? badTerm : null} onOpen={onOpen} />
@@ -145,16 +176,19 @@ function Card({
   )
 }
 
-function Change({ now, before }: { now: ScenarioResultsSummary; before: ScenarioResultsSummary | undefined }) {
+function Change({ now, before, yesterday }: { now: ScenarioResultsSummary; before: Earlier | undefined; yesterday: string }) {
   const rate = rateOf(now)
   if (rate === null) return null
-  if (before === undefined || decidedOf(before) < MIN_COMPARED) return <span className="text-slate-400">전날 표본이 적어 견주지 않음</span>
-  const points = Math.round((rate - rateOf(before)!) * 1000) / 10
-  if (points === 0) return <span className="text-slate-400">전날과 같음</span>
+  if (before === undefined) return <span className="text-slate-400">지난 {LOOK_BACK}일에 견줄 검사가 없음</span>
+  const name = before.day === yesterday ? '전날' : shortDayText(before.day)
+  if (decidedOf(now) < MIN_COMPARED) return <span className="text-slate-400">아직 {MIN_COMPARED}건이 안 돼 견주지 않음</span>
+  if (decidedOf(before.sum) < MIN_COMPARED) return <span className="text-slate-400">{name} 표본이 적어 견주지 않음</span>
+  const points = Math.round((rate - rateOf(before.sum)!) * 1000) / 10
+  if (points === 0) return <span className="text-slate-400">{name}과 비율이 같음</span>
   return (
     <span className={points > 0 ? 'text-red-300' : 'text-emerald-300'}>
-      전날보다 {points > 0 ? '+' : '−'}
-      {Math.abs(points)}점
+      {name}보다 {points > 0 ? '+' : '−'}
+      {Math.abs(points)}%p
     </span>
   )
 }

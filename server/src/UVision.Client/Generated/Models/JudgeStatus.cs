@@ -26,6 +26,8 @@ namespace UVision.Client.Models
 #else
         public string Endpoint { get; set; }
 #endif
+        /// <summary>The last_duration_ms property</summary>
+        public long? LastDurationMs { get; set; }
         /// <summary>The last_error property</summary>
 #if NETSTANDARD2_1_OR_GREATER || NETCOREAPP3_1_OR_GREATER
 #nullable enable
@@ -84,6 +86,7 @@ namespace UVision.Client.Models
                 { "consecutive_failures", n => { ConsecutiveFailures = n.GetIntValue(); } },
                 { "enabled", n => { Enabled = n.GetBoolValue(); } },
                 { "endpoint", n => { Endpoint = n.GetStringValue(); } },
+                { "last_duration_ms", n => { LastDurationMs = n.GetLongValue(); } },
                 { "last_error", n => { LastError = n.GetStringValue(); } },
                 { "last_error_at", n => { LastErrorAt = n.GetDateTimeOffsetValue(); } },
                 { "last_success_at", n => { LastSuccessAt = n.GetDateTimeOffsetValue(); } },
@@ -102,6 +105,7 @@ namespace UVision.Client.Models
             writer.WriteIntValue("consecutive_failures", ConsecutiveFailures);
             writer.WriteBoolValue("enabled", Enabled);
             writer.WriteStringValue("endpoint", Endpoint);
+            writer.WriteLongValue("last_duration_ms", LastDurationMs);
             writer.WriteStringValue("last_error", LastError);
             writer.WriteDateTimeOffsetValue("last_error_at", LastErrorAt);
             writer.WriteDateTimeOffsetValue("last_success_at", LastSuccessAt);

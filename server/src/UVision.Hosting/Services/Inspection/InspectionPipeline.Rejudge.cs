@@ -50,6 +50,8 @@ public sealed partial class InspectionPipeline
             {
                 if (!classifier.IsEnabled)
                     return Abstained(tier, "ml", "ml disabled", null);
+                if (!await classifier.HasModelAsync(scenario.ScenarioId, cancellationToken))
+                    return Abstained(tier, "ml", "no model yet", null);
                 var outcome = AcceptMl(await ClassifySafelyAsync(image, scenario.ScenarioId, cancellationToken), effective);
                 return outcome.Result is { } c
                     ? new RejudgeOpinion

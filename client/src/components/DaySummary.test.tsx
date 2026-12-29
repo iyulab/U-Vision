@@ -14,6 +14,9 @@ const sum = (id: string, over: Partial<ScenarioResultsSummary> = {}): ScenarioRe
   ng: 0,
   abstained: 0,
   corrected: 0,
+  corrected_to_ng: 0,
+  corrected_to_ok: 0,
+  pending: 0,
   classes: [],
   hours: [],
   ...over,
@@ -53,7 +56,7 @@ describe('DaySummary', () => {
     render(<DaySummary scenarios={scenarios} onOpen={onOpen} />)
     const card = within(await screen.findByRole('region', { name: '플랜지' }))
     expect(card.getByTestId('rate').textContent).toContain('10%')
-    expect(card.getByTestId('rate').textContent).toContain('전날보다 +5점')
+    expect(card.getByTestId('rate').textContent).toContain('전날보다 +5%p')
     expect(screen.getByText(/이날 검사가 없는 시나리오: 쉬는 라인/)).toBeTruthy()
     fireEvent.click(card.getByRole('button', { name: /^9시 101건/ }))
     expect(onOpen).toHaveBeenCalledWith('flange', '2026-12-28', 9)
@@ -63,6 +66,33 @@ describe('DaySummary', () => {
     answer([busy], [sum('flange', { total: 3, ng: 3 })])
     render(<DaySummary scenarios={scenarios} onOpen={vi.fn()} />)
     expect((await screen.findByTestId('rate')).textContent).toContain('전날 표본이 적어 견주지 않음')
+  })
+
+  it('쉬는 날은 건너뛰고 마지막으로 검사한 날과 견준다', async () => {
+    const friday = '2026-12-24T15:00:00.000Z'
+    vi.mocked(api.getResultsSummary).mockImplementation(async (from, to) => ({
+      from,
+      to,
+      scenarios: [from === TODAY ? busy : from === friday ? sum('flange', { total: 100, ng: 5 }) : sum('flange')],
+    }))
+    render(<DaySummary scenarios={scenarios} onOpen={vi.fn()} />)
+    expect((await screen.findByTestId('rate')).textContent).toContain('12월 25일(금)보다 +5%p')
+    expect(api.getResultsSummary).toHaveBeenCalledTimes(4)
+  })
+
+  it('오늘 판정이 몇 건뿐이면 비율의 변화를 말하지 않는다', async () => {
+    answer([sum('flange', { total: 1, ng: 1 })], [sum('flange', { total: 100, ng: 5 })])
+    render(<DaySummary scenarios={scenarios} onOpen={vi.fn()} />)
+    expect((await screen.findByTestId('rate')).textContent).toContain('아직 20건이 안 돼 견주지 않음')
+  })
+
+  it('불량이 0% 여도 사람을 기다리는 건수와 고친 방향을 보인다', async () => {
+    answer([sum('flange', { total: 36, ok: 36, corrected: 6, corrected_to_ng: 5, corrected_to_ok: 1, pending: 10 })], [])
+    const onOpen = vi.fn()
+    render(<DaySummary scenarios={scenarios} onOpen={onOpen} />)
+    expect((await screen.findByTestId('corrected')).textContent).toBe('사람이 고침 6 (놓친 것 5 · 잘못 잡은 것 1)')
+    fireEvent.click(screen.getByRole('button', { name: '사람 확인을 기다림 10' }))
+    expect(onOpen).toHaveBeenCalledWith('flange', '2026-12-28', null)
   })
 
   it('읽지 못한 것을 «기록이 없습니다» 로 말하지 않는다', async () => {

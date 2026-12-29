@@ -6,12 +6,13 @@ import type { Scenario } from '../lib/types'
 const getAuthority = vi.fn()
 const getMetrics = vi.fn()
 const promoteAuthority = vi.fn()
+const demoteAuthority = vi.fn()
 
 vi.mock('../lib/api', () => ({
   getAuthority: (id: string) => getAuthority(id),
   getMetrics: (id: string, date: string, days: number) => getMetrics(id, date, days),
   promoteAuthority: (...args: unknown[]) => promoteAuthority(...args),
-  demoteAuthority: vi.fn(),
+  demoteAuthority: (...args: unknown[]) => demoteAuthority(...args),
   listScenarioTypes: () => Promise.resolve(SCENARIO_TYPES),
 }))
 
@@ -23,6 +24,7 @@ afterEach(() => {
   getAuthority.mockReset()
   getMetrics.mockReset()
   promoteAuthority.mockReset()
+  demoteAuthority.mockReset()
 })
 
 // 서버가 주는 근거 창 · 기준(설치 설정값) — 패널은 이 값을 그대로 쓴다.
@@ -42,7 +44,7 @@ describe('AuthorityPanel', () => {
     render(<AuthorityPanel scenarios={scenarios} initialScenarioId="watch" runWithPin={vi.fn()} />)
 
     expect(await screen.findByTestId('stream-only')).toBeTruthy()
-    expect(screen.queryByText('한 단계 격하')).toBeNull()
+    expect(screen.queryByText(/단계로 내리기$/)).toBeNull()
     expect(getAuthority).not.toHaveBeenCalled()
   })
 
@@ -58,8 +60,8 @@ describe('AuthorityPanel', () => {
     render(<AuthorityPanel scenarios={scenarios} initialScenarioId="photo" runWithPin={vi.fn()} />)
 
     expect((await screen.findByTestId('no-ml-judge')).textContent).toContain('ML 판정원이 켜져 있지 않습니다')
-    expect(screen.queryByText(/로 격상$/)).toBeNull()
-    expect(screen.getByText('한 단계 격하')).toBeTruthy()
+    expect(screen.queryByText(/단계로 올리기$/)).toBeNull()
+    expect(screen.getByText(/단계로 내리기$/)).toBeTruthy()
   })
 
   it('shadow 에서 advisory 로 올리는 것은 ML 판정원이 없어도 된다(판정 권한을 주지 않는 단계)', async () => {
@@ -67,7 +69,7 @@ describe('AuthorityPanel', () => {
     getMetrics.mockResolvedValue({})
     render(<AuthorityPanel scenarios={scenarios} initialScenarioId="photo" runWithPin={vi.fn()} />)
 
-    expect(await screen.findByText(/로 격상/)).toBeTruthy()
+    expect(await screen.findByText(/단계로 올리기$/)).toBeTruthy()
     expect(screen.queryByTestId('no-ml-judge')).toBeNull()
   })
 
@@ -76,7 +78,7 @@ describe('AuthorityPanel', () => {
     getMetrics.mockResolvedValue({})
     render(<AuthorityPanel scenarios={scenarios} initialScenarioId="photo" runWithPin={vi.fn()} />)
 
-    expect(await screen.findByText('한 단계 격하')).toBeTruthy()
+    expect(await screen.findByText(/단계로 내리기$/)).toBeTruthy()
     expect(screen.queryByTestId('stream-only')).toBeNull()
     expect(getAuthority).toHaveBeenCalledWith('photo')
   })
@@ -180,7 +182,7 @@ describe('AuthorityPanel', () => {
     promoteAuthority.mockResolvedValue(undefined)
     render(<AuthorityPanel scenarios={scenarios} initialScenarioId="photo" runWithPin={runWithPin} />)
 
-    fireEvent.click(await screen.findByText(/로 격상/))
+    fireEvent.click(await screen.findByText(/단계로 올리기$/))
     expect(await screen.findByTestId('acknowledge-box')).toBeTruthy()
     expect(promoteAuthority).not.toHaveBeenCalled()
 
@@ -194,7 +196,7 @@ describe('AuthorityPanel', () => {
     getMetrics.mockResolvedValue({ promotion_eligible: false })
     render(<AuthorityPanel scenarios={scenarios} initialScenarioId="photo" runWithPin={runWithPin} />)
 
-    fireEvent.click(await screen.findByText(/로 격상/))
+    fireEvent.click(await screen.findByText(/단계로 올리기$/))
     fireEvent.click(await screen.findByText('취소'))
     expect(screen.queryByTestId('acknowledge-box')).toBeNull()
     expect(promoteAuthority).not.toHaveBeenCalled()
@@ -207,10 +209,26 @@ describe('AuthorityPanel', () => {
     render(<AuthorityPanel scenarios={scenarios} initialScenarioId="photo" runWithPin={runWithPin} />)
 
     await screen.findByTestId('promotion-evidence')
-    fireEvent.click(screen.getByText(/로 격상/))
+    fireEvent.click(screen.getByText(/단계로 올리기$/))
     await waitFor(() => expect(promoteAuthority).toHaveBeenCalledTimes(1))
-    expect(promoteAuthority).toHaveBeenCalledWith('photo', 'co_primary', '1234', 'console')
+    expect(promoteAuthority).toHaveBeenCalledWith('photo', 'co_primary', '1234', 'console', undefined)
     expect(screen.queryByTestId('acknowledge-box')).toBeNull()
+  })
+
+  it('내리기 단추가 어느 단계로 가는지 말하고, 적은 까닭이 이력에 남도록 함께 보낸다', async () => {
+    getAuthority.mockResolvedValue({
+      stage: 'advisory',
+      history: [{ from: 'co_primary', to: 'advisory', at: '2026-12-03T02:00:00Z', by: 'console', mode: 'demote-manual', reason: '새 조명' }],
+      evidence: EVIDENCE,
+    })
+    getMetrics.mockResolvedValue({})
+    demoteAuthority.mockResolvedValue(undefined)
+    render(<AuthorityPanel scenarios={scenarios} initialScenarioId="photo" runWithPin={runWithPin} />)
+
+    fireEvent.change(await screen.findByLabelText(/까닭/), { target: { value: ' 렌즈 교체 ' } })
+    fireEvent.click(screen.getByText('«그림자(기록만)» 단계로 내리기'))
+    await waitFor(() => expect(demoteAuthority).toHaveBeenCalledWith('photo', '1234', 'console', '렌즈 교체'))
+    expect(screen.getByText('새 조명')).toBeTruthy()
   })
 
   it('자동 격하 이력은 서버가 적은 근거를 함께 보인다', async () => {

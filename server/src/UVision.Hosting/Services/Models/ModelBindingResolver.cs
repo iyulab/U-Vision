@@ -20,6 +20,17 @@ public sealed class ModelBindingResolver
         _logger = logger;
     }
 
+    /// <summary>쓰는 판이 정해져 있는가 — 읽지 못했으면 있다고 답한다(부르는 쪽이 물어보고 실패로 남긴다).</summary>
+    public async Task<bool> HasActiveAsync(string scenarioId, CancellationToken ct = default)
+    {
+        try { return await _registry.ReadPointerAsync(scenarioId, ct) is not null; }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            _logger.LogWarning(ex, "쓰는 판을 읽지 못함 (scenario={ScenarioId})", scenarioId);
+            return true;
+        }
+    }
+
     public async Task<ModelBinding?> ResolveAsync(string scenarioId, CancellationToken ct = default)
     {
         try

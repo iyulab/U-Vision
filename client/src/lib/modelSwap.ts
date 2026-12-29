@@ -6,7 +6,7 @@ export function whyNotText(why: string | undefined, version: string): string | n
     case undefined:
       return null
     case 'authority':
-      return '전용 모델이 판정 권한을 가진 단계라 바꾸는 것은 관리자가 정합니다.'
+      return '전용 모델의 답이 라인을 멈추거나 판정을 정하는 단계라 바꾸는 것은 관리자가 정합니다.'
     case 'held':
       return '교체를 멈춰 두어 바꾸지 않습니다.'
     case 'won_while_held':
@@ -30,7 +30,7 @@ export function swapText(s: ModelSwapStatus): { tone: 'calm' | 'go' | 'warn'; te
     case 'off':
       return s.events.length ? { tone: 'calm', text: '스스로 바꾸기가 꺼져 있습니다 — 쓰는 판은 관리자가 승격합니다.' } : null
     case 'person':
-      return { tone: 'calm', text: '전용 모델이 판정 권한을 가진 단계입니다 — 바꾸기도 되돌리기도 관리자가 합니다.' }
+      return { tone: 'calm', text: '전용 모델의 답이 라인을 멈추거나 판정을 정하는 단계입니다 — 바꾸기도 되돌리기도 관리자가 합니다.' }
     case 'held':
       return s.hold?.auto
         ? { tone: 'warn', text: '바꾼 판을 잇달아 되돌려 교체를 멈췄습니다. 배우고 겨루는 일은 계속하지만, 이긴 판이 나와도 바꾸지 않습니다.' }

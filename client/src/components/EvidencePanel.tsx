@@ -11,7 +11,7 @@ import {
   notableAnnotations,
   operativeRows,
   opinionText,
-  outcomeText,
+  stepOutcomeText,
   stepName,
   tierText,
   votesText,
@@ -86,17 +86,19 @@ function EvidenceView({
 
       {e.path !== undefined && e.path.length > 0 && (
         <ol className="space-y-1">
-          {e.path.map((step) => (
-            <li key={step.tier} className="flex items-baseline justify-between gap-3">
-              <span className="text-slate-300">{stepName(step)}</span>
-              <span className="text-right">
-                <span className={step.outcome === 'settled' ? 'font-medium text-emerald-300' : 'text-amber-300'}>
-                  {outcomeText(step.outcome)}
+          {e.path.map((step) => {
+            const did = stepOutcomeText(step, e.settled_by?.tier)
+            const answered = step.outcome === 'settled' || step.outcome === 'shadowed'
+            return (
+              <li key={step.tier} className="flex items-baseline justify-between gap-3">
+                <span className="text-slate-300">{stepName(step)}</span>
+                <span className="text-right">
+                  <span className={did.used ? 'font-medium text-emerald-300' : answered ? 'text-slate-300' : 'text-amber-300'}>{did.text}</span>
+                  {step.detail !== undefined && !answered && <StepDetail abstained={step.outcome === 'abstained'} detail={step.detail} />}
                 </span>
-                {step.detail !== undefined && <StepDetail abstained={step.outcome === 'abstained'} detail={step.detail} />}
-              </span>
-            </li>
-          ))}
+              </li>
+            )
+          })}
         </ol>
       )}
 

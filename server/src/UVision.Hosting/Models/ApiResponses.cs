@@ -119,6 +119,11 @@ public sealed record JudgeStatus
 
     /// <summary>마지막 성공 뒤의 연속 실패 수 — 0 이면 마지막 호출이 성공이거나 호출이 없었다.</summary>
     [JsonPropertyName("consecutive_failures")] public required int ConsecutiveFailures { get; init; }
+
+    /// <summary>마지막으로 성공한 호출이 답하는 데 걸린 밀리초 — 닿기는 하지만 느린 판정원을 가른다. 재지 않는 역할(기억 · 학습기) · 성공이 없으면 생략.</summary>
+    [JsonPropertyName("last_duration_ms")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public long? LastDurationMs { get; init; }
 }
 
 /// <summary>데이터 루트가 놓인 볼륨의 여유(<c>GET /health</c>).</summary>

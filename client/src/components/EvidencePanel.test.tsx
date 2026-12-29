@@ -43,6 +43,20 @@ function open() {
 }
 
 describe('EvidencePanel', () => {
+  it('전용 모델이 확정한 판정에서 라우터의 «확정» · 영어 사유가 실제 결정과 어긋나 보이지 않는다', async () => {
+    getDecisionEvidence.mockResolvedValue({
+      ...BASE,
+      settled_by: { tier: 'ml', kind: 'ml' },
+      path: [
+        { tier: 'ml', kind: 'ml', outcome: 'shadowed', detail: 'in shadow for this slice' },
+        { tier: 'vlm', kind: 'vlm', outcome: 'settled' },
+      ],
+    })
+    open()
+    const steps = (await screen.findAllByRole('listitem')).map((li) => li.textContent)
+    expect(steps).toEqual(['전용 모델이 답으로 확정', 'VLM답함(참고)'])
+  })
+
   it('펼치기 전에는 서버를 부르지 않는다', () => {
     render(<EvidencePanel scenarioId="demo" date="2026-11-04" imageId="img_1" />)
     expect(getDecisionEvidence).not.toHaveBeenCalled()
@@ -53,8 +67,8 @@ describe('EvidencePanel', () => {
     open()
     await waitFor(() => expect(screen.getByText(/VLM의 답으로 확정/)).toBeTruthy())
     expect(getDecisionEvidence).toHaveBeenCalledWith('demo', '2026-11-04', 'img_1')
-    expect(screen.getByText('답했으나 확정 권한 없음')).toBeTruthy()
-    expect(screen.getByText('확정')).toBeTruthy()
+    expect(screen.getByText('답함(참고)')).toBeTruthy()
+    expect(screen.getByText('이 답으로 확정')).toBeTruthy()
     // 아래 단의 답은 레코드의 ML 결과 — VLM 과 다르면 «불일치» 로 드러난다.
     expect(screen.getByText(/ng/)).toBeTruthy()
     expect(screen.getByText(/불일치/)).toBeTruthy()
@@ -100,7 +114,7 @@ describe('EvidencePanel', () => {
       open()
       await waitFor(() => expect(screen.getByText(/사람이 정한 라벨/)).toBeTruthy())
       expect(screen.getByText(/더 센 판정자\(오라클\)의 소견/)).toBeTruthy()
-      expect(screen.getByText(/더 센 판정자\(오라클\) 이\(가\) 원 판정과 다릅니다/)).toBeTruthy()
+      expect(screen.getByText(/원 판정과 다른 답: 더 센 판정자\(오라클\)/)).toBeTruthy()
     })
   })
 

@@ -237,6 +237,30 @@ public class MloopClassifierTests
 
             Assert.Contains("name=default", capturedQuery); // 미등록 → 전역 폴백
             Assert.Null(result.ModelVersion);
+            Assert.True(await classifier.HasModelAsync("chromate"));
+        }
+        finally
+        {
+            if (Directory.Exists(dataPath)) Directory.Delete(dataPath, recursive: true);
+        }
+    }
+
+    [Fact]
+    public async Task HasModel_FollowsTheActiveVersion_WhenNoGlobalModelIsNamed()
+    {
+        var dataPath = Path.Combine(Path.GetTempPath(), "uv-mloop-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            var paths = new StoragePaths(new StorageOptions { DataPath = dataPath }, AppContext.BaseDirectory);
+            var resolver = new ModelBindingResolver(new FileModelRegistry(paths), NullLogger<ModelBindingResolver>.Instance);
+            var asked = false;
+            var classifier = new MloopClassifier(
+                MloopClient.Create("http://fake", 30, null, new CapturingHandler(_ => { asked = true; return "{}"; })),
+                new MlOptions { Provider = "mloop" }, resolver);
+
+            Assert.False(await classifier.HasModelAsync("chromate"));
+            await Assert.ThrowsAsync<InvalidOperationException>(() => classifier.ClassifyAsync(new byte[] { 1 }, "chromate"));
+            Assert.False(asked); // 없는 이름을 서버에 묻지 않는다
         }
         finally
         {

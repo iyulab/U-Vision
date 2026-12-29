@@ -11,7 +11,14 @@ Changes to the `UVision.Hosting` and `UVision.Client` NuGet packages. Versions 0
 - A photo in the history can be handed over with «모르겠음 — 다른 사람에게» when the person looking at it suspects the verdict but does not know the answer. It goes to the front of the photo check of the other tablets, and comes back to the tablet that sent it only when nothing else is left to ask. `POST /questions/refer` does the same.
 - `GET /metrics`, `/memory` and `/flywheel` take an optional `utc_offset` (minutes, east positive) and then count the local day from midnight to midnight instead of a server date folder (UTC).
 
+- `GET /results/summary` tells the direction of the corrections (`corrected_to_ng`, `corrected_to_ok`) and how many verdicts wait for a person (`pending`). The «하루 요약» tab shows both and opens the waiting ones.
+- `GET /admin/judges` has `last_duration_ms`, how long the last answer of the VLM and the model took. The console calls a judge that takes 10 seconds or more «느림» instead of «연결됨».
+- Raising or lowering the authority stage takes an optional reason, and the history shows it.
+
 ### Changed
+- `UVision:Ml:Model` (`ML_MODEL`) is empty by default instead of `default`. With no registered version and no configured name, the model is not asked: a scenario that has not trained anything yet is judged by the VLM alone, instead of recording a failed call for every item. An installation that serves a model named `default` without registering a version sets `ML_MODEL=default`.
+- The «하루 요약» tab compares with the last day that had inspections, up to 7 days back, and makes no comparison when either day has fewer than 20.
+- The history and the metrics keep the chosen date when the scenario changes.
 - The metrics and label audit screens pick a day of the device's own clock, like the history. The retention and delete screens still work on server dates, and say from when to when that is on the device's clock.
 - A sorting scenario without a must-catch class now steps down by itself when the model gets worse. The defect recall that the automatic step down used does not exist there, so a stage raised by a person stayed forever. The model and the VLM are compared against the labels, a part counts once, and the stage goes down when the VLM is clearly right more often. `classification.ml_vs_vlm` in the metrics shows the counts, and the authority screen no longer asks for defect samples that can never come.
 - When the model and the VLM disagree in a sorting scenario without a must-catch class, the item goes to the review list at every stage. The two stages where the model has a say used to stop capture.
@@ -21,6 +28,10 @@ Changes to the `UVision.Hosting` and `UVision.Client` NuGet packages. Versions 0
 - The shutter button stays in the middle of the screen when the recent list appears. A new scenario starts with the capture and speed settings folded.
 
 ### Fixed
+- An item that could not be judged while it was in front of the camera left no trace once it moved on. It now stays under «확인할 캡처» as «판정 못함» until someone confirms it, unless it was photographed again and judged.
+- After an item that could not be judged, the green card of the item before it stayed on the screen and read as its verdict. The card is taken down.
+- The judge status keeps no old «연결됨» on the screen when the server cannot be reached, and says so in Korean.
+- Degraded verdicts are no longer counted as judged by the model in the metrics.
 - An exam photo can no longer be uploaded as a reference image. The judge was shown the answer to a question it was later graded on, which made duels, criteria trials and the automatic steps look better than they were. The upload is refused with 409, also before the photo is answered. Only an identical file is recognized, not a resized or re-encoded copy.
 
 ## [0.14.0] - 2026-12-28

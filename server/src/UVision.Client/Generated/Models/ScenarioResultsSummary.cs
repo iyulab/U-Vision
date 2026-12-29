@@ -26,6 +26,10 @@ namespace UVision.Client.Models
 #endif
         /// <summary>The corrected property</summary>
         public int? Corrected { get; set; }
+        /// <summary>The corrected_to_ng property</summary>
+        public int? CorrectedToNg { get; set; }
+        /// <summary>The corrected_to_ok property</summary>
+        public int? CorrectedToOk { get; set; }
         /// <summary>The hours property</summary>
 #if NETSTANDARD2_1_OR_GREATER || NETCOREAPP3_1_OR_GREATER
 #nullable enable
@@ -38,6 +42,8 @@ namespace UVision.Client.Models
         public int? Ng { get; set; }
         /// <summary>The ok property</summary>
         public int? Ok { get; set; }
+        /// <summary>The pending property</summary>
+        public int? Pending { get; set; }
         /// <summary>The scenario_id property</summary>
 #if NETSTANDARD2_1_OR_GREATER || NETCOREAPP3_1_OR_GREATER
 #nullable enable
@@ -76,9 +82,12 @@ namespace UVision.Client.Models
                 { "abstained", n => { Abstained = n.GetIntValue(); } },
                 { "classes", n => { Classes = n.GetCollectionOfObjectValues<global::UVision.Client.Models.ResultsClassCount>(global::UVision.Client.Models.ResultsClassCount.CreateFromDiscriminatorValue)?.AsList(); } },
                 { "corrected", n => { Corrected = n.GetIntValue(); } },
+                { "corrected_to_ng", n => { CorrectedToNg = n.GetIntValue(); } },
+                { "corrected_to_ok", n => { CorrectedToOk = n.GetIntValue(); } },
                 { "hours", n => { Hours = n.GetCollectionOfObjectValues<global::UVision.Client.Models.ResultsHour>(global::UVision.Client.Models.ResultsHour.CreateFromDiscriminatorValue)?.AsList(); } },
                 { "ng", n => { Ng = n.GetIntValue(); } },
                 { "ok", n => { Ok = n.GetIntValue(); } },
+                { "pending", n => { Pending = n.GetIntValue(); } },
                 { "scenario_id", n => { ScenarioId = n.GetStringValue(); } },
                 { "total", n => { Total = n.GetIntValue(); } },
             };
@@ -93,9 +102,12 @@ namespace UVision.Client.Models
             writer.WriteIntValue("abstained", Abstained);
             writer.WriteCollectionOfObjectValues<global::UVision.Client.Models.ResultsClassCount>("classes", Classes);
             writer.WriteIntValue("corrected", Corrected);
+            writer.WriteIntValue("corrected_to_ng", CorrectedToNg);
+            writer.WriteIntValue("corrected_to_ok", CorrectedToOk);
             writer.WriteCollectionOfObjectValues<global::UVision.Client.Models.ResultsHour>("hours", Hours);
             writer.WriteIntValue("ng", Ng);
             writer.WriteIntValue("ok", Ok);
+            writer.WriteIntValue("pending", Pending);
             writer.WriteStringValue("scenario_id", ScenarioId);
             writer.WriteIntValue("total", Total);
             writer.WriteAdditionalData(AdditionalData);

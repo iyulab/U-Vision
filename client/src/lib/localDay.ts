@@ -43,6 +43,12 @@ export function folderSpanText(first: string, last: string): string {
   return `${text(Date.parse(`${first}T00:00:00Z`))} ~ ${text(Date.parse(`${last}T00:00:00Z`) + 86_400_000)}`
 }
 
+/** 문장 속에서 부르는 짧은 이름 — «12월 26일(토)». */
+export function shortDayText(day: string): string {
+  const at = midnight(day)
+  return `${at.getMonth() + 1}월 ${at.getDate()}일(${at.toLocaleDateString('ko-KR', { weekday: 'short' })})`
+}
+
 /** 화면에 부르는 이름 — «12월 27일 (일) · 어제». */
 export function dayText(day: string, today: string): string {
   const name = midnight(day).toLocaleDateString('ko-KR', { month: 'long', day: 'numeric', weekday: 'short' })

@@ -30,7 +30,7 @@ public static class JudgeStatusEndpoints
                         Role = role, Provider = provider, Enabled = enabled, Simulated = provider == "mock",
                         Endpoint = Origin(endpoint),
                         LastSuccessAt = h.LastSuccessAt, LastErrorAt = h.LastErrorAt, LastError = h.LastError,
-                        ConsecutiveFailures = h.ConsecutiveFailures,
+                        ConsecutiveFailures = h.ConsecutiveFailures, LastDurationMs = h.LastDurationMs,
                     };
                 }
 

@@ -4,7 +4,10 @@ import type { JudgeStatus } from './types'
  * 판정원 연결 상태 한 칸의 보기(시안 `flywheel-console.html` ②) — 꺼짐 · 모의 · 오류를 세 표지로 가른다.
  * 화면은 켜지 않는다: 켜고 끄는 것은 설치자의 설정이라 칸마다 그 설정 이름만 알린다.
  */
-export type JudgeChip = 'off' | 'mock' | 'error' | 'idle' | 'ok'
+export type JudgeChip = 'off' | 'mock' | 'error' | 'idle' | 'slow' | 'ok'
+
+/** 마지막 응답이 이보다 오래 걸렸으면 «느림» — 닿기는 하지만 라인이 기다린다. */
+export const SLOW_MS = 10_000
 
 export interface JudgeView {
   role: string
@@ -50,6 +53,7 @@ const CHIP_TEXT: Record<JudgeChip, string> = {
   mock: '모의',
   error: '오류',
   idle: '아직 호출 없음',
+  slow: '느림',
   ok: '연결됨',
 }
 
@@ -74,6 +78,7 @@ export function judgeChip(j: JudgeStatus): JudgeChip {
   if (j.simulated) return 'mock'
   if (failingNow(j)) return 'error'
   if (!j.last_success_at && !j.last_error_at) return 'idle'
+  if ((j.last_duration_ms ?? 0) >= SLOW_MS) return 'slow'
   return 'ok'
 }
 
@@ -83,6 +88,7 @@ export function describeJudge(j: JudgeStatus): JudgeView {
   if (chip !== 'off') {
     rows.push(['끝점', j.endpoint ?? '—'])
     rows.push(['마지막 성공', j.last_success_at ? shortTime(j.last_success_at) : '없음'])
+    if (j.last_duration_ms != null) rows.push(['마지막 응답에 걸린 시간', `${(j.last_duration_ms / 1000).toFixed(1)}초`])
     rows.push([
       '마지막 오류',
       j.last_error_at
@@ -94,6 +100,7 @@ export function describeJudge(j: JudgeStatus): JudgeView {
   if (chip === 'off') note = OFF_MEANING[j.role] ?? '꺼져 있습니다 — 오류가 아닙니다.'
   else if (chip === 'mock') note = '모의 판정원은 사진을 보지 않습니다 — 그 답과 메트릭을 격상 근거로 쓰지 마세요.'
   else if (chip === 'error') note = ERROR_EFFECT[j.role] ?? null
+  else if (chip === 'slow') note = '답은 오지만 오래 걸립니다 — 찍은 제품의 판정이 그만큼 늦게 나옵니다. 판정 서버의 부하와 네트워크를 점검하세요.'
   else if (chip === 'idle') note = '엔진이 시작된 뒤 아직 부르지 않았습니다(마지막 성공 · 오류는 엔진이 기억하는 동안만 남습니다).'
   return {
     role: j.role,

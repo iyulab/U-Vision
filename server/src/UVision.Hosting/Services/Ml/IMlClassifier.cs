@@ -73,6 +73,12 @@ public interface IMlClassifier
     /// <summary>전용 모델이 준비돼 분류 가능한가. false 면 <see cref="ClassifyAsync"/> 호출 금지.</summary>
     bool IsEnabled { get; }
 
+    /// <summary>
+    /// 이 시나리오에 물어볼 모델이 있는가 — 아직 배운 판이 없으면 false 고, 그때는 묻지 않는다(실패가 아니라 «아직 없음»). 있는지 확인하지 못했으면
+    /// true 다: 물어보고 실패로 남긴다.
+    /// </summary>
+    Task<bool> HasModelAsync(string scenarioId, CancellationToken cancellationToken = default) => Task.FromResult(true);
+
     /// <summary>이미지 1장을 시나리오의 전용 모델로 분류한다.</summary>
     Task<MlClassification> ClassifyAsync(
         ReadOnlyMemory<byte> image, string scenarioId, CancellationToken cancellationToken = default);

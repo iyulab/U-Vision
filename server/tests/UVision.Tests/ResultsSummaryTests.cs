@@ -15,11 +15,11 @@ public class ResultsSummaryTests
 {
     private const string Url = "/api/u-vision/results/summary";
 
-    private static Task SeedAsync(UVisionApiFactory factory, string id, string at, Verdict verdict, string? cls = null, bool? abstained = null, string? taken = null) =>
+    private static Task SeedAsync(UVisionApiFactory factory, string id, string at, Verdict verdict, string? cls = null, bool? abstained = null, string? taken = null, bool? review = null) =>
         factory.Services.GetRequiredService<IInspectionStore>().SaveAsync(new byte[] { 1, 2, 3 }, ".jpg", new StoredResult
         {
             ScenarioId = "demo", ImageId = id, Verdict = verdict, Findings = "", Confidence = 0.9, Timestamp = at,
-            ImageFile = id + ".jpg", Class = cls, Abstained = abstained, CapturedAt = taken,
+            ImageFile = id + ".jpg", Class = cls, Abstained = abstained, CapturedAt = taken, RequiresReview = review,
         }, default);
 
     [Fact]
@@ -43,11 +43,33 @@ public class ResultsSummaryTests
         Assert.Equal("2026-12-24T15:00:00Z", summary!.From);
         var demo = Assert.Single(summary.Scenarios, s => s.ScenarioId == "demo");
         Assert.Equal((3, 1, 1, 1, 1), (demo.Total, demo.Ok, demo.Ng, demo.Abstained, demo.Corrected));
+        Assert.Equal((1, 0, 0), (demo.CorrectedToNg, demo.CorrectedToOk, demo.Pending));
         // 찍은 시각(11:59)의 칸에 든다 — 기록한 시각(12:05)이 아니라.
         Assert.Equal(
             [("2026-12-24T15:00:00Z", 1, 1), ("2026-12-25T02:00:00Z", 1, 0), ("2026-12-25T03:00:00Z", 1, 0)],
             demo.Hours.Select(h => (h.Start, h.Total, h.Ng)));
         Assert.Equal([("scratch", 1, 1)], demo.Classes.Select(c => (c.Class, c.Total, c.Ng)));
+    }
+
+    [Fact]
+    public async Task TellsWhichWayPeopleCorrected_AndHowManyStillWait()
+    {
+        using var factory = new UVisionApiFactory();
+        var client = factory.CreateClient();
+        await SeedAsync(factory, "missed", "2026-12-25T03:00:00Z", Verdict.OK, review: true);
+        await SeedAsync(factory, "false-alarm", "2026-12-25T03:01:00Z", Verdict.NG, cls: "scratch");
+        await SeedAsync(factory, "other-defect", "2026-12-25T03:02:00Z", Verdict.NG, cls: "scratch");
+        await SeedAsync(factory, "waiting", "2026-12-25T03:03:00Z", Verdict.OK, review: true);
+        await SeedAsync(factory, "held", "2026-12-25T03:04:00Z", Verdict.NG, abstained: true, review: true);
+        var labels = factory.Services.GetRequiredService<ILabelStore>();
+        await labels.AppendLabelAsync("demo", "2026-12-25", "missed", "NG", "t", default);
+        await labels.AppendLabelAsync("demo", "2026-12-25", "false-alarm", "OK", "t", default);
+        await labels.AppendLabelAsync("demo", "2026-12-25", "other-defect", "dent", "t", default); // 불량 유형만 고침 — 방향이 없다
+
+        var summary = await client.GetFromJsonAsync<ResultsSummary>($"{Url}?from=2026-12-25T00:00:00Z&to=2026-12-26T00:00:00Z");
+
+        var demo = Assert.Single(summary!.Scenarios, s => s.ScenarioId == "demo");
+        Assert.Equal((3, 1, 1, 2), (demo.Corrected, demo.CorrectedToNg, demo.CorrectedToOk, demo.Pending));
     }
 
     [Fact]

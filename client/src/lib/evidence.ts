@@ -18,6 +18,16 @@ export function outcomeText(outcome: string): string {
 }
 
 /**
+ * 경로의 한 단이 이 판정에서 무엇이 됐나 — 경로는 관찰 전용 라우터의 것이라 그 «확정» 은 실제 결정이 아니다. 실제로 확정한 단
+ * (`settled_by`)만 «이 답으로 확정» 이고, 답은 했지만 쓰이지 않은 단은 «참고» 다.
+ */
+export function stepOutcomeText(step: { tier: string; outcome: string }, settledTier: string | undefined): { text: string; used: boolean } {
+  if (step.tier === settledTier) return { text: '이 답으로 확정', used: true }
+  if (step.outcome === 'settled' || step.outcome === 'shadowed') return { text: '답함(참고)', used: false }
+  return { text: outcomeText(step.outcome), used: false }
+}
+
+/**
  * 기권 사유(서버 원문)를 사람이 읽는 말로. 앞머리만 맞춰 본다 — 연결 실패는 뒤에 상대 서버의 응답 원문이 붙는다.
  * `raw` 는 화면의 말에 담기지 않은 원문이 있을 때만 온다(실패 상세 · 모르는 사유) — 표는 쓰지 않고, 근거 패널이 작게 보인다.
  */
@@ -43,6 +53,8 @@ export function abstainText(reason: string): { text: string; raw?: string } {
       return { text: '모델이 아직 배우지 않은 클래스일 수 있어 답을 쓰지 않음' }
     case 'ml disabled':
       return { text: '전용 모델이 꺼져 있음' }
+    case 'no model yet':
+      return { text: '이 시나리오가 쓰는 전용 모델이 아직 없음' }
     case 'detector unavailable':
       return { text: '검출기가 답하지 못함' }
     case 'no observed code':
@@ -106,7 +118,7 @@ export function evidenceSummary(e: DecisionEvidence): string {
   if (others.length === 0) return head
   // 경로는 관찰 전용 라우터의 것이다 — 실제로 확정한 단(settled_by)이 아닌 단의 «settled» 는 «답했다» 는 뜻일 뿐이다
   // (예: 전용 모델이 주판정일 때 라우터는 꼭대기의 VLM 을 확정으로 적는다).
-  const outcomes = [...new Set(others.map((s) => (s.outcome === 'settled' ? '답함' : outcomeText(s.outcome))))].join(' · ')
+  const outcomes = [...new Set(others.map((s) => (stepOutcomeText(s, e.settled_by!.tier).text)))].join(' · ')
   return `${head} · 다른 ${others.length}단은 ${outcomes}`
 }
 
@@ -179,7 +191,7 @@ export function agreementText(s: RejudgeSynthesis, originalAbstained = false): s
     case 'unanimous':
       return `답한 ${s.answered}곳 모두 원 판정과 같습니다`
     case 'split':
-      return `${s.differing_tiers.map(tierText).join(' · ')} 이(가) 원 판정과 다릅니다`
+      return `원 판정과 다른 답: ${s.differing_tiers.map(tierText).join(' · ')}`
     case 'none_answered':
       return '답한 판정원이 없습니다'
     default:

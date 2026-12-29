@@ -359,6 +359,32 @@ public class InspectTests : IClassFixture<UVisionApiFactory>
         Assert.True(body.GetProperty("requires_review").GetBoolean());
     }
 
+    // 아직 배운 판이 없는 시나리오 — 고장이 아니라 «없음» 이다. 묻지 않고 VLM 단독으로 판정하며 실패로 세지 않는다.
+    [Fact]
+    public async Task Inspect_NoModelYet_DoesNotAsk_AndIsNotAFailure()
+    {
+        await using var factory = UVisionApiFactory.Create(mlClassifier: new UntrainedMlClassifier());
+        var client = factory.CreateClient();
+
+        var resp = await client.PostAsync("/api/u-vision/v2/inspect", Form(Jpeg, "image/jpeg", "demo"));
+        resp.EnsureSuccessStatusCode();
+        var body = await resp.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal(["vlm"], body.GetProperty("path").EnumerateArray().Select(p => p.GetProperty("tier").GetString()));
+
+        var metrics = await client.GetFromJsonAsync<JsonElement>(
+            $"/api/u-vision/metrics?scenario_id=demo&date={DateTime.UtcNow:yyyy-MM-dd}");
+        Assert.Equal((1, 0, 0), (metrics.GetProperty("inspections").GetInt32(), metrics.GetProperty("ml_checked").GetInt32(), metrics.GetProperty("ml_degraded").GetInt32()));
+    }
+
+    private sealed class UntrainedMlClassifier : IMlClassifier
+    {
+        public string Name => "untrained";
+        public bool IsEnabled => true;
+        public Task<bool> HasModelAsync(string scenarioId, CancellationToken cancellationToken = default) => Task.FromResult(false);
+        public Task<MlClassification> ClassifyAsync(ReadOnlyMemory<byte> image, string scenarioId, CancellationToken ct = default) =>
+            throw new InvalidOperationException("묻지 않아야 한다");
+    }
+
     /// <summary>IsEnabled=true 이지만 분류 시 항상 throw — degrade 경로 검증용.</summary>
     private sealed class ThrowingMlClassifier : IMlClassifier
     {

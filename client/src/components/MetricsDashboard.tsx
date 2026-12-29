@@ -95,7 +95,6 @@ export function MetricsDashboard({
           value={scenarioId}
           onChange={(e) => {
             setScenarioId(e.target.value)
-            setPickedDate('')
           }}
           className="rounded-lg border border-slate-600 bg-slate-800 px-3 py-2 text-sm text-white"
         >
@@ -347,15 +346,15 @@ function Cards({ summary }: { summary: MetricsSummary }) {
           warn={summary.reviews_required > 0}
         />
         <Stat
-          label="ML degrade"
+          label="전용 모델 응답 실패"
           value={formatPercent(summary.degrade_rate)}
-          sub={`${fraction(summary.ml_degraded, summary.ml_checked)} 분류 실패`}
+          sub={`${fraction(summary.ml_degraded, summary.ml_checked)} 답하지 못함`}
           warn={summary.ml_degraded > 0}
         />
         <Stat
           label="판정 불가"
           value={formatPercent(summary.fail_closed_rate)}
-          sub={`${fraction(summary.fail_closed, summary.inspections + summary.fail_closed)} fail-closed`}
+          sub={`${fraction(summary.fail_closed, summary.inspections + summary.fail_closed)} 판정 없이 멈춤`}
           warn={summary.fail_closed > 0}
         />
         {summary.abstained > 0 && (
@@ -391,7 +390,7 @@ function Cards({ summary }: { summary: MetricsSummary }) {
       {/* NG recall 비교 — 플라이휠의 핵심 질문: ML 이 VLM 이 놓친 불량을 잡는가. */}
       <div className="rounded-2xl border border-slate-700 bg-slate-800/50 p-5">
         <div className="mb-1 flex items-center justify-between">
-          <h2 className="text-sm font-semibold text-slate-200">NG recall (불량 검출률)</h2>
+          <h2 className="text-sm font-semibold text-slate-200">불량을 잡은 비율</h2>
           <span className="text-xs text-slate-400">
             사람 라벨 NG {summary.labeled_ng}건 기준
             {summary.labeled_ng === 0 && ' — 라벨 필요'}
@@ -399,13 +398,13 @@ function Cards({ summary }: { summary: MetricsSummary }) {
         </div>
         <div className="grid grid-cols-2 gap-4">
           <RecallCell
-            label="VLM (주 판정)"
+            label="VLM"
             rate={summary.vlm_ng_recall}
             detail={fraction(summary.vlm_ng_hits, summary.labeled_ng)}
             leading={lead === 'vlm'}
           />
           <RecallCell
-            label="ML (교차검증)"
+            label="전용 모델"
             rate={summary.ml_ng_recall}
             detail={fraction(summary.ml_ng_hits, summary.ml_ng_scored)}
             leading={lead === 'ml'}
@@ -434,14 +433,14 @@ function Cards({ summary }: { summary: MetricsSummary }) {
         </div>
         <div className="grid grid-cols-2 gap-4">
           <RecallCell
-            label="VLM (주 판정)"
+            label="VLM"
             rate={summary.vlm_false_alarm_rate}
             detail={fraction(summary.vlm_false_alarms, summary.labeled_ok)}
             leading={alarmLead === 'vlm'}
             suffix="오경보"
           />
           <RecallCell
-            label="ML (교차검증)"
+            label="전용 모델"
             rate={summary.ml_false_alarm_rate}
             detail={fraction(summary.ml_false_alarms, summary.ml_ok_scored)}
             leading={alarmLead === 'ml'}

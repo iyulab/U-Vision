@@ -1,6 +1,7 @@
 import { useState } from 'react'
 
 import type { RunWithPin } from '../hooks/usePin'
+import { readableError } from '../hooks/useResource'
 import { getJudges } from '../lib/api'
 import { describeJudge, shortTime, type JudgeChip } from '../lib/judges'
 import type { JudgeStatus } from '../lib/types'
@@ -10,6 +11,7 @@ const CHIP_STYLE: Record<JudgeChip, string> = {
   mock: 'bg-violet-600/80 text-white',
   error: 'bg-red-600/80 text-white',
   idle: 'bg-slate-700 text-slate-300',
+  slow: 'bg-amber-700 text-white',
   ok: 'bg-emerald-700 text-white',
 }
 
@@ -39,7 +41,9 @@ export function JudgesPanel({ runWithPin, detail }: { runWithPin: RunWithPin; de
       })
       if (result === 'unauthorized') setError('PIN 이 올바르지 않습니다.')
     } catch (e) {
-      setError(e instanceof Error ? e.message : '요청 실패')
+      // 서버에 닿지 못했으면 앞서 읽은 «연결됨» 은 지금의 상태가 아니다.
+      setJudges(null)
+      setError(readableError(e, '판정원 상태를 읽지 못했습니다'))
     } finally {
       setBusy(false)
     }
@@ -95,7 +99,7 @@ export function JudgesPanel({ runWithPin, detail }: { runWithPin: RunWithPin; de
                     </div>
                   ))}
                 </dl>
-                {view.note && <p className={`text-xs ${view.chip === 'mock' ? 'text-violet-300' : view.chip === 'error' ? 'text-red-300' : 'text-slate-400'}`}>{view.note}</p>}
+                {view.note && <p className={`text-xs ${view.chip === 'mock' ? 'text-violet-300' : view.chip === 'error' ? 'text-red-300' : view.chip === 'slow' ? 'text-amber-300' : 'text-slate-400'}`}>{view.note}</p>}
                 {view.setting && <p className="text-xs text-slate-400">설정: <code>{view.setting}</code> (바꾸면 엔진을 다시 시작합니다)</p>}
               </div>
             )

@@ -15,7 +15,8 @@ public static class JudgeRoles
 
 /// <summary>한 판정원의 마지막 호출 결과 — 성공과 실패를 따로 기억한다(한쪽이 다른 쪽을 지우지 않는다).</summary>
 public sealed record JudgeHealthSnapshot(
-    DateTimeOffset? LastSuccessAt, DateTimeOffset? LastErrorAt, string? LastError, int ConsecutiveFailures);
+    DateTimeOffset? LastSuccessAt, DateTimeOffset? LastErrorAt, string? LastError, int ConsecutiveFailures,
+    long? LastDurationMs = null);
 
 /// <summary>
 /// 판정원(VLM · ML · 기억 · 학습기) 호출의 마지막 성공 · 마지막 오류 · 연속 실패 수. 콘솔의 «연결 상태» 가 «왜 안 되는가» 를 보이는 근거다 —
@@ -33,16 +34,20 @@ public sealed class JudgeHealthTracker(TimeProvider clock)
         public DateTimeOffset? LastSuccessAt, LastErrorAt;
         public string? LastError;
         public int ConsecutiveFailures;
+        public long? LastDurationMs;
     }
 
     private readonly ConcurrentDictionary<string, Cell> _cells = new(StringComparer.Ordinal);
 
-    public void Succeeded(string role)
+    /// <param name="role">판정원 역할.</param>
+    /// <param name="took">답하는 데 걸린 시간 — 닿기는 하지만 느린 판정원을 «연결됨» 과 가른다. 재지 않는 역할은 생략.</param>
+    public void Succeeded(string role, TimeSpan? took = null)
     {
         var cell = _cells.GetOrAdd(role, _ => new Cell());
         lock (cell.Gate)
         {
             cell.LastSuccessAt = clock.GetUtcNow();
+            cell.LastDurationMs = took is { } t ? (long)t.TotalMilliseconds : null;
             cell.ConsecutiveFailures = 0;
         }
     }
@@ -63,7 +68,7 @@ public sealed class JudgeHealthTracker(TimeProvider clock)
     {
         if (!_cells.TryGetValue(role, out var cell)) return new(null, null, null, 0);
         lock (cell.Gate)
-            return new(cell.LastSuccessAt, cell.LastErrorAt, cell.LastError, cell.ConsecutiveFailures);
+            return new(cell.LastSuccessAt, cell.LastErrorAt, cell.LastError, cell.ConsecutiveFailures, cell.LastDurationMs);
     }
 
     private static string Truncate(string message) =>

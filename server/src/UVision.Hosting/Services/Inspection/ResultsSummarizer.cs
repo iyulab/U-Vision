@@ -15,9 +15,9 @@ public static class ResultsSummarizer
 
     public static ScenarioResultsSummary Summarize(
         string scenarioId, IEnumerable<StoredResult> records, IReadOnlyDictionary<string, string> labels,
-        DateTimeOffset from, DateTimeOffset to)
+        DateTimeOffset from, DateTimeOffset to, Func<string, bool> isNg)
     {
-        int total = 0, ok = 0, ng = 0, abstained = 0, corrected = 0;
+        int total = 0, ok = 0, ng = 0, abstained = 0, corrected = 0, toNg = 0, toOk = 0, pending = 0;
         var hours = new SortedDictionary<int, (int Total, int Ng)>();
         var classes = new Dictionary<string, (int Total, int Ng)>(StringComparer.Ordinal);
         foreach (var r in records)
@@ -33,9 +33,19 @@ public static class ResultsSummarizer
                 ng++;
             else
                 ok++;
-            if (!held && labels.TryGetValue(r.ImageId, out var label)
-                && !string.Equals(label, r.Class ?? r.Verdict.ToString(), StringComparison.OrdinalIgnoreCase))
+            if (!labels.TryGetValue(r.ImageId, out var label))
+            {
+                if (r.RequiresReview == true) pending++;
+            }
+            else if (!held && !string.Equals(label, r.Class ?? r.Verdict.ToString(), StringComparison.OrdinalIgnoreCase))
+            {
                 corrected++;
+                if (isNg(label) != bad)
+                {
+                    if (bad) toOk++;
+                    else toNg++;
+                }
+            }
             var taken = At(r.CapturedAt) is { } c && c >= from && c < to ? c : recorded;
             var slot = (int)(taken - from).TotalHours;
             var hour = hours.GetValueOrDefault(slot);
@@ -49,6 +59,7 @@ public static class ResultsSummarizer
         return new ScenarioResultsSummary
         {
             ScenarioId = scenarioId, Total = total, Ok = ok, Ng = ng, Abstained = abstained, Corrected = corrected,
+            CorrectedToNg = toNg, CorrectedToOk = toOk, Pending = pending,
             Hours = [.. hours.Select(h => new ResultsHour { Start = Iso(from.AddHours(h.Key)), Total = h.Value.Total, Ng = h.Value.Ng })],
             Classes = [.. classes.OrderByDescending(c => c.Value.Total).ThenBy(c => c.Key, StringComparer.Ordinal)
                 .Select(c => new ResultsClassCount { Class = c.Key, Total = c.Value.Total, Ng = c.Value.Ng })],

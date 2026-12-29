@@ -49,7 +49,7 @@ describe('evidenceSummary', () => {
           { tier: 'vlm', kind: 'vlm', outcome: 'settled' },
         ],
       }),
-    ).toBe('VLM의 답으로 확정 · 다른 1단은 답했으나 확정 권한 없음')
+    ).toBe('VLM의 답으로 확정 · 다른 1단은 답함(참고)')
   })
 
   it('실제로 확정한 단이 아닌 단의 라우터 «확정» 은 «답함» 으로 — 전용 모델이 주판정일 때', () => {
@@ -62,7 +62,7 @@ describe('evidenceSummary', () => {
           { tier: 'vlm', kind: 'vlm', outcome: 'settled' },
         ],
       }),
-    ).toBe('전용 모델의 답으로 확정 · 다른 1단은 답함')
+    ).toBe('전용 모델의 답으로 확정 · 다른 1단은 답함(참고)')
   })
 
   it('장부가 없으면 지어내지 않고 그렇게 말한다', () => {
@@ -140,7 +140,7 @@ describe('agreementText', () => {
   it('갈림은 다른 판정원을 이름으로', () => {
     expect(
       agreementText({ agreement: 'split', answered: 2, differing_tiers: ['oracle', 'ml'], votes: { OK: 1, NG: 2 } }),
-    ).toBe('더 센 판정자(오라클) · 전용 모델 이(가) 원 판정과 다릅니다')
+    ).toBe('원 판정과 다른 답: 더 센 판정자(오라클) · 전용 모델')
   })
   it('아무도 답하지 못함', () => {
     expect(agreementText({ agreement: 'none_answered', answered: 0, differing_tiers: [], votes: { OK: 1 } })).toBe(

@@ -313,7 +313,9 @@ public static class InspectEndpoints
                     if (label.OperativeLabel is { } value)
                         labels[label.ImageId] = value;
             }
-            summaries.Add(ResultsSummarizer.Summarize(id, records, labels, start, end));
+            var effective = EffectiveScenario.Resolve(scenario, mlEnabled: false);
+            summaries.Add(ResultsSummarizer.Summarize(id, records, labels, start, end, 
+                label => !string.Equals(label, ScenarioVocabulary.Ok, StringComparison.OrdinalIgnoreCase) && effective.VerdictOf(label) == Verdict.NG));
         }
         return Results.Ok(new ResultsSummary { From = ResultsSummarizer.Iso(start), To = ResultsSummarizer.Iso(end), Scenarios = summaries });
     }

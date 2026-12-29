@@ -8387,6 +8387,10 @@
           "consecutive_failures": {
             "type": "integer",
             "format": "int32"
+          },
+          "last_duration_ms": {
+            "type": "integer",
+            "format": "int64"
           }
         }
       },
@@ -10831,6 +10835,9 @@
           "ng",
           "abstained",
           "corrected",
+          "corrected_to_ng",
+          "corrected_to_ok",
+          "pending",
           "hours",
           "classes"
         ],
@@ -10856,6 +10863,18 @@
             "format": "int32"
           },
           "corrected": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "corrected_to_ng": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "corrected_to_ok": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "pending": {
             "type": "integer",
             "format": "int32"
           },

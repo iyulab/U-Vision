@@ -45,9 +45,10 @@ public sealed class JudgeStatusTests
         Assert.Equal("연결 거부 2", read.LastError);
         Assert.Equal(2, read.ConsecutiveFailures);
 
-        tracker.Succeeded(JudgeRoles.Ml);
+        tracker.Succeeded(JudgeRoles.Ml, TimeSpan.FromSeconds(44.8));
         var after = tracker.Read(JudgeRoles.Ml);
         Assert.Equal(0, after.ConsecutiveFailures);
+        Assert.Equal(44_800, after.LastDurationMs); // 닿았지만 느린 것이 보인다
         Assert.Equal("연결 거부 2", after.LastError); // 마지막 오류는 다음 오류까지 남는다 — «언제 마지막으로 났나» 를 볼 수 있게
         Assert.Equal(new JudgeHealthSnapshot(null, null, null, 0), tracker.Read(JudgeRoles.Vlm)); // 다른 역할은 영향 없음
     }

@@ -81,7 +81,9 @@ public sealed partial class InspectionPipeline(
             return await RunCountingAsync(scenario, effective, capture, cancellationToken);
         // 전용 ML 은 시나리오의 단에 있을 때만 부른다 — 기본 파생([ml, vlm])이면 지금과 같고, 오투입 확인처럼
         // ML 이 뜻 없는 시나리오는 부르지 않는다.
-        var mlActive = classifier.IsEnabled && effective.Tiers.Contains(ScenarioVocabulary.MlTier);
+        // 아직 쓰는 판이 없는 시나리오도 묻지 않는다 — 없는 모델을 부르면 판정마다 «분류 실패» 로 남아 고장으로 읽힌다.
+        var mlActive = classifier.IsEnabled && effective.Tiers.Contains(ScenarioVocabulary.MlTier)
+            && await classifier.HasModelAsync(scenario.ScenarioId, cancellationToken);
         // 확정 사례 기억도 같다 — 시나리오의 단에 있을 때만(검사에만 있을 수 있다). Shadow 라 판정을 정하지 않고 장부에만 남는다.
         var memoryActive = memory.IsEnabled && effective.Tiers.Contains(ScenarioVocabulary.MemoryTier);
         var evidence = await GatherAsync(scenario, effective, capture, mlActive, memoryActive, cancellationToken);
@@ -902,10 +904,11 @@ public sealed partial class InspectionPipeline(
     {
         using var limit = vlmOptions.TimeoutSeconds > 0 ? CancellationTokenSource.CreateLinkedTokenSource(cancellationToken) : null;
         limit?.CancelAfter(TimeSpan.FromSeconds(vlmOptions.TimeoutSeconds));
+        var started = Stopwatch.GetTimestamp();
         try
         {
             var inspected = await provider.InspectAsync(image, context, limit?.Token ?? cancellationToken);
-            health?.Succeeded(Health.JudgeRoles.Vlm);
+            health?.Succeeded(Health.JudgeRoles.Vlm, Stopwatch.GetElapsedTime(started));
             return inspected;
         }
         catch (OperationCanceledException) when (limit is { IsCancellationRequested: true } && !cancellationToken.IsCancellationRequested)
@@ -975,10 +978,11 @@ public sealed partial class InspectionPipeline(
     private async Task<MlOutcome> ClassifySafelyAsync(
         ReadOnlyMemory<byte> image, string scenarioId, CancellationToken cancellationToken)
     {
+        var started = Stopwatch.GetTimestamp();
         try
         {
             var c = await classifier.ClassifyAsync(image, scenarioId, cancellationToken);
-            health?.Succeeded(Health.JudgeRoles.Ml);
+            health?.Succeeded(Health.JudgeRoles.Ml, Stopwatch.GetElapsedTime(started));
             return MlOutcome.Success(c);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)

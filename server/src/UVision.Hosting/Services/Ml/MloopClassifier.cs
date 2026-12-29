@@ -36,12 +36,18 @@ public sealed class MloopClassifier : IMlClassifier
 
     public bool IsEnabled => true;
 
+    /// <summary>쓰는 판이 있거나 모든 시나리오에 쓸 모델(<see cref="MlOptions.Model"/>)을 정해 두었는가.</summary>
+    public async Task<bool> HasModelAsync(string scenarioId, CancellationToken cancellationToken = default) =>
+        !string.IsNullOrWhiteSpace(_options.Model) || _resolver is null || await _resolver.HasActiveAsync(scenarioId, cancellationToken);
+
     public async Task<MlClassification> ClassifyAsync(
         ReadOnlyMemory<byte> image, string scenarioId, CancellationToken cancellationToken = default)
     {
-        // B1: active 바인딩 해석 → 모델명. 미등록/해석 실패 시 전역 MlOptions.Model 폴백(현재 동작 보존).
+        // active 바인딩 해석 → 모델명. 미등록/해석 실패 시 전역 MlOptions.Model(정해 두었으면).
         var binding = _resolver is null ? null : await _resolver.ResolveAsync(scenarioId, cancellationToken);
         var modelName = binding?.ModelName ?? _options.Model;
+        if (string.IsNullOrWhiteSpace(modelName))
+            throw new InvalidOperationException("이 시나리오가 쓰는 모델 판이 없습니다.");
 
         IReadOnlyList<ITracedPrediction<MLoopPredictionResult>> predictions;
         try

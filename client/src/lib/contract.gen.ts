@@ -1334,6 +1334,7 @@ export interface JudgeStatus {
   last_error_at?: string
   last_error?: string
   consecutive_failures: number
+  last_duration_ms?: number
 }
 /**
  * This interface was referenced by `Contract`'s JSON-Schema
@@ -1912,6 +1913,9 @@ export interface ScenarioResultsSummary {
   ng: number
   abstained: number
   corrected: number
+  corrected_to_ng: number
+  corrected_to_ok: number
+  pending: number
   hours: ResultsHour[]
   classes: ResultsClassCount[]
 }

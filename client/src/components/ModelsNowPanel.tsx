@@ -66,7 +66,7 @@ export function ModelsNowPanel({
               <p className="text-sm text-slate-300">{now.why}</p>
             </div>
             <div data-testid="models-you" className="space-y-1 border-t border-slate-600/60 pt-3 text-sm md:border-t-0 md:border-l md:pt-0 md:pl-4">
-              <p className="text-xs text-slate-400">내가 할 일</p>
+              <p className="text-xs text-slate-400">모델 일에서 내가 할 일</p>
               <p className="font-semibold text-white">{now.you.title}</p>
               {now.you.note && <p className="text-slate-300">{now.you.note}</p>}
               {action && (

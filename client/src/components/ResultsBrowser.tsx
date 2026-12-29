@@ -158,8 +158,7 @@ export function ResultsBrowser({
   const loading = view.loading || openingRes.loading
 
   function changeScenario(id: string) {
-    setScenarioId(id)
-    setPickedDay(null)
+    setScenarioId(id) // 고른 날은 그대로 — 같은 날의 다른 라인을 보러 온 것이다
     setFilter(NO_FILTER)
     setLabelEdits(null)
     setLabelError(null)
@@ -366,10 +365,17 @@ export function ResultsBrowser({
         </div>
       ) : shown.length === 0 ? (
         <div className="space-y-3 text-slate-400">
-          <p>{isFiltered(filter) ? '조건에 맞는 검사가 없습니다.' : '검토 대기 중인 검사가 없습니다.'}</p>
-          {isFiltered(filter) && (
+          <p>
+            {isFiltered(filter)
+              ? `조건에 맞는 검사가 없습니다${reviewOnly && hasQueue ? ' — «검토 대기만 보기» 도 켜져 있습니다' : ''}.`
+              : '검토 대기 중인 검사가 없습니다.'}
+          </p>
+          {(isFiltered(filter) || reviewOnly) && (
             <button
-              onClick={() => setFilter(NO_FILTER)}
+              onClick={() => {
+                setFilter(NO_FILTER)
+                setReviewOnly(false)
+              }}
               className="min-h-11 rounded-lg bg-slate-700 px-4 py-2 text-sm font-medium text-slate-200 hover:bg-slate-600"
             >
               거르기 지우기

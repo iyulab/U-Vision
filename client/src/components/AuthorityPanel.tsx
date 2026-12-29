@@ -3,7 +3,7 @@ import { useState } from 'react'
 import { demoteAuthority, getAuthority, getMetrics, listScenarioTypes, promoteAuthority, updateScenario } from '../lib/api'
 import type { PinRunResult } from '../hooks/usePin'
 import { useResource } from '../hooks/useResource'
-import { checkRow, criteriaLine, evidenceSummary, hasNoDefectClass, givesMlAuthority, needsAcknowledgement, nextStageUp, stageHint, stageLabel, stageName, transitionText, unverifiedMark } from '../lib/authority'
+import { AUTHORITY_STAGES, checkRow, criteriaLine, evidenceSummary, hasNoDefectClass, givesMlAuthority, needsAcknowledgement, nextStageUp, stageHint, stageLabel, stageName, transitionText, unverifiedMark } from '../lib/authority'
 import type { AuthorityStage } from '../lib/authority'
 import { savedScenarioInput } from '../lib/scenarioInput'
 import { typeOf } from '../lib/scenarioTypes'
@@ -56,6 +56,8 @@ export function AuthorityPanel({
   const [actionError, setActionError] = useState<string | null>(null)
   const error = actionError ?? authority.error ?? types.error
   const [busy, setBusy] = useState(false)
+  /** 단계를 바꾸는 까닭 — 이력에 남는다. */
+  const [note, setNote] = useState('')
   // 근거 없는 격상은 «알고 하는가» 를 한 번 더 묻는다 — 서버도 확인 없이는 409 로 거절한다.
   const [confirming, setConfirming] = useState<AuthorityStage | null>(null)
 
@@ -64,7 +66,10 @@ export function AuthorityPanel({
     setActionError(null)
     try {
       const result = await runWithPin(action)
-      if (result === 'ok') await authority.reload()
+      if (result === 'ok') {
+        setNote('')
+        await authority.reload()
+      }
       else if (result === 'unauthorized') setActionError('PIN 이 올바르지 않습니다.')
     } catch (e) {
       setActionError(e instanceof Error ? e.message : '요청 실패')
@@ -74,6 +79,8 @@ export function AuthorityPanel({
   }
 
   const next = auth ? nextStageUp(auth.stage) : null
+  const below = auth ? (AUTHORITY_STAGES[AUTHORITY_STAGES.indexOf(auth.stage) - 1] ?? null) : null
+  const why = note.trim() || undefined
   // 판정 권한을 받을 ML 판정원이 없으면(엔진에 ML 이 꺼졌거나 시나리오의 판정 단에 ML 이 없다) 그 단계로는 올릴 수 없다 — 서버가 격상
   // 요청을 409 로 거절하는 것과 같은 판정을 응답에 싣는다(`ml_authority_blocked`). 유형 선언만 보면 ML 이 꺼진 설치를 놓친다.
   const mlBlocked = next !== null && givesMlAuthority(next) ? (auth?.ml_authority_blocked ?? null) : null
@@ -91,6 +98,7 @@ export function AuthorityPanel({
             setScenarioId(e.target.value)
             setActionError(null)
             setConfirming(null)
+            setNote('')
           }}
           className="w-full rounded-lg border border-slate-600 bg-slate-900 px-3 py-2 text-white"
         >
@@ -120,26 +128,38 @@ export function AuthorityPanel({
             {auth.reason && <p className="mt-1 text-xs text-slate-400">{auth.reason}</p>}
           </div>
 
+          {(up || auth.stage !== 'shadow') && (
+            <label className="block space-y-1">
+              <span className="text-xs text-slate-400">단계를 바꾸는 까닭 — 이력에 남습니다(비워도 됩니다)</span>
+              <input
+                value={note}
+                maxLength={200}
+                onChange={(e) => setNote(e.target.value)}
+                className="min-h-11 w-full rounded-lg border border-slate-600 bg-slate-900 px-3 py-2 text-sm text-white"
+              />
+            </label>
+          )}
+
           <div className="flex flex-wrap gap-2">
             {up && (
               <button
                 disabled={busy}
                 onClick={() => {
                   if (needsAcknowledgement(auth.stage, up, ev?.signal ?? null)) setConfirming(up)
-                  else void mutate((pin) => promoteAuthority(scenarioId, up, pin, 'console'))
+                  else void mutate((pin) => promoteAuthority(scenarioId, up, pin, 'console', why))
                 }}
                 className="rounded-lg bg-emerald-700 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-600 disabled:opacity-40"
               >
-                {stageLabel(up, neverStops)}로 격상
+                «{stageLabel(up, neverStops)}» 단계로 올리기
               </button>
             )}
             {auth.stage !== 'shadow' && (
               <button
                 disabled={busy}
-                onClick={() => void mutate((pin) => demoteAuthority(scenarioId, pin, 'console'))}
+                onClick={() => void mutate((pin) => demoteAuthority(scenarioId, pin, 'console', why))}
                 className="rounded-lg bg-slate-700 px-4 py-2 text-sm font-semibold text-slate-200 hover:bg-slate-600 disabled:opacity-40"
               >
-                한 단계 격하
+                {below ? `«${stageLabel(below, neverStops)}» 단계로 내리기` : '한 단계 내리기'}
               </button>
             )}
           </div>
@@ -152,14 +172,14 @@ export function AuthorityPanel({
 
           {mlBlocked && (
             <p data-testid="no-ml-judge" className="text-sm text-slate-400">
-              {stageLabel(next!, neverStops)}로 올릴 수 없습니다 — {mlBlocked}
+              «{stageLabel(next!, neverStops)}» 단계로 올릴 수 없습니다 — {mlBlocked}
             </p>
           )}
 
           {confirming && (
             <div data-testid="acknowledge-box" className="space-y-3 rounded-xl border border-amber-500/60 bg-amber-950/40 p-4 text-sm">
               <p className="text-amber-200">
-                {stageLabel(confirming, neverStops)}로 올리는데 격상 신호가 «적격» 이 아닙니다(아래 근거). 올리면 라인이 ML 에 더 의존하고, 근거 없이 올렸다는 사실이
+                «{stageLabel(confirming, neverStops)}» 단계로 올리는데 격상 신호가 «적격» 이 아닙니다(아래 근거). 올리면 라인이 ML 에 더 의존하고, 근거 없이 올렸다는 사실이
                 격상 이력에 남습니다. 알고 올리시겠습니까?
               </p>
               <div className="flex gap-2">
@@ -168,7 +188,7 @@ export function AuthorityPanel({
                   onClick={() => {
                     const target = confirming
                     setConfirming(null)
-                    void mutate((pin) => promoteAuthority(scenarioId, target, pin, 'console', undefined, true))
+                    void mutate((pin) => promoteAuthority(scenarioId, target, pin, 'console', why, true))
                   }}
                   className="rounded-lg bg-amber-500 px-4 py-2 text-sm font-semibold text-slate-950 hover:bg-amber-400 disabled:opacity-40"
                 >
@@ -270,7 +290,7 @@ export function AuthorityPanel({
                   .map((h, i) => (
                     <li key={i}>
                       {h.from === h.to ? stageName(h.to) : `${stageName(h.from)} → ${stageName(h.to)}`} · {transitionText(h.mode)} · {new Date(h.at).toLocaleString('ko-KR')}
-                      {h.reason && ['demote-auto', 'promote-auto', 'reopen'].includes(h.mode) && (
+                      {h.reason && (
                         <span className={`ml-2 ${h.mode === 'demote-auto' ? 'text-amber-300' : 'text-slate-300'}`}>{h.reason}</span>
                       )}
                       {unverifiedMark(h) && (

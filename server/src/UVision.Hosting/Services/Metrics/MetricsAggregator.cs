@@ -160,8 +160,7 @@ public static class MetricsAggregator
             else if (r.MlDegraded)
             {
                 mlChecked++;
-                degraded++;
-                if (InBasis(r)) bChecked++;
+                degraded++; // 답하지 못한 건은 격상 근거의 «전용 모델이 답한 판정» 에 들지 않는다
             }
             else
             {

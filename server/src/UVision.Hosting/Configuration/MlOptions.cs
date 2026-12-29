@@ -15,8 +15,10 @@ public sealed class MlOptions
     /// <summary>mloop serve 의 base URL(예: http://host:5000). mloop provider 전용 — 이미지를 내용으로 보내므로 mloop 0.45.0+.</summary>
     public string Endpoint { get; set; } = "";
 
-    /// <summary>학습된 모델 이름(mloop promote 시 지정한 이름). 기본 "default".</summary>
-    public string Model { get; set; } = "default";
+    /// <summary>
+    /// 쓰는 판이 등록되지 않은 시나리오가 물어볼 모델 이름(mloop promote 시 지정한 이름). 비우면(기본) 그런 시나리오에서는 전용 모델을 묻지 않는다.
+    /// </summary>
+    public string Model { get; set; } = "";
 
     /// <summary>mloop serve JWT Bearer 토큰(/predict 는 인증 필요). 비어 있으면 헤더 미부착.</summary>
     public string Token { get; set; } = "";

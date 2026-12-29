@@ -33,6 +33,15 @@ public sealed record ScenarioResultsSummary
     /// <summary>사람 라벨이 판정과 다른 기록 — 기권은 고칠 판정이 없어 세지 않는다.</summary>
     [JsonPropertyName("corrected")] public required int Corrected { get; init; }
 
+    /// <summary>그 가운데 판정은 불량이 아니었는데 사람이 불량으로 고친 것 — 놓친 불량.</summary>
+    [JsonPropertyName("corrected_to_ng")] public required int CorrectedToNg { get; init; }
+
+    /// <summary>판정은 불량이었는데 사람이 불량이 아니라고 고친 것 — 오경보.</summary>
+    [JsonPropertyName("corrected_to_ok")] public required int CorrectedToOk { get; init; }
+
+    /// <summary>검토가 필요하다고 표시됐고 아직 사람이 답하지 않은 기록(기권 포함).</summary>
+    [JsonPropertyName("pending")] public required int Pending { get; init; }
+
     /// <summary>판정이 있는 시간만, 이른 것부터. 구간의 시작부터 한 시간씩 자른다.</summary>
     [JsonPropertyName("hours")] public required IReadOnlyList<ResultsHour> Hours { get; init; }
 

@@ -33,6 +33,13 @@ describe('judgeChip — 꺼짐 · 모의 · 오류를 가른다', () => {
     expect(judgeChip(base({ last_success_at: '2026-12-03T10:00:00Z', last_error_at: '2026-12-03T09:00:00Z' }))).toBe('ok')
   })
 
+  it('답은 오지만 오래 걸리면 «연결됨» 이 아니라 느림이다', () => {
+    const slow = base({ role: 'vlm', last_success_at: '2026-12-03T10:00:00Z', last_duration_ms: 44_800 })
+    expect(judgeChip(slow)).toBe('slow')
+    expect(describeJudge(slow).rows).toContainEqual(['마지막 응답에 걸린 시간', '44.8초'])
+    expect(judgeChip({ ...slow, last_duration_ms: 3_000 })).toBe('ok')
+  })
+
   it('엔진이 시작된 뒤 부르지 않았으면 «아직 호출 없음»', () => {
     expect(judgeChip(base())).toBe('idle')
   })
