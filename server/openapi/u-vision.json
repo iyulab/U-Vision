@@ -1133,7 +1133,14 @@
         },
         "responses": {
           "200": {
-            "description": "OK"
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LabelSaved"
+                }
+              }
+            }
           },
           "400": {
             "description": "Bad Request",
@@ -8476,6 +8483,17 @@
               "null",
               "boolean"
             ]
+          }
+        }
+      },
+      "LabelSaved": {
+        "required": [
+          "exam"
+        ],
+        "type": "object",
+        "properties": {
+          "exam": {
+            "type": "boolean"
           }
         }
       },

@@ -392,6 +392,10 @@ public class InspectTests : IClassFixture<UVisionApiFactory>
             CancellationToken cancellationToken = default) =>
             Task.FromResult<StoredResult?>(null);
 
+        public Task<IReadOnlyList<(string Date, string ImageId)>> FindCopiesAsync(
+            string scenarioId, ReadOnlyMemory<byte> image, CancellationToken cancellationToken = default) =>
+            throw new IOException("저장 실패");
+
         public Task<InspectionImage?> ReadImageAsync(
             string scenarioId, string date, string imageId,
             CancellationToken cancellationToken = default) =>

@@ -89,6 +89,56 @@ public class PhotoGroupTests
         public void Dispose() { _app.Dispose(); _factory.Dispose(); }
     }
 
+    private static async Task<HttpResponseMessage> UploadReferenceAsync(Rig rig, byte last)
+    {
+        var file = new ByteArrayContent([0xFF, 0xD8, 0xFF, 0xE0, 0, 0, last]);
+        file.Headers.ContentType = new("image/jpeg");
+        return await rig.Client.PostAsync($"/api/u-vision/scenarios/{Id}/references",
+            new MultipartFormDataContent { { file, "image", "a.jpg" }, { new StringContent("ok"), "label" } });
+    }
+
+    [Fact]
+    public async Task AnExamPhoto_CannotBecomeAReference_EvenBeforeItIsAnswered()
+    {
+        using var rig = new Rig();
+        await rig.SendAsync(Learn, defect: true);
+        Assert.Equal(HttpStatusCode.Created, (await UploadReferenceAsync(rig, 1)).StatusCode);
+
+        var body = await (await rig.SendAsync(Exam)).Content.ReadFromJsonAsync<JsonElement>();
+        var refused = await UploadReferenceAsync(rig, 0);
+        Assert.Equal(HttpStatusCode.Conflict, refused.StatusCode);
+        Assert.Equal($"{Today}/{body.GetProperty("decision_id").GetString()}",
+            (await refused.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("exam_photo").GetString());
+        // 찍은 적 없는 사진은 그대로 받는다.
+        Assert.Equal(HttpStatusCode.Created, (await UploadReferenceAsync(rig, 9)).StatusCode);
+    }
+
+    [Fact]
+    public async Task APhotoWithoutAGroup_IsRefusedOnlyWhileItCanStillBecomeAnExamPhoto()
+    {
+        using var rig = new Rig();
+        string id;
+        do id = (await (await rig.SendAsync(null)).Content.ReadFromJsonAsync<JsonElement>()).GetProperty("decision_id").GetString()!;
+        while (!ExamPhotos.Holds(Id, id, 0.2));
+        Assert.Equal(HttpStatusCode.Conflict, (await UploadReferenceAsync(rig, 0)).StatusCode);
+
+        await rig.Labels.AppendLabelAsync(Id, Today, id, "OK", "", TestContext.Current.CancellationToken);
+        Assert.Equal(HttpStatusCode.Created, (await UploadReferenceAsync(rig, 0)).StatusCode);
+    }
+
+    [Fact]
+    public async Task TheLabelResponse_SaysWhetherThePhotoIsAnExamPhoto()
+    {
+        using var rig = new Rig();
+        foreach (var (group, exam) in new[] { (Exam, true), (Learn, false) })
+        {
+            var id = (await (await rig.SendAsync(group)).Content.ReadFromJsonAsync<JsonElement>()).GetProperty("decision_id").GetString()!;
+            var saved = await (await rig.Client.PutAsJsonAsync("/api/u-vision/results/label", new LabelInput
+            { ScenarioId = Id, Date = Today, ImageId = id, Label = "OK" })).Content.ReadFromJsonAsync<LabelSaved>();
+            Assert.Equal(exam, saved!.Exam);
+        }
+    }
+
     [Fact]
     public async Task TheKey_IsEchoed_AndKept_AndBadOnesAreRefused()
     {

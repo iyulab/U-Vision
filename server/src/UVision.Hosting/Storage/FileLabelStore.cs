@@ -58,7 +58,7 @@ public sealed class FileLabelStore : ILabelStore
     private Task WithPathLockAsync(string path, Func<Task> update, CancellationToken ct) =>
         WithPathLockAsync<bool>(path, async () => { await update(); return true; }, ct);
 
-    public async Task AppendLabelAsync(
+    public async Task<StoredLabel> AppendLabelAsync(
         string scenarioId, string date, string imageId, string label, string by,
         CancellationToken cancellationToken = default, string? stream = null, string? via = null, string? seen = null,
         bool exam = false, bool? sawPrediction = null)
@@ -71,6 +71,7 @@ public sealed class FileLabelStore : ILabelStore
         var written = await WithPathLockAsync(path, () => AppendLabelLockedAsync(
             path, imageId, label, by, stream, via, seen, exam, sawPrediction, cancellationToken), cancellationToken);
         await IndexPutAsync(scenarioId, date, written, cancellationToken);
+        return written;
     }
 
     private static async Task<StoredLabel> AppendLabelLockedAsync(

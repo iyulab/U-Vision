@@ -45,6 +45,12 @@ public interface IInspectionStore
         CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// 이 바이트와 똑같은 캡처 사진을 시나리오 전체에서 찾는다 — 크기가 같은 파일만 열어 견준다. 다시 압축하거나 크기를 바꾼 사본은 찾지 못한다.
+    /// </summary>
+    Task<IReadOnlyList<(string Date, string ImageId)>> FindCopiesAsync(
+        string scenarioId, ReadOnlyMemory<byte> image, CancellationToken cancellationToken = default);
+
+    /// <summary>
     /// 저장된 캡처 이미지 바이트를 읽는다(조회 UI 서빙). stem(<paramref name="imageId"/>)으로
     /// 디렉토리에서 매칭(ext 무관, json 제외). 없으면 null.
     /// </summary>

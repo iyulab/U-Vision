@@ -3,6 +3,7 @@ using UVision.Api.Auth;
 using UVision.Api.Configuration;
 using UVision.Api.Imaging;
 using UVision.Api.Models;
+using UVision.Api.Services.Questions;
 using UVision.Api.Services.Scenarios;
 using UVision.Api.Storage;
 
@@ -127,6 +128,7 @@ public static class ReferenceEndpoints
         [FromForm] string label,
         IScenarioStore scenarioStore,
         IReferenceStore referenceStore,
+        ExamReferenceGuard examGuard,
         VlmOptions options,
         HttpRequest request,
         UVisionOptions uvision,
@@ -138,7 +140,7 @@ public static class ReferenceEndpoints
         if (isClassification)
             return classId is null
                 ? Results.Problem(statusCode: 400, detail: $"label 은 시나리오가 선언한 클래스 id: {label}")
-                : await UploadClassAsync(id, classId, image, ngLabel, scenarioStore, referenceStore, options, request, uvision, ct);
+                : await UploadClassAsync(id, classId, image, ngLabel, scenarioStore, referenceStore, examGuard, options, request, uvision, ct);
         if (!TryParseLabel(label, out var parsed))
             return Results.Problem(statusCode: 400, detail: $"label 은 ok|ng: {label}");
 
@@ -157,6 +159,8 @@ public static class ReferenceEndpoints
             var data = await ImageUpload.ReadBytesAsync(image, ct);
             if (data is null)
                 return Results.Problem(statusCode: 400, detail: "빈 이미지");
+            if (await examGuard.FindAsync(id, data, ct) is { } exam)
+                return ExamPhoto(exam);
 
             var ext = ImageFiles.ExtensionFor(image.ContentType);
             var refId = await referenceStore.SaveAsync(id, parsed, data, ext, ct);
@@ -236,7 +240,7 @@ public static class ReferenceEndpoints
 
     private static async Task<IResult> UploadClassAsync(
         string id, string classId, IFormFile image, string? ngLabel, IScenarioStore scenarioStore, IReferenceStore referenceStore,
-        VlmOptions options, HttpRequest request, UVisionOptions uvision, CancellationToken ct)
+        ExamReferenceGuard examGuard, VlmOptions options, HttpRequest request, UVisionOptions uvision, CancellationToken ct)
     {
         if (!string.IsNullOrWhiteSpace(ngLabel))
             return Results.Problem(statusCode: 400, detail: "ng_label 은 검사 시나리오의 불량 유형 이름이다 — 선별의 기준 이미지는 label 에 클래스 id 를 준다");
@@ -249,6 +253,8 @@ public static class ReferenceEndpoints
         var data = await ImageUpload.ReadBytesAsync(image, ct);
         if (data is null)
             return Results.Problem(statusCode: 400, detail: "빈 이미지");
+        if (await examGuard.FindAsync(id, data, ct) is { } exam)
+            return ExamPhoto(exam);
         var refId = await referenceStore.SaveClassAsync(id, classId, data, ImageFiles.ExtensionFor(image.ContentType), ct);
         var classes = EffectiveScenario.Resolve(scenario, mlEnabled: false).Classes;
         return Results.Created(ApiLocation.For(request, uvision, $"scenarios/{id}/references/{classId}/{refId}"),
@@ -259,6 +265,12 @@ public static class ReferenceEndpoints
                 Class = classId,
             });
     }
+
+    /// <summary>시험지의 사진이다 — 답을 보여 준 사진으로 시험을 보면 성적이 부풀어 겨루기와 권한 이동을 그르친다.</summary>
+    private static IResult ExamPhoto((string Date, string ImageId) photo) =>
+        Results.Problem(statusCode: 409,
+            detail: "시험지로 떼어 둔 사진이라 기준 이미지로 쓸 수 없습니다 — 답을 보여 준 사진으로 시험을 보면 성적이 부풀려집니다. 다른 제품의 사진을 고르세요.",
+            extensions: new Dictionary<string, object?> { ["exam_photo"] = $"{photo.Date}/{photo.ImageId}" });
 
     private static bool TryParseLabel(string label, out ReferenceLabel parsed)
     {

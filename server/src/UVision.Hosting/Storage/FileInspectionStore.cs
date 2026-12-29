@@ -145,6 +145,22 @@ public sealed class FileInspectionStore : IInspectionStore
         return new InspectionImage(data, ContentTypeOf(file));
     }
 
+    public async Task<IReadOnlyList<(string Date, string ImageId)>> FindCopiesAsync(
+        string scenarioId, ReadOnlyMemory<byte> image, CancellationToken cancellationToken = default)
+    {
+        var found = new List<(string, string)>();
+        foreach (var date in await ListDatesAsync(scenarioId, cancellationToken))
+            foreach (var file in new DirectoryInfo(_paths.DateDir(scenarioId, date)).EnumerateFiles())
+            {
+                if (file.Extension.ToLowerInvariant() is ".json" or ".tmp" || file.Length != image.Length)
+                    continue;
+                var data = await StoragePaths.ReadAllBytesResilientAsync(file.FullName, cancellationToken);
+                if (image.Span.SequenceEqual(data))
+                    found.Add((date, Path.GetFileNameWithoutExtension(file.Name)));
+            }
+        return found;
+    }
+
     public Task<IReadOnlySet<string>> ListImageIdsAsync(
         string scenarioId, string date, CancellationToken cancellationToken = default)
     {

@@ -119,6 +119,7 @@ export interface Contract {
   LabelAudit?: LabelAudit
   LabelEvent?: LabelEvent
   LabelInput?: LabelInput
+  LabelSaved?: LabelSaved
   MemoryNeighborCurve?: MemoryNeighborCurve
   MemoryNeighborRow?: MemoryNeighborRow
   MemoryRecommendation?: MemoryRecommendation
@@ -1369,6 +1370,13 @@ export interface LabelInput {
   via?: null | string
   seen_label?: null | string
   saw_prediction?: null | boolean
+}
+/**
+ * This interface was referenced by `Contract`'s JSON-Schema
+ * via the `definition` "LabelSaved".
+ */
+export interface LabelSaved {
+  exam: boolean
 }
 /**
  * This interface was referenced by `Contract`'s JSON-Schema

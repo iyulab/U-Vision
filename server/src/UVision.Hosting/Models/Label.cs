@@ -216,6 +216,13 @@ public sealed record LabelInput
     [JsonPropertyName("saw_prediction")] public bool? SawPrediction { get; init; }
 }
 
+/// <summary><c>PUT {api}/results/label</c> 의 응답.</summary>
+public sealed record LabelSaved
+{
+    /// <summary>이 사진이 시험지인가(<see cref="StoredLabel.IsExam"/>) — 시험지의 사진은 학습에 들지 않고 기준 이미지로도 쓰지 않는다.</summary>
+    [JsonPropertyName("exam")] public required bool Exam { get; init; }
+}
+
 /// <summary><c>POST {api}/results/audit</c> 블라인드 재라벨 제출 본문(C1).</summary>
 public sealed record AuditInput
 {

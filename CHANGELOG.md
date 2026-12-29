@@ -6,6 +6,7 @@ Changes to the `UVision.Hosting` and `UVision.Client` NuGet packages. Versions 0
 
 ### Added
 - A sorting scenario without a must-catch class can hand the verdict to its own model by itself (`trust.auto_release`, off by default). The engine compares the model and the VLM on the exam photos people answered, a part counts once, and moves one stage up or down when one of them is clearly right more often. After two automatic steps down within 90 days, or after a person steps down, it stops going up until someone reopens it with a note (`POST /scenarios/{id}/authority/reopen`). `GET /scenarios/{id}/authority` tells where it stands in `auto_release`. A scenario with a must-catch class cannot turn it on.
+- `PUT /results/label` answers with `exam`: whether the photo is set aside as an exam photo. The body was empty before, so `UVision.Client` now returns `LabelSaved` instead of a stream.
 - `UVision:Authority:AutoReleaseMinObjects` (30) and `AutoReleaseCheckMinutes` (10).
 - A photo in the history can be handed over with «모르겠음 — 다른 사람에게» when the person looking at it suspects the verdict but does not know the answer. It goes to the front of the photo check of the other tablets, and comes back to the tablet that sent it only when nothing else is left to ask. `POST /questions/refer` does the same.
 - `GET /metrics`, `/memory` and `/flywheel` take an optional `utc_offset` (minutes, east positive) and then count the local day from midnight to midnight instead of a server date folder (UTC).
@@ -18,6 +19,9 @@ Changes to the `UVision.Hosting` and `UVision.Client` NuGet packages. Versions 0
 - The PIN set on first use is not asked for again at the first save.
 - After a correction, the large verdict card and the recent list show the corrected answer next to the original one. A line of the recent list opens that inspection in the history.
 - The shutter button stays in the middle of the screen when the recent list appears. A new scenario starts with the capture and speed settings folded.
+
+### Fixed
+- An exam photo can no longer be uploaded as a reference image. The judge was shown the answer to a question it was later graded on, which made duels, criteria trials and the automatic steps look better than they were. The upload is refused with 409, also before the photo is answered. Only an identical file is recognized, not a resized or re-encoded copy.
 
 ## [0.14.0] - 2026-12-28
 

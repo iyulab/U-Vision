@@ -23,7 +23,7 @@ public static class LabelEndpoints
     {
         group.MapPut("/results/label", PutLabelAsync)
             .WithName("PutLabel")
-            .Produces(200)
+            .Produces<LabelSaved>()
             .ProducesProblem(400)
             .ProducesProblem(404)
             .ProducesProblem(409);
@@ -103,17 +103,17 @@ public static class LabelEndpoints
             var group = (await inspections.ReadResultAsync(input.ScenarioId, input.Date, input.ImageId, cancellationToken))?.GroupId;
             var exam = group is not null && ExamPhotos.Holds(input.ScenarioId, group, questions.ExamShare);
             // 운영 화면 즉시 보정은 작업자가 알아챈 것만 고치는 선택 편향이라 학습용 흐름 — 측정이 읽지 않는다.
-            await labelStore.AppendLabelAsync(
+            var saved = await labelStore.AppendLabelAsync(
                 input.ScenarioId, input.Date, input.ImageId, input.Label, input.By ?? "", cancellationToken,
                 stream: input.Via == LabelVia.Operator ? LabelStream.Learn : null, via: input.Via, seen: input.SeenLabel,
                 exam: exam, sawPrediction: input.SawPrediction);
+            return Results.Ok(new LabelSaved { Exam = saved.IsExam });
         }
         catch (LabelChangedException e) { return Changed(e); }
         catch (ArgumentException) // 형식 위반 scenario_id/date/image_id → 400
         {
             return Results.Problem(statusCode: 400, detail: "유효하지 않은 scenario_id/date/image_id");
         }
-        return Results.Ok();
     }
 
     private static async Task<IResult> DeleteLabelAsync(
