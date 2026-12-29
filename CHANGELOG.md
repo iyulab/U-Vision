@@ -4,6 +4,9 @@ Changes to the `UVision.Hosting` and `UVision.Client` NuGet packages. Versions 0
 
 ## [Unreleased]
 
+### Changed
+- A device that never picked a scenario waits for the pick when there are two or more, and does not photograph before it. It used to start with the first of the list, so opening the page left verdicts by other criteria in the records. With a single scenario it still starts at once.
+
 ## [0.15.0] - 2026-12-29
 
 ### Added

@@ -1,7 +1,7 @@
 import { useEffect, useEffectEvent, useMemo, useState } from 'react'
 
 import { NoScenario } from './components/NoScenario'
-import { ScenarioGone } from './components/ScenarioGone'
+import { ScenarioPick } from './components/ScenarioPick'
 import { OfflineStartBanner } from './components/OfflineStartBanner'
 import { SimulatedBanner } from './components/SimulatedBanner'
 import { CameraView } from './components/CameraView'
@@ -90,7 +90,7 @@ export default function App() {
 
   const active = loaded ? resolveActiveScenario(scenarios, activeId) : null
   const activeScenarioId = active?.scenario_id ?? null
-  // 저절로 고른 첫 시나리오도 고른 것으로 묶는다 — 묶지 않으면 앞에 놓이는 새 시나리오가 생긴 순간 다른 기준으로 넘어간다.
+  // 하나뿐이라 저절로 고른 시나리오도 고른 것으로 묶는다 — 묶지 않으면 앞에 놓이는 새 시나리오가 생긴 순간 다른 기준으로 넘어간다.
   // 하나도 없으면 고른 것을 잊는다 — 다음에 만든 첫 시나리오를 바로 쓴다.
   if (activeId === null && activeScenarioId !== null) setActiveId(activeScenarioId)
   if (activeId !== null && knownScenarios !== undefined && scenarios.length === 0) setActiveId(null)
@@ -147,7 +147,7 @@ export default function App() {
           }}
         />
       ) : scenarios.length > 0 && loaded ? (
-        <ScenarioGone scenarios={scenarios} onPick={selectScenario} />
+        <ScenarioPick scenarios={scenarios} gone={activeId !== null} onPick={selectScenario} />
       ) : (
         <NoScenario loaded={loaded} error={loadError} onAdmin={() => setShowAdmin(true)} onRetry={() => void scenarioList.reload()} />
       )}
