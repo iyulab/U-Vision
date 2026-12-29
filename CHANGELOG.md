@@ -4,13 +4,14 @@ Changes to the `UVision.Hosting` and `UVision.Client` NuGet packages. Versions 0
 
 ## [Unreleased]
 
+## [0.15.0] - 2026-12-29
+
 ### Added
 - A sorting scenario without a must-catch class can hand the verdict to its own model by itself (`trust.auto_release`, off by default). The engine compares the model and the VLM on the exam photos people answered, a part counts once, and moves one stage up or down when one of them is clearly right more often. After two automatic steps down within 90 days, or after a person steps down, it stops going up until someone reopens it with a note (`POST /scenarios/{id}/authority/reopen`). `GET /scenarios/{id}/authority` tells where it stands in `auto_release`. A scenario with a must-catch class cannot turn it on.
 - `PUT /results/label` answers with `exam`: whether the photo is set aside as an exam photo. The body was empty before, so `UVision.Client` now returns `LabelSaved` instead of a stream.
 - `UVision:Authority:AutoReleaseMinObjects` (30) and `AutoReleaseCheckMinutes` (10).
 - A photo in the history can be handed over with «모르겠음 — 다른 사람에게» when the person looking at it suspects the verdict but does not know the answer. It goes to the front of the photo check of the other tablets, and comes back to the tablet that sent it only when nothing else is left to ask. `POST /questions/refer` does the same.
 - `GET /metrics`, `/memory` and `/flywheel` take an optional `utc_offset` (minutes, east positive) and then count the local day from midnight to midnight instead of a server date folder (UTC).
-
 - `GET /results/summary` tells the direction of the corrections (`corrected_to_ng`, `corrected_to_ok`) and how many verdicts wait for a person (`pending`). The «하루 요약» tab shows both and opens the waiting ones.
 - `GET /admin/judges` has `last_duration_ms`, how long the last answer of the VLM and the model took. The console calls a judge that takes 10 seconds or more «느림» instead of «연결됨».
 - «판정 대기 N건» opens the photos that wait for a verdict, with the time each was taken.
