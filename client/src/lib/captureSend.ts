@@ -42,6 +42,7 @@ export async function sendCapture(item: QueuedCapture): Promise<InspectResult> {
 export type CaptureSender = ReturnType<typeof createQueueSender<InspectResult>> & {
   count: () => Promise<number>
   add: (item: QueuedCapture) => Promise<void>
+  peek: (limit: number) => Promise<QueuedCapture[]>
   /**
    * 기기가 큐 저장소를 지켜 주기로 했는가(`navigator.storage.persist()`) — false 면 브라우저가 저장 공간이 모자라거나
    * (Safari) 사이트를 한동안 쓰지 않을 때 큐를 지울 수 있다. 판단할 수 없는 브라우저는 null.
@@ -60,10 +61,15 @@ export function getCaptureSender(): Promise<CaptureSender | null> {
     .then(async (queue) => {
       // Safari 등은 오래 안 쓴 사이트 저장소를 비운다 — 지속 저장을 한 번 요청한다(거절돼도 큐는 동작).
       const durable = await requestDurableStorage()
-      return { ...createQueueSender(queue, sendCapture), count: queue.count, add: queue.add, durable }
+      return { ...createQueueSender(queue, sendCapture), count: queue.count, add: queue.add, peek: queue.peek, durable }
     })
     .catch(() => null)
   return sender
+}
+
+/** 기기에서 판정을 기다리는 캡처 — 먼저 찍은 것부터 `limit` 건. 큐를 쓸 수 없는 기기는 빈 목록. */
+export async function waitingCaptures(limit: number): Promise<QueuedCapture[]> {
+  return (await (await getCaptureSender())?.peek(limit)) ?? []
 }
 
 async function requestDurableStorage(): Promise<boolean | null> {

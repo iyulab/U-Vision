@@ -30,13 +30,17 @@ const rateOf = (s: ScenarioResultsSummary) => (decidedOf(s) === 0 ? null : s.ng 
  */
 export function DaySummary({
   scenarios,
+  startDay = null,
   onOpen,
 }: {
   scenarios: Scenario[]
-  onOpen: (scenarioId: string, day: string, hour: number | null) => void
+  /** 이력을 보고 돌아온 때 — 보던 날에서 다시 시작한다. */
+  startDay?: string | null
+  /** `review` 면 사람 확인을 기다리는 것만 연다. */
+  onOpen: (scenarioId: string, day: string, hour: number | null, review?: boolean) => void
 }) {
   const today = useLocalToday()
-  const [picked, setPicked] = useState<string | null>(null)
+  const [picked, setPicked] = useState<string | null>(startDay)
   const day = picked ?? today
   const res = useResource(
     day,
@@ -86,6 +90,7 @@ export function DaySummary({
               before={res.data?.before.get(s.scenario_id)}
               yesterday={addDays(day, -1)}
               onOpen={(hour) => onOpen(s.scenario_id, day, hour)}
+              onOpenPending={() => onOpen(s.scenario_id, day, null, true)}
             />
           ))}
           {active.length > 0 && idle.length > 0 && (
@@ -104,6 +109,7 @@ function Card({
   before,
   yesterday,
   onOpen,
+  onOpenPending,
 }: {
   name: string
   scenario: Scenario | undefined
@@ -111,6 +117,7 @@ function Card({
   before: Earlier | undefined
   yesterday: string
   onOpen: (hour: number | null) => void
+  onOpenPending: () => void
 }) {
   const classification = scenario?.type === 'classification'
   // 다중 분류의 NG 는 «꼭 잡을 값» 보기라, 그런 클래스가 없으면 늘 0 이다 — 비율을 말하지 않고 클래스 분포만 보인다.
@@ -157,7 +164,7 @@ function Card({
           </span>
         )}
         {now.pending > 0 && (
-          <button onClick={() => onOpen(null)} className="min-h-11 text-amber-300 underline">
+          <button onClick={onOpenPending} className="min-h-11 text-amber-300 underline">
             사람 확인을 기다림 <b>{now.pending}</b>
           </button>
         )}
@@ -185,8 +192,10 @@ function Change({ now, before, yesterday }: { now: ScenarioResultsSummary; befor
   if (decidedOf(before.sum) < MIN_COMPARED) return <span className="text-slate-400">{name} 표본이 적어 견주지 않음</span>
   const points = Math.round((rate - rateOf(before.sum)!) * 1000) / 10
   if (points === 0) return <span className="text-slate-400">{name}과 비율이 같음</span>
+  // 놓친 불량이 나왔거나 사람이 아직 정하지 않은 것이 있으면 준 것을 좋은 소식(초록)으로 말하지 않는다 — 비율은 자동 판정의 것이다.
+  const settled = now.pending === 0 && now.corrected_to_ng === 0
   return (
-    <span className={points > 0 ? 'text-red-300' : 'text-emerald-300'}>
+    <span className={points > 0 ? 'text-red-300' : settled ? 'text-emerald-300' : 'text-slate-300'}>
       {name}보다 {points > 0 ? '+' : '−'}
       {Math.abs(points)}%p
     </span>

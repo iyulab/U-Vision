@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useState } from 'react'
 
 import { useNow } from '../hooks/useNow'
+import { useResource } from '../hooks/useResource'
+import { waitingCaptures } from '../lib/captureSend'
 import { buildLedgerRows, ledgerSummary, LEDGER_KIND_NAME, type LedgerEntry, type LedgerKind } from '../lib/pendingLedger'
 import { stuckNotice, type QueueCause, type RetryInfo } from '../lib/queueSender'
 
@@ -93,6 +95,7 @@ export function PendingPill({
   retry,
   storageDurable,
   oldestWaiting = null,
+  onOpen,
 }: {
   pending: number
   cause: QueueCause | null
@@ -100,6 +103,8 @@ export function PendingPill({
   storageDurable: boolean | null
   /** 서버의 답을 기다리는 것 가운데 가장 먼저 찍은 시각(ms) — 판정이 얼마나 밀렸는지 보인다. */
   oldestWaiting?: number | null
+  /** 누르면 어느 제품이 기다리는지 연다. */
+  onOpen: () => void
 }) {
   const server = cause === 'server' || cause === 'refused'
   const aging = cause === null && oldestWaiting !== null
@@ -108,9 +113,11 @@ export function PendingPill({
   const seconds = retry ? Math.max(0, Math.ceil((retry.nextAt - now) / 1000)) : 0
   const waited = aging ? Math.floor((now - oldestWaiting) / 1000) : 0
   return (
-    <div
+    <button
+      type="button"
       data-testid="pending-pill"
-      className={`rounded-full px-4 py-2 text-sm font-medium text-white backdrop-blur ${server ? 'bg-amber-700/90' : 'bg-slate-700/90'}`}
+      onClick={onOpen}
+      className={`min-h-11 rounded-full px-4 py-2 text-left text-sm font-medium text-white backdrop-blur ${server ? 'bg-amber-700/90' : 'bg-slate-700/90'}`}
     >
       판정 대기 {pending}건
       {waited > 0 && ` · 가장 오래된 것 ${waited}초째`}
@@ -118,7 +125,8 @@ export function PendingPill({
       {server && ` · ${cause === 'refused' ? '접속 거절 — 새로고침해 다시 로그인' : '서버가 받지 못함'}${retry ? ` (${retry.attempts}번째 시도 · ${seconds > 0 ? `다음 ${seconds}초 뒤` : '곧 다시 보냅니다'})` : ''}`}
       {/* 판정을 기다리는 것뿐이면 연결은 살아 있다 — 서버에 가지 못해 기기에 남은 때만 보관을 경고한다. */}
       {storageDurable === false && cause !== null && <span className="ml-2 text-amber-300">· 오래 끊기면 기기에서 지워질 수 있음 — 연결을 복구하세요</span>}
-    </div>
+      <span className="ml-2 text-white/80">— 눌러서 보기</span>
+    </button>
   )
 }
 
@@ -148,6 +156,29 @@ export function Thumb({ thumb, size = 'h-14 w-20' }: { thumb: LedgerEntry['thumb
     <img src={url} alt="" className={`${size} shrink-0 rounded-lg object-cover`} />
   ) : (
     <div className={`${size} shrink-0 rounded-lg bg-slate-700`} />
+  )
+}
+
+/** 한 번에 보이는 대기 사진 수 — 먼저 찍은 것부터. */
+const WAITING_SHOWN = 12
+
+/** 판정을 기다리는 제품들 — 사진과 찍은 시각. 하나가 판정될 때마다(건수가 줄 때마다) 다시 읽는다. */
+function WaitingList({ waiting }: { waiting: number }) {
+  const { data = [] } = useResource(String(waiting), () => waitingCaptures(WAITING_SHOWN), '대기 중인 캡처를 읽지 못했습니다')
+  if (data.length === 0) return null
+  return (
+    <section aria-label="판정을 기다리는 제품" data-testid="waiting-list" className="rounded-2xl border border-slate-700 bg-slate-900 p-2.5">
+      <h3 className="text-sm font-bold">판정을 기다리는 제품 {waiting}건</h3>
+      <ul className="mt-2 grid grid-cols-3 gap-2">
+        {data.map((item) => (
+          <li key={item.id}>
+            <Thumb thumb={item} size="h-16 w-full" />
+            <span className="text-xs text-slate-300">{time(item.capturedAt)}</span>
+          </li>
+        ))}
+      </ul>
+      {waiting > data.length && <p className="mt-1 text-xs text-slate-400">그 뒤에 찍은 {waiting - data.length}건이 더 있습니다.</p>}
+    </section>
   )
 }
 
@@ -222,7 +253,7 @@ function GroupRow({
         </span>
       </div>
       <p className="mt-1.5 text-sm leading-snug text-slate-100">
-        {reason}. 서버에도 사진 · 기록이 없습니다 — <b>이 품목들은 아직 한 번도 판정되지 않았습니다.</b>
+        {reason.replace(/\.$/, '')}. 서버에도 사진 · 기록이 없습니다 — <b>이 품목들은 아직 한 번도 판정되지 않았습니다.</b>
       </p>
       <div className={`my-2 flex gap-1.5 ${expanded ? 'flex-wrap' : 'overflow-x-auto'}`}>
         {sorted.map((e) => (
@@ -347,6 +378,7 @@ export function LedgerSheet({
             … {rows.length - shown.length}줄 더 ▾ (한 번에 {PAGE}줄까지 그립니다)
           </button>
         )}
+        {waiting > 0 && <WaitingList waiting={waiting} />}
         {sending && (
           <div role="status" className="rounded-xl border border-dashed border-slate-600 px-3 py-3 text-center text-sm text-slate-300">
             대기 중이던 캡처 {waiting}건을 서버로 보내는 중… 결과가 오면 여기에 올라옵니다.

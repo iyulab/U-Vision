@@ -114,19 +114,21 @@ describe('CameraView 사진 파일 판정', () => {
 })
 
 describe('CameraView 덮개', () => {
-  const enabledArg = () => vi.mocked(h.continuous).mock.calls.at(-1)?.[3]
+  const lastCall = () => vi.mocked(h.continuous).mock.lastCall as unknown[]
+  const held = () => (lastCall()[4] as { held: boolean }).held
 
-  it('다른 화면이 위에 덮여 있으면 자동 촬영이 꺼진다 — 정지한 품목을 보이지 않는 화면 뒤에서 찍지 않는다', () => {
+  it('다른 화면이 위에 덮여 있으면 자동 촬영을 멈춘다 — 보이지 않는 화면 뒤에서 찍지 않고, 지나간 제품은 놓친 것으로 센다', () => {
     h.cameraReady = true
     h.inspection = state()
     const { rerender } = render(<CameraView {...props} captureMode="auto" />)
-    expect(enabledArg()).toBe(true)
+    expect(held()).toBe(false)
 
     rerender(<CameraView {...props} captureMode="auto" paused />)
-    expect(enabledArg()).toBe(false)
+    expect(held()).toBe(true)
+    expect(lastCall()[3]).toBe(true)
 
     rerender(<CameraView {...props} captureMode="auto" />)
-    expect(enabledArg()).toBe(true)
+    expect(held()).toBe(false)
   })
 })
 

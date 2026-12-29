@@ -32,7 +32,7 @@ describe('shouldTriggerCapture', () => {
   it('사진을 뜨는 중 · 차단 게이트 · 대기가 상한에 닿았으면 발화하지 않는다', () => {
     expect(canCaptureNext('capturing')).toBe(false)
     expect(shouldTriggerCapture({ ...base, phase: 'blocked' })).toBe(false)
-    expect(shouldTriggerCapture({ ...base, backlogFull: true })).toBe(false)
+    expect(shouldTriggerCapture({ ...base, held: true })).toBe(false)
   })
   it('정지 아님 → 발화 안 함', () => {
     expect(shouldTriggerCapture({ ...base, isStill: false })).toBe(false)

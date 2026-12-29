@@ -43,11 +43,11 @@ export interface CaptureDecisionInput {
   phase: InspectionPhase
   /** 자동 모드 활성 여부(수동 모드면 false). */
   enabled: boolean
-  /** 판정을 기다리는 캡처가 상한에 닿았는가 — 더 쌓지 않는다. */
-  backlogFull?: boolean
+  /** 촬영을 잠시 멈췄는가 — 판정 대기가 상한에 닿았거나 다른 화면이 덮였다. */
+  held?: boolean
 }
 
 /** 자동 모드에서 지금 캡처를 발화해야 하는가. */
 export function shouldTriggerCapture(i: CaptureDecisionInput): boolean {
-  return i.enabled && i.isStill && !i.capturedEpisode && !i.backlogFull && canCaptureNext(i.phase)
+  return i.enabled && i.isStill && !i.capturedEpisode && !i.held && canCaptureNext(i.phase)
 }

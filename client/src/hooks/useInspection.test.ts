@@ -37,7 +37,7 @@ vi.mock('../lib/ledgerStore', async (importOriginal) => ({
 let dbSeq = 0
 async function useRealQueue() {
   const queue = await openCaptureQueue(`hook-queue-${++dbSeq}`)
-  const sender: CaptureSender = { ...createQueueSender(queue, (item) => h.send(item)), count: queue.count, add: queue.add, durable: h.durable }
+  const sender: CaptureSender = { ...createQueueSender(queue, (item) => h.send(item)), count: queue.count, add: queue.add, peek: queue.peek, durable: h.durable }
   h.sender = Promise.resolve(sender)
   return queue
 }
@@ -768,6 +768,17 @@ describe('useInspection', () => {
     await waitFor(() => expect(hook.current.ledger.map((e) => e.kind)).toEqual(['unjudged']))
     act(() => void hook.current.itemLeft()) // 같은 제품을 두 번 올리지 않는다
     expect(hook.current.ledger).toHaveLength(1)
+  })
+
+  it('셔터로 찍으면 제품이 떠나는 것을 알 수 없다 — 판정받지 못한 제품을 곧바로 장부에 올린다', async () => {
+    await useRealQueue()
+    h.send.mockRejectedValue(new DetectionUnavailableError('vlm_unavailable'))
+    const { result: hook } = renderHook(() => useInspection(video, 's', roi, 0, null, null, null, false))
+    await act(async () => void (await new Promise((r) => setTimeout(r, 20))))
+
+    act(() => hook.current.trigger())
+    await waitFor(() => expect(hook.current.phase).toBe('unavailable'))
+    await waitFor(() => expect(hook.current.ledger.map((e) => e.kind)).toEqual(['unjudged']))
   })
 
   it('판정받지 못한 제품을 떠나기 전에 다시 찍어 판정받으면 장부에 남기지 않는다', async () => {

@@ -99,7 +99,7 @@ export function describeJudge(j: JudgeStatus): JudgeView {
   let note: string | null = null
   if (chip === 'off') note = OFF_MEANING[j.role] ?? '꺼져 있습니다 — 오류가 아닙니다.'
   else if (chip === 'mock') note = '모의 판정원은 사진을 보지 않습니다 — 그 답과 메트릭을 격상 근거로 쓰지 마세요.'
-  else if (chip === 'error') note = ERROR_EFFECT[j.role] ?? null
+  else if (chip === 'error') note = [ERROR_EFFECT[j.role], '마지막 호출의 결과입니다 — 고친 뒤에는 한 번 판정해야 바뀝니다.'].filter(Boolean).join(' ')
   else if (chip === 'slow') note = '답은 오지만 오래 걸립니다 — 찍은 제품의 판정이 그만큼 늦게 나옵니다. 판정 서버의 부하와 네트워크를 점검하세요.'
   else if (chip === 'idle') note = '엔진이 시작된 뒤 아직 부르지 않았습니다(마지막 성공 · 오류는 엔진이 기억하는 동안만 남습니다).'
   return {

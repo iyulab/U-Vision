@@ -42,6 +42,8 @@ export interface CaptureQueue {
   ids(): Promise<string[]>
   remove(id: string): Promise<void>
   count(): Promise<number>
+  /** 먼저 찍은 것부터 `limit` 건 — 무엇이 기다리는지 화면에 보일 때. */
+  peek(limit: number): Promise<QueuedCapture[]>
 }
 
 const STORE = 'captures'
@@ -85,5 +87,6 @@ export async function openCaptureQueue(name = 'u-vision-capture-queue'): Promise
     ids: async () => (await read((s) => s.index(BY_TIME).getAllKeys())).map(String),
     remove: (id) => write((s) => s.delete(id)),
     count: () => read((s) => s.count()),
+    peek: (limit) => read((s) => s.index(BY_TIME).getAll(null, limit) as IDBRequest<QueuedCapture[]>),
   }
 }

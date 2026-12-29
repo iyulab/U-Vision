@@ -4,6 +4,9 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { LedgerEntry } from '../lib/pendingLedger'
 import { LedgerChip, LedgerSheet, PendingPill, StuckChip } from './PendingLedger'
 
+const h = vi.hoisted(() => ({ waiting: vi.fn(async (): Promise<unknown[]> => []) }))
+vi.mock('../lib/captureSend', () => ({ waitingCaptures: h.waiting }))
+
 // vitest 전역을 켜지 않아 RTL 의 자동 정리가 걸리지 않는다.
 afterEach(cleanup)
 
@@ -55,6 +58,15 @@ describe('LedgerSheet', () => {
     sheet({ waiting: 2, acknowledgedCount: 5 })
     expect(screen.getByText('확인할 캡처가 없습니다 ✓')).toBeTruthy()
     expect(screen.getByText(/대기 중인 캡처 2건 · 오늘 확인한 것 5건/)).toBeTruthy()
+  })
+
+  it('판정을 기다리는 제품을 사진과 찍은 시각으로 보이고, 다 보이지 못하면 남은 수를 말한다', async () => {
+    h.waiting.mockResolvedValue([{ id: 'w1', bytes: new ArrayBuffer(1), type: 'image/jpeg', capturedAt: '2026-11-29T05:00:00Z' }])
+    sheet({ waiting: 3 })
+    const list = await screen.findByTestId('waiting-list')
+    expect(list.textContent).toContain('판정을 기다리는 제품 3건')
+    expect(list.textContent).toContain(new Date('2026-11-29T05:00:00Z').toLocaleTimeString('ko-KR'))
+    expect(list.textContent).toContain('2건이 더')
   })
 
   it('«확인함» 은 그 항목 하나만 넘긴다', () => {
@@ -116,21 +128,28 @@ describe('LedgerSheet', () => {
 
 describe('PendingPill · StuckChip', () => {
   it('연결 없음과 서버가 받지 못함을 가른다', () => {
-    const { rerender } = render(<PendingPill pending={2} cause="offline" retry={null} storageDurable />)
+    const { rerender } = render(<PendingPill pending={2} cause="offline" retry={null} storageDurable onOpen={() => {}} />)
     expect(screen.getByTestId('pending-pill').textContent).toContain('연결 없음')
-    rerender(<PendingPill pending={2} cause="server" retry={{ attempts: 2, nextAt: Date.now() + 30_000 }} storageDurable />)
+    rerender(<PendingPill pending={2} cause="server" retry={{ attempts: 2, nextAt: Date.now() + 30_000 }} storageDurable onOpen={() => {}} />)
     const text = screen.getByTestId('pending-pill').textContent ?? ''
     expect(text).toContain('서버가 받지 못함')
     expect(text).toContain('2번째 시도')
     expect(text).not.toContain('연결 없음')
-    rerender(<PendingPill pending={2} cause="refused" retry={{ attempts: 1, nextAt: Date.now() + 15_000 }} storageDurable />)
+    rerender(<PendingPill pending={2} cause="refused" retry={{ attempts: 1, nextAt: Date.now() + 15_000 }} storageDurable onOpen={() => {}} />)
     const refused = screen.getByTestId('pending-pill').textContent ?? ''
     expect(refused).toContain('접속 거절 — 새로고침해 다시 로그인')
     expect(refused).toContain('1번째 시도')
   })
 
+  it('누르면 어느 제품이 기다리는지 연다', () => {
+    const onOpen = vi.fn()
+    render(<PendingPill pending={2} cause={null} retry={null} storageDurable onOpen={onOpen} />)
+    fireEvent.click(screen.getByTestId('pending-pill'))
+    expect(onOpen).toHaveBeenCalledTimes(1)
+  })
+
   it('대기가 0이면 그리지 않는다', () => {
-    render(<PendingPill pending={0} cause={null} retry={null} storageDurable />)
+    render(<PendingPill pending={0} cause={null} retry={null} storageDurable onOpen={() => {}} />)
     expect(screen.queryByTestId('pending-pill')).toBeNull()
   })
 

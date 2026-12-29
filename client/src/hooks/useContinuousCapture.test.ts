@@ -14,7 +14,7 @@ interface Props {
   motion: StillnessState | null
   phase: InspectionPhase
   enabled: boolean
-  backlogFull?: boolean
+  held?: boolean
 }
 
 function render(initial: Props) {
@@ -23,7 +23,7 @@ function render(initial: Props) {
   const onMissed = vi.fn()
   const hook = renderHook(
     (p: Props) =>
-      useContinuousCapture(p.motion, p.phase, trigger, p.enabled, { backlogFull: p.backlogFull ?? false, onLeave, onMissed }),
+      useContinuousCapture(p.motion, p.phase, trigger, p.enabled, { held: p.held ?? false, onLeave, onMissed }),
     { initialProps: initial },
   )
   return { ...hook, trigger, onLeave, onMissed }
@@ -115,10 +115,25 @@ describe('useContinuousCapture', () => {
     rerender({ motion: still, phase: 'blocked', enabled: true })
     rerender({ motion: moving, phase: 'blocked', enabled: true })
     expect(onMissed).toHaveBeenCalledTimes(1)
-    rerender({ motion: still, phase: 'uploading', enabled: true, backlogFull: true })
-    rerender({ motion: moving, phase: 'uploading', enabled: true, backlogFull: true })
+    rerender({ motion: still, phase: 'uploading', enabled: true, held: true })
+    rerender({ motion: moving, phase: 'uploading', enabled: true, held: true })
     expect(onMissed).toHaveBeenCalledTimes(2)
     expect(trigger).toHaveBeenCalledTimes(1)
+  })
+
+  it('멈춘 동안에는 거부된 제품을 다시 찍지 않고, 풀리면 앞에 있는 제품을 이어 찍는다', () => {
+    vi.useFakeTimers()
+    try {
+      const { rerender, trigger } = render({ motion: still, phase: 'idle', enabled: true })
+      rerender({ motion: still, phase: 'rejected', enabled: true, held: true })
+      vi.advanceTimersByTime(RETRY_DELAY_MS * 2)
+      expect(trigger).toHaveBeenCalledTimes(1)
+      rerender({ motion: still, phase: 'rejected', enabled: true })
+      vi.advanceTimersByTime(RETRY_DELAY_MS)
+      expect(trigger).toHaveBeenCalledTimes(2)
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('꺼진 자동 촬영에서 지나간 것은 놓친 수에 세지 않되 자리는 넘어간다 — «몇 개 앞» 이 어긋나지 않게', () => {

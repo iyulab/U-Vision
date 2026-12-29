@@ -92,7 +92,18 @@ describe('DaySummary', () => {
     render(<DaySummary scenarios={scenarios} onOpen={onOpen} />)
     expect((await screen.findByTestId('corrected')).textContent).toBe('사람이 고침 6 (놓친 것 5 · 잘못 잡은 것 1)')
     fireEvent.click(screen.getByRole('button', { name: '사람 확인을 기다림 10' }))
-    expect(onOpen).toHaveBeenCalledWith('flange', '2026-12-28', null)
+    expect(onOpen).toHaveBeenCalledWith('flange', '2026-12-28', null, true)
+  })
+
+  it('놓친 것이 있거나 사람을 기다리는 것이 남았으면 비율이 준 것을 초록으로 말하지 않는다', async () => {
+    const before = [sum('flange', { total: 100, ng: 5 })]
+    answer([sum('flange', { total: 40, ok: 40, pending: 3 })], before)
+    render(<DaySummary scenarios={scenarios} onOpen={vi.fn()} />)
+    expect((await screen.findByText(/전날보다 −5%p/)).className).not.toContain('emerald')
+    cleanup()
+    answer([sum('flange', { total: 40, ok: 40 })], before)
+    render(<DaySummary scenarios={scenarios} onOpen={vi.fn()} />)
+    expect((await screen.findByText(/전날보다 −5%p/)).className).toContain('emerald')
   })
 
   it('읽지 못한 것을 «기록이 없습니다» 로 말하지 않는다', async () => {

@@ -145,6 +145,8 @@ export function useInspection(
   classes: ScenarioClass[] | null = null,
   /** 반응(`alert`)이 정해진 검사 시나리오의 클래스 — 있으면 큐 항목이 결과 v2 로 가 반응을 받는다(OK/NG 는 이름 규칙). */
   reactionClasses: ScenarioClass[] | null = null,
+  /** 제품이 떠나는 것을 아는가(`itemLeft` 가 불린다) — 셔터로 찍으면 모르므로, 판정받지 못한 제품을 곧바로 장부에 올린다. */
+  seesItemsLeave = true,
 ): InspectionState {
   /** 품목 자리 번호 — ref 는 비동기 흐름이, 상태는 화면이 읽는다(같은 값). */
   const [stage, setStage] = useState(0)
@@ -280,6 +282,11 @@ export function useInspection(
     leaveUnjudged()
   }, [scenarioId, leaveUnjudged])
 
+  // 떠남을 더는 알 수 없게 됐다(자동 촬영을 껐다) — 앞에 두고 기다리던 것도 지금 올린다.
+  useEffect(() => {
+    if (!seesItemsLeave) leaveUnjudged()
+  }, [seesItemsLeave, leaveUnjudged])
+
   const acknowledgeLedger = useCallback(
     (ids: string[]) => {
       void (async () => {
@@ -333,6 +340,7 @@ export function useInspection(
         if (o.kind === 'sent') showResult(item, o.result)
         else {
           failedHere.current = o
+          if (!seesItemsLeave) leaveUnjudged()
           showFailure(o.error)
         }
         return
@@ -350,7 +358,7 @@ export function useInspection(
         }
       }
     },
-    [showResult, showFailure, recordLate],
+    [showResult, showFailure, recordLate, seesItemsLeave, leaveUnjudged],
   )
 
   // 쌓인 캡처 보내기 — 처음 · 다시 연결됐을 때 · 큐가 남아 있는 동안 주기적으로.

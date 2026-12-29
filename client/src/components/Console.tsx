@@ -12,6 +12,7 @@ import { PinChangePanel } from './PinChangePanel'
 import { ProductNotice } from './ProductNotice'
 import { countDraftOf, countLine, EMPTY_COUNT_DRAFT, EXTRA_POLICIES, parseCountDraft, type CountDraft } from '../lib/counting'
 import { defectsOf } from '../lib/defectClasses'
+import { openExternalInNewWindow } from '../lib/externalLinks'
 import {
   classDraftsError,
   classDraftsOf,
@@ -124,7 +125,9 @@ export function Console({ onClose, onChanged, activeScenarioId, onActivate }: Co
   const [tab, setTab] = useState<Tab>('scenarios')
   // 한 탭이 다른 탭으로 넘길 때(보존 삭제 → 데이터셋, 개요 → 권한) 그 시나리오 — 없으면 운영 화면의 시나리오로 연다.
   // 하루 요약에서 건너온 이력 — 탭을 직접 누르면 지운다.
-  const [opened, setOpened] = useState<{ scenarioId: string; day: string; hour: number | null } | null>(null)
+  const [opened, setOpened] = useState<{ scenarioId: string; day: string; hour: number | null; review?: boolean } | null>(null)
+  /** 하루 요약에서 이력으로 건너간 날 — 돌아오면 그날부터 다시 본다. */
+  const [summaryDay, setSummaryDay] = useState<string | null>(null)
   const [jumpScenarioId, setJumpScenarioId] = useState<string | null>(null)
   const focusScenarioId = jumpScenarioId ?? activeScenarioId
   const jump = (to: Tab, scenarioId: string) => {
@@ -240,18 +243,21 @@ export function Console({ onClose, onChanged, activeScenarioId, onActivate }: Co
           />
         ) : tab === 'results' ? (
           <ResultsBrowser
-            key={opened === null ? '' : `${opened.scenarioId}|${opened.day}|${opened.hour}`}
+            key={opened === null ? '' : `${opened.scenarioId}|${opened.day}|${opened.hour}|${opened.review ?? false}`}
             scenarios={scenarios}
             initialScenarioId={opened?.scenarioId ?? activeScenarioId}
             startDay={opened?.day}
             startHour={opened?.hour}
+            startReview={opened?.review}
             runWithPin={runWithPin}
           />
         ) : tab === 'day' ? (
           <DaySummary
             scenarios={scenarios}
-            onOpen={(scenarioId, day, hour) => {
-              setOpened({ scenarioId, day, hour })
+            startDay={summaryDay}
+            onOpen={(scenarioId, day, hour, review) => {
+              setSummaryDay(day)
+              setOpened({ scenarioId, day, hour, review })
               setTab('results')
             }}
           />
@@ -304,7 +310,11 @@ export function Console({ onClose, onChanged, activeScenarioId, onActivate }: Co
       </main>
 
       {/* 우산 브랜드 소속 표시 — 횡단 제품이 패밀리와 닿는 유일한 자리. 네트워크·쿠키 없음(목록은 패키지에 내장). */}
-      <footer className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-700 px-6 py-3">
+      <footer
+        // TODO(upstream: the affiliation element opens its links in the current window and has no target option)
+        onClickCapture={openExternalInNewWindow}
+        className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-700 px-6 py-3"
+      >
         <ProductNotice />
         <uplatform-affiliation product="u-vision" lang="ko" theme="dark" />
       </footer>

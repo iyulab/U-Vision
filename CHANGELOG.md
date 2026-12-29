@@ -13,6 +13,7 @@ Changes to the `UVision.Hosting` and `UVision.Client` NuGet packages. Versions 0
 
 - `GET /results/summary` tells the direction of the corrections (`corrected_to_ng`, `corrected_to_ok`) and how many verdicts wait for a person (`pending`). The «하루 요약» tab shows both and opens the waiting ones.
 - `GET /admin/judges` has `last_duration_ms`, how long the last answer of the VLM and the model took. The console calls a judge that takes 10 seconds or more «느림» instead of «연결됨».
+- «판정 대기 N건» opens the photos that wait for a verdict, with the time each was taken.
 - Raising or lowering the authority stage takes an optional reason, and the history shows it.
 
 ### Changed
@@ -28,8 +29,11 @@ Changes to the `UVision.Hosting` and `UVision.Client` NuGet packages. Versions 0
 - The shutter button stays in the middle of the screen when the recent list appears. A new scenario starts with the capture and speed settings folded.
 
 ### Fixed
-- An item that could not be judged while it was in front of the camera left no trace once it moved on. It now stays under «확인할 캡처» as «판정 못함» until someone confirms it, unless it was photographed again and judged.
+- An item that could not be judged while it was in front of the camera left no trace once it moved on. It now stays under «확인할 캡처» as «판정 못함» until someone confirms it, unless it was photographed again and judged. With the shutter button it goes there at once, because the screen cannot tell when the item leaves.
 - After an item that could not be judged, the green card of the item before it stayed on the screen and read as its verdict. The card is taken down.
+- Items that passed the camera while the history or the console covered the operator screen were not mentioned. They count as «찍지 못하고 지나간 제품» now.
+- «사람 확인을 기다림» in the «하루 요약» tab opens only the waiting ones, and the tab returns to the day that was open. A lower defect rate is not green while a missed defect was found or verdicts still wait.
+- Links to other sites at the bottom of the console open in a new window instead of replacing the inspection screen.
 - The judge status keeps no old «연결됨» on the screen when the server cannot be reached, and says so in Korean.
 - Degraded verdicts are no longer counted as judged by the model in the metrics.
 - An exam photo can no longer be uploaded as a reference image. The judge was shown the answer to a question it was later graded on, which made duels, criteria trials and the automatic steps look better than they were. The upload is refused with 409, also before the photo is answered. Only an identical file is recognized, not a resized or re-encoded copy.

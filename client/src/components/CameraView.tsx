@@ -69,16 +69,16 @@ export function CameraView({
   const [missed, setMissed] = useState(0)
   /** 자동으로 다시 찍기를 다 썼다 — 그때부터 흐림은 작업자가 할 일이다. */
   const [gaveUp, setGaveUp] = useState(false)
-  const inspection = useInspection(videoRef, scenarioId, roi, minSharpness, expectedPart, classes, reactionClasses)
   const auto = captureMode === 'auto'
+  const inspection = useInspection(videoRef, scenarioId, roi, minSharpness, expectedPart, classes, reactionClasses, auto)
   // 자동 모드만 모션 감지 worker 가동. 수동은 셔터로 trigger.
   const motion = useMotionDetection(videoRef, motionConfig, ready && auto)
   /** 방금 떠난 것이 한 번도 찍지 못한 제품인가 — 빈 자리나 이미 찍은 제품이 지나간 것은 놓친 것이 아니다. */
   const leftItem = useRef(false)
   /** 그 떠남을 «지나간 제품» 으로 셌는가 — 손만 드나든 것이면 물린다. */
   const countedLeave = useRef(false)
-  useContinuousCapture(motion, inspection.phase, inspection.trigger, ready && auto && !paused, {
-    backlogFull: inspection.backlogFull,
+  useContinuousCapture(motion, inspection.phase, inspection.trigger, ready && auto, {
+    held: inspection.backlogFull || paused, // 덮인 화면 뒤에서 지나간 제품도 «찍지 못하고 지나간 제품» 이다
     onLeave: () => {
       setGaveUp(false)
       leftItem.current = inspection.itemLeft()
@@ -187,6 +187,7 @@ export function CameraView({
           retry={inspection.retryInfo}
           storageDurable={inspection.storageDurable}
           oldestWaiting={inspection.oldestWaiting}
+          onOpen={() => setSheetOpen(true)}
         />
         {auto && waiting > 0 && inspection.slowerThanLine !== null && !inspection.backlogFull && (
           // 줄이 상한에 닿아 촬영이 멈추기 전에 할 일을 말한다.

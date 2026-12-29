@@ -71,6 +71,7 @@ export function ResultsBrowser({
   lockedScenarioId,
   startDay,
   startHour = null,
+  startReview = false,
   runWithPin,
   openImageId,
 }: {
@@ -83,6 +84,8 @@ export function ResultsBrowser({
   /** 처음 여는 현지 하루 · 시(하루 요약에서 건너올 때). */
   startDay?: string
   startHour?: number | null
+  /** «검토 대기만 보기» 를 켠 채로 연다(하루 요약의 «사람 확인을 기다림»). */
+  startReview?: boolean
   /** 지정 시 이 결과가 목록에 있으면 열린 채로 시작한다(미결 캡처 장부의 «결과 조회에서 열기»). 목록에 없으면 목록만 보인다. */
   openImageId?: string
 }) {
@@ -136,7 +139,7 @@ export function ResultsBrowser({
     const found = results.find((r) => r.image_id === openImageId)
     if (found) setSelected(found)
   }
-  const [reviewOnly, setReviewOnly] = useState(false)
+  const [reviewOnly, setReviewOnly] = useState(startReview)
   const [labelError, setLabelError] = useState<string | null>(null)
   const [referred, setReferred] = useState<ReadonlySet<string>>(new Set())
   /** 라벨 쓰기는 한 번에 하나씩. */

@@ -20,15 +20,15 @@ const LOOK_SLOW_MS = 1000
 const QUICK_LOOKS = 5
 
 export interface ContinuousCaptureOptions {
-  /** 판정을 기다리는 캡처가 상한에 닿았다 — 더 찍지 않는다. */
-  backlogFull?: boolean
+  /** 촬영을 잠시 멈췄다(대기 상한 · 덮인 화면) — 멈췄다 지나간 제품은 찍지 못한 것으로 센다. */
+  held?: boolean
   /** 멈췄던 품목이 카메라에서 떠났다(모션 재개) — 찍었든 못 찍었든, 자동 촬영이 꺼져 있었든. */
   onLeave?: () => void
   /** 멈췄는데 앞서 멈췄던 그 제품이다(손만 드나들었다) — `onLeave` 가 센 자리를 앞자리와 잇는다. 촬영은 그대로 한다. */
   onSameItem?: () => void
   /** 멈춘 자리를 본다 — 제품이 있다고 정해졌으면 true(더 보지 않는다). 찍지 못하는 동안에도 부른다. */
   onLook?: () => boolean
-  /** 차단 게이트 · 대기 상한 때문에 찍지 못한 채 멈췄다 지나갔다(`onLeave` 뒤에 온다). */
+  /** 차단 게이트 · 대기 상한 · 덮인 화면 때문에 찍지 못한 채 멈췄다 지나갔다(`onLeave` 뒤에 온다). */
   onMissed?: () => void
   /** 흐림 · 오류로 다시 찍기를 다 썼는데 품목이 그대로다 — 사람이 바로잡아야 한다. */
   onGiveUp?: () => void
@@ -39,7 +39,7 @@ export function useContinuousCapture(
   phase: InspectionPhase,
   trigger: () => void,
   enabled: boolean,
-  { backlogFull = false, onLeave, onSameItem, onLook, onMissed, onGiveUp }: ContinuousCaptureOptions = {},
+  { held = false, onLeave, onSameItem, onLook, onMissed, onGiveUp }: ContinuousCaptureOptions = {},
 ): void {
   const capturedEpisode = useRef(false)
   const retries = useRef(0)
@@ -89,17 +89,17 @@ export function useContinuousCapture(
       return
     }
     wasStill.current = true
-    if (shouldTriggerCapture({ isStill, capturedEpisode: capturedEpisode.current, phase, enabled, backlogFull })) {
+    if (shouldTriggerCapture({ isStill, capturedEpisode: capturedEpisode.current, phase, enabled, held })) {
       capturedEpisode.current = true
       trigger()
     }
     heldBack.current = enabled && !capturedEpisode.current
-  }, [isStill, phase, enabled, trigger, backlogFull])
+  }, [isStill, phase, enabled, trigger, held])
 
   // 이번 정지에서 찍었는데 흐림 거부 · 오류로 끝났다 — 품목이 그대로면 잠시 뒤 다시 찍는다(움직이면 에피소드가 끝나 다음 품목이다).
   // 의존성은 isStill(불리언) — 감지 상태 객체는 프레임마다 새로 와서, 그걸 쓰면 타이머가 매번 리셋된다.
   useEffect(() => {
-    if (!enabled || !isStill || !capturedEpisode.current) return
+    if (!enabled || held || !isStill || !capturedEpisode.current) return
     if (phase !== 'rejected' && phase !== 'error') return
     if (retries.current >= MAX_RETRIES) {
       giveUp()
@@ -110,5 +110,5 @@ export function useContinuousCapture(
       trigger()
     }, RETRY_DELAY_MS)
     return () => window.clearTimeout(timer)
-  }, [isStill, phase, enabled, trigger])
+  }, [isStill, phase, enabled, trigger, held])
 }
