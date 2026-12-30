@@ -10,6 +10,9 @@ namespace UVision.Api.Storage;
 /// </summary>
 public sealed class FileInspectionStore : IInspectionStore
 {
+    /// <summary>한 날의 레코드를 함께 여는 수 — 파일마다 여는 값이 커서(백신 검사 · 느린 디스크) 하나씩 열면 하루 수천 건이 분 단위가 된다.</summary>
+    private const int ReadParallelism = 16;
+
     private readonly StoragePaths _paths;
 
     public FileInspectionStore(StoragePaths paths) => _paths = paths;
@@ -75,16 +78,15 @@ public sealed class FileInspectionStore : IInspectionStore
         if (!Directory.Exists(dir))
             return results;
 
-        foreach (var jsonPath in Directory.EnumerateFiles(dir, "*.json")
-            .Where(p => !p.EndsWith(".label.json", StringComparison.OrdinalIgnoreCase))
-            .OrderBy(p => p))
-        {
-            await using var stream = await StoragePaths.OpenReadResilientAsync(jsonPath, cancellationToken);
-            var result = await JsonSerializer.DeserializeAsync<StoredResult>(
-                stream, StoragePaths.Json, cancellationToken);
-            if (result is not null)
-                results.Add(result);
-        }
+        await Parallel.ForEachAsync(
+            Directory.EnumerateFiles(dir, "*.json").Where(p => !p.EndsWith(".label.json", StringComparison.OrdinalIgnoreCase)),
+            new ParallelOptions { MaxDegreeOfParallelism = ReadParallelism, CancellationToken = cancellationToken },
+            async (jsonPath, ct) =>
+            {
+                await using var stream = await StoragePaths.OpenReadResilientAsync(jsonPath, ct);
+                if (await JsonSerializer.DeserializeAsync<StoredResult>(stream, StoragePaths.Json, ct) is { } result)
+                    lock (results) results.Add(result);
+            });
 
         // image_id 는 시각을 담지 않는 무작위 id 라 파일 이름순은 시간순이 아니다 — 쪽 조회와 같은 «최신 먼저, 같은 시각이면 이름순».
         results.Sort(NewestFirst);
