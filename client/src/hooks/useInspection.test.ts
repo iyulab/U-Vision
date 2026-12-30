@@ -6,6 +6,8 @@ import { ApiError, DetectionUnavailableError, NetworkError } from '../lib/api'
 import { openCaptureQueue, type QueuedCapture } from '../lib/captureQueue'
 import type { CaptureSender } from '../lib/captureSend'
 import { createMemoryLedger, type PendingLedger } from '../lib/ledgerStore'
+import type { CaughtUp } from '../lib/ledgerCatchUp'
+import type { LedgerEntry } from '../lib/pendingLedger'
 import { createQueueSender } from '../lib/queueSender'
 import type { InspectResult } from '../lib/types'
 import { MAX_BACKLOG, useInspection } from './useInspection'
@@ -17,6 +19,7 @@ const h = vi.hoisted(() => ({
   send: vi.fn<(item: QueuedCapture) => Promise<InspectResult>>(),
   sender: null as Promise<CaptureSender | null> | null,
   ledger: null as Promise<PendingLedger> | null,
+  catchUp: vi.fn<(entries: LedgerEntry[]) => Promise<CaughtUp>>(),
 }))
 
 vi.mock('../lib/capture', () => ({
@@ -32,6 +35,11 @@ vi.mock('../lib/captureSend', () => ({
 vi.mock('../lib/ledgerStore', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../lib/ledgerStore')>()),
   getPendingLedger: () => h.ledger,
+}))
+
+vi.mock('../lib/ledgerCatchUp', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../lib/ledgerCatchUp')>()),
+  catchUp: h.catchUp,
 }))
 
 let dbSeq = 0
@@ -77,6 +85,7 @@ beforeEach(() => {
   h.send.mockReset()
   h.sender = null
   h.ledger = Promise.resolve(createMemoryLedger())
+  h.catchUp.mockReset().mockResolvedValue({ changed: [], settled: [] })
 })
 
 describe('useInspection — 시나리오 전환', () => {
@@ -829,5 +838,41 @@ describe('useInspection', () => {
 
     await waitFor(() => expect(hook.current.phase).toBe('done'))
     expect(h.send).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('useInspection — 나중에 판정된 캡처', () => {
+  const entry = (id: string): LedgerEntry => ({
+    id, kind: 'unjudged', capturedAt: '2026-12-30T01:00:00Z', recordedAt: '2026-12-30T01:00:01Z', scenarioId: 's', label: '판정 못함',
+    summary: '판정 불가', imageId: `img_${id}`, serverTimestamp: '2026-12-30T01:00:01Z',
+  })
+
+  it('불량으로 밝혀지면 그 항목이 바뀌어 알리고, 괜찮은 것은 내려간다 — 새로고침 뒤에도', async () => {
+    const store = (await h.ledger)!
+    await store.record(entry('bad'))
+    await store.record(entry('fine'))
+    h.catchUp.mockResolvedValue({ changed: [{ ...entry('bad'), kind: 'ng', label: 'NG', judgedLater: true }], settled: ['fine'] })
+
+    const { result: hook } = await mounted()
+
+    await waitFor(() => expect(hook.current.ledger).toMatchObject([{ id: 'bad', kind: 'ng' }]))
+    expect(hook.current.arrival?.entry.id).toBe('bad')
+    expect(hook.current.settledLater).toBe(1)
+    expect(hook.current.acknowledgedCount).toBe(0) // 사람이 확인한 것으로 세지 않는다
+  })
+
+  it('묻는 사이 사람이 확인한 것은 되살리지 않는다', async () => {
+    const store = (await h.ledger)!
+    await store.record(entry('bad'))
+    h.catchUp.mockImplementation(async () => {
+      await store.acknowledge(['bad'], '2026-12-30T02:00:00Z')
+      return { changed: [{ ...entry('bad'), kind: 'ng', label: 'NG' }], settled: [] }
+    })
+
+    const { result: hook } = await mounted()
+
+    await waitFor(() => expect(h.catchUp).toHaveBeenCalled())
+    expect((await store.list())[0].kind).toBe('unjudged')
+    expect(hook.current.arrival).toBeNull()
   })
 })

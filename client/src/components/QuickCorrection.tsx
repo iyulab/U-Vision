@@ -28,6 +28,7 @@ export function QuickCorrection({
   labels,
   nameOf,
   onLabel,
+  decide = false,
 }: {
   scenarioId: string
   result: InspectResult
@@ -37,9 +38,13 @@ export function QuickCorrection({
   nameOf: (value: string) => string
   /** 라벨이 저장되거나(그 값) 지워졌다(null) — 화면의 다른 자리가 고친 것을 함께 보인다. */
   onLabel?: (imageId: string, label: string | null) => void
+  /** 확인을 기다리며 멈춘 자리 — 고치기가 아니라 정하기다. 판정과 같은 답도 고를 수 있고(그래야 검토가 끝난다) 고르기부터 펼친다. */
+  decide?: boolean
 }) {
-  const [state, setState] = useState<State>({ kind: 'idle' })
-  const choices = correctionChoices(result, labels)
+  const rest: State = decide ? { kind: 'picking' } : { kind: 'idle' }
+  const deciding = decide || result.abstained === true
+  const [state, setState] = useState<State>(rest)
+  const choices = decide ? labels : correctionChoices(result, labels)
   if (choices.length === 0) return null
   const date = recordDateOf(result.timestamp)
 
@@ -62,7 +67,7 @@ export function QuickCorrection({
     try {
       if (before) await putLabel(scenarioId, date, result.image_id, before, getDeviceId(), 'operator', label)
       else await deleteLabel(scenarioId, date, result.image_id, getDeviceId(), label)
-      setState({ kind: 'idle' })
+      setState(rest)
       onLabel?.(result.image_id, before || null)
     } catch (e) {
       if (e instanceof LabelConflictError) setState({ kind: 'moved', current: e.currentLabel })
@@ -88,7 +93,7 @@ export function QuickCorrection({
     case 'picking':
       return (
         <div className={box} data-testid="quick-correction">
-          <div>{result.abstained ? '무엇인가요?' : '실은 무엇인가요?'} (다음 촬영 전까지)</div>
+          <div>{decide ? '확인해 보니 무엇인가요? (정하지 않고 넘기면 검토 대기로 남습니다)' : `${deciding ? '무엇인가요?' : '실은 무엇인가요?'} (다음 촬영 전까지)`}</div>
           <div className="mt-1.5 flex flex-wrap gap-1.5">
             {choices.map((value) => (
               <button
@@ -99,9 +104,11 @@ export function QuickCorrection({
                 {nameOf(value)}
               </button>
             ))}
-            <button onClick={() => setState({ kind: 'idle' })} className="min-h-11 rounded-full bg-slate-800 px-4 py-1 text-slate-300">
-              취소
-            </button>
+            {!decide && (
+              <button onClick={() => setState(rest)} className="min-h-11 rounded-full bg-slate-800 px-4 py-1 text-slate-300">
+                취소
+              </button>
+            )}
           </div>
         </div>
       )
@@ -114,7 +121,7 @@ export function QuickCorrection({
     case 'saved':
       return (
         <div className={`${box} border-emerald-700 bg-emerald-900/90`} data-testid="quick-correction">
-          {result.abstained ? '정했습니다' : '고쳤습니다'}: <b>{nameOf(state.label)}</b> — 학습에 쓰이고, 성능 평가에는 쓰이지 않습니다 ·{' '}
+          {deciding ? '정했습니다' : '고쳤습니다'}: <b>{nameOf(state.label)}</b> — 학습에 쓰이고, 성능 평가에는 쓰이지 않습니다 ·{' '}
           <button onClick={() => void undo(state.label, state.before)} className="min-h-11 min-w-11 px-2 font-semibold underline">
             되돌리기
           </button>
@@ -138,7 +145,7 @@ export function QuickCorrection({
             >
               바꾸기
             </button>
-            <button onClick={() => setState({ kind: 'idle' })} className="min-h-11 rounded-full bg-slate-700 px-4 py-1 font-semibold">
+            <button onClick={() => setState(rest)} className="min-h-11 rounded-full bg-slate-700 px-4 py-1 font-semibold">
               그대로 두기
             </button>
           </div>
@@ -148,7 +155,7 @@ export function QuickCorrection({
       return (
         <div role="alert" className={`${box} border-amber-600`} data-testid="quick-correction">
           되돌리지 않았습니다 — 그 사이 다른 곳에서 {state.current ? <b>{nameOf(state.current)}</b> : '라벨 없음'} 으로 바뀌었습니다{' '}
-          <button onClick={() => setState({ kind: 'idle' })} className="min-h-11 min-w-11 px-2 font-semibold underline">
+          <button onClick={() => setState(rest)} className="min-h-11 min-w-11 px-2 font-semibold underline">
             닫기
           </button>
         </div>

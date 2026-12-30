@@ -1,7 +1,8 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 
 import { useResource } from '../hooks/useResource'
 import { listUnjudged } from '../lib/api'
+import { shortDayText } from '../lib/localDay'
 import { judgeHeldCaptures, type JudgeHeldProgress } from '../lib/heldCaptures'
 
 /**
@@ -11,11 +12,17 @@ import { judgeHeldCaptures, type JudgeHeldProgress } from '../lib/heldCaptures'
 export function HeldCaptures({
   scenarios,
   onJudged,
+  onLook,
+  status,
 }: {
   /** 대상 시나리오 — 작업 화면의 이력은 지금 시나리오 하나, 하루 요약은 전부. */
   scenarios: { scenario_id: string; name: string }[]
   /** 하나라도 판정됐다 — 둘러싼 화면이 다시 읽는다. */
   onJudged: () => void
+  /** 방금 판정된 것 가운데 사람이 볼 것만 연다 — 한 시나리오의 하루씩. */
+  onLook: (scenarioId: string, day: string, imageIds: string[]) => void
+  /** 판정원이 돌아왔는지 보는 자리 — 관리 화면만 준다(PIN). 기다리는 것이 있을 때 함께 그린다. */
+  status?: ReactNode
 }) {
   const ids = scenarios.map((s) => s.scenario_id)
   const only = ids.length === 1 ? ids[0] : undefined
@@ -55,7 +62,7 @@ export function HeldCaptures({
   const nameOf = (id: string) => scenarios.find((s) => s.scenario_id === id)?.name ?? id
   const first = held.data?.items[0]
   return (
-    <section aria-label="판정하지 못한 캡처" data-testid="held-captures" className="space-y-2 rounded-2xl border border-orange-500 bg-orange-950/60 p-4">
+    <section aria-label="판정하지 못한 캡처" data-testid="held-captures" className={`space-y-2 rounded-2xl border p-4 ${waiting > 0 ? 'border-orange-500 bg-orange-950/60' : 'border-emerald-700 bg-emerald-950/50'}`}>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="font-semibold text-white">
@@ -99,25 +106,53 @@ export function HeldCaptures({
           <progress className="mt-1 block w-full" value={progress?.done ?? 0} max={Math.max(progress?.total ?? waiting, 1)} />
         </div>
       )}
-      {!running && progress !== null && <Outcome p={progress} nameOf={nameOf} />}
+      {!running && progress !== null && <Outcome p={progress} nameOf={nameOf} onLook={onLook} />}
+      {waiting > 0 && !running && status}
     </section>
   )
 }
 
-function Outcome({ p, nameOf }: { p: JudgeHeldProgress; nameOf: (id: string) => string }) {
+function Outcome({
+  p,
+  nameOf,
+  onLook,
+}: {
+  p: JudgeHeldProgress
+  nameOf: (id: string) => string
+  onLook: (scenarioId: string, day: string, imageIds: string[]) => void
+}) {
+  // 이력은 한 시나리오의 하루를 보인다 — 그 단위로 묶는다.
+  const groups = new Map<string, { scenarioId: string; day: string; ids: string[] }>()
+  for (const l of p.look) {
+    const key = `${l.scenarioId}|${l.day}`
+    groups.set(key, { scenarioId: l.scenarioId, day: l.day, ids: [...(groups.get(key)?.ids ?? []), l.imageId] })
+  }
   return (
     <div role="status" data-testid="held-outcome" className="space-y-1 text-sm text-slate-200">
       {p.judged > 0 && (
         <p>
           {p.judged}건을 판정했습니다
-          {p.attention > 0 && (
+          {p.look.length > 0 && (
             <>
               {' '}
-              — <b className="text-amber-300">사람이 볼 것 {p.attention}건</b>
+              — <b className="text-amber-300">사람이 볼 것 {p.look.length}건</b>
             </>
           )}
           .
         </p>
+      )}
+      {groups.size > 0 && (
+        <div className="flex flex-wrap gap-2 py-1">
+          {[...groups.values()].map((g) => (
+            <button
+              key={`${g.scenarioId}|${g.day}`}
+              onClick={() => onLook(g.scenarioId, g.day, g.ids)}
+              className="min-h-11 rounded-lg bg-amber-700 px-4 font-semibold text-white hover:bg-amber-600"
+            >
+              {nameOf(g.scenarioId)} {shortDayText(g.day)} {g.ids.length}건 보기
+            </button>
+          ))}
+        </div>
       )}
       {p.refused > 0 && <p className="text-amber-300">{p.refused}건은 지금의 시나리오로 판정할 수 없습니다 — 이력에서 사진을 보고 직접 정하세요.</p>}
       {p.waiting > 0 && p.reasons.length === 0 && (

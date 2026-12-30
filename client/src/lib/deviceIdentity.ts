@@ -29,6 +29,9 @@ export function getDeviceLabel(): string {
   }
 }
 
+/** 관리 변경을 누가 했는지 남기는 말 — 계정이 없으므로 이 태블릿의 이름, 이름이 없으면 «console». */
+export const changedBy = (): string => getDeviceLabel() || 'console'
+
 export function setDeviceLabel(label: string): void {
   try {
     localStorage.setItem(LABEL_KEY, label)

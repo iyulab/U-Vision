@@ -61,6 +61,8 @@ export function toInspectResult(v2: InspectResultV2, classes?: ScenarioClass[], 
     contested_by: v2.contested_by,
     class_label: v2.class,
     ...(v2.unlisted_anomaly ? { unlisted_anomaly: v2.unlisted_anomaly } : {}),
+    ...(v2.vlm ? { vlm: v2.vlm } : {}),
+    ...(v2.unanswered ? { unanswered: v2.unanswered } : {}),
     ...(v2.settled_by ? { settled_by: v2.settled_by } : {}),
   }
 }

@@ -26,6 +26,9 @@ export function resultsToCsv(
   // 판정하지 못한 레코드도 같다 — verdict(NG)가 판정으로 읽히지 않게 사유 열을 더한다. 나중에 판정한 것은 그 시각을 싣는다.
   const unjudged = results.some((r) => r.unjudged !== undefined)
   const judgedLater = results.some((r) => r.judged_at !== undefined)
+  // 전용 모델이 판정한 레코드가 있으면 VLM 은 무엇이라 했는지, 교차 확인이 빠진 것이 있으면 누가 답하지 못했는지.
+  const opinions = results.some((r) => r.vlm !== undefined)
+  const unanswered = results.some((r) => r.unanswered !== undefined)
   const header = [
     'image_id',
     'timestamp',
@@ -47,6 +50,8 @@ export function resultsToCsv(
     ...(abstentions ? ['abstained'] : []),
     ...(unjudged ? ['unjudged'] : []),
     ...(judgedLater ? ['judged_at'] : []),
+    ...(opinions ? ['vlm_label', 'vlm_confidence', 'vlm_findings'] : []),
+    ...(unanswered ? ['unanswered'] : []),
   ]
   const rows = results.map((r) => [
     r.image_id,
@@ -69,6 +74,8 @@ export function resultsToCsv(
     ...(abstentions ? [r.abstained === true] : []),
     ...(unjudged ? [r.unjudged] : []),
     ...(judgedLater ? [r.judged_at] : []),
+    ...(opinions ? [r.vlm?.class, r.vlm?.confidence, r.vlm?.findings] : []),
+    ...(unanswered ? [r.unanswered] : []),
   ])
   return '﻿' + [header, ...rows].map((row) => row.map(cell).join(',')).join('\r\n') + '\r\n'
 }

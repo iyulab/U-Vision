@@ -2,7 +2,7 @@ import { useNow } from '../hooks/useNow'
 import type { InspectionPhase } from '../hooks/useInspection'
 import type { QueueCause } from '../lib/queueSender'
 import type { InspectResult } from '../lib/types'
-import { badgeSourceLine } from '../lib/judgeSources'
+import { badgeSourceLine, unansweredText, vlmOpinionText } from '../lib/judgeSources'
 import { verdictLabel } from '../lib/verification'
 import { reviewBandText } from './verdictBadgeText'
 
@@ -138,7 +138,13 @@ export function VerdictBadge({
             {result.findings}
           </p>
         )}
+        {!result.findings && result.vlm && <p className="mt-2 text-sm leading-snug text-white/85">{vlmOpinionText(result.vlm)}</p>}
         <ConfidenceLine result={result} />
+        {result.unanswered && (
+          <p data-testid="unanswered" className="mt-2 rounded-lg bg-amber-700 px-3 py-1 text-sm font-semibold text-white">
+            {unansweredText(result.unanswered)}
+          </p>
+        )}
         {reviewBandText(result) && (
           <p className="mt-3 rounded-2xl bg-amber-700 px-4 py-1 text-sm font-semibold text-white">
             {reviewBandText(result)}

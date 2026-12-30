@@ -354,7 +354,7 @@ function Cards({ summary }: { summary: MetricsSummary }) {
         <Stat
           label="판정 불가"
           value={formatPercent(summary.fail_closed_rate)}
-          sub={`${fraction(summary.fail_closed, summary.inspections + summary.fail_closed)} 판정 없이 멈춤`}
+          sub={`${fraction(summary.fail_closed, attemptsOf(summary))} 찍을 때 판정 못함${summary.fail_closed_recovered ? ` · ${summary.fail_closed_recovered}건은 나중에 판정` : ''}`}
           warn={summary.fail_closed > 0}
         />
         {summary.abstained > 0 && (
@@ -362,7 +362,7 @@ function Cards({ summary }: { summary: MetricsSummary }) {
           <Stat
             label="판단 보류"
             value={formatPercent(summary.abstain_rate ?? null)}
-            sub={`${fraction(summary.abstained, summary.inspections + summary.fail_closed + summary.abstained)} 판정원이 모름`}
+            sub={`${fraction(summary.abstained, summary.inspections + summary.fail_closed + summary.abstained - (summary.fail_closed_recovered ?? 0))} 판정원이 모름`}
             warn
           />
         )}
@@ -546,4 +546,9 @@ function RecallCell({
       </div>
     </div>
   )
+}
+
+/** 찍은 캡처 수 — 판정하지 못했다가 나중에 판정된 것은 양쪽에 들어 있어 한 번만 센다(기권으로 끝난 것은 분모에 없다). */
+function attemptsOf(s: MetricsSummary): number {
+  return s.fail_closed_rate ? Math.round(s.fail_closed / s.fail_closed_rate) : s.inspections + s.fail_closed
 }

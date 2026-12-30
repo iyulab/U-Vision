@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useEffect, useEffectEvent, useRef, useState } from 'react'
 
 import { useResource } from '../hooks/useResource'
 
@@ -8,6 +8,7 @@ import { getDeviceId } from '../lib/deviceIdentity'
 import { localDayOf, utcDatesOfLocalDay } from '../lib/localDay'
 import { classNameOf, labelMapOf, labelsOf, labelToneOf, operativeEventOf, undecidedText } from '../lib/labels'
 import { hasReviewQueue, pendingReasons, pendingReviewCount, reviewStateOf } from '../lib/review'
+import { unansweredText, vlmOpinionText } from '../lib/judgeSources'
 import { classDistribution, percent, summarizeResults } from '../lib/resultSummary'
 import { deviceOf, devicesOf, deviceText, filterResults, hoursOf, isFiltered, NO_FILTER, takenAt, verdictChoices } from '../lib/resultFilter'
 import type { ResultFilter } from '../lib/resultFilter'
@@ -73,6 +74,7 @@ export function ResultsBrowser({
   startDay,
   startHour = null,
   startReview = false,
+  startOnly,
   runWithPin,
   openImageId,
 }: {
@@ -87,6 +89,8 @@ export function ResultsBrowser({
   startHour?: number | null
   /** «검토 대기만 보기» 를 켠 채로 연다(하루 요약의 «사람 확인을 기다림»). */
   startReview?: boolean
+  /** 이 기록들만 보인 채로 연다(남은 캡처를 판정한 뒤의 «볼 것 N건»). */
+  startOnly?: string[]
   /** 지정 시 이 결과가 목록에 있으면 열린 채로 시작한다(미결 캡처 장부의 «결과 조회에서 열기»). 목록에 없으면 목록만 보인다. */
   openImageId?: string
 }) {
@@ -132,15 +136,17 @@ export function ResultsBrowser({
   const [labelEdits, setLabelEdits] = useState<{ key: string; labels: StoredLabel[] } | null>(null)
   const labels: StoredLabel[] =
     labelEdits !== null && labelEdits.key === viewKey ? labelEdits.labels : (view.data?.labels ?? [])
-  const [selected, setSelected] = useState<StoredResult | null>(null)
+  // 열어 본 사진과 이전 · 다음의 순서 — 연 때의 목록을 붙잡는다. 라벨을 달면 «검토 대기만» 목록에서 빠지는데, 넘기는 순서까지 바뀌면 안 된다.
+  const [selected, setSelected] = useState<{ id: string; order: string[] } | null>(null)
   // 한 번만 — 목록이 처음 읽혔을 때 그 결과를 열고, 닫은 뒤 다시 열지 않는다(렌더 중에 맞춘다: 읽힌 그 렌더에서 바로 열린다).
   const [opened, setOpened] = useState(false)
   if (!opened && openImageId !== undefined && view.data) {
     setOpened(true)
     const found = results.find((r) => r.image_id === openImageId)
-    if (found) setSelected(found)
+    if (found) setSelected({ id: found.image_id, order: results.map((r) => r.image_id) })
   }
   const [reviewOnly, setReviewOnly] = useState(startReview)
+  const [only, setOnly] = useState<ReadonlySet<string> | null>(() => (startOnly ? new Set(startOnly) : null))
   const [labelError, setLabelError] = useState<string | null>(null)
   const [referred, setReferred] = useState<ReadonlySet<string>>(new Set())
   /** 라벨 쓰기는 한 번에 하나씩. */
@@ -164,14 +170,24 @@ export function ResultsBrowser({
   function changeScenario(id: string) {
     setScenarioId(id) // 고른 날은 그대로 — 같은 날의 다른 라인을 보러 온 것이다
     setFilter(NO_FILTER)
+    setOnly(null)
     setLabelEdits(null)
     setLabelError(null)
   }
 
   function changeDay(d: string) {
     setPickedDay(d === today && lockedScenarioId ? null : d)
+    setOnly(null)
     setLabelEdits(null)
     setLabelError(null)
+  }
+
+  /** 방금 판정한 것 가운데 볼 것만 — 거르기가 남아 있으면 «N건 보기» 를 눌렀는데 덜 보인다. */
+  function lookAt(day: string, imageIds: string[]) {
+    if (day !== date) changeDay(day)
+    setFilter(NO_FILTER)
+    setReviewOnly(false)
+    setOnly(new Set(imageIds))
   }
 
   async function goToEarlierDay(key: string) {
@@ -249,7 +265,7 @@ export function ResultsBrowser({
   const hasQueue = hasReviewQueue(results)
   const pending = pendingReviewCount(results, labelMap)
   const byClass = scenarioType === 'classification'
-  const filtered = filterResults(results, labelMap, filter, byClass)
+  const filtered = filterResults(only === null ? results : results.filter((r) => only.has(r.image_id)), labelMap, filter, byClass)
   // 요약과 판정 단추의 수는 고른 시간 · 태블릿의 것이다 — 목록은 1건인데 그날 전체의 수가 보이면 어느 쪽도 믿을 수 없다.
   const scope = filterResults(results, labelMap, { ...filter, verdict: '' }, byClass)
   // 검토할 것이 없던 날짜로 전환되면 토글 UI 가 사라지므로(끌 방법 없음) 필터를 무시해
@@ -258,6 +274,8 @@ export function ResultsBrowser({
     reviewOnly && hasQueue
       ? filtered.filter((r) => reviewStateOf(r, labelMap.get(r.image_id)) === 'pending')
       : filtered
+  const detail = selected === null ? undefined : results.find((r) => r.image_id === selected.id)
+  const at = selected === null ? -1 : selected.order.indexOf(selected.id)
 
   return (
     <div className="space-y-4">
@@ -289,7 +307,16 @@ export function ResultsBrowser({
         )}
       </div>
 
-      {scenario && <HeldCaptures key={scenarioId} scenarios={[scenario]} onJudged={() => void Promise.all([view.reload(), sourcesRes.reload()])} />}
+      {scenario && <HeldCaptures key={scenarioId} scenarios={[scenario]} onJudged={() => void Promise.all([view.reload(), sourcesRes.reload()])} onLook={(_, day, ids) => lookAt(day, ids)} />}
+
+      {only !== null && !loading && (
+        <div role="status" data-testid="only-these" className="flex flex-wrap items-center gap-3 text-sm text-amber-300">
+          방금 판정한 것 가운데 사람이 볼 {only.size}건만 보고 있습니다
+          <button onClick={() => setOnly(null)} className="min-h-11 rounded-lg bg-slate-700 px-4 font-medium text-slate-200 hover:bg-slate-600">
+            이날 전부 보기
+          </button>
+        </div>
+      )}
 
       {results.length > 0 && !loading && (
         <SummaryStrip
@@ -405,7 +432,7 @@ export function ResultsBrowser({
           onLabel={requestLabel}
           onRefer={scenarioType === 'verification' || scenarioType === 'counting' ? undefined : (id) => void refer(id)}
           referred={referred}
-          onSelect={setSelected}
+          onSelect={(r) => setSelected({ id: r.image_id, order: shown.map((s) => s.image_id) })}
         />
       )}
 
@@ -431,14 +458,22 @@ export function ResultsBrowser({
         </ConfirmDialog>
       )}
 
-      {selected && (
+      {selected && detail && (
         <ResultDetail
           scenarioType={scenarioType}
           nameOf={nameOf}
-          result={selected}
-          label={labelMap.get(selected.image_id)?.label}
-          date={dateOf(selected.image_id)}
+          result={detail}
+          label={labelMap.get(detail.image_id)?.label}
+          date={dateOf(detail.image_id)}
           runWithPin={runWithPin}
+          labelSet={labelsOf(scenario)}
+          toneOf={labelToneOf(scenario)}
+          onLabel={(wanted) => requestLabel(detail.image_id, wanted)}
+          at={at}
+          total={selected.order.length}
+          onGo={(to) => setSelected({ ...selected, id: selected.order[to] })}
+          asking={conflict !== null}
+          error={labelError}
           onClose={() => setSelected(null)}
         />
       )}
@@ -605,7 +640,26 @@ function ResultDetail({
   scenarioType,
   nameOf,
   runWithPin,
+  labelSet,
+  toneOf,
+  onLabel,
+  at,
+  total,
+  onGo,
+  asking,
+  error,
 }: {
+  labelSet: string[]
+  toneOf: (value: string) => 'ok' | 'ng'
+  /** null = 라벨 해제. */
+  onLabel: (label: string | null) => void
+  /** 연 때의 목록에서 몇 번째인가(0부터) — 이전 · 다음으로 넘긴다. */
+  at: number
+  total: number
+  onGo: (to: number) => void
+  /** 라벨이 부딪혀 묻는 창이 위에 떠 있다 — 그동안 글쇠로 넘기지 않는다. */
+  asking: boolean
+  error: string | null
   scenarioType?: Scenario['type']
   nameOf: (value: string) => string
   result: StoredResult
@@ -615,6 +669,23 @@ function ResultDetail({
   runWithPin?: RunWithPin
   onClose: () => void
 }) {
+  const scroller = useRef<HTMLDivElement>(null)
+  const go = (to: number) => {
+    if (to < 0 || to >= total) return
+    onGo(to)
+    if (scroller.current) scroller.current.scrollTop = 0 // 다음 사진은 사진부터 본다
+  }
+  const onKey = useEffectEvent((e: KeyboardEvent) => {
+    if (asking || (e.target instanceof HTMLElement && e.target.closest('input, select, textarea'))) return
+    if (e.key === 'ArrowLeft') go(at - 1)
+    else if (e.key === 'ArrowRight') go(at + 1)
+    else if (e.key === 'Escape') onClose()
+  })
+  useEffect(() => {
+    const listen = (e: KeyboardEvent) => onKey(e)
+    window.addEventListener('keydown', listen)
+    return () => window.removeEventListener('keydown', listen)
+  }, [])
   const undecided = undecidedText(result)
   const ng = undecided === undefined && result.verdict === 'NG'
   const corrected = label !== undefined && (undecided !== undefined || label.toLowerCase() !== (result.class ?? result.verdict).toLowerCase())
@@ -625,9 +696,13 @@ function ResultDetail({
       onClick={onClose}
     >
       <div
-        className="max-h-[90vh] w-full max-w-2xl space-y-4 overflow-y-auto rounded-2xl bg-slate-800 p-6 shadow-xl"
+        role="dialog"
+        aria-label="검사 기록"
+        data-testid="result-detail"
+        className="flex max-h-[90vh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl bg-slate-800 shadow-xl"
         onClick={(e) => e.stopPropagation()}
       >
+      <div ref={scroller} className="min-h-0 flex-1 space-y-4 overflow-y-auto p-6">
         <div className="flex items-center justify-between">
           <VerdictPill
             verdict={result.verdict}
@@ -654,9 +729,9 @@ function ResultDetail({
         )}
 
         {result.count ? (
-          <CountImage scenarioId={result.scenario_id} date={date} imageId={result.image_id} count={result.count} />
+          <CountImage key={result.image_id} scenarioId={result.scenario_id} date={date} imageId={result.image_id} count={result.count} />
         ) : (
-          <AnomalyImage scenarioId={result.scenario_id} date={date} imageId={result.image_id} />
+          <AnomalyImage key={result.image_id} scenarioId={result.scenario_id} date={date} imageId={result.image_id} />
         )}
 
         {result.unlisted_anomaly && (
@@ -668,7 +743,18 @@ function ResultDetail({
           </div>
         )}
 
-        <EvidencePanel scenarioId={result.scenario_id} date={date} imageId={result.image_id} runWithPin={runWithPin} />
+        {result.vlm && (
+          <p data-testid="vlm-opinion" className="rounded-lg bg-slate-700/60 p-3 text-sm leading-snug text-slate-200">
+            {vlmOpinionText(result.vlm, nameOf)} <span className="text-slate-400">(판정은 전용 모델이 했습니다)</span>
+          </p>
+        )}
+        {result.unanswered && (
+          <p data-testid="unanswered" className="text-sm font-semibold text-amber-300">
+            {unansweredText(result.unanswered)}
+          </p>
+        )}
+
+        <EvidencePanel key={result.image_id} scenarioId={result.scenario_id} date={date} imageId={result.image_id} runWithPin={runWithPin} />
 
         <dl className="grid grid-cols-2 gap-2 text-sm">
           {/* 어느 판정원의 수치인지는 판정 근거(위)가 말한다 — 여기서는 퍼센트(확률처럼 읽힘)로 쓰지 않는다. */}
@@ -707,6 +793,46 @@ function ResultDetail({
           <dt className="text-slate-400">이미지 ID</dt>
           <dd className="min-w-0 break-all text-right font-mono text-xs text-slate-400">{result.image_id}</dd>
         </dl>
+      </div>
+      {/* 넘기고 정하는 단추는 늘 같은 자리에 — 사진을 여닫지 않고 이어서 본다. */}
+      <div className="space-y-2 border-t border-slate-700 bg-slate-800 px-4 py-3">
+        {error && <p className="text-sm text-red-300">{error}</p>}
+        <div className="flex flex-wrap items-center justify-center gap-2" role="group" aria-label="사람 라벨">
+          {labelSet.map((value) => (
+            <button
+              key={value}
+              aria-pressed={label === value}
+              onClick={() => onLabel(label === value ? null : value)}
+              className={`min-h-11 min-w-16 rounded-lg px-4 text-sm font-bold ${
+                label === value ? (toneOf(value) === 'ok' ? 'bg-emerald-700 text-white' : 'bg-red-600 text-white') : 'bg-slate-700 text-slate-200 hover:bg-slate-600'
+              }`}
+            >
+              {nameOf(value)}
+            </button>
+          ))}
+        </div>
+        {total > 1 && (
+          <div className="flex items-center justify-between gap-3">
+            <button
+              onClick={() => go(at - 1)}
+              disabled={at <= 0}
+              className="min-h-11 rounded-lg bg-slate-700 px-5 text-sm font-medium text-slate-200 hover:bg-slate-600 disabled:opacity-40"
+            >
+              ‹ 이전
+            </button>
+            <span data-testid="detail-at" className="text-sm text-slate-300">
+              {at + 1} / {total}
+            </span>
+            <button
+              onClick={() => go(at + 1)}
+              disabled={at >= total - 1}
+              className="min-h-11 rounded-lg bg-slate-700 px-5 text-sm font-medium text-slate-200 hover:bg-slate-600 disabled:opacity-40"
+            >
+              다음 ›
+            </button>
+          </div>
+        )}
+      </div>
       </div>
     </div>
   )

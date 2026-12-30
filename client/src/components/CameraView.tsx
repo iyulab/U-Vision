@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 
 import type { CaptureMode } from '../lib/captureMode'
 import { isInspectionFree } from '../lib/capturePolicy'
@@ -44,6 +44,9 @@ interface CameraViewProps {
   /** 운영 화면 위에 다른 화면(관리 · 오늘 이력 · 사진 확인)이 덮여 있다 — 자동 촬영을 멈춘다(보이지 않는 화면 뒤에서 찍지 않게). 카메라 · 판정 상태는 그대로 산다. */
   paused?: boolean
 }
+
+/** 셔터로 찍은 판정을 크게 보이는 시간. */
+const SHUTTER_CARD_MS = 10_000
 
 /**
  * 운영 화면(작업자) — 카메라 → (자동: 정지감지 연속 / 수동: 셔터) → 캡처 → 업로드 → OK/NG.
@@ -98,6 +101,15 @@ export function CameraView({
     },
   })
   useWakeLock(ready)
+
+  // 셔터로 찍으면 제품이 떠난 것을 모른다 — 큰 판정이 다음 제품의 것으로 읽히지 않게, 읽을 시간이 지나면 사진과 찍은 때가 붙은 작은 판으로 접는다.
+  const { itemLeft } = inspection
+  const shownId = inspection.phase === 'done' ? (inspection.latest?.image_id ?? null) : null
+  useEffect(() => {
+    if (auto || shownId === null) return
+    const timer = window.setTimeout(itemLeft, SHUTTER_CARD_MS)
+    return () => window.clearTimeout(timer)
+  }, [auto, shownId, itemLeft])
 
   /** 이 화면에서 고친 라벨 — 큰 판과 «최근» 이 고치기 전 답만 말하지 않게 한다. 이 화면이 사는 동안만 들고 있다(정본은 이력). */
   const [corrected, setCorrected] = useState<ReadonlyMap<string, string>>(new Map())
@@ -227,46 +239,49 @@ export function CameraView({
       </div>
 
       {/* 아래쪽 한 덩이 — 안내 · 판정 카드 · 조작 줄이 서로 겹치지 않고 위에서 아래로 쌓인다(좁은 폭에서도). 판정 카드가 길면 이 덩이 안에서 스크롤한다. */}
-      <div className="absolute inset-x-0 bottom-0 z-10 flex max-h-[70%] flex-col items-center gap-3 overflow-y-auto px-4 pb-6">
-        {/* 다음 품목 안내(자동 연속 플로우) */}
-        {showNextPrompt && (
-          <div className="rounded-full bg-emerald-700/95 px-6 py-3 text-base font-semibold text-white">다음 품목을 올려놓으세요</div>
-        )}
+      <div className="absolute inset-x-0 bottom-0 z-10 flex max-h-[70%] flex-col items-center gap-3 px-4 pb-6">
+        {/* 길어지는 것은 이 안에서만 스크롤한다 — 셔터는 늘 화면 안에 있다. */}
+        <div className="flex min-h-0 w-full flex-col items-center gap-3 overflow-y-auto">
+          {/* 다음 품목 안내(자동 연속 플로우) */}
+          {showNextPrompt && (
+            <div className="rounded-full bg-emerald-700/95 px-6 py-3 text-base font-semibold text-white">다음 품목을 올려놓으세요</div>
+          )}
 
-        {inspection.previous && inspection.phase !== 'done' && inspection.phase !== 'blocked' && (
-          <PreviousItem item={inspection.previous} ago={inspection.agoOf(inspection.previous)} corrected={corrected.get(inspection.previous.result.image_id)} />
-        )}
+          {inspection.previous && inspection.phase !== 'done' && inspection.phase !== 'blocked' && (
+            <PreviousItem item={inspection.previous} ago={inspection.agoOf(inspection.previous)} where={auto ? undefined : '마지막으로 찍은 제품'} corrected={corrected.get(inspection.previous.result.image_id)} />
+          )}
 
-        {/* 고른 파일의 판정 — 카메라에 비친 것은 다른 제품이라, 무엇을 판정했는지 그 사진을 곁에 둔다. */}
-        {inspection.latestFile && inspection.phase === 'done' && (
-          <figure data-testid="judged-file" className="flex items-center gap-3 rounded-2xl bg-slate-900/90 p-2 pr-4 text-white">
-            <Thumb thumb={inspection.latestFile} size="h-28 w-40" />
-            <figcaption className="text-base font-semibold">고른 사진의 판정입니다</figcaption>
-          </figure>
-        )}
+          {/* 고른 파일의 판정 — 카메라에 비친 것은 다른 제품이라, 무엇을 판정했는지 그 사진을 곁에 둔다. */}
+          {inspection.latestFile && inspection.phase === 'done' && (
+            <figure data-testid="judged-file" className="flex items-center gap-3 rounded-2xl bg-slate-900/90 p-2 pr-4 text-white">
+              <Thumb thumb={inspection.latestFile} size="h-28 w-40" />
+              <figcaption className="text-base font-semibold">고른 사진의 판정입니다</figcaption>
+            </figure>
+          )}
 
-        <VerdictBadge
-          result={inspection.latest}
-          phase={inspection.phase}
-          queueCause={inspection.queueCause}
-          waitingSince={inspection.waitingSince}
-          corrected={inspection.latest ? corrected.get(inspection.latest.image_id) : undefined}
-        />
-
-        {/* 즉시 보정 — 직전 판정에만, 다음 촬영 전까지(판정마다 새로 그린다). 늦게 판정된 지난 캡처는 결과 조회에서 고친다. */}
-        {correctable && !correctable.late && labels.length > 0 && (
-          <QuickCorrection
-            key={correctable.image_id}
-            scenarioId={scenarioId}
-            result={correctable}
-            labels={labels}
-            nameOf={nameOf}
-            onLabel={noteLabel}
+          <VerdictBadge
+            result={inspection.latest}
+            phase={inspection.phase}
+            queueCause={inspection.queueCause}
+            waitingSince={inspection.waitingSince}
+            corrected={inspection.latest ? corrected.get(inspection.latest.image_id) : undefined}
           />
-        )}
+
+          {/* 즉시 보정 — 직전 판정에만, 다음 촬영 전까지(판정마다 새로 그린다). 늦게 판정된 지난 캡처는 결과 조회에서 고친다. */}
+          {correctable && !correctable.late && labels.length > 0 && (
+            <QuickCorrection
+              key={correctable.image_id}
+              scenarioId={scenarioId}
+              result={correctable}
+              labels={labels}
+              nameOf={nameOf}
+              onLabel={noteLabel}
+            />
+          )}
+        </div>
 
         {/* 세 칸 고정 — 촬영 단추는 «최근» 이 생기거나 길어져도 늘 가운데다. */}
-        <div className="grid w-full grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-end gap-3">
+        <div className="grid w-full shrink-0 grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-end gap-3">
           {/* 카메라 없이 사진 파일로 판정 — 카메라가 없거나 막힌 기기 · 보관된 사진 */}
           <label
             className={`flex min-h-11 items-center justify-self-start rounded-full bg-black/60 px-4 py-2 text-sm font-medium text-white backdrop-blur ${
@@ -300,7 +315,10 @@ export function CameraView({
             />
           )}
 
-          <InspectionHistory items={inspection.history} corrected={corrected} onOpen={onOpenRecent} />
+          {/* 넓은 화면에서는 줄 높이에 넣지 않는다 — «최근» 이 길어진 만큼 판정 카드가 눌리지 않게. */}
+          <div className="flex justify-end md:absolute md:bottom-6 md:right-4">
+            <InspectionHistory items={inspection.history} corrected={corrected} onOpen={onOpenRecent} />
+          </div>
         </div>
       </div>
 
@@ -316,6 +334,7 @@ export function CameraView({
         <LedgerSheet
           entries={inspection.ledger}
           acknowledgedCount={inspection.acknowledgedCount}
+          settledLater={inspection.settledLater}
           durable={inspection.ledgerDurable}
           waiting={inspection.pending}
           sending={inspection.draining}
@@ -327,6 +346,7 @@ export function CameraView({
       {inspection.phase === 'blocked' && inspection.stopped && (
         <StopGate
           result={inspection.stopped.result}
+          nameOf={nameOf}
           photo={inspection.stopped.photo}
           capturedAt={inspection.stopped.capturedAt}
           auto={auto}
@@ -347,8 +367,8 @@ export function CameraView({
               : undefined
           }
         >
-          {/* 기권은 판정이 없어 사람이 정해야 끝난다 — 멈춘 자리에서 바로 정한다(정하지 않고 넘겨도 결과 조회에서 정할 수 있다). */}
-          {inspection.stopped.result.abstained && labels.length > 0 && (
+          {/* 확인을 기다리는 판정(기권 · 불일치 · 맞섬)은 사람이 정해야 끝난다 — 멈춘 자리에서 바로 정한다. 넘기기만 하면 검토 대기로 남는다. */}
+          {(inspection.stopped.result.abstained || inspection.stopped.result.posture === 'review_block') && labels.length > 0 && (
             <QuickCorrection
               key={inspection.stopped.result.image_id}
               scenarioId={scenarioId}
@@ -356,6 +376,7 @@ export function CameraView({
               labels={labels}
               nameOf={nameOf}
               onLabel={noteLabel}
+              decide
             />
           )}
         </StopGate>

@@ -83,7 +83,9 @@ export function ArrivalToast({ arrival }: { arrival: { entry: LedgerEntry; seq: 
       <b className="text-red-200">{LEDGER_KIND_NAME[entry.kind]}</b> —{' '}
       {entry.kind === 'unjudged'
         ? `${time(entry.capturedAt)}에 찍은 품목은 판정되지 않았습니다.`
-        : `대기했다 처리된 캡처(${time(entry.capturedAt)} 촬영). 지난 품목을 확인하세요.`}
+        : entry.judgedLater
+          ? `판정하지 못했던 캡처(${time(entry.capturedAt)} 촬영)가 이제 판정됐습니다. 품목을 찾아 확인하세요.`
+          : `대기했다 처리된 캡처(${time(entry.capturedAt)} 촬영). 지난 품목을 확인하세요.`}
     </div>
   )
 }
@@ -124,7 +126,7 @@ export function PendingPill({
       {cause === 'offline' && ' · 연결 없음'}
       {server && ` · ${cause === 'refused' ? '접속 거절 — 새로고침해 다시 로그인' : '서버가 받지 못함'}${retry ? ` (${retry.attempts}번째 시도 · ${seconds > 0 ? `다음 ${seconds}초 뒤` : '곧 다시 보냅니다'})` : ''}`}
       {/* 판정을 기다리는 것뿐이면 연결은 살아 있다 — 서버에 가지 못해 기기에 남은 때만 보관을 경고한다. */}
-      {storageDurable === false && cause !== null && <span className="ml-2 text-amber-300">· 오래 끊기면 기기에서 지워질 수 있음 — 연결을 복구하세요</span>}
+      {storageDurable === false && cause !== null && <span className="ml-2 text-amber-300">· 며칠 끊기면 기기에서 지워질 수 있음 — 오늘 안에 연결을 복구하세요</span>}
       <span className="ml-2 text-white/80">— 눌러서 보기</span>
     </button>
   )
@@ -204,6 +206,7 @@ function EntryRow({
         </div>
         <p className="mt-1.5 text-sm leading-snug text-slate-100">
           {entry.summary}
+          {entry.judgedLater && <b> 찍을 때는 판정하지 못했고 나중에 판정한 품목입니다 — 찾아서 확인하세요.</b>}
           {entry.kind === 'unjudged' && (
             <b>
               {entry.imageId
@@ -266,19 +269,33 @@ function GroupRow({
             ? '일부는 서버에 사진이 없습니다.'
             : '서버에도 사진 · 기록이 없습니다.'}
       </p>
-      <div className={`my-2 flex gap-1.5 ${expanded ? 'flex-wrap' : 'overflow-x-auto'}`}>
-        {sorted.map((e) => (
-          <div key={e.id} title={time(e.capturedAt)}>
-            <Thumb thumb={e.thumb} size="h-12 w-16" />
-          </div>
-        ))}
-      </div>
-      {expanded && (
-        <ul className="mb-2 text-xs text-slate-400">
+      {expanded ? (
+        <ul className="my-2 grid grid-cols-2 gap-2">
           {sorted.map((e) => (
-            <li key={e.id}>{time(e.capturedAt)} 촬영</li>
+            <li key={e.id} data-testid="group-entry" className="space-y-1 text-xs text-slate-300">
+              <Thumb thumb={e.thumb} size="h-28 w-full" />
+              <div className="flex items-center justify-between gap-1">
+                <span>{time(e.capturedAt)} 촬영</span>
+                <button
+                  type="button"
+                  onClick={() => onAcknowledge([e.id])}
+                  aria-label={`${time(e.capturedAt)} 촬영 확인함`}
+                  className="min-h-11 rounded-xl bg-emerald-700 px-3 text-sm font-bold text-white"
+                >
+                  확인함
+                </button>
+              </div>
+            </li>
           ))}
         </ul>
+      ) : (
+        <div className="my-2 flex gap-1.5 overflow-x-auto">
+          {sorted.map((e) => (
+            <div key={e.id} title={time(e.capturedAt)}>
+              <Thumb thumb={e.thumb} size="h-12 w-16" />
+            </div>
+          ))}
+        </div>
       )}
       {asking ? (
         <div role="alertdialog" className="rounded-xl border border-red-700 bg-red-950 p-2.5 text-sm text-slate-100">
@@ -303,7 +320,7 @@ function GroupRow({
             onClick={() => setExpanded((x) => !x)}
             className="min-h-11 rounded-xl border border-slate-600 px-3 text-sm text-slate-200"
           >
-            하나씩 보기
+            {expanded ? '묶어 보기' : '하나씩 보기'}
           </button>
           <button type="button" onClick={() => setAsking(true)} className="min-h-11 rounded-xl bg-emerald-700 px-4 text-sm font-bold text-white">
             {entries.length}건 모두 확인함
@@ -321,6 +338,7 @@ function GroupRow({
 export function LedgerSheet({
   entries,
   acknowledgedCount,
+  settledLater = 0,
   durable,
   waiting,
   sending,
@@ -330,6 +348,8 @@ export function LedgerSheet({
 }: {
   entries: LedgerEntry[]
   acknowledgedCount: number
+  /** 판정하지 못했다가 나중에 문제없이 판정돼 목록에서 내려간 수. */
+  settledLater?: number
   durable: boolean
   waiting: number
   /** 큐를 비우는 중 — 결과가 오면 위에 올라온다. */
@@ -366,6 +386,11 @@ export function LedgerSheet({
             <b>이 기기는 확인 목록을 보관하지 못합니다.</b> 이 페이지를 닫거나 새로고침하면 아래 목록이 사라집니다 — 사라지기 전에 모두 확인하세요(또는 기기 저장 공간 ·
             사생활 보호 모드를 점검).
           </div>
+        )}
+        {settledLater > 0 && (
+          <p role="status" data-testid="settled-later" className="rounded-xl bg-slate-800 px-3 py-2 text-sm text-slate-200">
+            판정하지 못했던 캡처 {settledLater}건은 그 뒤 판정됐거나 사람이 정해, 확인할 것이 없어 목록에서 내렸습니다.
+          </p>
         )}
         {entries.length === 0 && (
           <div className="px-2 py-10 text-center text-slate-400">

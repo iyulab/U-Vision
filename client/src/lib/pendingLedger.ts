@@ -30,6 +30,8 @@ export interface LedgerEntry {
   /** 작은 사진(≤320px) — 만들지 못했거나 한도를 넘어 접히면 없다. */
   thumb?: { bytes: ArrayBuffer; type: string }
   acknowledgedAt?: string
+  /** 찍을 때는 판정하지 못했고 그 뒤 서버에서 판정됐다. */
+  judgedLater?: true
 }
 
 /** 늦은 OK(일치 · 정상)는 확인할 것이 없다 — null. 기권 → 검토 대기 → NG → 경보(주의 · 경보) 순으로 먼저 맞는 종류. */

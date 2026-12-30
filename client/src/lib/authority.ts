@@ -70,6 +70,12 @@ export function stageName(stage: string): string {
   return (LABEL as Record<string, string>)[stage] ?? stage
 }
 
+/** 누가 바꿨나 — 사람이면 바꾼 태블릿의 이름(이름이 없으면 «관리자»), 스스로 바뀐 것은 엔진. */
+export function changedByText(h: { mode: string; by?: string }): string {
+  if (h.mode.endsWith('-auto')) return '엔진'
+  return !h.by || h.by === 'console' ? '관리자' : h.by
+}
+
 /** 단계가 어떻게 바뀌었나(서버 어휘). */
 export function transitionText(mode: string): string {
   switch (mode) {

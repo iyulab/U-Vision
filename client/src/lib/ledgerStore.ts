@@ -12,6 +12,8 @@ export interface PendingLedger {
   record(entry: LedgerEntry): Promise<void>
   /** «확인함» — 항목을 지우지 않고 확인 시각을 적는다(오늘 확인한 건수 · 기기 날짜가 바뀌면 지워진다). */
   acknowledge(ids: string[], at: string): Promise<void>
+  /** 확인할 것이 없어진 항목을 내린다(서버에서 판정이 끝났다) — 사람이 확인한 것으로 세지 않는다. */
+  remove(ids: string[]): Promise<void>
   /** 기기 저장소에 실제로 보관되고 있는가 — false 면 이 페이지를 닫을 때 사라진다. */
   durable(): boolean
 }
@@ -49,6 +51,7 @@ export function createMemoryLedger(): PendingLedger {
         if (e) map.set(id, { ...e, acknowledgedAt: at })
       }
     },
+    remove: async (ids) => ids.forEach((id) => map.delete(id)),
     durable: () => false,
   }
 }
@@ -131,6 +134,14 @@ export async function openPendingLedger(name = 'u-vision-pending-ledger', now: (
         healthy = false
       }
       await memory.acknowledge(ids, at)
+    },
+    remove: async (ids) => {
+      try {
+        await write((s) => ids.forEach((id) => s.delete(id)))
+      } catch {
+        healthy = false
+      }
+      await memory.remove(ids)
     },
     durable: () => healthy,
   }

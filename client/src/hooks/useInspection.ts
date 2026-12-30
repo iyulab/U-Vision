@@ -10,8 +10,9 @@ import { getDeviceId, getDeviceLabel } from '../lib/deviceIdentity'
 import { classifyTriggerError } from '../lib/inspectionError'
 import { itemOf, itemsAgo } from '../lib/itemOrder'
 import { neededInterval, PACE_WINDOW, type Settled } from '../lib/linePace'
+import { catchUp, isHeld } from '../lib/ledgerCatchUp'
 import { getPendingLedger } from '../lib/ledgerStore'
-import { arrivalAlertKind, entryFromFailure, entryFromResult, type LedgerEntry } from '../lib/pendingLedger'
+import { arrivalAlertKind, entryFromFailure, entryFromResult, sortLedger, type LedgerEntry } from '../lib/pendingLedger'
 import type { QueueCause, RetryInfo, SendOutcome, SettledOutcome } from '../lib/queueSender'
 import { retryCause } from '../lib/queueSender'
 import { makeThumbnail } from '../lib/thumbnail'
@@ -79,6 +80,8 @@ export interface InspectionState {
   arrival: { entry: LedgerEntry; seq: number } | null
   /** 장부 항목을 «확인함» 으로 바꾼다. */
   acknowledgeLedger: (ids: string[]) => void
+  /** 판정하지 못했던 캡처 가운데 그 뒤 판정돼 확인할 것이 없어진 수(이 화면을 연 뒤). */
+  settledLater: number
   /** 큐에 캡처가 남은 이유 — 서버에 닿지 못함(offline)과 서버가 받지 못함(server: 500 · 502 · 503 · 504 와 앞단의 거절 401 · 403 · 407 · 408 · 429)을 가른다. */
   queueCause: QueueCause | null
   /** 서버가 받지 못한 항목의 다음 시도 정보 — 시도 횟수 · 시각. */
@@ -117,6 +120,8 @@ const MAX_SEEN = 500
 export const MAX_BACKLOG = 20
 /** 큐가 비어 있지 않을 때 다시 보내 보는 간격 — 포그라운드 재시도(iOS 는 백그라운드 동기화가 없다). */
 const RETRY_INTERVAL_MS = 15_000
+/** 서버에 남은 «판정 못함» 이 그 뒤 판정됐는지 묻는 간격. */
+const CATCH_UP_INTERVAL_MS = 20_000
 
 /**
  * 검사 1회의 수명주기 상태머신.
@@ -180,6 +185,7 @@ export function useInspection(
   const [storageDurable, setStorageDurable] = useState<boolean | null>(null)
   const [ledgerAll, setLedgerAll] = useState<LedgerEntry[]>([])
   const [ledgerDurable, setLedgerDurable] = useState(true)
+  const [settledLater, setSettledLater] = useState(0)
   const [arrival, setArrival] = useState<{ entry: LedgerEntry; seq: number } | null>(null)
   const [queueCause, setQueueCause] = useState<QueueCause | null>(null)
   const [retryInfo, setRetryInfo] = useState<RetryInfo | null>(null)
@@ -296,6 +302,48 @@ export function useInspection(
     },
     [refreshLedger],
   )
+
+  // 서버에 남은 «판정 못함» 이 있는 동안 그 뒤 판정됐는지 묻는다 — 다시 판정은 관리 화면이나 다른 기기에서 누른다.
+  const holding = ledgerAll.some(isHeld)
+  useEffect(() => {
+    if (!holding) return
+    let cancelled = false
+    let asking = false
+    const ask = async () => {
+      if (asking) return
+      asking = true
+      try {
+        const store = await getPendingLedger()
+        const found = await catchUp(await store.list())
+        if (cancelled) return
+        // 묻는 사이 사람이 «확인함» 을 누른 것은 되살리지 않는다.
+        const open = new Set((await store.list()).filter(isHeld).map((e) => e.id))
+        const changed = found.changed.filter((e) => open.has(e.id))
+        const settledIds = found.settled.filter((id) => open.has(id))
+        if (changed.length + settledIds.length === 0) return
+        for (const entry of changed) await store.record(entry)
+        await store.remove(settledIds)
+        if (cancelled) return
+        await refreshLedger()
+        setSettledLater((n) => n + settledIds.length)
+        const first = sortLedger(changed)[0]
+        if (first !== undefined) {
+          setArrival((a) => ({ entry: first, seq: (a?.seq ?? 0) + 1 }))
+          playAlertSound(arrivalAlertKind(first))
+        }
+      } catch {
+        // 서버에 닿지 못했다 — 항목은 그대로 남고 다음 차례에 다시 묻는다.
+      } finally {
+        asking = false
+      }
+    }
+    void ask()
+    const timer = window.setInterval(() => void ask(), CATCH_UP_INTERVAL_MS)
+    return () => {
+      cancelled = true
+      window.clearInterval(timer)
+    }
+  }, [holding, refreshLedger])
 
   /** 지금 자리의 품목이 받은 판정 — 큰 카드 · 차단 게이트. */
   const showResult = useCallback((item: QueuedCapture, result: InspectResult) => {
@@ -627,6 +675,7 @@ export function useInspection(
     ledgerDurable,
     arrival,
     acknowledgeLedger,
+    settledLater,
     queueCause,
     retryInfo,
     stuckCount,

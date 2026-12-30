@@ -2,6 +2,7 @@ import { useState } from 'react'
 
 import type { RunWithPin } from '../hooks/usePin'
 import { reopenAuthority } from '../lib/api'
+import { changedBy } from '../lib/deviceIdentity'
 import { autoReleaseProgress, autoReleaseText } from '../lib/authority'
 import type { AutoReleaseStatus } from '../lib/types'
 
@@ -39,7 +40,7 @@ export function AutoReleaseSection({
     setSending(true)
     setError(null)
     try {
-      const result = await runWithPin((pin) => reopenAuthority(scenarioId, note.trim(), pin, 'console'))
+      const result = await runWithPin((pin) => reopenAuthority(scenarioId, note.trim(), pin, changedBy()))
       if (result === 'unauthorized') setError('PIN 이 올바르지 않습니다.')
       if (result !== 'ok') return
       setAsking(null)

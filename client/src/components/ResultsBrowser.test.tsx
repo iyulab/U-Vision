@@ -123,6 +123,61 @@ describe('ResultsBrowser — 다른 기기가 먼저 고친 라벨', () => {
   })
 })
 
+describe('ResultsBrowser — 사진 창에서 이어 보고 정하기', () => {
+  const pending = ['a', 'b', 'c'].map((id, i): StoredResult => ({ ...record(id, `2026-12-25T0${3 - i}:00:00Z`), requires_review: true, posture: 'review_block' }))
+  const open = async (more = {}) => {
+    vi.mocked(api.listResults).mockImplementation(async (_s, date) => (date === '2026-12-25' ? pending : []))
+    render(<ResultsBrowser scenarios={[scenario]} initialScenarioId="flange" lockedScenarioId="flange" startDay="2026-12-25" {...more} />)
+    await waitFor(() => expect(shownImages().length).toBeGreaterThan(0))
+  }
+  const detail = () => within(screen.getByTestId('result-detail'))
+  const at = () => screen.getByTestId('detail-at').textContent
+
+  it('라벨을 달아 «검토 대기만» 목록에서 빠져도 열린 사진과 순서는 그대로다', async () => {
+    await open({ startReview: true })
+    fireEvent.click(screen.getAllByTitle('확대')[0])
+    expect(at()).toBe('1 / 3')
+    fireEvent.click(detail().getByRole('button', { name: 'NG' }))
+    await waitFor(() => expect(api.putLabel).toHaveBeenCalled())
+    expect(vi.mocked(api.putLabel).mock.calls[0].slice(0, 4)).toEqual(['flange', '2026-12-25', 'a', 'NG'])
+    expect(screen.getAllByTitle('확대')).toHaveLength(2)
+    expect(detail().getByTestId('detail-label').textContent).toContain('NG')
+    fireEvent.click(detail().getByRole('button', { name: '다음 ›' }))
+    expect(at()).toBe('2 / 3')
+    expect(detail().queryByTestId('detail-label')).toBeNull()
+  })
+
+  it('글쇠로도 넘기고 닫으며, 끝에서 멈춘다', async () => {
+    await open()
+    fireEvent.click(screen.getAllByTitle('확대')[1])
+    fireEvent.keyDown(window, { key: 'ArrowRight' })
+    fireEvent.keyDown(window, { key: 'ArrowRight' })
+    expect(at()).toBe('3 / 3')
+    fireEvent.keyDown(window, { key: 'ArrowLeft' })
+    expect(at()).toBe('2 / 3')
+    fireEvent.keyDown(window, { key: 'Escape' })
+    expect(screen.queryByTestId('result-detail')).toBeNull()
+  })
+
+  it('방금 판정한 것 가운데 볼 것만 열고, 누르면 이날 전부로 돌아간다', async () => {
+    await open({ startOnly: ['b'] })
+    expect(screen.getAllByTitle('확대')).toHaveLength(1)
+    fireEvent.click(screen.getByRole('button', { name: '이날 전부 보기' }))
+    expect(screen.getAllByTitle('확대')).toHaveLength(3)
+  })
+
+  it('전용 모델이 정한 판정에는 VLM 의 답과 이유가, 교차 확인이 빠졌으면 그 말이 있다', async () => {
+    pending[0] = { ...pending[0], vlm: { class: 'NG', findings: '가장자리가 깨짐' } }
+    pending[1] = { ...pending[1], unanswered: 'ml' }
+    await open()
+    fireEvent.click(screen.getAllByTitle('확대')[0])
+    expect(screen.getByTestId('vlm-opinion').textContent).toContain('VLM 의 답: NG — 가장자리가 깨짐')
+    fireEvent.click(detail().getByRole('button', { name: '다음 ›' }))
+    expect(screen.queryByTestId('vlm-opinion')).toBeNull()
+    expect(screen.getByTestId('unanswered').textContent).toContain('전용 모델이 답하지 못해')
+  })
+})
+
 describe('ResultsBrowser — 상세와 읽기 실패', () => {
   const open = () =>
     render(<ResultsBrowser scenarios={[scenario]} initialScenarioId="flange" lockedScenarioId="flange" startDay="2026-12-25" />)

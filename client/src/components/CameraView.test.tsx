@@ -36,6 +36,7 @@ const state = (over: Partial<InspectionState> = {}): InspectionState => ({
   storageDurable: true,
   ledger: [],
   acknowledgedCount: 0,
+  settledLater: 0,
   ledgerDurable: true,
   arrival: null,
   acknowledgeLedger: vi.fn(),
@@ -208,6 +209,19 @@ describe('CameraView 멈춘 창', () => {
     }
   })
 
+  it('검토를 기다리며 멈춘 판정도 그 자리에서 정한다 — 판정과 같은 답도 고를 수 있고, 전용 모델이 정했으면 VLM 의 답을 보인다', async () => {
+    const result = {
+      ...stopped.result, abstained: undefined, verdict: 'OK' as const, class_label: 'OK', findings: '',
+      vlm: { class: 'NG', findings: '가장자리가 깨짐' },
+    }
+    h.inspection = state({ phase: 'blocked', latest: result, stopped: { ...stopped, result } })
+    render(<CameraView {...props} captureMode="auto" labels={['OK', 'NG']} />)
+    expect(screen.getByTestId('stop-reason').textContent).toBe('VLM 의 답: NG — 가장자리가 깨짐')
+    const box = screen.getByTestId('quick-correction')
+    expect([...box.querySelectorAll('button')].map((b) => b.textContent)).toEqual(['OK', 'NG'])
+    expect(box.textContent).toContain('검토 대기로 남습니다')
+  })
+
   it('수동 촬영에서는 라인을 세우라고 하지 않는다', () => {
     h.inspection = state({ phase: 'blocked', latest: stopped.result, stopped })
     render(<CameraView {...props} />)
@@ -280,6 +294,37 @@ describe('CameraView 지난 품목', () => {
     expect(screen.getByTestId('missed-chip').textContent).toContain('2개')
     fireEvent.click(screen.getByText('확인함'))
     expect(screen.queryByTestId('missed-chip')).toBeNull()
+  })
+})
+
+describe('CameraView 셔터 촬영', () => {
+  const judged = { verdict: 'OK' as const, findings: '', confidence: 0.9, timestamp: '2026-12-30T01:00:00Z', image_id: 'img_1' }
+
+  it('큰 판정은 읽을 시간이 지나면 접힌다 — 다음 제품 위에 앞 제품의 OK 가 남지 않게. 자동 촬영은 제품이 떠날 때 접는다', () => {
+    vi.useFakeTimers()
+    try {
+      h.inspection = state({ phase: 'done', latest: judged })
+      const view = render(<CameraView {...props} />)
+      vi.advanceTimersByTime(9_000)
+      expect(h.inspection.itemLeft).not.toHaveBeenCalled()
+      vi.advanceTimersByTime(1_000)
+      expect(h.inspection.itemLeft).toHaveBeenCalledTimes(1)
+      view.unmount()
+
+      h.inspection = state({ phase: 'done', latest: judged })
+      render(<CameraView {...props} captureMode="auto" />)
+      vi.advanceTimersByTime(60_000)
+      expect(h.inspection.itemLeft).not.toHaveBeenCalled()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('접힌 판은 언제 찍은 것인지 말하고, 그 뒤에도 고칠 수 있다', () => {
+    h.inspection = state({ previous: { result: judged, photo: { bytes: new ArrayBuffer(1), type: 'image/jpeg' }, capturedAt: '2026-12-30T01:00:00Z', stage: 0 } })
+    render(<CameraView {...props} />)
+    expect(screen.getByTestId('previous-item').textContent).toMatch(/마지막으로 찍은 제품 · .*촬영/)
+    expect(screen.queryByTestId('verdict-badge')).toBeNull()
   })
 })
 

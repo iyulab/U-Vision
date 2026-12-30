@@ -36,6 +36,23 @@ describe('useCamera — 권한이 꺼져 있으면', () => {
   })
 })
 
+describe('useCamera — 처음에 카메라가 없으면', () => {
+  it('화면이 카메라보다 먼저 떴을 뿐이면 누르지 않아도 스스로 열린다', async () => {
+    vi.useFakeTimers()
+    const missing = Object.assign(new Error('none'), { name: 'NotFoundError' })
+    const getUserMedia = vi.fn().mockRejectedValueOnce(missing).mockRejectedValueOnce(missing).mockResolvedValue(makeStream().stream)
+    vi.stubGlobal('navigator', { mediaDevices: { getUserMedia } })
+    const hook = renderHook(() => useCamera())
+    hook.result.current.videoRef.current = { play: async () => undefined, srcObject: null } as unknown as HTMLVideoElement
+    await act(async () => void (await vi.advanceTimersByTimeAsync(0)))
+    expect(hook.result.current.error).toBe(cameraErrorText(missing))
+
+    for (let i = 0; i < 2; i++) await act(async () => void (await vi.advanceTimersByTimeAsync(CAMERA_RETRY_MS)))
+    expect(hook.result.current.ready).toBe(true)
+    expect(hook.result.current.error).toBeNull()
+  })
+})
+
 describe('useCamera — 스트림이 끊기면', () => {
   let streams: ReturnType<typeof makeStream>[]
   beforeEach(() => {

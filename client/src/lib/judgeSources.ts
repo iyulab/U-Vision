@@ -1,4 +1,4 @@
-import type { InspectResult, JudgeAnswer, JudgeSources, LabelEvent } from './types'
+import type { InspectResult, JudgeAnswer, JudgeSources, LabelEvent, VlmOpinion } from './types'
 
 /**
  * 판정원별 근거의 표시 규칙 — 숫자는 단마다 뜻이 다르다: VLM 은 스스로 말한 확신(보정되지 않은 값),
@@ -46,6 +46,18 @@ export function badgeSourceLine(
   if (kind === 'ml') return { who: '전용 모델', score: scoreText(result.confidence, 'probability')!, uncalibrated: false }
   return null
 }
+
+/** 전용 모델이 판정했을 때 VLM 은 무엇이라 했나 — 전용 모델은 이유를 말하지 못하므로 사람이 견줄 말은 이것뿐이다. */
+export function vlmOpinionText(vlm: VlmOpinion, nameOf: (value: string) => string = (v) => v): string {
+  const said = vlm.abstained || vlm.class === undefined ? 'VLM 은 모르겠다고 답했습니다' : `VLM 의 답: ${nameOf(vlm.class)}`
+  return vlm.findings ? `${said} — ${vlm.findings}` : said
+}
+
+/** 함께 물은 판정원이 답하지 못해 하나가 혼자 정했다 — 교차 확인이 없었던 판정을 있었던 것처럼 보이지 않게. */
+export const unansweredText = (unanswered: string): string =>
+  unanswered === 'ml'
+    ? '교차 확인 없음 — 전용 모델이 답하지 못해 VLM 혼자 판정했습니다'
+    : '교차 확인 없음 — VLM 이 답하지 못해 전용 모델 혼자 판정했습니다'
 
 /** 결과 표의 판정원 열 — 그 날 근거에 나온 단을 단 순서(아래 단 먼저)대로. 꺼진 판정원은 나오지 않는다. */
 export function judgeColumns(sources: Iterable<JudgeSources>): { tier: string; kind: string }[] {

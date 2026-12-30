@@ -31,6 +31,16 @@ describe('resultsToCsv', () => {
     expect(lines[2].endsWith(',,2026-12-30T05:00:00Z')).toBe(true)
   })
 
+  it('전용 모델이 판정한 레코드에는 VLM 의 답과 이유가, 교차 확인이 빠졌으면 답하지 못한 쪽이 열로 붙는다', () => {
+    const lines = resultsToCsv(
+      [{ ...base, findings: '', vlm: { class: 'NG', confidence: 0.7, findings: '깨짐' } }, { ...base, image_id: 'img_2', findings: '', unanswered: 'vlm' }],
+      new Map(),
+    ).split(CRLF)
+    expect(lines[0].endsWith(',vlm_label,vlm_confidence,vlm_findings,unanswered')).toBe(true)
+    expect(lines[1].endsWith(',NG,0.7,깨짐,')).toBe(true)
+    expect(lines[2].endsWith(',,,,vlm')).toBe(true)
+  })
+
   it('기권 레코드가 있을 때만 abstained 열이 붙는다', () => {
     expect(resultsToCsv([base], new Map()).split(CRLF)[0].endsWith('human_label')).toBe(true)
     const lines = resultsToCsv([{ ...base, findings: '' }, { ...base, image_id: 'img_2', findings: '', abstained: true }], new Map()).split(CRLF)

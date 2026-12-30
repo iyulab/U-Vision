@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 
 import { useResource } from '../hooks/useResource'
 import { useLocalToday } from '../hooks/useToday'
@@ -10,6 +10,7 @@ import type { Scenario, ScenarioResultsSummary } from '../lib/types'
 import { termOf } from '../lib/verification'
 import { DayNav } from './DayNav'
 import { HeldCaptures } from './HeldCaptures'
+import { JudgeTrouble } from './JudgeTrouble'
 
 /** 두 날을 견주려면 양쪽 모두 판정이 이만큼은 있어야 한다 — 몇 건의 비율은 한 건에 크게 흔들린다. */
 const MIN_COMPARED = 20
@@ -33,12 +34,15 @@ export function DaySummary({
   scenarios,
   startDay = null,
   onOpen,
+  judgeStatus,
 }: {
   scenarios: Scenario[]
   /** 이력을 보고 돌아온 때 — 보던 날에서 다시 시작한다. */
   startDay?: string | null
-  /** `review` 면 사람 확인을 기다리는 것만 연다. */
-  onOpen: (scenarioId: string, day: string, hour: number | null, review?: boolean) => void
+  /** `review` 면 사람 확인을 기다리는 것만, `only` 면 그 기록들만 연다. */
+  onOpen: (scenarioId: string, day: string, hour: number | null, review?: boolean, only?: string[]) => void
+  /** 판정원 상태를 보는 자리 — 판정하지 못한 캡처가 기다릴 때 그 옆에 그린다(다른 탭을 뒤지지 않게). */
+  judgeStatus?: ReactNode
 }) {
   const today = useLocalToday()
   const [picked, setPicked] = useState<string | null>(startDay)
@@ -70,7 +74,8 @@ export function DaySummary({
   return (
     <div className="max-w-4xl space-y-4">
       <DayNav day={day} today={today} onChange={(d) => setPicked(d === today ? null : d)} />
-      <HeldCaptures scenarios={scenarios} onJudged={() => void res.reload()} />
+      {day === today && <JudgeTrouble />}
+      <HeldCaptures scenarios={scenarios} onJudged={() => void res.reload()} onLook={(id, on, ids) => onOpen(id, on, null, false, ids)} status={judgeStatus} />
       {res.loading ? (
         <p className="text-slate-400">불러오는 중…</p>
       ) : res.error !== null ? (
@@ -184,6 +189,12 @@ function Card({
             .slice(0, classification ? 8 : 3)
             .map((k) => `${k.name} ${k.count}`)
             .join(' · ')}
+        </p>
+      )}
+      {/* 비어 있는 까닭과 채우는 길을 말하지 않으면, 어떤 불량이 많은지 사진을 하나씩 열어 센다. */}
+      {kinds.length === 0 && now.ng > 0 && (scenario?.type ?? 'inspection') === 'inspection' && (
+        <p data-testid="no-kinds" className="text-sm text-slate-400">
+          어떤 불량이 많은지는 셀 수 없습니다 — 시나리오에서 불량 유형을 나누면 그 뒤의 검사부터 여기에 유형마다 보입니다.
         </p>
       )}
     </section>

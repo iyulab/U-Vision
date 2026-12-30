@@ -38,7 +38,8 @@ describe('judgeHeldCaptures', () => {
     const left = server([1, 2, 3, 4, 5].map((n) => item('a', n)), (i) => (i.image_id === 'img_a_2' ? { ...ok, class: 'NG' } : ok), 2)
     const seen: number[] = []
     const p = await judgeHeldCaptures(['a'], (x) => seen.push(x.done), () => false)
-    expect(p).toMatchObject({ total: 5, done: 5, judged: 5, attention: 1, waiting: 0, reasons: [] })
+    expect(p).toMatchObject({ total: 5, done: 5, judged: 5, waiting: 0, reasons: [] })
+    expect(p.look.map((l) => l.imageId)).toEqual(['img_a_2'])
     expect(vi.mocked(api.judgeHeld).mock.calls.map(([i]) => i.image_id)).toEqual([1, 2, 3, 4, 5].map((n) => `img_a_${n}`))
     expect(left).toEqual([])
     expect(seen.at(-1)).toBe(5)
@@ -54,6 +55,25 @@ describe('judgeHeldCaptures', () => {
     expect(p.reasons).toHaveLength(1)
     expect(p.reasons[0].scenarioId).toBe('a')
     expect(p.reasons[0].reason).toContain('AI 판정 서버')
+  })
+
+  it('시나리오가 여럿이어도 처음부터 전체 수로 나아간다', async () => {
+    server([...[1, 2].map((n) => item('a', n)), ...[1, 2, 3].map((n) => item('b', n))], () => ok)
+    const seen: [number, number][] = []
+    await judgeHeldCaptures(['a', 'b'], (x) => seen.push([x.done, x.total]), () => false)
+    expect([...new Set(seen.map(([, total]) => total))]).toEqual([5])
+    expect(seen.at(-1)).toEqual([5, 5])
+  })
+
+  it('볼 것은 어느 시나리오의 어느 날 이력에 있는지 함께 남긴다', async () => {
+    vi.stubEnv('TZ', 'Asia/Seoul')
+    server([item('a', 1), item('b', 1)], (i) => ({ class: 'NG', timestamp: i.scenario_id === 'a' ? '2026-12-29T16:00:00Z' : '2026-12-29T01:00:00Z' }) as InspectResultV2)
+    const p = await judgeHeldCaptures(['a', 'b'], () => {}, () => false)
+    vi.unstubAllEnvs()
+    expect(p.look).toEqual([
+      { scenarioId: 'a', day: '2026-12-30', imageId: 'img_a_1' },
+      { scenarioId: 'b', day: '2026-12-29', imageId: 'img_b_1' },
+    ])
   })
 
   it('한 장만 유난히 안 되면 나머지를 막지 않는다 — 다시 읽어도 같은 장을 되풀이하지 않는다', async () => {

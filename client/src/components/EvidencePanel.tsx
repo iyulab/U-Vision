@@ -3,7 +3,7 @@ import { useState } from 'react'
 import { useResource } from '../hooks/useResource'
 import type { RunWithPin } from '../hooks/usePin'
 import { getDecisionEvidence, rejudgeResult } from '../lib/api'
-import { scoreText } from '../lib/judgeSources'
+import { scoreText, unansweredText, vlmOpinionText } from '../lib/judgeSources'
 import {
   abstainText,
   agreementText,
@@ -114,6 +114,14 @@ function EvidenceView({
           {e.ml.model_version !== undefined && <span className="text-slate-400"> · 판 {e.ml.model_version}</span>}
         </p>
       )}
+
+      {e.vlm !== undefined && (
+        <p className="text-xs text-slate-300">
+          {vlmOpinionText(e.vlm)}
+          {e.vlm.confidence !== undefined && <span className="text-slate-400"> ({scoreText(e.vlm.confidence, 'self_report')})</span>}
+        </p>
+      )}
+      {e.unanswered !== undefined && <p className="text-xs text-amber-300">{unansweredText(e.unanswered)}</p>}
 
       {e.human_label !== undefined && (
         <p className="text-xs text-slate-300">

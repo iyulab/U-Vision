@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 
 import type { InspectResult } from '../lib/types'
+import { vlmOpinionText } from '../lib/judgeSources'
 import { agoText } from '../lib/itemOrder'
 import { shortVerdictLabel } from '../lib/verification'
 import { Thumb } from './PendingLedger'
@@ -12,6 +13,7 @@ import { blockReasonText } from './verdictBadgeText'
  */
 export function StopGate({
   result,
+  nameOf,
   photo,
   capturedAt,
   auto,
@@ -24,6 +26,8 @@ export function StopGate({
   onConfirm,
 }: {
   result: InspectResult
+  /** 클래스 값 → 표시 이름. */
+  nameOf?: (value: string) => string
   photo: { bytes: ArrayBuffer; type: string }
   capturedAt: string
   /** 자동 촬영 — 품목이 계속 흘러온다. 수동은 작업자가 셔터를 눌러야 찍히므로 라인을 세우라고 하지 않는다. */
@@ -35,7 +39,7 @@ export function StopGate({
   ago?: number
   /** 이 창 뒤에 확인을 기다리는 멈춤이 더 있다. */
   more?: number
-  /** 이 자리에서 정하기(기권) — 없으면 그리지 않는다. */
+  /** 이 자리에서 정하기(확인을 기다리는 판정) — 없으면 그리지 않는다. */
   children?: ReactNode
   /** 판단하지 못한 사진을 버리지 않고 한 장 더 찍는다 — 없으면 그리지 않는다. */
   onRetake?: () => void
@@ -71,7 +75,7 @@ export function StopGate({
             <p className="text-sm text-slate-300">{new Date(capturedAt).toLocaleTimeString('ko-KR')} 촬영</p>
             {!result.abstained && !alarm && <p className="text-lg font-bold">자동 판정: {shortVerdictLabel(result)}</p>}
             <p className="mt-1 text-base leading-snug" data-testid="stop-reason">
-              {result.findings || '판정 이유가 적혀 있지 않습니다.'}
+              {result.findings || (result.vlm ? vlmOpinionText(result.vlm, nameOf) : '판정 이유가 적혀 있지 않습니다.')}
             </p>
           </div>
         </div>

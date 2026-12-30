@@ -1,4 +1,4 @@
-import type { JudgeStatus } from './types'
+import type { HealthStatus, JudgeStatus } from './types'
 
 /**
  * 판정원 연결 상태 한 칸의 보기(시안 `flywheel-console.html` ②) — 꺼짐 · 모의 · 오류를 세 표지로 가른다.
@@ -66,7 +66,7 @@ export function shortTime(iso: string): string {
 }
 
 /** 마지막 호출이 실패였는가 — 연속 실패가 있거나, 마지막 오류가 마지막 성공보다 늦다. */
-function failingNow(j: JudgeStatus): boolean {
+function failingNow(j: Pick<JudgeStatus, 'consecutive_failures' | 'last_error_at' | 'last_success_at'>): boolean {
   if (j.consecutive_failures > 0) return true
   if (!j.last_error_at) return false
   if (!j.last_success_at) return true
@@ -80,6 +80,20 @@ export function judgeChip(j: JudgeStatus): JudgeChip {
   if (!j.last_success_at && !j.last_error_at) return 'idle'
   if ((j.last_duration_ms ?? 0) >= SLOW_MS) return 'slow'
   return 'ok'
+}
+
+/** 판정이 멈췄거나 늦는 까닭을 한 줄씩 — PIN 없이 읽히는 상태(`GET /health`)에서. 괜찮으면 비어 있다. */
+export function judgeTroubles(calls: HealthStatus['judge_calls']): string[] {
+  return (calls ?? []).flatMap((j) => {
+    const who = j.role === 'ml' ? '전용 모델 서버' : 'AI 판정 서버'
+    if (failingNow(j)) {
+      const last = j.last_success_at ? `마지막으로 답한 때 ${shortTime(j.last_success_at)}` : '엔진이 시작된 뒤 아직 답한 적이 없습니다'
+      return [`${who}가 답하지 않습니다 — ${last}. ${ERROR_EFFECT[j.role] ?? ''}`.trim()]
+    }
+    const took = j.last_duration_ms ?? 0
+    if (took < SLOW_MS || !j.last_success_at) return []
+    return [`${who}가 느립니다 — 마지막 답(${shortTime(j.last_success_at)})에 ${Math.round(took / 1000)}초 걸렸습니다. 태블릿에 판정 대기가 쌓일 수 있습니다.`]
+  })
 }
 
 export function describeJudge(j: JudgeStatus): JudgeView {

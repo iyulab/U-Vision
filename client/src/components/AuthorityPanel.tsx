@@ -1,9 +1,10 @@
 import { useState } from 'react'
 
 import { demoteAuthority, getAuthority, getMetrics, listScenarioTypes, promoteAuthority, updateScenario } from '../lib/api'
+import { changedBy } from '../lib/deviceIdentity'
 import type { PinRunResult } from '../hooks/usePin'
 import { useResource } from '../hooks/useResource'
-import { AUTHORITY_STAGES, checkRow, criteriaLine, evidenceSummary, hasNoDefectClass, givesMlAuthority, needsAcknowledgement, nextStageUp, stageHint, stageLabel, stageName, transitionText, unverifiedMark } from '../lib/authority'
+import { AUTHORITY_STAGES, checkRow, criteriaLine, evidenceSummary, hasNoDefectClass, givesMlAuthority, needsAcknowledgement, nextStageUp, stageHint, stageLabel, stageName, changedByText, transitionText, unverifiedMark } from '../lib/authority'
 import type { AuthorityStage } from '../lib/authority'
 import { savedScenarioInput } from '../lib/scenarioInput'
 import { typeOf } from '../lib/scenarioTypes'
@@ -146,7 +147,7 @@ export function AuthorityPanel({
                 disabled={busy}
                 onClick={() => {
                   if (needsAcknowledgement(auth.stage, up, ev?.signal ?? null)) setConfirming(up)
-                  else void mutate((pin) => promoteAuthority(scenarioId, up, pin, 'console', why))
+                  else void mutate((pin) => promoteAuthority(scenarioId, up, pin, changedBy(), why))
                 }}
                 className="rounded-lg bg-emerald-700 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-600 disabled:opacity-40"
               >
@@ -156,7 +157,7 @@ export function AuthorityPanel({
             {auth.stage !== 'shadow' && (
               <button
                 disabled={busy}
-                onClick={() => void mutate((pin) => demoteAuthority(scenarioId, pin, 'console', why))}
+                onClick={() => void mutate((pin) => demoteAuthority(scenarioId, pin, changedBy(), why))}
                 className="rounded-lg bg-slate-700 px-4 py-2 text-sm font-semibold text-slate-200 hover:bg-slate-600 disabled:opacity-40"
               >
                 {below ? `«${stageLabel(below, neverStops)}» 단계로 내리기` : '한 단계 내리기'}
@@ -188,7 +189,7 @@ export function AuthorityPanel({
                   onClick={() => {
                     const target = confirming
                     setConfirming(null)
-                    void mutate((pin) => promoteAuthority(scenarioId, target, pin, 'console', why, true))
+                    void mutate((pin) => promoteAuthority(scenarioId, target, pin, changedBy(), why, true))
                   }}
                   className="rounded-lg bg-amber-500 px-4 py-2 text-sm font-semibold text-slate-950 hover:bg-amber-400 disabled:opacity-40"
                 >
@@ -289,7 +290,7 @@ export function AuthorityPanel({
                   .reverse()
                   .map((h, i) => (
                     <li key={i}>
-                      {h.from === h.to ? stageName(h.to) : `${stageName(h.from)} → ${stageName(h.to)}`} · {transitionText(h.mode)} · {new Date(h.at).toLocaleString('ko-KR')}
+                      {h.from === h.to ? stageName(h.to) : `${stageName(h.from)} → ${stageName(h.to)}`} · {transitionText(h.mode)} · {changedByText(h)} · {new Date(h.at).toLocaleString('ko-KR')}
                       {h.reason && (
                         <span className={`ml-2 ${h.mode === 'demote-auto' ? 'text-amber-300' : 'text-slate-300'}`}>{h.reason}</span>
                       )}

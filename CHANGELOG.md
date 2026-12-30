@@ -7,13 +7,24 @@ Changes to the `UVision.Hosting` and `UVision.Client` NuGet packages. Versions 0
 ### Added
 - Photos taken while the judge (VLM, model or detector) does not answer stay on the server. Once it is back, a person presses «N건 다시 판정» in the day summary or the history and they are judged one after another, oldest first; the run can be stopped, tells how many need a look, and moves on to the next scenario when one still gets no answer. Each verdict goes into the record made when the photo arrived, so counts and dates do not shift.
 - `GET /results/unjudged` lists those photos and `POST /results/judge` judges one of them. Records carry `unjudged` (the reason, while there is no verdict) and `judged_at` (when it was judged later); `GET /results/summary` counts them in `unjudged`.
+- When the model decides, the answer of the VLM and its reason stay next to the verdict (`vlm` in the v2 result, the record and the evidence), and the screens and the CSV show them. When a judge that was asked as well did not answer, `unanswered` names it, so a verdict without a cross-check can be told apart.
+- `GET /health` has `judge_calls`: the last answer, the last failure and how long the last answer took, for the VLM and the model. The day summary uses it to say that the judge does not answer or is slow, without a PIN.
+- A tablet that kept a photo as «판정 못함» finds out by itself when that photo was judged later, wherever that was started, also after a reload. A defect takes the place of the entry and sounds; an item that turned out fine leaves the list.
+- The photo view of the history has previous and next, the arrow keys, Esc, and the label buttons. After judging the waiting photos, one press opens only those that need a look.
+- The window that stops capture for an abstention or a disagreement lets the person decide right there.
 
 ### Changed
 - An inspection the judge could not answer (503) now leaves a record: `verdict` `NG` as the fail-closed view, `unjudged`, waiting for a person. It used to leave nothing. The 503 body names it (`image_id`; `decision_id` in v2 is now that `img_…` id instead of `dec_…`), and sending the same `Idempotency-Key` again fills that record instead of adding one. A caller that counts records by `verdict` should leave out those with `unjudged`, like `abstained`. If the photo cannot be stored the answer is 500, so that the caller sends it again.
 - A device that never picked a scenario waits for the pick when there are two or more, and does not photograph before it. It used to start with the first of the list, so opening the page left verdicts by other criteria in the records. With a single scenario it still starts at once.
+- With the shutter button, the large verdict folds after 10 seconds into a small one with the photo and the time, because the screen cannot tell when the next item is in front of the camera.
+- `fail_closed_rate` and `abstain_rate` count a photo that was judged later once; `fail_closed_recovered` tells how many those are.
+- The history of the authority stage and of the models names the tablet that made a change instead of «console».
+- The camera is tried again every few seconds when it was not there at the start, not only after it was lost. A refused permission still waits for a person.
 
 ### Fixed
 - `server/.env.example` still set `ML_MODEL=default`, so a configuration copied from it brought back the failed call for every item that 0.15.0 removed. It is empty now.
+- `timestamp` was the moment the verdict was ready, not the moment the photo arrived. With a slow judge the two are tens of seconds apart, and a photo near midnight UTC could land in the next date folder.
+- With a long verdict and a full recent list the shutter button moved below the edge of an 800 pixel high screen.
 
 ## [0.15.0] - 2026-12-29
 

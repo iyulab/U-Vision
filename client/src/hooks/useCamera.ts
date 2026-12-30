@@ -77,8 +77,9 @@ export function useCamera(): CameraState {
         }
       } catch (e) {
         setError(cameraErrorText(e))
-        const denied = e instanceof Error && e.name === 'NotAllowedError'
-        if (attempt > 0 && !denied) retryLater() // 한 번 잡았다 끊긴 카메라는 돌아올 때까지 계속 다시 시도한다(처음부터 거부된 권한은 아니다)
+        // 거부된 권한은 사람이 풀어야 한다. 그 밖은 돌아올 때까지 계속 다시 시도한다 — 막 켠 태블릿은 화면이 카메라보다 먼저 뜨기도 한다.
+        const denied = e instanceof Error && (e.name === 'NotAllowedError' || e.name === 'SecurityError')
+        if (!denied) retryLater()
       }
     }
 

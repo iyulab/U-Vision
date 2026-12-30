@@ -52,6 +52,7 @@ export type SettledBy = Wire.SettledBy
 export type EvidenceStep = Wire.EvidenceStep
 export type RejudgeResponse = Wire.RejudgeResponse
 export type RejudgeOpinion = Wire.RejudgeOpinion
+export type VlmOpinion = Wire.VlmOpinion
 export type RejudgeSynthesis = Wire.RejudgeSynthesis
 export type MemoryReplayRow = Wire.MemoryReplayRow
 export type MemoryRecommendation = Wire.MemoryRecommendation
@@ -112,6 +113,10 @@ export type InspectResult = Wire.InspectResponse & {
   alert?: 'notice' | 'stop'
   /** 판정 기준에 없지만 정상이 아닌 것으로 본 것 — 판정은 OK 그대로이고 사람 확인을 기다린다(라인은 막지 않는다). */
   unlisted_anomaly?: string
+  /** 전용 모델이 판정했을 때 VLM 이 낸 답과 이유 — 판정이 아니라 견줄 의견이다. */
+  vlm?: Wire.VlmOpinion
+  /** 함께 물었지만 답하지 못한 판정원(`vlm` · `ml`) — 교차 확인이 빠졌다. */
+  unanswered?: string
   /** 큐에 쌓였다가 늦게 판정된 캡처 — 그 사이 다른 캡처가 화면에 있었다. */
   late?: boolean
   /** 늦게 판정된 캡처의 실제 캡처 시각(`timestamp` 는 서버가 받은 시각). */

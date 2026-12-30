@@ -47,6 +47,7 @@ import { MetricsDashboard } from './MetricsDashboard'
 import { ReferenceGallery } from './ReferenceGallery'
 import { RetentionPanel } from './RetentionPanel'
 import { DaySummary } from './DaySummary'
+import { JudgesPanel } from './JudgesPanel'
 import { ResultsBrowser } from './ResultsBrowser'
 import { RoiEditor } from './RoiEditor'
 
@@ -125,7 +126,7 @@ export function Console({ onClose, onChanged, activeScenarioId, onActivate }: Co
   const [tab, setTab] = useState<Tab>('scenarios')
   // 한 탭이 다른 탭으로 넘길 때(보존 삭제 → 데이터셋, 개요 → 권한) 그 시나리오 — 없으면 운영 화면의 시나리오로 연다.
   // 하루 요약에서 건너온 이력 — 탭을 직접 누르면 지운다.
-  const [opened, setOpened] = useState<{ scenarioId: string; day: string; hour: number | null; review?: boolean } | null>(null)
+  const [opened, setOpened] = useState<{ scenarioId: string; day: string; hour: number | null; review?: boolean; only?: string[] } | null>(null)
   /** 하루 요약에서 이력으로 건너간 날 — 돌아오면 그날부터 다시 본다. */
   const [summaryDay, setSummaryDay] = useState<string | null>(null)
   const [jumpScenarioId, setJumpScenarioId] = useState<string | null>(null)
@@ -243,21 +244,23 @@ export function Console({ onClose, onChanged, activeScenarioId, onActivate }: Co
           />
         ) : tab === 'results' ? (
           <ResultsBrowser
-            key={opened === null ? '' : `${opened.scenarioId}|${opened.day}|${opened.hour}|${opened.review ?? false}`}
+            key={opened === null ? '' : `${opened.scenarioId}|${opened.day}|${opened.hour}|${opened.review ?? false}|${opened.only?.join() ?? ''}`}
             scenarios={scenarios}
             initialScenarioId={opened?.scenarioId ?? activeScenarioId}
             startDay={opened?.day}
             startHour={opened?.hour}
             startReview={opened?.review}
+            startOnly={opened?.only}
             runWithPin={runWithPin}
           />
         ) : tab === 'day' ? (
           <DaySummary
             scenarios={scenarios}
             startDay={summaryDay}
-            onOpen={(scenarioId, day, hour, review) => {
+            judgeStatus={<JudgesPanel runWithPin={runWithPin} />}
+            onOpen={(scenarioId, day, hour, review, only) => {
               setSummaryDay(day)
-              setOpened({ scenarioId, day, hour, review })
+              setOpened({ scenarioId, day, hour, review, only })
               setTab('results')
             }}
           />
