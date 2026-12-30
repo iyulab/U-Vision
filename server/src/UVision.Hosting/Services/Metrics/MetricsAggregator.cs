@@ -96,6 +96,9 @@ public static class MetricsAggregator
         }
 
         int failClosed = 0;
+        // 판정하지 못했다가 나중에 판정된 캡처는 행이 둘이다 — 시도(분모)는 하나로 센다.
+        var failedIds = rows.Where(r => r.Posture == MetricsRow.PostureFailClosed).Select(r => r.ImageId).ToHashSet(StringComparer.Ordinal);
+        int recoveredJudged = 0, recoveredAbstained = 0;
         int abstained = 0;    // 판정원 기권 — 레코드는 있으나 판정이 아니다
         int inspections = 0;  // 비-fail-closed (rows.Count 대신)
         int mlChecked = 0;    // 그 가운데 ML 을 물은 건 — ML 비율의 분모
@@ -141,12 +144,14 @@ public static class MetricsAggregator
             if (r.Abstained)
             {
                 abstained++;
+                if (failedIds.Contains(r.ImageId)) recoveredAbstained++;
                 // 대조 단의 답(장치가 읽은 코드)은 VLM 의 기권과 독립인 신호라 그대로 센다 — «코드 불일치 + VLM 모름» 이 불일치 건수에서 빠지지 않게.
                 if (r.Match == ScenarioVocabulary.Mismatch) matchMismatches++;
                 else if (r.Match == MatchAbstained) matchAbstained++;
                 continue;  // verdict 는 fail-closed 보기일 뿐 — 판정 집계 · 라벨 조인 제외(사람 라벨이 붙어도 재현율에 들지 않는다)
             }
             inspections++;
+            if (failedIds.Contains(r.ImageId)) recoveredJudged++;
             classification.AddDecision(r.Class);
             if (r.Match == ScenarioVocabulary.Mismatch) matchMismatches++;
             else if (r.Match == MatchAbstained) matchAbstained++;
@@ -320,9 +325,10 @@ public static class MetricsAggregator
             MlNgScored = mlNgScored,
             MlNgHits = mlNgHits,
             FailClosed = failClosed,
-            FailClosedRate = Rate(failClosed, inspections + failClosed),
+            FailClosedRate = Rate(failClosed, inspections + failClosed - recoveredJudged),
+            FailClosedRecovered = recoveredJudged + recoveredAbstained > 0 ? recoveredJudged + recoveredAbstained : null,
             Abstained = abstained,
-            AbstainRate = abstained > 0 ? Rate(abstained, inspections + failClosed + abstained) : null,
+            AbstainRate = abstained > 0 ? Rate(abstained, inspections + failClosed + abstained - recoveredJudged - recoveredAbstained) : null,
             AgreementRate = agreementRate,
             ReviewRate = Rate(reviews, nonDegraded),
             DegradeRate = Rate(degraded, mlChecked),

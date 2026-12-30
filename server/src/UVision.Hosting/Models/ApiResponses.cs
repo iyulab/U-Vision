@@ -28,6 +28,37 @@ public sealed record HealthResponse
     [JsonPropertyName("simulated")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public IReadOnlyList<string>? Simulated { get; init; }
+
+    /// <summary>
+    /// 판정을 내는 판정원(<c>vlm</c> · <c>ml</c>)의 마지막 호출 — 관리 화면이 PIN 없이 «답하지 않는다 · 느리다» 를 알린다. 끝점 · 오류 문구는 싣지
+    /// 않는다(<c>GET /admin/judges</c>). 엔진이 뜬 뒤 부른 적 없는 판정원은 빠지고, 하나도 없으면 칸이 없다(additive).
+    /// </summary>
+    [JsonPropertyName("judge_calls")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyList<JudgeCallStatus>? JudgeCalls { get; init; }
+}
+
+/// <summary>판정원 하나의 마지막 호출(<c>GET /health</c>).</summary>
+public sealed record JudgeCallStatus
+{
+    /// <summary><c>vlm</c> · <c>ml</c>.</summary>
+    [JsonPropertyName("role")] public required string Role { get; init; }
+
+    [JsonPropertyName("last_success_at")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public DateTimeOffset? LastSuccessAt { get; init; }
+
+    [JsonPropertyName("last_error_at")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public DateTimeOffset? LastErrorAt { get; init; }
+
+    /// <summary>마지막 성공 뒤의 연속 실패 수 — 0 이면 마지막 호출이 성공이다.</summary>
+    [JsonPropertyName("consecutive_failures")] public required int ConsecutiveFailures { get; init; }
+
+    /// <summary>마지막으로 성공한 호출이 답하는 데 걸린 밀리초.</summary>
+    [JsonPropertyName("last_duration_ms")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public long? LastDurationMs { get; init; }
 }
 
 /// <summary>

@@ -103,6 +103,8 @@ public sealed class HeldCaptures(InspectionPipeline pipeline, IInspectionStore i
             OriginRef = r.OriginRef,
             GroupId = r.GroupId,
             UnlistedAnomaly = r.UnlistedAnomaly,
+            Vlm = r.Vlm,
+            Unanswered = r.Unanswered,
             JudgedAt = r.JudgedAt,
         };
         if (abstained)

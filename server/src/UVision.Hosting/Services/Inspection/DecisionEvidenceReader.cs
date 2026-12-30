@@ -39,6 +39,8 @@ public sealed class DecisionEvidenceReader(
             Posture = record.Posture,
             Agreement = record.Agreement,
             Ml = record.Ml,
+            Vlm = record.Vlm,
+            Unanswered = record.Unanswered,
             Count = record.Count,
             HumanLabel = sidecar?.OperativeLabel,
             OracleOpinion = sidecar?.LatestOracleOpinion,

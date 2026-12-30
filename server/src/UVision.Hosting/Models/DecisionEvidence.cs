@@ -57,6 +57,16 @@ public sealed record DecisionEvidence
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public MlResult? Ml { get; init; }
 
+    /// <summary>전용 모델이 판정했을 때 VLM 이 낸 답(이유 포함) — 레코드의 값. 없으면 생략.</summary>
+    [JsonPropertyName("vlm")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public VlmOpinion? Vlm { get; init; }
+
+    /// <summary>함께 물었지만 답하지 못한 판정원(<c>vlm</c> · <c>ml</c>) — 교차 확인이 빠졌다. 아니면 생략.</summary>
+    [JsonPropertyName("unanswered")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Unanswered { get; init; }
+
     /// <summary>계수 판정의 근거(개수 · 상자) — 계수 시나리오에서만.</summary>
     [JsonPropertyName("count")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]

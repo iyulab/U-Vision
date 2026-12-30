@@ -7136,6 +7136,12 @@
           "ml": {
             "$ref": "#/components/schemas/MlResult"
           },
+          "vlm": {
+            "$ref": "#/components/schemas/VlmOpinion"
+          },
+          "unanswered": {
+            "type": "string"
+          },
           "count": {
             "$ref": "#/components/schemas/CountInfo"
           },
@@ -8198,6 +8204,12 @@
             "items": {
               "type": "string"
             }
+          },
+          "judge_calls": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/JudgeCallStatus"
+            }
           }
         }
       },
@@ -8343,6 +8355,12 @@
           },
           "judged_at": {
             "type": "string"
+          },
+          "vlm": {
+            "$ref": "#/components/schemas/VlmOpinion"
+          },
+          "unanswered": {
+            "type": "string"
           }
         }
       },
@@ -8376,6 +8394,34 @@
           },
           "detail": {
             "type": "string"
+          }
+        }
+      },
+      "JudgeCallStatus": {
+        "required": [
+          "role",
+          "consecutive_failures"
+        ],
+        "type": "object",
+        "properties": {
+          "role": {
+            "type": "string"
+          },
+          "last_success_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "last_error_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "consecutive_failures": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "last_duration_ms": {
+            "type": "integer",
+            "format": "int64"
           }
         }
       },
@@ -8970,6 +9016,10 @@
             "format": "int32"
           },
           "fail_closed": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "fail_closed_recovered": {
             "type": "integer",
             "format": "int32"
           },
@@ -11477,6 +11527,12 @@
           },
           "unlisted_anomaly": {
             "type": "string"
+          },
+          "vlm": {
+            "$ref": "#/components/schemas/VlmOpinion"
+          },
+          "unanswered": {
+            "type": "string"
           }
         }
       },
@@ -11809,6 +11865,24 @@
           "OK",
           "NG"
         ]
+      },
+      "VlmOpinion": {
+        "type": "object",
+        "properties": {
+          "class": {
+            "type": "string"
+          },
+          "confidence": {
+            "type": "number",
+            "format": "double"
+          },
+          "findings": {
+            "type": "string"
+          },
+          "abstained": {
+            "type": "boolean"
+          }
+        }
       },
       "WebhookStatus": {
         "required": [

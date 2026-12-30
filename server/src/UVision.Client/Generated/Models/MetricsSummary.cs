@@ -70,6 +70,8 @@ namespace UVision.Client.Models
         public int? FailClosed { get; set; }
         /// <summary>The fail_closed_rate property</summary>
         public double? FailClosedRate { get; set; }
+        /// <summary>The fail_closed_recovered property</summary>
+        public int? FailClosedRecovered { get; set; }
         /// <summary>The inspections property</summary>
         public int? Inspections { get; set; }
         /// <summary>The label_conflicts_open property</summary>
@@ -216,6 +218,7 @@ namespace UVision.Client.Models
                 { "degrade_rate", n => { DegradeRate = n.GetDoubleValue(); } },
                 { "fail_closed", n => { FailClosed = n.GetIntValue(); } },
                 { "fail_closed_rate", n => { FailClosedRate = n.GetDoubleValue(); } },
+                { "fail_closed_recovered", n => { FailClosedRecovered = n.GetIntValue(); } },
                 { "inspections", n => { Inspections = n.GetIntValue(); } },
                 { "label_conflicts_open", n => { LabelConflictsOpen = n.GetIntValue(); } },
                 { "label_consistency_rate", n => { LabelConsistencyRate = n.GetDoubleValue(); } },
@@ -283,6 +286,7 @@ namespace UVision.Client.Models
             writer.WriteDoubleValue("degrade_rate", DegradeRate);
             writer.WriteIntValue("fail_closed", FailClosed);
             writer.WriteDoubleValue("fail_closed_rate", FailClosedRate);
+            writer.WriteIntValue("fail_closed_recovered", FailClosedRecovered);
             writer.WriteIntValue("inspections", Inspections);
             writer.WriteIntValue("label_conflicts_open", LabelConflictsOpen);
             writer.WriteDoubleValue("label_consistency_rate", LabelConsistencyRate);

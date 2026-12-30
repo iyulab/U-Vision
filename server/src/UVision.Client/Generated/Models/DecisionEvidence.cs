@@ -144,6 +144,14 @@ namespace UVision.Client.Models
 #else
         public string TierVersion { get; set; }
 #endif
+        /// <summary>The unanswered property</summary>
+#if NETSTANDARD2_1_OR_GREATER || NETCOREAPP3_1_OR_GREATER
+#nullable enable
+        public string? Unanswered { get; set; }
+#nullable restore
+#else
+        public string Unanswered { get; set; }
+#endif
         /// <summary>The unjudged property</summary>
 #if NETSTANDARD2_1_OR_GREATER || NETCOREAPP3_1_OR_GREATER
 #nullable enable
@@ -151,6 +159,14 @@ namespace UVision.Client.Models
 #nullable restore
 #else
         public string Unjudged { get; set; }
+#endif
+        /// <summary>The vlm property</summary>
+#if NETSTANDARD2_1_OR_GREATER || NETCOREAPP3_1_OR_GREATER
+#nullable enable
+        public global::UVision.Client.Models.VlmOpinion? Vlm { get; set; }
+#nullable restore
+#else
+        public global::UVision.Client.Models.VlmOpinion Vlm { get; set; }
 #endif
         /// <summary>
         /// Instantiates a new <see cref="global::UVision.Client.Models.DecisionEvidence"/> and sets the default values.
@@ -197,7 +213,9 @@ namespace UVision.Client.Models
                 { "scenario_id", n => { ScenarioId = n.GetStringValue(); } },
                 { "settled_by", n => { SettledBy = n.GetObjectValue<global::UVision.Client.Models.SettledBy>(global::UVision.Client.Models.SettledBy.CreateFromDiscriminatorValue); } },
                 { "tier_version", n => { TierVersion = n.GetStringValue(); } },
+                { "unanswered", n => { Unanswered = n.GetStringValue(); } },
                 { "unjudged", n => { Unjudged = n.GetStringValue(); } },
+                { "vlm", n => { Vlm = n.GetObjectValue<global::UVision.Client.Models.VlmOpinion>(global::UVision.Client.Models.VlmOpinion.CreateFromDiscriminatorValue); } },
             };
         }
         /// <summary>
@@ -227,7 +245,9 @@ namespace UVision.Client.Models
             writer.WriteStringValue("scenario_id", ScenarioId);
             writer.WriteObjectValue<global::UVision.Client.Models.SettledBy>("settled_by", SettledBy);
             writer.WriteStringValue("tier_version", TierVersion);
+            writer.WriteStringValue("unanswered", Unanswered);
             writer.WriteStringValue("unjudged", Unjudged);
+            writer.WriteObjectValue<global::UVision.Client.Models.VlmOpinion>("vlm", Vlm);
             writer.WriteAdditionalData(AdditionalData);
         }
     }

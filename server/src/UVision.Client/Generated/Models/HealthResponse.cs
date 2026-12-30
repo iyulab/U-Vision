@@ -22,6 +22,14 @@ namespace UVision.Client.Models
 #else
         public global::UVision.Client.Models.DataVolumeStatus DataVolume { get; set; }
 #endif
+        /// <summary>The judge_calls property</summary>
+#if NETSTANDARD2_1_OR_GREATER || NETCOREAPP3_1_OR_GREATER
+#nullable enable
+        public List<global::UVision.Client.Models.JudgeCallStatus>? JudgeCalls { get; set; }
+#nullable restore
+#else
+        public List<global::UVision.Client.Models.JudgeCallStatus> JudgeCalls { get; set; }
+#endif
         /// <summary>The provider property</summary>
 #if NETSTANDARD2_1_OR_GREATER || NETCOREAPP3_1_OR_GREATER
 #nullable enable
@@ -80,6 +88,7 @@ namespace UVision.Client.Models
             return new Dictionary<string, Action<IParseNode>>
             {
                 { "data_volume", n => { DataVolume = n.GetObjectValue<global::UVision.Client.Models.DataVolumeStatus>(global::UVision.Client.Models.DataVolumeStatus.CreateFromDiscriminatorValue); } },
+                { "judge_calls", n => { JudgeCalls = n.GetCollectionOfObjectValues<global::UVision.Client.Models.JudgeCallStatus>(global::UVision.Client.Models.JudgeCallStatus.CreateFromDiscriminatorValue)?.AsList(); } },
                 { "provider", n => { Provider = n.GetStringValue(); } },
                 { "simulated", n => { Simulated = n.GetCollectionOfPrimitiveValues<string>()?.AsList(); } },
                 { "status", n => { Status = n.GetStringValue(); } },
@@ -94,6 +103,7 @@ namespace UVision.Client.Models
         {
             if(ReferenceEquals(writer, null)) throw new ArgumentNullException(nameof(writer));
             writer.WriteObjectValue<global::UVision.Client.Models.DataVolumeStatus>("data_volume", DataVolume);
+            writer.WriteCollectionOfObjectValues<global::UVision.Client.Models.JudgeCallStatus>("judge_calls", JudgeCalls);
             writer.WriteStringValue("provider", Provider);
             writer.WriteCollectionOfPrimitiveValues<string>("simulated", Simulated);
             writer.WriteStringValue("status", Status);

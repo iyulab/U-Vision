@@ -111,6 +111,7 @@ export interface Contract {
   InspectResultV2?: InspectResultV2
   JsonElement?: JsonElement
   JudgeAnswer?: JudgeAnswer
+  JudgeCallStatus?: JudgeCallStatus
   JudgeComparison?: JudgeComparison
   JudgeHeldRequest?: JudgeHeldRequest
   JudgeLatencySummary?: JudgeLatencySummary
@@ -206,6 +207,7 @@ export interface Contract {
   UnjudgedCapture?: UnjudgedCapture
   UnjudgedCaptures?: UnjudgedCaptures
   Verdict?: Verdict
+  VlmOpinion?: VlmOpinion
   WebhookStatus?: WebhookStatus
 }
 /**
@@ -685,6 +687,8 @@ export interface DecisionEvidence {
   posture?: string
   agreement?: boolean
   ml?: MlResult
+  vlm?: VlmOpinion
+  unanswered?: string
   count?: CountInfo
   ledger_recorded: boolean
   settled_by?: SettledBy
@@ -705,6 +709,16 @@ export interface MlResult {
   label: string
   confidence: number
   model_version?: string
+}
+/**
+ * This interface was referenced by `Contract`'s JSON-Schema
+ * via the `definition` "VlmOpinion".
+ */
+export interface VlmOpinion {
+  class?: string
+  confidence?: number
+  findings?: string
+  abstained?: boolean
 }
 /**
  * This interface was referenced by `Contract`'s JSON-Schema
@@ -1228,6 +1242,18 @@ export interface HealthResponse {
   version?: string
   data_volume?: DataVolumeStatus
   simulated?: string[]
+  judge_calls?: JudgeCallStatus[]
+}
+/**
+ * This interface was referenced by `Contract`'s JSON-Schema
+ * via the `definition` "JudgeCallStatus".
+ */
+export interface JudgeCallStatus {
+  role: string
+  last_success_at?: string
+  last_error_at?: string
+  consecutive_failures: number
+  last_duration_ms?: number
 }
 /**
  * This interface was referenced by `Contract`'s JSON-Schema
@@ -1277,6 +1303,8 @@ export interface InspectResultV2 {
   group_id?: string
   unlisted_anomaly?: string
   judged_at?: string
+  vlm?: VlmOpinion
+  unanswered?: string
 }
 /**
  * This interface was referenced by `Contract`'s JSON-Schema
@@ -1488,6 +1516,7 @@ export interface MetricsSummary {
   dataset_inspections: number
   ml_degraded: number
   fail_closed: number
+  fail_closed_recovered?: number
   abstained: number
   agreements: number
   reviews_required: number
@@ -2201,6 +2230,8 @@ export interface StoredResult {
   unjudged?: string
   judged_at?: string
   unlisted_anomaly?: string
+  vlm?: VlmOpinion
+  unanswered?: string
 }
 /**
  * This interface was referenced by `Contract`'s JSON-Schema

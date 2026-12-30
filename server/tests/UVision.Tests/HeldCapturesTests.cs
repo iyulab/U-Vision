@@ -29,13 +29,14 @@ public sealed class HeldCapturesTests : IDisposable
         public bool Down = true;
         public bool Unsure;
         public int Calls;
+        public int TakesMs = 30;
         public string Name => "switched";
 
         public async Task<InspectionResult> InspectAsync(ReadOnlyMemory<byte> image, ScenarioContext scenario, CancellationToken ct = default)
         {
             Interlocked.Increment(ref Calls);
             if (Down) throw new InvalidOperationException("down");
-            await Task.Delay(30, ct);
+            await Task.Delay(TakesMs, ct);
             return new InspectionResult { Verdict = Unsure ? Verdict.NG : Verdict.OK, Findings = "ok", Confidence = 0.9, Abstained = Unsure };
         }
     }
@@ -100,6 +101,52 @@ public sealed class HeldCapturesTests : IDisposable
         var evidence = await _client.GetFromJsonAsync<JsonElement>(
             $"/api/u-vision/results/decision?scenario_id=demo&date={waiting.Date}&image_id={waiting.ImageId}");
         Assert.Equal("vlm", evidence.GetProperty("settled_by").GetProperty("tier").GetString());
+    }
+
+    [Fact]
+    public async Task ACaptureJudgedLater_IsOneAttemptInTheMetrics()
+    {
+        await CaptureAsync();
+        _vlm.Down = false;
+        await CaptureAsync(tail: 2);
+        await JudgeAsync(Assert.Single((await WaitingAsync()).Items));
+
+        var m = (await _client.GetFromJsonAsync<MetricsSummary>("/api/u-vision/metrics?scenario_id=demo"))!;
+
+        Assert.Equal((1, 1, 2), (m.FailClosed, m.FailClosedRecovered, m.Inspections));
+        Assert.Equal(0.5, m.FailClosedRate); // 두 장 가운데 한 장
+    }
+
+    [Fact]
+    public async Task TheTimestamp_IsWhenTheCaptureArrived_NotWhenTheJudgeAnswered()
+    {
+        _vlm.Down = false;
+        _vlm.TakesMs = 800;
+        await CaptureAsync(tail: 2); // 첫 요청의 준비 시간을 재지 않는다
+        var sent = DateTimeOffset.UtcNow;
+        var timestamp = DateTimeOffset.Parse((await BodyAsync(await CaptureAsync())).GetProperty("timestamp").GetString()!);
+
+        Assert.InRange(timestamp - sent, TimeSpan.Zero, TimeSpan.FromMilliseconds(700));
+    }
+
+    [Fact]
+    public async Task Health_SaysWhetherTheJudgeAnswers_WithoutWhereItIsOrWhatItSaid()
+    {
+        async Task<JsonElement> HealthAsync() => await _client.GetFromJsonAsync<JsonElement>("/api/u-vision/health");
+        Assert.False((await HealthAsync()).TryGetProperty("judge_calls", out _)); // 아직 부른 적이 없다
+
+        await CaptureAsync();
+        var down = Assert.Single((await HealthAsync()).GetProperty("judge_calls").EnumerateArray());
+        Assert.Equal("vlm", down.GetProperty("role").GetString());
+        Assert.Equal(1, down.GetProperty("consecutive_failures").GetInt32());
+        Assert.False(down.TryGetProperty("last_error", out _));
+        Assert.False(down.TryGetProperty("endpoint", out _));
+
+        _vlm.Down = false;
+        await CaptureAsync(tail: 2);
+        var back = Assert.Single((await HealthAsync()).GetProperty("judge_calls").EnumerateArray());
+        Assert.Equal(0, back.GetProperty("consecutive_failures").GetInt32());
+        Assert.True(back.GetProperty("last_duration_ms").GetInt64() > 0);
     }
 
     [Fact]

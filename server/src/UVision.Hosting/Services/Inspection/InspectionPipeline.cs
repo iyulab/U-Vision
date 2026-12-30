@@ -77,14 +77,15 @@ public sealed partial class InspectionPipeline(
     internal int Judging => Volatile.Read(ref _judging);
 
     /// <summary>
-    /// 이 판정을 적을 자리 — 새 캡처면 새 id 와 지금, 기다리던 캡처면 그 레코드의 id 와 받은 시각(같은 날짜 폴더 · 장부 · 메트릭에 놓인다)에
+    /// 이 판정을 적을 자리 — 새 캡처면 새 id 와 받은 시각(판정이 끝난 때가 아니다 — 느린 판정원이면 수십 초 다르다), 기다리던 캡처면 그 레코드의 id 와 받은 시각(같은 날짜 폴더 · 장부 · 메트릭에 놓인다)에
     /// 판정한 시각을 더한다.
     /// </summary>
-    private static (string ImageId, string Timestamp, string? JudgedAt) SlotFor(StoredResult? waiting)
-    {
-        var now = DateTime.UtcNow.ToString("o", CultureInfo.InvariantCulture);
-        return waiting is null ? ($"img_{Guid.NewGuid():N}", now, null) : (waiting.ImageId, waiting.Timestamp, now);
-    }
+    private static (string ImageId, string Timestamp, string? JudgedAt) SlotFor(InspectionCapture capture, StoredResult? waiting) =>
+        waiting is null
+            ? ($"img_{Guid.NewGuid():N}", Iso(capture.ReceivedAt), null)
+            : (waiting.ImageId, waiting.Timestamp, Iso(DateTime.UtcNow));
+
+    private static string Iso(DateTime utc) => utc.ToString("o", CultureInfo.InvariantCulture);
 
     /// <summary>
     /// 판정하지 못한 캡처를 남긴다 — 판정원이 돌아오면 이 레코드에 판정을 채운다. 저장까지 실패하면 false(500): 어디에도 남지 않은 사진을
@@ -163,14 +164,14 @@ public sealed partial class InspectionPipeline(
                 "판정 불가(fail-closed) (scenario={ScenarioId}, reason={Reason})",
                 scenario.ScenarioId, decision.Reason);
 
-            var (heldId, failedAt, _) = SlotFor(waiting);
+            var (heldId, failedAt, _) = SlotFor(capture, waiting);
             if (!await HoldAsync(scenario, capture, heldId, failedAt, decision.Reason!, waiting, cancellationToken))
                 return new InspectionOutcome.RecordFailed();
             cancellationToken = CancellationToken.None; // 레코드가 써졌다 — 아래 성공 경로와 같은 까닭
             // 기다리던 캡처의 실패는 처음 한 번만 센다 — 복구를 기다리며 다시 눌러 본 횟수가 판정 불가율을 올리지 않게.
             if (waiting is null)
                 await WriteFailClosedMetricSafelyAsync(
-                    scenario.ScenarioId, ml, failedAt, vlmOnly: !mlActive || evidence.Ml?.StoodDown is not null, MatchOf(effective, capture.Context), capture.Origin?.Kind,
+                    scenario.ScenarioId, heldId, ml, failedAt, vlmOnly: !mlActive || evidence.Ml?.StoodDown is not null, MatchOf(effective, capture.Context), capture.Origin?.Kind,
                     cancellationToken, mlNgScore: ml?.NgScore(effective.NgLabelRule), timings: evidence.Timings);
             var failedSubject = new LedgerSubject(
                 $"dec_{Guid.NewGuid():N}", effective, failedAt, result, evidence.Ml, capture.Context, evidence.Memory, capture.Origin,
@@ -213,7 +214,7 @@ public sealed partial class InspectionPipeline(
         var findings = useMl ? "" : result!.Findings;
         var confidence = useMl ? ml!.Confidence : result!.Confidence;
 
-        var (imageId, timestamp, judgedAt) = SlotFor(waiting);
+        var (imageId, timestamp, judgedAt) = SlotFor(capture, waiting);
         var ext = ImageFiles.ExtensionFor(capture.ContentType);
 
         // SurfaceMl=false(shadow)면 ml/agreement/review 생략 → 응답 byte-identical.
@@ -235,6 +236,20 @@ public sealed partial class InspectionPipeline(
         // 기준에 없는 이상 — 판정은 기준대로 OK 로 두고 표시만 남겨 검토로 올린다(막아 세우지 않는다).
         var unlisted = verdict == Verdict.OK ? result?.UnlistedAnomaly : null;
         if (unlisted is not null) requiresReview = true;
+        // 전용 모델이 판정하면 이유가 없다 — VLM 의 답을 버리지 않고 곁에 남겨 사람이 견줄 수 있게 한다.
+        var vlmOpinion = !useMl ? null
+            : result is not null
+                ? new VlmOpinion
+                {
+                    Class = effective.ClassOf(result), Confidence = result.Confidence, Findings = NullIfEmpty(result.Findings),
+                }
+                : evidence.VlmAbstain is not null
+                    ? new VlmOpinion { Abstained = true, Findings = NullIfEmpty(evidence.VlmAbstainFindings) }
+                    : null;
+        // 함께 물은 판정원이 답하지 못했다 — 판정은 서지만 교차 확인이 빠졌다는 것을 말해야 한다. shadow 의 전용 모델은 침묵 수집이라 말하지 않는다.
+        var unanswered = useMl
+            ? (result is null && vlmOpinion is null ? "vlm" : null)
+            : (decision.SurfaceMl && evidence.Ml?.Failed == true ? "ml" : null);
 
         var stored = new StoredResult
         {
@@ -261,6 +276,8 @@ public sealed partial class InspectionPipeline(
             Class = effective.IsMultiClass ? decidedClass : null,
             Alert = alert,
             UnlistedAnomaly = unlisted,
+            Vlm = vlmOpinion,
+            Unanswered = unanswered,
             JudgedAt = judgedAt,
         };
 
@@ -339,6 +356,8 @@ public sealed partial class InspectionPipeline(
             Agreement = agreement,
             Posture = posture,
             UnlistedAnomaly = unlisted,
+            Vlm = vlmOpinion,
+            Unanswered = unanswered,
             ContestedBy = contests.Count > 0 ? contests : null,
             Path = PathStepV2.From(route),
             DeviceId = NullIfEmpty(capture.DeviceId),
@@ -396,7 +415,7 @@ public sealed partial class InspectionPipeline(
         var mlResult = decision.SurfaceMl && ml is not null
             ? new MlResult { Label = ml.Label, Confidence = ml.Confidence, ModelVersion = ml.ModelVersion }
             : null;
-        var (imageId, timestamp, judgedAt) = SlotFor(waiting);
+        var (imageId, timestamp, judgedAt) = SlotFor(capture, waiting);
         var ext = ImageFiles.ExtensionFor(capture.ContentType);
         var findings = evidence.VlmAbstainFindings ?? "";
         const string Posture = "review_block";
@@ -560,7 +579,7 @@ public sealed partial class InspectionPipeline(
         var stage = AuthorityStageJsonConverter.ToWire(AuthorityStage.Advisory);
         if (detected is null)
         {
-            var (heldId, failedAt, _) = SlotFor(waiting);
+            var (heldId, failedAt, _) = SlotFor(capture, waiting);
             if (!await HoldAsync(scenario, capture, heldId, failedAt, unavailable!, waiting, cancellationToken))
                 return new InspectionOutcome.RecordFailed();
             cancellationToken = CancellationToken.None;
@@ -627,7 +646,7 @@ public sealed partial class InspectionPipeline(
         bool? requiresReview = counted.Uncertain ? true : null;
         var posture = counted.Uncertain ? "review_block" : null;
 
-        var (imageId, timestamp, judgedAt) = SlotFor(waiting);
+        var (imageId, timestamp, judgedAt) = SlotFor(capture, waiting);
         var ext = ImageFiles.ExtensionFor(capture.ContentType);
         var stored = new StoredResult
         {
@@ -1077,13 +1096,13 @@ public sealed partial class InspectionPipeline(
     /// <c>posture="fail_closed"</c>·verdict/vlm_confidence=null. ML 을 묻지 않았으면 vlm_only.
     /// </summary>
     private async Task WriteFailClosedMetricSafelyAsync(
-        string scenarioId, MlClassification? ml, string timestamp, bool vlmOnly, string? match, string? origin,
+        string scenarioId, string imageId, MlClassification? ml, string timestamp, bool vlmOnly, string? match, string? origin,
         CancellationToken cancellationToken, double? mlNgScore = null, JudgeTimings? timings = null)
     {
         var row = new MetricsRow
         {
             VlmMs = timings?.VlmMs, MlMs = timings?.MlMs, MemoryMs = timings?.MemoryMs,
-            ImageId = $"img_{Guid.NewGuid():N}",
+            ImageId = imageId, // 남은 레코드의 id — 나중에 판정된 행과 이어져 한 캡처를 두 번 세지 않는다
             Timestamp = timestamp,
             Verdict = null,
             VlmConfidence = null,
@@ -1242,7 +1261,11 @@ public sealed partial class InspectionPipeline(
 /// <param name="GroupId">같은 물건을 찍은 사진들의 묶음 열쇠(선택) — 시험지를 묶음 단위로 뗀다.</param>
 public sealed record InspectionCapture(
     ReadOnlyMemory<byte> Image, string ContentType, string? DeviceId, string? DeviceLabel,
-    InspectionContext? Context = null, string? CapturedAt = null, CaptureOrigin? Origin = null, string? GroupId = null);
+    InspectionContext? Context = null, string? CapturedAt = null, CaptureOrigin? Origin = null, string? GroupId = null)
+{
+    /// <summary>서버가 이 캡처를 받은 시각(UTC) — 레코드의 <c>timestamp</c>.</summary>
+    public DateTime ReceivedAt { get; init; } = DateTime.UtcNow;
+}
 
 /// <summary>판정 파이프라인의 결과 — 호출부(HTTP·다른 진입점)가 자기 표현으로 옮긴다.</summary>
 public abstract record InspectionOutcome

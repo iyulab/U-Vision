@@ -195,6 +195,14 @@ namespace UVision.Client.Models
 #else
         public string Timestamp { get; set; }
 #endif
+        /// <summary>The unanswered property</summary>
+#if NETSTANDARD2_1_OR_GREATER || NETCOREAPP3_1_OR_GREATER
+#nullable enable
+        public string? Unanswered { get; set; }
+#nullable restore
+#else
+        public string Unanswered { get; set; }
+#endif
         /// <summary>The unlisted_anomaly property</summary>
 #if NETSTANDARD2_1_OR_GREATER || NETCOREAPP3_1_OR_GREATER
 #nullable enable
@@ -205,6 +213,14 @@ namespace UVision.Client.Models
 #endif
         /// <summary>The verdict property</summary>
         public global::UVision.Client.Models.Verdict? Verdict { get; set; }
+        /// <summary>The vlm property</summary>
+#if NETSTANDARD2_1_OR_GREATER || NETCOREAPP3_1_OR_GREATER
+#nullable enable
+        public global::UVision.Client.Models.VlmOpinion? Vlm { get; set; }
+#nullable restore
+#else
+        public global::UVision.Client.Models.VlmOpinion Vlm { get; set; }
+#endif
         /// <summary>
         /// Instantiates a new <see cref="global::UVision.Client.Models.InspectResultV2"/> and sets the default values.
         /// </summary>
@@ -256,8 +272,10 @@ namespace UVision.Client.Models
                 { "scenario_id", n => { ScenarioId = n.GetStringValue(); } },
                 { "settled_by", n => { SettledBy = n.GetObjectValue<global::UVision.Client.Models.SettledBy>(global::UVision.Client.Models.SettledBy.CreateFromDiscriminatorValue); } },
                 { "timestamp", n => { Timestamp = n.GetStringValue(); } },
+                { "unanswered", n => { Unanswered = n.GetStringValue(); } },
                 { "unlisted_anomaly", n => { UnlistedAnomaly = n.GetStringValue(); } },
                 { "verdict", n => { Verdict = n.GetEnumValue<global::UVision.Client.Models.Verdict>(); } },
+                { "vlm", n => { Vlm = n.GetObjectValue<global::UVision.Client.Models.VlmOpinion>(global::UVision.Client.Models.VlmOpinion.CreateFromDiscriminatorValue); } },
             };
         }
         /// <summary>
@@ -293,8 +311,10 @@ namespace UVision.Client.Models
             writer.WriteStringValue("scenario_id", ScenarioId);
             writer.WriteObjectValue<global::UVision.Client.Models.SettledBy>("settled_by", SettledBy);
             writer.WriteStringValue("timestamp", Timestamp);
+            writer.WriteStringValue("unanswered", Unanswered);
             writer.WriteStringValue("unlisted_anomaly", UnlistedAnomaly);
             writer.WriteEnumValue<global::UVision.Client.Models.Verdict>("verdict", Verdict);
+            writer.WriteObjectValue<global::UVision.Client.Models.VlmOpinion>("vlm", Vlm);
             writer.WriteAdditionalData(AdditionalData);
         }
     }

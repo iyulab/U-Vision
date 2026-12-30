@@ -160,6 +160,22 @@ public sealed record InspectResultV2
     [JsonPropertyName("judged_at")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? JudgedAt { get; init; }
+
+    /// <summary>
+    /// 전용 모델이 판정한 결과에서 VLM 은 무엇이라 했나 — 클래스 · 자기평가 · 이유. 판정은 전용 모델의 것이고 전용 모델은 이유를 말하지 못하므로,
+    /// 사람이 확인할 때 볼 말은 이것뿐이다. VLM 이 판정했거나(위 칸들이 곧 그 답) 답하지 못했으면 생략.
+    /// </summary>
+    [JsonPropertyName("vlm")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public VlmOpinion? Vlm { get; init; }
+
+    /// <summary>
+    /// 교차 확인이 빠졌다 — 함께 물었지만 답하지 못한 판정원(<c>vlm</c> · <c>ml</c>, 연결 실패 · 시간 초과). 판정은 남은 하나의 것이다.
+    /// 둘 다 답했거나 처음부터 하나만 묻는 검사면 생략.
+    /// </summary>
+    [JsonPropertyName("unanswered")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Unanswered { get; init; }
 }
 
 /// <summary>

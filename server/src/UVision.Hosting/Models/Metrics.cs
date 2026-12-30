@@ -262,6 +262,11 @@ public sealed record MetricsSummary
     /// <summary>주 검출원(VLM) 사용 불가로 자동 판정 못 한 건(fail-closed).</summary>
     [JsonPropertyName("fail_closed")] public required int FailClosed { get; init; }
 
+    /// <summary><c>fail_closed</c> 가운데 나중에 판정된 건 — 판정된 쪽(<c>inspections</c> · <c>abstained</c>)에도 들어 있다. 0 이면 생략.</summary>
+    [JsonPropertyName("fail_closed_recovered")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public int? FailClosedRecovered { get; init; }
+
     /// <summary>
     /// 판정원이 기권해(«모름» · 선언 밖 답) 판정 없이 사람 확인으로 넘긴 건 — 레코드는 있지만 판정이 아니라 검사 수 · 재현율 · 오경보에 들지 않는다.
     /// </summary>
@@ -394,10 +399,10 @@ public sealed record MetricsSummary
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public double? MlRecallAtFar { get; init; }
 
-    /// <summary>fail-closed율 = fail_closed / (inspections + fail_closed). 총 시도 0 이면 null.</summary>
+    /// <summary>fail-closed율 = fail_closed / 캡처 수(inspections + fail_closed, 나중에 판정된 캡처는 한 번만). 총 시도 0 이면 null.</summary>
     [JsonPropertyName("fail_closed_rate")] public double? FailClosedRate { get; init; }
 
-    /// <summary>기권율 = abstained / (inspections + fail_closed + abstained). 총 시도 0 이면 null.</summary>
+    /// <summary>기권율 = abstained / 캡처 수(inspections + fail_closed + abstained, 나중에 판정된 캡처는 한 번만). 총 시도 0 이면 null.</summary>
     [JsonPropertyName("abstain_rate")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public double? AbstainRate { get; init; }

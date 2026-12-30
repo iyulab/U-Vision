@@ -117,6 +117,29 @@ public sealed record MlResult
     public string? ModelVersion { get; init; }
 }
 
+/// <summary>전용 모델이 판정할 때 VLM 이 낸 답 — 판정이 아니라 견줄 의견이다.</summary>
+public sealed record VlmOpinion
+{
+    /// <summary>VLM 이 고른 클래스 — «모름»(<see cref="Abstained"/>)이면 생략.</summary>
+    [JsonPropertyName("class")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Class { get; init; }
+
+    /// <summary>자기평가(보정되지 않은 값) — «모름» 이면 생략.</summary>
+    [JsonPropertyName("confidence")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public double? Confidence { get; init; }
+
+    [JsonPropertyName("findings")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Findings { get; init; }
+
+    /// <summary>VLM 이 «모름» 이라 했다. 아니면 생략.</summary>
+    [JsonPropertyName("abstained")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public bool? Abstained { get; init; }
+}
+
 /// <summary>
 /// <c>POST /api/inspect</c> 응답 — 도메인 결과 + API 메타데이터.
 /// 도메인(<see cref="InspectionResult"/>)과 분리: API 는 timestamp/image_id 를 덧붙인다.
@@ -293,6 +316,22 @@ public sealed record StoredResult
     [JsonPropertyName("unlisted_anomaly")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? UnlistedAnomaly { get; init; }
+
+    /// <summary>
+    /// 전용 모델이 판정한 레코드에서 VLM 은 무엇이라 했나 — 클래스 · 자기평가 · 이유. 판정은 전용 모델의 것이고 전용 모델은 이유를 말하지 못하므로,
+    /// 사람이 확인할 때 볼 말은 이것뿐이다. VLM 이 판정했거나(위 칸들이 곧 그 답) 답하지 못했으면 생략.
+    /// </summary>
+    [JsonPropertyName("vlm")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public VlmOpinion? Vlm { get; init; }
+
+    /// <summary>
+    /// 교차 확인이 빠졌다 — 함께 물었지만 답하지 못한 판정원(<c>vlm</c> · <c>ml</c>, 연결 실패 · 시간 초과). 판정은 남은 하나의 것이다.
+    /// 둘 다 답했거나 처음부터 하나만 묻는 검사면 생략.
+    /// </summary>
+    [JsonPropertyName("unanswered")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Unanswered { get; init; }
 
     /// <summary>판정이 없는 레코드인가(기권 · 판정 못함) — <c>verdict</c> 를 판정으로 읽으면 안 된다.</summary>
     [JsonIgnore]

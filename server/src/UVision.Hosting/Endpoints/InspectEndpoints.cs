@@ -5,6 +5,7 @@ using UVision.Api.Auth;
 using UVision.Api.Models;
 using UVision.Api.Services.Scenarios;
 using UVision.Api.Services.Counting;
+using UVision.Api.Services.Health;
 using UVision.Api.Services.Inspection;
 using UVision.Api.Services.Memory;
 using UVision.Api.Services.Ml;
@@ -26,7 +27,7 @@ public static class InspectEndpoints
     {
         group.MapGet("/health", (
                 IVlmProvider provider, IMlClassifier classifier, IImageEmbedder embedder, IObjectDetector detector, IModelTrainer trainer,
-                DataVolumeReader volume) =>
+                DataVolumeReader volume, JudgeHealthTracker health) =>
             {
                 // 모의 구현으로 도는 판정원 — 키 없이 뜨는 기본 설정이 실제 검사처럼 보이지 않게 화면이 읽는다.
                 string[] simulated =
@@ -37,10 +38,22 @@ public static class InspectEndpoints
                         ("detector", detector.Name), ("training", trainer.Name),
                     }.Where(j => j.Name == "mock").Select(j => j.Role),
                 ];
+                JudgeCallStatus[] calls =
+                [
+                    .. new[] { JudgeRoles.Vlm, JudgeRoles.Ml }
+                        .Select(role => (Role: role, Last: health.Read(role)))
+                        .Where(j => j.Last.LastSuccessAt is not null || j.Last.LastErrorAt is not null)
+                        .Select(j => new JudgeCallStatus
+                        {
+                            Role = j.Role, LastSuccessAt = j.Last.LastSuccessAt, LastErrorAt = j.Last.LastErrorAt,
+                            ConsecutiveFailures = j.Last.ConsecutiveFailures, LastDurationMs = j.Last.LastDurationMs,
+                        }),
+                ];
                 return Results.Ok(new HealthResponse
                 {
                     Status = "ok", Provider = provider.Name, Version = EngineVersion.Current, DataVolume = volume.Read(),
                     Simulated = simulated.Length > 0 ? simulated : null,
+                    JudgeCalls = calls.Length > 0 ? calls : null,
                 });
             })
             .WithName("GetHealth")
