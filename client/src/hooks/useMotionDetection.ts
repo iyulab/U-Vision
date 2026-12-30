@@ -12,6 +12,9 @@ type WorkerOut = StillnessState & { type: 'motion'; score: number }
  * 100ms 간격으로 video → ImageBitmap → worker(transfer). worker 가 레벨 상태
  * (isStill/stillStreak)를 알리면 구독자가 반환값으로 읽는다. "지금 캡처할까"는
  * useContinuousCapture 가 검사기 free 상태와 조인해 결정한다(여기서는 결정하지 않음).
+ *
+ * 프레임은 한 번에 하나만 worker 에 맡긴다 — 답이 오기 전에 또 보내면 느린 기기에서는 밀린 프레임이 쌓여, 지나간 정지 신호에 지금 앞에 있는
+ * 제품을 찍고(한 제품이 두 건) 갈수록 늦어져 제품을 건너뛴다.
  */
 export function useMotionDetection(
   videoRef: RefObject<HTMLVideoElement | null>,
@@ -27,11 +30,15 @@ export function useMotionDetection(
       type: 'module',
     })
     worker.postMessage({ type: 'init', config })
+    let busy = false
     worker.onmessage = (e: MessageEvent<WorkerOut>) => {
+      busy = false
       setState(e.data)
     }
+    worker.onerror = () => {
+      busy = false // 이 프레임만 건너뛴다
+    }
 
-    let busy = false
     async function tick() {
       const video = videoRef.current
       if (!video || video.readyState < 2 || busy) return
@@ -40,9 +47,7 @@ export function useMotionDetection(
         const bitmap = await createImageBitmap(video)
         worker.postMessage({ type: 'frame', bitmap }, [bitmap])
       } catch {
-        // 프레임 스킵(다음 tick 에서 복구)
-      } finally {
-        busy = false
+        busy = false // 프레임 스킵(다음 tick 에서 복구)
       }
     }
 

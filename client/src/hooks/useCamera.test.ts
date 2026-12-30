@@ -1,12 +1,20 @@
 import { act, cleanup, renderHook, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { CAMERA_RETRY_MS, cameraErrorText, useCamera } from './useCamera'
+import { CAMERA_RETRY_MS, CAMERA_WATCH_MS, cameraErrorText, useCamera } from './useCamera'
 
-// 카메라 장치는 바꿔 끼운다 — 트랙의 `ended` 와 다시 잡기만 본다.
+// 카메라 장치는 바꿔 끼운다 — 트랙 · 영상의 상태와 다시 잡기만 본다.
 class FakeTrack extends EventTarget {
   stop = vi.fn()
+  readyState = 'live'
+  muted = false
 }
+class FakeVideo extends EventTarget {
+  srcObject: unknown = null
+  paused = true
+  play = vi.fn(async () => void (this.paused = false))
+}
+const fakeVideo = () => new FakeVideo() as unknown as HTMLVideoElement
 const makeStream = () => {
   const track = new FakeTrack()
   return { track, stream: { getTracks: () => [track], getVideoTracks: () => [track] } as unknown as MediaStream }
@@ -24,7 +32,7 @@ describe('useCamera — 권한이 꺼져 있으면', () => {
     const getUserMedia = vi.fn().mockRejectedValue(denied)
     vi.stubGlobal('navigator', { mediaDevices: { getUserMedia } })
     const hook = renderHook(() => useCamera())
-    hook.result.current.videoRef.current = { play: async () => undefined, srcObject: null } as unknown as HTMLVideoElement
+    hook.result.current.videoRef.current = fakeVideo()
     await waitFor(() => expect(hook.result.current.error).toBe(cameraErrorText(denied)))
     expect(hook.result.current.error).toContain('허용')
 
@@ -43,7 +51,7 @@ describe('useCamera — 처음에 카메라가 없으면', () => {
     const getUserMedia = vi.fn().mockRejectedValueOnce(missing).mockRejectedValueOnce(missing).mockResolvedValue(makeStream().stream)
     vi.stubGlobal('navigator', { mediaDevices: { getUserMedia } })
     const hook = renderHook(() => useCamera())
-    hook.result.current.videoRef.current = { play: async () => undefined, srcObject: null } as unknown as HTMLVideoElement
+    hook.result.current.videoRef.current = fakeVideo()
     await act(async () => void (await vi.advanceTimersByTimeAsync(0)))
     expect(hook.result.current.error).toBe(cameraErrorText(missing))
 
@@ -70,7 +78,7 @@ describe('useCamera — 스트림이 끊기면', () => {
 
   const mount = async () => {
     const hook = renderHook(() => useCamera())
-    hook.result.current.videoRef.current = { play: async () => undefined, srcObject: null } as unknown as HTMLVideoElement
+    hook.result.current.videoRef.current = fakeVideo()
     await waitFor(() => expect(hook.result.current.ready).toBe(true))
     return hook
   }
@@ -80,7 +88,8 @@ describe('useCamera — 스트림이 끊기면', () => {
     expect(streams).toHaveLength(1)
 
     vi.useFakeTimers()
-    act(() => streams[0].track.dispatchEvent(new Event('ended'))) // 케이블이 빠졌다
+    streams[0].track.readyState = 'ended'
+    act(() => void streams[0].track.dispatchEvent(new Event('ended'))) // 케이블이 빠졌다
     expect(hook.result.current.ready).toBe(false)
     expect(hook.result.current.error).toContain('끊겼')
 
@@ -90,6 +99,42 @@ describe('useCamera — 스트림이 끊기면', () => {
     vi.useRealTimers()
     await waitFor(() => expect(hook.result.current.ready).toBe(true))
     expect(streams).toHaveLength(2) // 새 스트림을 잡았다
+    expect(hook.result.current.error).toBeNull()
+  })
+
+  const mountWithFakeTimers = async () => {
+    vi.useFakeTimers()
+    const video = new FakeVideo()
+    const hook = renderHook(() => useCamera())
+    hook.result.current.videoRef.current = video as unknown as HTMLVideoElement
+    await act(async () => void (await vi.advanceTimersByTimeAsync(0)))
+    expect(hook.result.current.ready).toBe(true)
+    return { hook, video }
+  }
+
+  it('절전에서 깨어 영상이 멈춰 있으면 찍지 못하게 내리고, 다시 틀어 흐르면 올린다', async () => {
+    const { hook, video } = await mountWithFakeTimers()
+    video.paused = true
+    act(() => void document.dispatchEvent(new Event('visibilitychange')))
+    expect(hook.result.current.ready).toBe(false)
+    expect(hook.result.current.error).toContain('멈췄습니다')
+
+    await act(async () => void (await vi.advanceTimersByTimeAsync(CAMERA_WATCH_MS)))
+    expect(hook.result.current.ready).toBe(true)
+    expect(hook.result.current.error).toBeNull()
+    expect(streams).toHaveLength(1) // 같은 스트림이 다시 흐른다
+  })
+
+  it('다른 앱이 카메라를 가져가(muted) 다시 틀어도 흐르지 않으면 처음부터 다시 연결한다', async () => {
+    const { hook } = await mountWithFakeTimers()
+    streams[0].track.muted = true
+    act(() => void streams[0].track.dispatchEvent(new Event('mute')))
+    expect(hook.result.current.ready).toBe(false)
+
+    await act(async () => void (await vi.advanceTimersByTimeAsync(3 * CAMERA_WATCH_MS)))
+    expect(streams).toHaveLength(2)
+    expect(streams[0].track.stop).toHaveBeenCalled()
+    expect(hook.result.current.ready).toBe(true)
     expect(hook.result.current.error).toBeNull()
   })
 })

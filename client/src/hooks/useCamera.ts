@@ -2,6 +2,10 @@ import { useCallback, useEffect, useRef, useState, type RefObject } from 'react'
 
 /** 카메라 스트림이 끊긴 뒤 다시 잡으려는 간격. */
 export const CAMERA_RETRY_MS = 3000
+/** 그림이 흐르고 있는지 보는 간격. */
+export const CAMERA_WATCH_MS = 1000
+/** 멈춘 그림을 다시 틀어 보고 이만큼 이어서 안 되면 처음부터 다시 연결한다. */
+const STALLED_LOOKS = 3
 
 export interface CameraState {
   videoRef: RefObject<HTMLVideoElement | null>
@@ -30,6 +34,9 @@ export function cameraErrorText(e: unknown): string {
  *
  * 스트림이 중간에 끊기면(케이블 · 다른 앱이 카메라를 가져감) 트랙의 `ended` 로 알아채 «카메라 오류» 로 내리고 다시 잡는다 —
  * 안 그러면 화면은 마지막 프레임에서 얼어붙은 채 «움직임 감지 중» 을 계속 말한다.
+ *
+ * 끊기지 않고 멈추기만 하는 일도 있다 — 절전에서 깬 브라우저는 영상을 일시정지로 남기고, 다른 앱이 카메라를 쓰면 트랙이 `muted` 가 된다.
+ * 그동안 찍으면 지나간 제품의 사진이 지금 제품의 판정이 되므로, 흐르지 않으면 `ready` 를 내리고 다시 튼다.
  */
 export function useCamera(): CameraState {
   const videoRef = useRef<HTMLVideoElement | null>(null)
@@ -42,8 +49,50 @@ export function useCamera(): CameraState {
     let stream: MediaStream | null = null
     let cancelled = false
     let retry: number | undefined
+    let unwatch = () => {}
     const retryLater = () => {
       if (!cancelled) retry = window.setTimeout(() => setAttempt((a) => a + 1), CAMERA_RETRY_MS)
+    }
+
+    /** 그림이 흐르는지 지켜본다 — 이벤트가 오면 바로, 놓친 이벤트는 간격마다. 그만두는 함수를 돌려준다. */
+    function watch(video: HTMLVideoElement, tracks: MediaStreamTrack[]) {
+      let stalled = 0
+      const look = () => {
+        if (tracks.some((t) => t.readyState === 'ended')) {
+          stop()
+          setReady(false)
+          setError('카메라 연결이 끊겼습니다 — 다시 연결을 시도합니다')
+          retryLater()
+          return
+        }
+        if (!video.paused && !tracks.some((t) => t.muted)) {
+          if (stalled === 0) return
+          stalled = 0
+          setError(null)
+          setReady(true)
+          return
+        }
+        setReady(false)
+        setError('카메라 화면이 멈췄습니다 — 다시 켜는 중입니다')
+        stalled = document.hidden ? 1 : stalled + 1 // 가려진 동안은 브라우저가 멈춰 둔다 — 돌아온 뒤부터 센다
+        if (stalled > STALLED_LOOKS) {
+          stop()
+          setAttempt((a) => a + 1)
+          return
+        }
+        video.play().catch(() => undefined) // 다음에 볼 때 흐르는지로 정한다
+      }
+      const timer = window.setInterval(look, CAMERA_WATCH_MS)
+      const stop = () => {
+        window.clearInterval(timer)
+        video.removeEventListener('pause', look)
+        document.removeEventListener('visibilitychange', look)
+        for (const track of tracks) for (const type of ['ended', 'mute']) track.removeEventListener(type, look)
+      }
+      video.addEventListener('pause', look)
+      document.addEventListener('visibilitychange', look)
+      for (const track of tracks) for (const type of ['ended', 'mute']) track.addEventListener(type, look)
+      return stop
     }
 
     async function start() {
@@ -66,14 +115,7 @@ export function useCamera(): CameraState {
           await video.play()
           setError(null)
           setReady(true)
-          for (const track of stream.getVideoTracks()) {
-            track.addEventListener('ended', () => {
-              if (cancelled) return
-              setReady(false)
-              setError('카메라 연결이 끊겼습니다 — 다시 연결을 시도합니다')
-              retryLater()
-            }, { once: true })
-          }
+          unwatch = watch(video, stream.getVideoTracks())
         }
       } catch (e) {
         setError(cameraErrorText(e))
@@ -87,6 +129,7 @@ export function useCamera(): CameraState {
     return () => {
       cancelled = true
       window.clearTimeout(retry)
+      unwatch()
       stream?.getTracks().forEach((t) => t.stop())
     }
   }, [attempt])
