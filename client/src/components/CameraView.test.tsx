@@ -17,6 +17,7 @@ vi.mock('../hooks/useCamera', () => ({
 }))
 vi.mock('../hooks/useMotionDetection', () => ({ useMotionDetection: () => null }))
 vi.mock('../hooks/useContinuousCapture', () => ({ useContinuousCapture: (...args: unknown[]) => h.continuous(...args) }))
+vi.mock('../hooks/useTabletReport', () => ({ useTabletReport: () => undefined }))
 vi.mock('../hooks/useWakeLock', () => ({ useWakeLock: () => undefined }))
 vi.mock('../hooks/useInspection', () => ({ useInspection: () => h.inspection }))
 
@@ -37,6 +38,10 @@ const state = (over: Partial<InspectionState> = {}): InspectionState => ({
   ledger: [],
   acknowledgedCount: 0,
   settledLater: 0,
+  judgeBack: false,
+  checkHeld: vi.fn(),
+  dismissUnavailable: vi.fn(),
+  lastCapturedAt: null,
   ledgerDurable: true,
   arrival: null,
   acknowledgeLedger: vi.fn(),
@@ -111,6 +116,11 @@ describe('CameraView 사진 파일 판정', () => {
 
     rerender(<CameraView {...props} captureMode="auto" />)
     expect(screen.getByTestId('unavailable-next').textContent).toContain('뺐다가 다시 올리세요')
+
+    // 사진이 서버에 남았으면 다시 찍으라고 하지 않는다 — 같은 제품이 두 건이 된다.
+    h.inspection = state({ phase: 'unavailable', unavailable: { reason: 'vlm_unavailable', held: true } })
+    rerender(<CameraView {...props} />)
+    expect(screen.getByTestId('unavailable-next').textContent).toContain('다시 찍지 않아도 됩니다')
   })
 })
 
@@ -321,10 +331,64 @@ describe('CameraView 셔터 촬영', () => {
   })
 
   it('접힌 판은 언제 찍은 것인지 말하고, 그 뒤에도 고칠 수 있다', () => {
-    h.inspection = state({ previous: { result: judged, photo: { bytes: new ArrayBuffer(1), type: 'image/jpeg' }, capturedAt: '2026-12-30T01:00:00Z', stage: 0 } })
-    render(<CameraView {...props} />)
+    const previous = { result: judged, photo: { bytes: new ArrayBuffer(1), type: 'image/jpeg' }, capturedAt: '2026-12-30T01:00:00Z', stage: 0 }
+    h.inspection = state({ previous, lastCapturedAt: previous.capturedAt })
+    const view = render(<CameraView {...props} />)
     expect(screen.getByTestId('previous-item').textContent).toMatch(/마지막으로 찍은 제품 · .*촬영/)
     expect(screen.queryByTestId('verdict-badge')).toBeNull()
+
+    // 그 뒤에 찍은 것이 아직 판정 중이면 «마지막으로 찍은» 것이 아니다.
+    h.inspection = state({ phase: 'uploading', waitingSince: 1, previous, lastCapturedAt: '2026-12-30T01:01:00Z' })
+    view.rerender(<CameraView {...props} />)
+    expect(screen.getByTestId('previous-item').textContent).toMatch(/그 전에 찍은 제품/)
+  })
+
+  it('판정이 늦으면 셔터가 다시 열려 다음 제품을 찍는다 — 곧바로는 눌리지 않는다', () => {
+    vi.useFakeTimers()
+    try {
+      h.cameraReady = true
+      h.inspection = state({ phase: 'uploading', waitingSince: 1000, pending: 1 })
+      const view = render(<CameraView {...props} />)
+      const shutter = () => screen.getByLabelText('촬영') as HTMLButtonElement
+      expect(shutter().disabled).toBe(true)
+      act(() => void vi.advanceTimersByTime(3_000))
+      expect(shutter().disabled).toBe(false)
+      expect(screen.getByText(/다음 제품을 찍어도 됩니다/)).toBeTruthy()
+      fireEvent.click(shutter())
+      expect(h.inspection.itemLeft).toHaveBeenCalledTimes(1) // 앞 제품의 답은 «지난 품목» 으로 온다
+      expect(h.inspection.trigger).toHaveBeenCalledTimes(1)
+
+      // 새로 찍은 제품은 다시 처음부터 센다.
+      h.inspection = state({ phase: 'uploading', waitingSince: 5000, pending: 2 })
+      view.rerender(<CameraView {...props} />)
+      expect(shutter().disabled).toBe(true)
+
+      // 대기가 상한이면 셔터도 받지 않는다.
+      h.inspection = state({ phase: 'idle', backlogFull: true })
+      view.rerender(<CameraView {...props} />)
+      expect(shutter().disabled).toBe(true)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('«판정 불가» 판도 읽을 시간이 지나면 접힌다 — 다음 제품의 것으로 읽히지 않게. 자동 촬영은 접지 않는다', () => {
+    vi.useFakeTimers()
+    try {
+      const failed = { phase: 'unavailable' as const, unavailable: { reason: 'vlm_unavailable' }, lastCapturedAt: '2026-12-30T01:00:00Z' }
+      h.inspection = state(failed)
+      const view = render(<CameraView {...props} />)
+      vi.advanceTimersByTime(10_000)
+      expect(h.inspection.dismissUnavailable).toHaveBeenCalledTimes(1)
+      view.unmount()
+
+      h.inspection = state(failed)
+      render(<CameraView {...props} captureMode="auto" />)
+      vi.advanceTimersByTime(60_000)
+      expect(h.inspection.dismissUnavailable).not.toHaveBeenCalled()
+    } finally {
+      vi.useRealTimers()
+    }
   })
 })
 
@@ -338,6 +402,14 @@ describe('CameraView 미결 캡처 장부', () => {
     label: 'NG',
     summary: '긁힘',
   }
+
+  it('판정 서버가 다시 답하면 알리고, 누르면 다시 판정하는 자리가 열린다', async () => {
+    vi.spyOn(api, 'listUnjudged').mockResolvedValue({ total: 1, items: [{ scenario_id: 's', date: '2026-12-30', image_id: 'img_a', reason: 'vlm_unavailable', taken_at: '2026-12-30T01:00:00Z' }] })
+    h.inspection = state({ judgeBack: true, ledger: [{ ...ng, kind: 'unjudged', label: '판정 못함', imageId: 'img_a', serverTimestamp: '2026-12-30T01:00:01Z' }] })
+    render(<CameraView {...props} scenarioName="외관" />)
+    fireEvent.click(screen.getByTestId('judge-back'))
+    expect(await screen.findByText('1건 다시 판정')).toBeTruthy()
+  })
 
   it('확인할 캡처가 있으면 칩이 뜨고, 누르면 시트가 열리며 닫으면 촬영 화면 그대로다', () => {
     h.inspection = state({ ledger: [ng] })

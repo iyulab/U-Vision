@@ -19,8 +19,8 @@ export function HeldCaptures({
   scenarios: { scenario_id: string; name: string }[]
   /** 하나라도 판정됐다 — 둘러싼 화면이 다시 읽는다. */
   onJudged: () => void
-  /** 방금 판정된 것 가운데 사람이 볼 것만 연다 — 한 시나리오의 하루씩. */
-  onLook: (scenarioId: string, day: string, imageIds: string[]) => void
+  /** 방금 판정된 것 가운데 사람이 볼 것만 연다 — 한 시나리오의 하루씩. 없으면 수만 말한다(둘러싼 목록이 이미 보인다). */
+  onLook?: (scenarioId: string, day: string, imageIds: string[]) => void
   /** 판정원이 돌아왔는지 보는 자리 — 관리 화면만 준다(PIN). 기다리는 것이 있을 때 함께 그린다. */
   status?: ReactNode
 }) {
@@ -119,7 +119,7 @@ function Outcome({
 }: {
   p: JudgeHeldProgress
   nameOf: (id: string) => string
-  onLook: (scenarioId: string, day: string, imageIds: string[]) => void
+  onLook?: (scenarioId: string, day: string, imageIds: string[]) => void
 }) {
   // 이력은 한 시나리오의 하루를 보인다 — 그 단위로 묶는다.
   const groups = new Map<string, { scenarioId: string; day: string; ids: string[] }>()
@@ -141,7 +141,7 @@ function Outcome({
           .
         </p>
       )}
-      {groups.size > 0 && (
+      {onLook && groups.size > 0 && (
         <div className="flex flex-wrap gap-2 py-1">
           {[...groups.values()].map((g) => (
             <button

@@ -127,6 +127,7 @@ export default function App() {
       {active && motionConfig ? (
         <CameraView
           scenarioId={active.scenario_id}
+          scenarioName={active.name}
           roi={fromScenarioRoi(active.roi)}
           motionConfig={motionConfig}
           minSharpness={active.min_sharpness}

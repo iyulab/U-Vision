@@ -11,6 +11,7 @@ import { termOf } from '../lib/verification'
 import { DayNav } from './DayNav'
 import { HeldCaptures } from './HeldCaptures'
 import { JudgeTrouble } from './JudgeTrouble'
+import { TabletQueues } from './TabletQueues'
 
 /** 두 날을 견주려면 양쪽 모두 판정이 이만큼은 있어야 한다 — 몇 건의 비율은 한 건에 크게 흔들린다. */
 const MIN_COMPARED = 20
@@ -76,6 +77,7 @@ export function DaySummary({
       <DayNav day={day} today={today} onChange={(d) => setPicked(d === today ? null : d)} />
       {day === today && <JudgeTrouble />}
       <HeldCaptures scenarios={scenarios} onJudged={() => void res.reload()} onLook={(id, on, ids) => onOpen(id, on, null, false, ids)} status={judgeStatus} />
+      {day === today && <TabletQueues />}
       {res.loading ? (
         <p className="text-slate-400">불러오는 중…</p>
       ) : res.error !== null ? (

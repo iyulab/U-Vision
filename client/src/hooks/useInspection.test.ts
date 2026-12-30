@@ -790,6 +790,51 @@ describe('useInspection', () => {
     await waitFor(() => expect(hook.current.ledger.map((e) => e.kind)).toEqual(['unjudged']))
   })
 
+  it('셔터 — 판정을 기다리는 제품을 보내고 다음 제품을 찍으면 늦은 답은 앞 제품의 것으로 온다', async () => {
+    await useRealQueue()
+    const finish: ((r: InspectResult) => void)[] = []
+    h.send.mockImplementation(() => new Promise<InspectResult>((resolve) => finish.push(resolve)))
+    const { result: hook } = renderHook(() => useInspection(video, 's', roi, 0, null, null, null, false))
+    await act(async () => void (await new Promise((r) => setTimeout(r, 20))))
+
+    act(() => hook.current.trigger())
+    await waitFor(() => expect(hook.current.phase).toBe('uploading'))
+    const first = hook.current.lastCapturedAt
+    await new Promise((r) => setTimeout(r, 5))
+    act(() => { hook.current.itemLeft(); hook.current.trigger() })
+    await waitFor(() => expect(hook.current.lastCapturedAt).not.toBe(first))
+    await waitFor(() => expect(finish).toHaveLength(1)) // 한 번에 하나씩 보낸다
+    await act(async () => { finish[0](result('NG')); await new Promise((r) => setTimeout(r, 40)) })
+    expect(hook.current.phase).toBe('uploading') // 지금 제품은 아직 판정 중이다
+    expect(hook.current.previous).toMatchObject({ capturedAt: first, result: { verdict: 'NG' } })
+    expect(hook.current.ledger).toMatchObject([{ kind: 'ng' }])
+    await waitFor(() => expect(finish).toHaveLength(2))
+    await act(async () => { finish[1](result('OK')); await new Promise((r) => setTimeout(r, 40)) })
+    expect(hook.current.latest?.verdict).toBe('OK')
+    expect(hook.current.history).toHaveLength(2)
+  })
+
+  it('판정 못한 캡처가 남은 채 판정원이 다시 답하면 알리고, 판을 접어도 장부에는 남는다', async () => {
+    await useRealQueue()
+    h.send.mockRejectedValueOnce(new DetectionUnavailableError('vlm_unavailable', undefined, { imageId: 'img_a', timestamp: '2026-12-30T01:00:01Z' })).mockResolvedValue(result('OK'))
+    const { result: hook } = renderHook(() => useInspection(video, 's', roi, 0, null, null, null, false))
+    await act(async () => void (await new Promise((r) => setTimeout(r, 20))))
+
+    act(() => hook.current.trigger())
+    await waitFor(() => expect(hook.current.ledger).toHaveLength(1))
+    expect(hook.current.unavailable?.held).toBe(true)
+    expect(hook.current.judgeBack).toBe(false)
+    act(() => hook.current.dismissUnavailable())
+    expect(hook.current.phase).toBe('idle')
+    expect(hook.current.ledger).toHaveLength(1)
+
+    act(() => hook.current.trigger())
+    await waitFor(() => expect(hook.current.judgeBack).toBe(true))
+    const asked = h.catchUp.mock.calls.length
+    act(() => hook.current.checkHeld())
+    await waitFor(() => expect(h.catchUp.mock.calls.length).toBe(asked + 1)) // 주기를 기다리지 않는다
+  })
+
   it('판정받지 못한 제품을 떠나기 전에 다시 찍어 판정받으면 장부에 남기지 않는다', async () => {
     await useRealQueue()
     h.send.mockRejectedValueOnce(new DetectionUnavailableError('vlm_unavailable')).mockResolvedValue(result('OK'))

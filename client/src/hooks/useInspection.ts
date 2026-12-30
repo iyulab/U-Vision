@@ -6,6 +6,7 @@ import { captureFrame, frameSharpness } from '../lib/capture'
 import type { QueuedCapture } from '../lib/captureQueue'
 import { getCaptureSender, sendCapture } from '../lib/captureSend'
 import { type InspectionPhase } from '../lib/capturePolicy'
+import { DetectionUnavailableError } from '../lib/api'
 import { getDeviceId, getDeviceLabel } from '../lib/deviceIdentity'
 import { classifyTriggerError } from '../lib/inspectionError'
 import { itemOf, itemsAgo } from '../lib/itemOrder'
@@ -62,7 +63,9 @@ export interface InspectionState {
   history: InspectResult[]
   error: string | null
   /** 판정 불가(fail-closed) — VLM 검출원 사용 불가(③.5 E2). 정상 시 null. */
-  unavailable: { reason: string; mlHint?: MlResult } | null
+  unavailable: { reason: string; mlHint?: MlResult; held?: boolean } | null
+  /** 가장 나중에 찍은 제품의 촬영 시각 — 늦게 온 앞 제품의 판정을 «마지막으로 찍은 제품» 이라 하지 않게. */
+  lastCapturedAt: string | null
   /** 기기 큐에 남아 서버를 기다리는 캡처 수. */
   pending: number
   /** 기기가 큐 저장소를 지켜 주는가 — false 면 대기 중인 캡처가 브라우저 정리로 사라질 수 있다. 모름은 null. */
@@ -82,6 +85,12 @@ export interface InspectionState {
   acknowledgeLedger: (ids: string[]) => void
   /** 판정하지 못했던 캡처 가운데 그 뒤 판정돼 확인할 것이 없어진 수(이 화면을 연 뒤). */
   settledLater: number
+  /** 판정하지 못한 캡처가 남아 있는데 판정원이 다시 답하기 시작했다 — 지금 다시 판정하면 된다. */
+  judgeBack: boolean
+  /** 판정하지 못했던 캡처가 그 뒤 판정됐는지 지금 묻는다(방금 다시 판정했을 때). */
+  checkHeld: () => void
+  /** «판정 불가» 판을 접는다 — 그 캡처는 장부에 남는다. */
+  dismissUnavailable: () => void
   /** 큐에 캡처가 남은 이유 — 서버에 닿지 못함(offline)과 서버가 받지 못함(server: 500 · 502 · 503 · 504 와 앞단의 거절 401 · 403 · 407 · 408 · 429)을 가른다. */
   queueCause: QueueCause | null
   /** 서버가 받지 못한 항목의 다음 시도 정보 — 시도 횟수 · 시각. */
@@ -180,7 +189,11 @@ export function useInspection(
   const [settled, setSettled] = useState<Settled[]>([])
   const [history, setHistory] = useState<InspectResult[]>([])
   const [error, setError] = useState<string | null>(null)
-  const [unavailable, setUnavailable] = useState<{ reason: string; mlHint?: MlResult } | null>(null)
+  const [unavailable, setUnavailable] = useState<InspectionState['unavailable']>(null)
+  const [lastCapturedAt, setLastCapturedAt] = useState<string | null>(null)
+  /** 판정원에게서 받은 마지막 답이 판정이었는가 — 답을 못 받았으면 false. */
+  const [judgeAnswers, setJudgeAnswers] = useState(false)
+  const [heldChecks, setHeldChecks] = useState(0)
   const [pending, setPending] = useState(0)
   const [storageDurable, setStorageDurable] = useState<boolean | null>(null)
   const [ledgerAll, setLedgerAll] = useState<LedgerEntry[]>([])
@@ -343,7 +356,7 @@ export function useInspection(
       cancelled = true
       window.clearInterval(timer)
     }
-  }, [holding, refreshLedger])
+  }, [holding, heldChecks, refreshLedger])
 
   /** 지금 자리의 품목이 받은 판정 — 큰 카드 · 차단 게이트. */
   const showResult = useCallback((item: QueuedCapture, result: InspectResult) => {
@@ -377,6 +390,8 @@ export function useInspection(
       // 서버가 답했다 = 연결이 살아 있다. 밀린 것을 다 보낼 때까지 «연결 없음» 을 남기지 않는다.
       setQueueCause((cause) => (cause === 'offline' ? null : cause))
       const { item } = o
+      if (o.kind === 'sent') setJudgeAnswers(true)
+      else if (o.error instanceof DetectionUnavailableError) setJudgeAnswers(false)
       if (!item.fromFile) setSettled((all) => [...all, { capturedAt: Date.parse(item.capturedAt), settledAt: Date.now() }].slice(-PACE_WINDOW))
       const claimed = claimedIds.current.delete(item.id)
       const passedStage = passedIds.current.get(item.id)
@@ -533,6 +548,7 @@ export function useInspection(
             deviceLabel: getDeviceLabel(),
             capturedAt: new Date().toISOString(),
           }
+          setLastCapturedAt(item.capturedAt)
           if (sharpness === null) item.fromFile = true
           if (classes !== null) item.classification = { classes }
           else if (reactionClasses !== null) item.reactions = { classes: reactionClasses }
@@ -628,6 +644,13 @@ export function useInspection(
     return uncaptured
   }, [leaveUnjudged])
 
+  const dismissUnavailable = useCallback(() => {
+    setUnavailable(null)
+    setView((v) => (v.phase === 'unavailable' ? { ...v, phase: 'idle' } : v))
+  }, [])
+
+  const checkHeld = useCallback(() => setHeldChecks((n) => n + 1), [])
+
   const itemStayed = useCallback(() => {
     joinedRef.current = [...joinedRef.current, stageRef.current].slice(-MAX_SEEN)
     setJoined(joinedRef.current)
@@ -676,6 +699,10 @@ export function useInspection(
     arrival,
     acknowledgeLedger,
     settledLater,
+    judgeBack: judgeAnswers && ledgerAll.some((e) => isHeld(e) && e.scenarioId === scenarioId),
+    checkHeld,
+    dismissUnavailable,
+    lastCapturedAt,
     queueCause,
     retryInfo,
     stuckCount,

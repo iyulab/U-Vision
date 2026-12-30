@@ -3,7 +3,9 @@ import { useEffect, useMemo, useState } from 'react'
 import { useNow } from '../hooks/useNow'
 import { useResource } from '../hooks/useResource'
 import { waitingCaptures } from '../lib/captureSend'
+import { isHeld } from '../lib/ledgerCatchUp'
 import { buildLedgerRows, ledgerSummary, LEDGER_KIND_NAME, type LedgerEntry, type LedgerKind } from '../lib/pendingLedger'
+import { HeldCaptures } from './HeldCaptures'
 import { stuckNotice, type QueueCause, type RetryInfo } from '../lib/queueSender'
 
 /**
@@ -165,12 +167,12 @@ export function Thumb({ thumb, size = 'h-14 w-20' }: { thumb: LedgerEntry['thumb
 const WAITING_SHOWN = 12
 
 /** 판정을 기다리는 제품들 — 사진과 찍은 시각. 하나가 판정될 때마다(건수가 줄 때마다) 다시 읽는다. */
-function WaitingList({ waiting }: { waiting: number }) {
+function WaitingList({ waiting, current }: { waiting: number; /** 화면의 «판정 중» 인 제품도 이 수에 들어 있다. */ current: boolean }) {
   const { data = [] } = useResource(String(waiting), () => waitingCaptures(WAITING_SHOWN), '대기 중인 캡처를 읽지 못했습니다')
   if (data.length === 0) return null
   return (
     <section aria-label="판정을 기다리는 제품" data-testid="waiting-list" className="rounded-2xl border border-slate-700 bg-slate-900 p-2.5">
-      <h3 className="text-sm font-bold">판정을 기다리는 제품 {waiting}건</h3>
+      <h3 className="text-sm font-bold">판정을 기다리는 제품 {waiting}건{current && ' (지금 제품 포함)'}</h3>
       <ul className="mt-2 grid grid-cols-3 gap-2">
         {data.map((item) => (
           <li key={item.id}>
@@ -210,7 +212,7 @@ function EntryRow({
           {entry.kind === 'unjudged' && (
             <b>
               {entry.imageId
-                ? ' 찍었을 때 판정하지 못한 품목입니다 — 직접 확인하세요. 사진은 서버에 남아 있어 판정 서버가 돌아오면 이력에서 다시 판정할 수 있습니다.'
+                ? ' 찍었을 때 판정하지 못한 품목입니다 — 직접 확인하세요. 사진은 서버에 남아 있어 판정 서버가 돌아오면 다시 판정할 수 있습니다.'
                 : ' 이 품목은 아직 한 번도 판정되지 않았고 서버에 사진도 없습니다 — 직접 확인하거나 다시 찍어 판정하세요.'}
             </b>
           )}
@@ -264,7 +266,7 @@ function GroupRow({
       <p className="mt-1.5 text-sm leading-snug text-slate-100">
         {reason.replace(/\.$/, '')}. <b>찍었을 때 판정하지 못한 품목들입니다 — 직접 확인하세요.</b>{' '}
         {entries.every((e) => e.imageId)
-          ? '사진은 서버에 남아 있어 판정 서버가 돌아오면 이력에서 한꺼번에 다시 판정할 수 있습니다.'
+          ? '사진은 서버에 남아 있어 판정 서버가 돌아오면 한꺼번에 다시 판정할 수 있습니다.'
           : entries.some((e) => e.imageId)
             ? '일부는 서버에 사진이 없습니다.'
             : '서버에도 사진 · 기록이 없습니다.'}
@@ -341,6 +343,9 @@ export function LedgerSheet({
   settledLater = 0,
   durable,
   waiting,
+  judgingNow = false,
+  scenario,
+  onJudged,
   sending,
   onAcknowledge,
   onOpenResult,
@@ -352,6 +357,12 @@ export function LedgerSheet({
   settledLater?: number
   durable: boolean
   waiting: number
+  /** 기다리는 것 가운데 하나가 지금 화면에서 «판정 중» 인 제품이다. */
+  judgingNow?: boolean
+  /** 지금 시나리오 — 주면 판정하지 못한 캡처를 이 자리에서 다시 판정한다. */
+  scenario?: { scenario_id: string; name: string }
+  /** 이 자리에서 하나라도 다시 판정했다. */
+  onJudged?: () => void
   /** 큐를 비우는 중 — 결과가 오면 위에 올라온다. */
   sending: boolean
   onAcknowledge: (ids: string[]) => void
@@ -360,6 +371,9 @@ export function LedgerSheet({
 }) {
   const rows = useMemo(() => buildLedgerRows(entries), [entries])
   const [limit, setLimit] = useState(PAGE)
+  const held = entries.some(isHeld)
+  /** 이 시트를 열 때 남은 것이 있었다 — 모두 판정해 목록이 비어도 결과 한 줄은 남긴다. */
+  const [hadHeld] = useState(held)
   const shown = rows.slice(0, limit)
   return (
     <div
@@ -387,6 +401,7 @@ export function LedgerSheet({
             사생활 보호 모드를 점검).
           </div>
         )}
+        {scenario && (held || hadHeld) && <HeldCaptures key={scenario.scenario_id} scenarios={[scenario]} onJudged={() => onJudged?.()} />}
         {settledLater > 0 && (
           <p role="status" data-testid="settled-later" className="rounded-xl bg-slate-800 px-3 py-2 text-sm text-slate-200">
             판정하지 못했던 캡처 {settledLater}건은 그 뒤 판정됐거나 사람이 정해, 확인할 것이 없어 목록에서 내렸습니다.
@@ -414,7 +429,7 @@ export function LedgerSheet({
             … {rows.length - shown.length}줄 더 ▾ (한 번에 {PAGE}줄까지 그립니다)
           </button>
         )}
-        {waiting > 0 && <WaitingList waiting={waiting} />}
+        {waiting > 0 && <WaitingList waiting={waiting} current={judgingNow} />}
         {sending && (
           <div role="status" className="rounded-xl border border-dashed border-slate-600 px-3 py-3 text-center text-sm text-slate-300">
             대기 중이던 캡처 {waiting}건을 서버로 보내는 중… 결과가 오면 여기에 올라옵니다.

@@ -9,6 +9,7 @@ import type { ScenarioClass } from '../lib/types'
 import { useCamera } from '../hooks/useCamera'
 import { useContinuousCapture } from '../hooks/useContinuousCapture'
 import { useInspection } from '../hooks/useInspection'
+import { useTabletReport } from '../hooks/useTabletReport'
 import { useMotionDetection } from '../hooks/useMotionDetection'
 import { useWakeLock } from '../hooks/useWakeLock'
 import { unavailableHintText, unavailableNextStep, unavailableReasonText } from './unavailablePanel'
@@ -22,6 +23,7 @@ import { VerdictBadge } from './VerdictBadge'
 
 interface CameraViewProps {
   scenarioId: string
+  scenarioName?: string
   roi: Roi
   motionConfig: MotionConfig
   minSharpness: number
@@ -47,6 +49,8 @@ interface CameraViewProps {
 
 /** 셔터로 찍은 판정을 크게 보이는 시간. */
 const SHUTTER_CARD_MS = 10_000
+/** 셔터를 누른 뒤 이만큼은 다시 눌리지 않는다 — 같은 제품을 거듭 찍지 않게. 판정이 그보다 늦으면 다음 제품을 찍을 수 있다. */
+const SHUTTER_REOPEN_MS = 3000
 
 /**
  * 운영 화면(작업자) — 카메라 → (자동: 정지감지 연속 / 수동: 셔터) → 캡처 → 업로드 → OK/NG.
@@ -54,6 +58,7 @@ const SHUTTER_CARD_MS = 10_000
  */
 export function CameraView({
   scenarioId,
+  scenarioName = '',
   roi,
   motionConfig,
   minSharpness,
@@ -74,6 +79,7 @@ export function CameraView({
   const [gaveUp, setGaveUp] = useState(false)
   const auto = captureMode === 'auto'
   const inspection = useInspection(videoRef, scenarioId, roi, minSharpness, expectedPart, classes, reactionClasses, auto)
+  useTabletReport(inspection.pending)
   // 자동 모드만 모션 감지 worker 가동. 수동은 셔터로 trigger.
   const motion = useMotionDetection(videoRef, motionConfig, ready && auto)
   /** 방금 떠난 것이 한 번도 찍지 못한 제품인가 — 빈 자리나 이미 찍은 제품이 지나간 것은 놓친 것이 아니다. */
@@ -103,13 +109,35 @@ export function CameraView({
   useWakeLock(ready)
 
   // 셔터로 찍으면 제품이 떠난 것을 모른다 — 큰 판정이 다음 제품의 것으로 읽히지 않게, 읽을 시간이 지나면 사진과 찍은 때가 붙은 작은 판으로 접는다.
-  const { itemLeft } = inspection
+  const { itemLeft, dismissUnavailable } = inspection
   const shownId = inspection.phase === 'done' ? (inspection.latest?.image_id ?? null) : null
   useEffect(() => {
     if (auto || shownId === null) return
     const timer = window.setTimeout(itemLeft, SHUTTER_CARD_MS)
     return () => window.clearTimeout(timer)
   }, [auto, shownId, itemLeft])
+  // «판정 불가» 도 같다 — 그 캡처는 이미 «확인할 캡처» 에 있다. 판이 남으면 다음 제품의 것으로 읽힌다.
+  const failedAt = inspection.phase === 'unavailable' ? inspection.lastCapturedAt : null
+  useEffect(() => {
+    if (auto || failedAt === null) return
+    const timer = window.setTimeout(dismissUnavailable, SHUTTER_CARD_MS)
+    return () => window.clearTimeout(timer)
+  }, [auto, failedAt, dismissUnavailable])
+
+  // 판정이 늦으면 셔터를 다시 연다 — 줄이 다 빠질 때까지 잠그면 그동안 지나간 제품은 찍히지도 않는다.
+  const { waitingSince } = inspection
+  const [reopenedFor, setReopenedFor] = useState<number | null>(null)
+  useEffect(() => {
+    if (auto || waitingSince === null) return
+    const timer = window.setTimeout(() => setReopenedFor(waitingSince), SHUTTER_REOPEN_MS)
+    return () => window.clearTimeout(timer)
+  }, [auto, waitingSince])
+  const nextWhileJudging = !auto && inspection.phase === 'uploading' && waitingSince !== null && reopenedFor === waitingSince
+  /** 앞 제품이 아직 판정 중이면 그 제품을 보내고(결과는 사진과 함께 따로 온다) 다음 제품을 찍는다. */
+  const shootNext = (shoot: () => void) => {
+    if (nextWhileJudging) itemLeft()
+    shoot()
+  }
 
   /** 이 화면에서 고친 라벨 — 큰 판과 «최근» 이 고치기 전 답만 말하지 않게 한다. 이 화면이 사는 동안만 들고 있다(정본은 이력). */
   const [corrected, setCorrected] = useState<ReadonlyMap<string, string>>(new Map())
@@ -122,12 +150,15 @@ export function CameraView({
     })
   const [sheetOpen, setSheetOpen] = useState(false)
   const busy = !isInspectionFree(inspection.phase)
+  const locked = (busy && !nextWhileJudging) || (!auto && inspection.backlogFull)
   const statusLabel = error
     ? error
     : !ready
       ? '카메라 준비 중…'
       : busy
-        ? '검사 중…'
+        ? nextWhileJudging
+          ? '판정 중 — 다음 제품을 찍어도 됩니다'
+          : '검사 중…'
         : auto
           ? motion?.isStill
             ? '정지 — 검사'
@@ -174,6 +205,17 @@ export function CameraView({
         {/* 미결 캡처 장부 — 확인할 캡처는 사람이 «확인함» 을 누를 때까지 칩으로 남는다(다음 촬영은 막지 않는다). */}
         <ArrivalToast arrival={inspection.arrival} />
         <LedgerChip entries={inspection.ledger} pulse={inspection.arrival !== null} onOpen={() => setSheetOpen(true)} />
+        {inspection.judgeBack && (
+          <button
+            type="button"
+            data-testid="judge-back"
+            onClick={() => setSheetOpen(true)}
+            className="min-h-11 self-start rounded-2xl bg-emerald-700 px-4 py-2.5 text-left text-white shadow-lg"
+          >
+            <span className="text-base font-extrabold">판정 서버가 다시 답합니다</span>
+            <span className="mt-0.5 block text-xs font-medium text-white/90">판정하지 못한 캡처를 지금 다시 판정할 수 있습니다 — 눌러서 열기</span>
+          </button>
+        )}
         <MissedChip count={inspection.phase === 'blocked' ? 0 : missed} onAcknowledge={() => setMissed(0)} />
         {inspection.backlogFull && (
           <div role="alert" data-testid="backlog-full" className="w-full rounded-xl bg-red-700 px-4 py-2 text-sm font-semibold text-white shadow">
@@ -214,7 +256,7 @@ export function CameraView({
               {unavailableReasonText(inspection.unavailable?.reason)}
             </span>
             <span data-testid="unavailable-next" className="mt-1 text-sm font-semibold">
-              {unavailableNextStep(auto)}
+              {unavailableNextStep(auto, inspection.unavailable?.held)}
             </span>
             {unavailableHintText(inspection.unavailable?.mlHint) && (
               <span className="mt-1 text-sm text-white/90">{unavailableHintText(inspection.unavailable?.mlHint)}</span>
@@ -248,7 +290,7 @@ export function CameraView({
           )}
 
           {inspection.previous && inspection.phase !== 'done' && inspection.phase !== 'blocked' && (
-            <PreviousItem item={inspection.previous} ago={inspection.agoOf(inspection.previous)} where={auto ? undefined : '마지막으로 찍은 제품'} corrected={corrected.get(inspection.previous.result.image_id)} />
+            <PreviousItem item={inspection.previous} ago={inspection.agoOf(inspection.previous)} where={auto ? undefined : inspection.previous.capturedAt === inspection.lastCapturedAt ? '마지막으로 찍은 제품' : '그 전에 찍은 제품'} corrected={corrected.get(inspection.previous.result.image_id)} />
           )}
 
           {/* 고른 파일의 판정 — 카메라에 비친 것은 다른 제품이라, 무엇을 판정했는지 그 사진을 곁에 둔다. */}
@@ -285,7 +327,7 @@ export function CameraView({
           {/* 카메라 없이 사진 파일로 판정 — 카메라가 없거나 막힌 기기 · 보관된 사진 */}
           <label
             className={`flex min-h-11 items-center justify-self-start rounded-full bg-black/60 px-4 py-2 text-sm font-medium text-white backdrop-blur ${
-              busy ? 'opacity-40' : 'cursor-pointer hover:bg-black/75'
+              locked ? 'opacity-40' : 'cursor-pointer hover:bg-black/75'
             }`}
           >
             사진 파일로 판정
@@ -294,10 +336,10 @@ export function CameraView({
               type="file"
               accept="image/jpeg,image/png"
               className="sr-only"
-              disabled={busy}
+              disabled={locked}
               onChange={(e) => {
                 const file = e.target.files?.[0]
-                if (file) inspection.uploadFile(file)
+                if (file) shootNext(() => inspection.uploadFile(file))
                 e.target.value = '' // 같은 파일을 다시 골라도 변경 이벤트가 오게
               }}
             />
@@ -308,8 +350,8 @@ export function CameraView({
             <span />
           ) : (
             <button
-              onClick={inspection.trigger}
-              disabled={!ready || busy}
+              onClick={() => shootNext(inspection.trigger)}
+              disabled={!ready || locked}
               className="h-20 w-20 rounded-full border-4 border-white bg-white/90 shadow-xl disabled:opacity-40"
               aria-label="촬영"
             />
@@ -337,6 +379,9 @@ export function CameraView({
           settledLater={inspection.settledLater}
           durable={inspection.ledgerDurable}
           waiting={inspection.pending}
+          judgingNow={inspection.phase === 'uploading'}
+          scenario={{ scenario_id: scenarioId, name: scenarioName }}
+          onJudged={inspection.checkHeld}
           sending={inspection.draining}
           onAcknowledge={inspection.acknowledgeLedger}
           onOpenResult={onOpenResult}

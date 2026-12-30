@@ -5,7 +5,7 @@ import * as api from '../lib/api'
 import type { Scenario, ScenarioResultsSummary } from '../lib/types'
 import { DaySummary } from './DaySummary'
 
-vi.mock('../lib/api', async (original) => ({ ...(await original<typeof api>()), getResultsSummary: vi.fn(), listUnjudged: vi.fn() }))
+vi.mock('../lib/api', async (original) => ({ ...(await original<typeof api>()), getResultsSummary: vi.fn(), listUnjudged: vi.fn(), listTablets: vi.fn(async () => []) }))
 
 const sum = (id: string, over: Partial<ScenarioResultsSummary> = {}): ScenarioResultsSummary => ({
   scenario_id: id,

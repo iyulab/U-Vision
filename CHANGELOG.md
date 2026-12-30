@@ -12,6 +12,8 @@ Changes to the `UVision.Hosting` and `UVision.Client` NuGet packages. Versions 0
 - A tablet that kept a photo as «판정 못함» finds out by itself when that photo was judged later, wherever that was started, also after a reload. A defect takes the place of the entry and sounds; an item that turned out fine leaves the list.
 - The photo view of the history has previous and next, the arrow keys, Esc, and the label buttons. After judging the waiting photos, one press opens only those that need a look.
 - The window that stops capture for an abstention or a disagreement lets the person decide right there.
+- The day summary tells how many inspections still wait on each tablet, and since when a tablet has not been heard from, so nobody has to walk to every tablet after an outage. A tablet reports its count with `POST /tablets/report`; `GET /tablets` lists the last report of each.
+- The tablet's own list judges the photos of an outage again («N건 다시 판정»), and the operator screen tells when the judge answers again.
 
 ### Changed
 - An inspection the judge could not answer (503) now leaves a record: `verdict` `NG` as the fail-closed view, `unjudged`, waiting for a person. It used to leave nothing. The 503 body names it (`image_id`; `decision_id` in v2 is now that `img_…` id instead of `dec_…`), and sending the same `Idempotency-Key` again fills that record instead of adding one. A caller that counts records by `verdict` should leave out those with `unjudged`, like `abstained`. If the photo cannot be stored the answer is 500, so that the caller sends it again.
@@ -19,11 +21,14 @@ Changes to the `UVision.Hosting` and `UVision.Client` NuGet packages. Versions 0
 - With the shutter button, the large verdict folds after 10 seconds into a small one with the photo and the time, because the screen cannot tell when the next item is in front of the camera.
 - `fail_closed_rate` and `abstain_rate` count a photo that was judged later once; `fail_closed_recovered` tells how many those are.
 - The history of the authority stage and of the models names the tablet that made a change instead of «console».
+- With the shutter button, the next item can be photographed three seconds after a press even while the verdict is still on its way. The button used to stay locked until every waiting verdict was in, minutes with a slow judge, and items passed without a photo. The late verdict comes with its photo, like in automatic capture.
+- «판정 불가» no longer tells the operator to photograph the item again when its photo is kept on the server, because that left two records of one item. With the shutter button the panel folds after 10 seconds; the item stays in the list.
 - The camera is tried again every few seconds when it was not there at the start, not only after it was lost. A refused permission still waits for a person.
 
 ### Fixed
 - `server/.env.example` still set `ML_MODEL=default`, so a configuration copied from it brought back the failed call for every item that 0.15.0 removed. It is empty now.
 - `timestamp` was the moment the verdict was ready, not the moment the photo arrived. With a slow judge the two are tens of seconds apart, and a photo near midnight UTC could land in the next date folder.
+- With the shutter button, the late verdict of an earlier item was titled «마지막으로 찍은 제품».
 - With a long verdict and a full recent list the shutter button moved below the edge of an 800 pixel high screen.
 
 ## [0.15.0] - 2026-12-29

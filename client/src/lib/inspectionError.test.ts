@@ -9,7 +9,7 @@ describe('classifyTriggerError', () => {
       new DetectionUnavailableError('vlm_unavailable', { label: 'ng', confidence: 0.8 }),
     )
     expect(s.phase).toBe('unavailable')
-    expect(s.unavailable).toEqual({ reason: 'vlm_unavailable', mlHint: { label: 'ng', confidence: 0.8 } })
+    expect(s.unavailable).toEqual({ reason: 'vlm_unavailable', mlHint: { label: 'ng', confidence: 0.8 }, held: false })
     expect(s.error).toBeNull()
   })
 

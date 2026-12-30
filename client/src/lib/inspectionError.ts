@@ -6,7 +6,8 @@ import type { MlResult } from './types'
 export interface TriggerErrorState {
   phase: InspectionPhase
   error: string | null
-  unavailable: { reason: string; mlHint?: MlResult } | null
+  /** `held` — 사진이 서버에 남아 판정원이 돌아오면 그 기록을 판정할 수 있다. */
+  unavailable: { reason: string; mlHint?: MlResult; held?: boolean } | null
 }
 
 /**
@@ -18,7 +19,7 @@ export function classifyTriggerError(e: unknown): TriggerErrorState {
     return {
       phase: 'unavailable',
       error: null,
-      unavailable: { reason: e.reason, mlHint: e.mlHint },
+      unavailable: { reason: e.reason, mlHint: e.mlHint, held: e.record !== undefined },
     }
   return {
     phase: 'error',
