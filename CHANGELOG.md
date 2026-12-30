@@ -29,6 +29,11 @@ Changes to the `UVision.Hosting` and `UVision.Client` NuGet packages. Versions 0
 - `server/.env.example` still set `ML_MODEL=default`, so a configuration copied from it brought back the failed call for every item that 0.15.0 removed. It is empty now.
 - `timestamp` was the moment the verdict was ready, not the moment the photo arrived. With a slow judge the two are tens of seconds apart, and a photo near midnight UTC could land in the next date folder.
 - With the shutter button, the late verdict of an earlier item was titled «마지막으로 찍은 제품».
+- With the shutter button, a verdict that took longer than 10 seconds came up as the large card, without photo or time, over the item that had been placed meanwhile. It now comes small, with both, and a defect goes to the list.
+- With the shutter button, the large verdict of an earlier item came back when the next one got no answer or was refused as blurred.
+- The list of captures to check, opened while the server was away, kept its error after the server was back and offered no «다시 판정» until it was closed and opened again.
+- While waiting captures were sent after an outage, items that already had a verdict stayed under «판정을 기다리는 제품» until the last one was done.
+- «최근» follows the time of the photo instead of the arrival of the answer.
 - With a long verdict and a full recent list the shutter button moved below the edge of an 800 pixel high screen.
 
 ## [0.15.0] - 2026-12-29

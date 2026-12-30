@@ -814,6 +814,34 @@ describe('useInspection', () => {
     expect(hook.current.history).toHaveLength(2)
   })
 
+  it('셔터 — 앞 제품의 판정은 다음 제품이 판정받지 못해도 되살아나지 않고, 이력은 찍은 순서다', async () => {
+    await useRealQueue()
+    const slow: ((r: InspectResult) => void)[] = []
+    h.send.mockResolvedValueOnce(result('OK')).mockRejectedValueOnce(new DetectionUnavailableError('vlm_unavailable'))
+      .mockImplementationOnce(() => new Promise<InspectResult>((resolve) => slow.push(resolve))).mockResolvedValue(result('OK'))
+    const { result: hook } = renderHook(() => useInspection(video, 's', roi, 0, null, null, null, false))
+    await act(async () => void (await new Promise((r) => setTimeout(r, 20))))
+    const shoot = () => act(async () => { hook.current.itemLeft(); hook.current.trigger(); await new Promise((r) => setTimeout(r, 40)) })
+
+    await shoot()
+    await waitFor(() => expect(hook.current.latest?.verdict).toBe('OK'))
+    await shoot()
+    await waitFor(() => expect(hook.current.phase).toBe('unavailable'))
+    act(() => hook.current.dismissNotice())
+    expect(hook.current.latest).toBeNull()
+    expect(hook.current.previous).toBeNull() // 판정받지 못한 제품의 것으로 읽히지 않게
+
+    await shoot() // 답이 늦는다
+    await waitFor(() => expect(slow).toHaveLength(1))
+    act(() => void hook.current.itemLeft())
+    await act(async () => { slow[0](result('NG')); await new Promise((r) => setTimeout(r, 40)) })
+    expect(hook.current.latest).toBeNull() // 큰 판으로 뜨지 않는다
+    expect(hook.current.previous).toMatchObject({ result: { verdict: 'NG', late: true }, capturedAt: hook.current.lastCapturedAt })
+    expect(hook.current.ledger.map((e) => e.kind)).toContain('ng')
+    const times = hook.current.history.map((r) => r.captured_at ?? '')
+    expect(times).toEqual([...times].sort().reverse())
+  })
+
   it('판정 못한 캡처가 남은 채 판정원이 다시 답하면 알리고, 판을 접어도 장부에는 남는다', async () => {
     await useRealQueue()
     h.send.mockRejectedValueOnce(new DetectionUnavailableError('vlm_unavailable', undefined, { imageId: 'img_a', timestamp: '2026-12-30T01:00:01Z' })).mockResolvedValue(result('OK'))
@@ -824,7 +852,7 @@ describe('useInspection', () => {
     await waitFor(() => expect(hook.current.ledger).toHaveLength(1))
     expect(hook.current.unavailable?.held).toBe(true)
     expect(hook.current.judgeBack).toBe(false)
-    act(() => hook.current.dismissUnavailable())
+    act(() => hook.current.dismissNotice())
     expect(hook.current.phase).toBe('idle')
     expect(hook.current.ledger).toHaveLength(1)
 

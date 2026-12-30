@@ -40,7 +40,7 @@ const state = (over: Partial<InspectionState> = {}): InspectionState => ({
   settledLater: 0,
   judgeBack: false,
   checkHeld: vi.fn(),
-  dismissUnavailable: vi.fn(),
+  dismissNotice: vi.fn(),
   lastCapturedAt: null,
   ledgerDurable: true,
   arrival: null,
@@ -347,7 +347,7 @@ describe('CameraView 셔터 촬영', () => {
     vi.useFakeTimers()
     try {
       h.cameraReady = true
-      h.inspection = state({ phase: 'uploading', waitingSince: 1000, pending: 1 })
+      h.inspection = state({ phase: 'uploading', waitingSince: Date.now(), pending: 1 })
       const view = render(<CameraView {...props} />)
       const shutter = () => screen.getByLabelText('촬영') as HTMLButtonElement
       expect(shutter().disabled).toBe(true)
@@ -359,7 +359,7 @@ describe('CameraView 셔터 촬영', () => {
       expect(h.inspection.trigger).toHaveBeenCalledTimes(1)
 
       // 새로 찍은 제품은 다시 처음부터 센다.
-      h.inspection = state({ phase: 'uploading', waitingSince: 5000, pending: 2 })
+      h.inspection = state({ phase: 'uploading', waitingSince: Date.now(), pending: 2 })
       view.rerender(<CameraView {...props} />)
       expect(shutter().disabled).toBe(true)
 
@@ -372,6 +372,26 @@ describe('CameraView 셔터 촬영', () => {
     }
   })
 
+  it('답이 10초를 넘게 늦으면 그 제품은 떠난 것이다 — 늦은 큰 OK 가 다음 제품 위에 뜨지 않게', () => {
+    vi.useFakeTimers()
+    try {
+      h.inspection = state({ phase: 'uploading', waitingSince: Date.now() - 4_000, pending: 1 })
+      const view = render(<CameraView {...props} />)
+      vi.advanceTimersByTime(5_900)
+      expect(h.inspection.itemLeft).not.toHaveBeenCalled()
+      vi.advanceTimersByTime(100)
+      expect(h.inspection.itemLeft).toHaveBeenCalledTimes(1)
+      view.unmount()
+
+      h.inspection = state({ phase: 'uploading', waitingSince: Date.now(), pending: 1 })
+      render(<CameraView {...props} captureMode="auto" />)
+      vi.advanceTimersByTime(60_000)
+      expect(h.inspection.itemLeft).not.toHaveBeenCalled()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it('«판정 불가» 판도 읽을 시간이 지나면 접힌다 — 다음 제품의 것으로 읽히지 않게. 자동 촬영은 접지 않는다', () => {
     vi.useFakeTimers()
     try {
@@ -379,13 +399,19 @@ describe('CameraView 셔터 촬영', () => {
       h.inspection = state(failed)
       const view = render(<CameraView {...props} />)
       vi.advanceTimersByTime(10_000)
-      expect(h.inspection.dismissUnavailable).toHaveBeenCalledTimes(1)
+      expect(h.inspection.dismissNotice).toHaveBeenCalledTimes(1)
       view.unmount()
+
+      h.inspection = state({ phase: 'rejected', error: '사진이 흐립니다' })
+      const blurred = render(<CameraView {...props} />)
+      vi.advanceTimersByTime(10_000)
+      expect(h.inspection.dismissNotice).toHaveBeenCalledTimes(1)
+      blurred.unmount()
 
       h.inspection = state(failed)
       render(<CameraView {...props} captureMode="auto" />)
       vi.advanceTimersByTime(60_000)
-      expect(h.inspection.dismissUnavailable).not.toHaveBeenCalled()
+      expect(h.inspection.dismissNotice).not.toHaveBeenCalled()
     } finally {
       vi.useRealTimers()
     }

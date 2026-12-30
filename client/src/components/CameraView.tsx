@@ -109,23 +109,28 @@ export function CameraView({
   useWakeLock(ready)
 
   // 셔터로 찍으면 제품이 떠난 것을 모른다 — 큰 판정이 다음 제품의 것으로 읽히지 않게, 읽을 시간이 지나면 사진과 찍은 때가 붙은 작은 판으로 접는다.
-  const { itemLeft, dismissUnavailable } = inspection
+  const { itemLeft, dismissNotice, waitingSince } = inspection
   const shownId = inspection.phase === 'done' ? (inspection.latest?.image_id ?? null) : null
   useEffect(() => {
     if (auto || shownId === null) return
     const timer = window.setTimeout(itemLeft, SHUTTER_CARD_MS)
     return () => window.clearTimeout(timer)
   }, [auto, shownId, itemLeft])
-  // «판정 불가» 도 같다 — 그 캡처는 이미 «확인할 캡처» 에 있다. 판이 남으면 다음 제품의 것으로 읽힌다.
-  const failedAt = inspection.phase === 'unavailable' ? inspection.lastCapturedAt : null
+  // 그만큼 기다려도 답이 없으면 그 제품도 떠난 것으로 본다 — 늦게 온 큰 «OK» 는 그사이 놓인 다음 제품 위에 뜬다.
   useEffect(() => {
-    if (auto || failedAt === null) return
-    const timer = window.setTimeout(dismissUnavailable, SHUTTER_CARD_MS)
+    if (auto || waitingSince === null) return
+    const timer = window.setTimeout(itemLeft, Math.max(0, waitingSince + SHUTTER_CARD_MS - Date.now()))
     return () => window.clearTimeout(timer)
-  }, [auto, failedAt, dismissUnavailable])
+  }, [auto, waitingSince, itemLeft])
+  // «판정 불가» 와 «흐립니다» 도 같다 — 판정받지 못한 캡처는 이미 «확인할 캡처» 에 있다. 안내가 남으면 다음 제품의 것으로 읽힌다.
+  const noticing = inspection.phase === 'unavailable' || inspection.phase === 'rejected'
+  useEffect(() => {
+    if (auto || !noticing) return
+    const timer = window.setTimeout(dismissNotice, SHUTTER_CARD_MS)
+    return () => window.clearTimeout(timer)
+  }, [auto, noticing, dismissNotice])
 
   // 판정이 늦으면 셔터를 다시 연다 — 줄이 다 빠질 때까지 잠그면 그동안 지나간 제품은 찍히지도 않는다.
-  const { waitingSince } = inspection
   const [reopenedFor, setReopenedFor] = useState<number | null>(null)
   useEffect(() => {
     if (auto || waitingSince === null) return
@@ -133,9 +138,9 @@ export function CameraView({
     return () => window.clearTimeout(timer)
   }, [auto, waitingSince])
   const nextWhileJudging = !auto && inspection.phase === 'uploading' && waitingSince !== null && reopenedFor === waitingSince
-  /** 앞 제품이 아직 판정 중이면 그 제품을 보내고(결과는 사진과 함께 따로 온다) 다음 제품을 찍는다. */
+  /** 셔터를 누르면 앞 제품은 떠난 것이다 — 그 판정은 사진 · 찍은 때와 함께 작은 판으로 가고, 새 제품이 판정받지 못해도 되살아나지 않는다. */
   const shootNext = (shoot: () => void) => {
-    if (nextWhileJudging) itemLeft()
+    if (!auto) itemLeft()
     shoot()
   }
 
@@ -205,7 +210,7 @@ export function CameraView({
         {/* 미결 캡처 장부 — 확인할 캡처는 사람이 «확인함» 을 누를 때까지 칩으로 남는다(다음 촬영은 막지 않는다). */}
         <ArrivalToast arrival={inspection.arrival} />
         <LedgerChip entries={inspection.ledger} pulse={inspection.arrival !== null} onOpen={() => setSheetOpen(true)} />
-        {inspection.judgeBack && (
+        {inspection.judgeBack && !sheetOpen && (
           <button
             type="button"
             data-testid="judge-back"
@@ -407,7 +412,7 @@ export function CameraView({
             inspection.stopped.result.abstained && !inspection.stopped.passed && !inspection.stopped.fromFile
               ? () => {
                   setMissed(0)
-                  inspection.retake()
+                  shootNext(inspection.retake)
                 }
               : undefined
           }

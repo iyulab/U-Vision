@@ -5,6 +5,9 @@ import { listUnjudged } from '../lib/api'
 import { shortDayText } from '../lib/localDay'
 import { judgeHeldCaptures, type JudgeHeldProgress } from '../lib/heldCaptures'
 
+/** 읽지 못한 목록을 다시 읽는 간격. */
+const REREAD_MS = 5000
+
 /**
  * 판정하지 못하고 사진만 남은 캡처 — 몇 건이 기다리는지 보이고, 판정원이 돌아온 뒤 사람이 눌러 한꺼번에 판정한다. 날짜와 무관하게
  * 기다리는 것 전부다(고장은 자정을 넘긴다). 기다리는 것이 없고 방금 한 일도 없으면 그리지 않는다.
@@ -27,6 +30,13 @@ export function HeldCaptures({
   const ids = scenarios.map((s) => s.scenario_id)
   const only = ids.length === 1 ? ids[0] : undefined
   const held = useResource(ids.length === 0 ? null : (only ?? '*'), () => listUnjudged(only), '판정하지 못한 캡처를 읽지 못했습니다')
+  // 끊긴 동안 열어 둔 화면도 서버가 돌아오면 스스로 풀린다 — 닫았다 열어야 단추가 나오면 작업자는 모른다.
+  const { error: readError, reload } = held
+  useEffect(() => {
+    if (readError === null) return
+    const timer = window.setInterval(() => void reload(), REREAD_MS)
+    return () => window.clearInterval(timer)
+  }, [readError, reload])
   const [progress, setProgress] = useState<JudgeHeldProgress | null>(null)
   const [running, setRunning] = useState(false)
   const [stopping, setStopping] = useState(false)
@@ -55,7 +65,7 @@ export function HeldCaptures({
   if (held.error !== null)
     return (
       <p role="status" className="text-sm text-amber-300">
-        {held.error}
+        {held.error} · 이어서 다시 읽습니다
       </p>
     )
   if (waiting === 0 && progress === null) return null
@@ -141,6 +151,7 @@ function Outcome({
           .
         </p>
       )}
+      {!onLook && p.look.length > 0 && <p className="text-slate-300">이미 «확인함» 을 누른 제품은 아래 목록에 다시 올리지 않습니다 — 오늘 이력에서 봅니다.</p>}
       {onLook && groups.size > 0 && (
         <div className="flex flex-wrap gap-2 py-1">
           {[...groups.values()].map((g) => (

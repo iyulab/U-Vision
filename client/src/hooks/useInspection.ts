@@ -89,8 +89,8 @@ export interface InspectionState {
   judgeBack: boolean
   /** 판정하지 못했던 캡처가 그 뒤 판정됐는지 지금 묻는다(방금 다시 판정했을 때). */
   checkHeld: () => void
-  /** «판정 불가» 판을 접는다 — 그 캡처는 장부에 남는다. */
-  dismissUnavailable: () => void
+  /** «판정 불가» · «흐립니다» 안내를 접는다 — 판정받지 못한 캡처는 장부에 남는다. */
+  dismissNotice: () => void
   /** 큐에 캡처가 남은 이유 — 서버에 닿지 못함(offline)과 서버가 받지 못함(server: 500 · 502 · 503 · 504 와 앞단의 거절 401 · 403 · 407 · 408 · 429)을 가른다. */
   queueCause: QueueCause | null
   /** 서버가 받지 못한 항목의 다음 시도 정보 — 시도 횟수 · 시각. */
@@ -364,7 +364,7 @@ export function useInspection(
     if (item.fromFile) judged.fromFile = true
     setShown(judged)
     // 이력의 시각은 언제나 찍은 때다 — 카드 · «앞 제품» · 결과 조회와 같은 시각이어야 그 제품을 찾는다.
-    setHistory((h) => [{ ...result, captured_at: item.capturedAt }, ...h].slice(0, HISTORY_LIMIT))
+    setHistory((h) => withRecent(h, { ...result, captured_at: item.capturedAt }))
     // 차단 게이트 — 검토 대기(co-primary 불일치 · must-catch 충돌)나 «경보» 반응 클래스면 명시 확인 전까지 다음 캡처 차단(blocked).
     setPhase('done')
     if (result.posture === 'review_block' || result.alert === 'stop') setStops((s) => [...s, { ...judged, id: item.id, passed: false }])
@@ -390,6 +390,7 @@ export function useInspection(
       // 서버가 답했다 = 연결이 살아 있다. 밀린 것을 다 보낼 때까지 «연결 없음» 을 남기지 않는다.
       setQueueCause((cause) => (cause === 'offline' ? null : cause))
       const { item } = o
+      void refreshPending() // 밀린 것을 비우는 동안에도 하나씩 준다 — 이미 답이 온 제품이 «기다리는 제품» 에 남지 않게
       if (o.kind === 'sent') setJudgeAnswers(true)
       else if (o.error instanceof DetectionUnavailableError) setJudgeAnswers(false)
       if (!item.fromFile) setSettled((all) => [...all, { capturedAt: Date.parse(item.capturedAt), settledAt: Date.now() }].slice(-PACE_WINDOW))
@@ -412,7 +413,7 @@ export function useInspection(
       // 늦은 결과는 이력 · «앞 제품» 에만 — 확인할 것이 있으면 `settle` 이 이미 장부에 올렸다(큐에서 빼기 전).
       if (o.kind === 'sent' && item.scenarioId === scenarioRef.current) {
         const late = { ...o.result, late: true, captured_at: item.capturedAt }
-        setHistory((h) => [late, ...h].slice(0, HISTORY_LIMIT))
+        setHistory((h) => withRecent(h, late))
         if (passedStage !== undefined) {
           const judged = { result: late, photo: { bytes: item.bytes, type: item.type }, capturedAt: item.capturedAt, stage: passedStage }
           setPassedResult(judged)
@@ -421,7 +422,7 @@ export function useInspection(
         }
       }
     },
-    [showResult, showFailure, recordLate, seesItemsLeave, leaveUnjudged],
+    [showResult, showFailure, recordLate, refreshPending, seesItemsLeave, leaveUnjudged],
   )
 
   // 쌓인 캡처 보내기 — 처음 · 다시 연결됐을 때 · 큐가 남아 있는 동안 주기적으로.
@@ -644,9 +645,10 @@ export function useInspection(
     return uncaptured
   }, [leaveUnjudged])
 
-  const dismissUnavailable = useCallback(() => {
+  const dismissNotice = useCallback(() => {
     setUnavailable(null)
-    setView((v) => (v.phase === 'unavailable' ? { ...v, phase: 'idle' } : v))
+    setError(null)
+    setView((v) => (v.phase === 'unavailable' || v.phase === 'rejected' ? { ...v, phase: 'idle' } : v))
   }, [])
 
   const checkHeld = useCallback(() => setHeldChecks((n) => n + 1), [])
@@ -701,7 +703,7 @@ export function useInspection(
     settledLater,
     judgeBack: judgeAnswers && ledgerAll.some((e) => isHeld(e) && e.scenarioId === scenarioId),
     checkHeld,
-    dismissUnavailable,
+    dismissNotice,
     lastCapturedAt,
     queueCause,
     retryInfo,
@@ -717,6 +719,13 @@ export function useInspection(
     itemLeft,
     itemStayed,
   }
+}
+
+/** 늦게 온 답도 찍은 순서의 제자리에 — 답이 온 순서로 쌓으면 어느 것이 방금 찍은 것인지 시각을 읽어야 안다. */
+function withRecent(history: InspectResult[], result: InspectResult): InspectResult[] {
+  const at = (r: InspectResult) => r.captured_at ?? ''
+  const newer = history.filter((r) => at(r) > at(result))
+  return [...newer, result, ...history.filter((r) => at(r) <= at(result))].slice(0, HISTORY_LIMIT)
 }
 
 function newerOf(a: JudgedItem | null, b: JudgedItem | null): JudgedItem | null {

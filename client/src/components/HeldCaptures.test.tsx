@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import * as api from '../lib/api'
@@ -51,5 +51,22 @@ describe('HeldCaptures', () => {
     ))
     expect(screen.getByRole('button', { name: '2건 다시 판정' })).toBeTruthy()
     expect(onJudged).not.toHaveBeenCalled()
+  })
+
+  it('끊긴 동안 읽지 못한 목록은 서버가 돌아오면 스스로 다시 읽는다', async () => {
+    vi.useFakeTimers()
+    try {
+      vi.mocked(api.listUnjudged).mockRejectedValueOnce(new TypeError('Failed to fetch')).mockResolvedValue({ total: 2, items })
+      render(<HeldCaptures scenarios={scenarios} onJudged={vi.fn()} />)
+      await act(async () => void (await vi.advanceTimersByTimeAsync(0)))
+      expect(screen.getByRole('status').textContent).toContain('서버에 닿지 못했습니다')
+      await act(async () => void (await vi.advanceTimersByTimeAsync(5_000)))
+      expect(screen.getByRole('button', { name: '2건 다시 판정' })).toBeTruthy()
+      const asked = vi.mocked(api.listUnjudged).mock.calls.length
+      await act(async () => void (await vi.advanceTimersByTimeAsync(60_000)))
+      expect(api.listUnjudged).toHaveBeenCalledTimes(asked) // 읽은 뒤에는 되풀이하지 않는다
+    } finally {
+      vi.useRealTimers()
+    }
   })
 })
