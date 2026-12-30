@@ -127,6 +127,9 @@ public static class UVisionServiceExtensions
         services.AddSingleton<Services.Edge.EdgeConfigBuilder>();
         services.AddSingleton<Services.Inspection.RejudgeService>();
         services.AddSingleton<Services.Health.JudgeHealthTracker>(sp => new(sp.GetRequiredService<TimeProvider>()));
+        services.AddHttpClient(Services.Health.JudgeReachability.HttpClientName, c => c.Timeout = TimeSpan.FromSeconds(5))
+            .RemoveAllLoggers(); // 10초마다 닿는지만 묻는다 — 로그를 채우지 않는다
+        services.AddHostedService<Services.Health.JudgeReachability>();
         services.AddSingleton<Services.Inspection.InspectionPipeline>();
         services.AddSingleton<Services.Inspection.HeldCaptures>();
         services.AddSingleton<Services.Scenarios.CriteriaTrials>();

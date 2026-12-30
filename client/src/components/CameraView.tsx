@@ -153,7 +153,7 @@ export function CameraView({
       else next.set(imageId, nameOf(label))
       return next
     })
-  const [sheetOpen, setSheetOpen] = useState(false)
+  const [sheetOpen, setSheetOpen] = useState<false | 'ledger' | 'waiting'>(false)
   const busy = !isInspectionFree(inspection.phase)
   const locked = (busy && !nextWhileJudging) || (!auto && inspection.backlogFull)
   const statusLabel = error
@@ -209,16 +209,18 @@ export function CameraView({
 
         {/* 미결 캡처 장부 — 확인할 캡처는 사람이 «확인함» 을 누를 때까지 칩으로 남는다(다음 촬영은 막지 않는다). */}
         <ArrivalToast arrival={inspection.arrival} />
-        <LedgerChip entries={inspection.ledger} pulse={inspection.arrival !== null} onOpen={() => setSheetOpen(true)} />
-        {inspection.judgeBack && !sheetOpen && (
+        <LedgerChip entries={inspection.ledger} pulse={inspection.arrival !== null} onOpen={() => setSheetOpen('ledger')} />
+        {(inspection.judgeBack || inspection.judgeReachable) && !sheetOpen && (
           <button
             type="button"
             data-testid="judge-back"
-            onClick={() => setSheetOpen(true)}
+            onClick={() => setSheetOpen('ledger')}
             className="min-h-11 self-start rounded-2xl bg-emerald-700 px-4 py-2.5 text-left text-white shadow-lg"
           >
-            <span className="text-base font-extrabold">판정 서버가 다시 답합니다</span>
-            <span className="mt-0.5 block text-xs font-medium text-white/90">판정하지 못한 캡처를 지금 다시 판정할 수 있습니다 — 눌러서 열기</span>
+            <span className="text-base font-extrabold">{inspection.judgeBack ? '판정 서버가 다시 답합니다' : '판정 서버에 다시 닿습니다'}</span>
+            <span className="mt-0.5 block text-xs font-medium text-white/90">
+              {inspection.judgeBack ? '판정하지 못한 캡처를 지금 다시 판정할 수 있습니다 — 눌러서 열기' : '판정하지 못한 캡처를 다시 판정해 보세요 — 눌러서 열기'}
+            </span>
           </button>
         )}
         <MissedChip count={inspection.phase === 'blocked' ? 0 : missed} onAcknowledge={() => setMissed(0)} />
@@ -246,7 +248,7 @@ export function CameraView({
           retry={inspection.retryInfo}
           storageDurable={inspection.storageDurable}
           oldestWaiting={inspection.oldestWaiting}
-          onOpen={() => setSheetOpen(true)}
+          onOpen={() => setSheetOpen('waiting')}
         />
         {auto && waiting > 0 && inspection.slowerThanLine !== null && !inspection.backlogFull && (
           // 줄이 상한에 닿아 촬영이 멈추기 전에 할 일을 말한다.
@@ -385,6 +387,7 @@ export function CameraView({
           durable={inspection.ledgerDurable}
           waiting={inspection.pending}
           judgingNow={inspection.phase === 'uploading'}
+          waitingFirst={sheetOpen === 'waiting'}
           scenario={{ scenario_id: scenarioId, name: scenarioName }}
           onJudged={inspection.checkHeld}
           sending={inspection.draining}

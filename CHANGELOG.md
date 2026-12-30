@@ -13,6 +13,9 @@ Changes to the `UVision.Hosting` and `UVision.Client` NuGet packages. Versions 0
 - The photo view of the history has previous and next, the arrow keys, Esc, and the label buttons. After judging the waiting photos, one press opens only those that need a look.
 - The window that stops capture for an abstention or a disagreement lets the person decide right there.
 - The day summary tells how many inspections still wait on each tablet, and since when a tablet has not been heard from, so nobody has to walk to every tablet after an outage. A tablet reports its count with `POST /tablets/report`; `GET /tablets` lists the last report of each.
+- `GET /metrics/strictness` and a table in «학습 · 모델» answer from the scores already collected how certain the model would have to be before it may pass items on its own: for five limits on the defect probability, how many defects it would have missed, how many good items nobody would have been asked about, and whether the misses stay within `1 − RecallFloor` with 95 % confidence. It covers 16 weeks, counts photos with the same `group_id` once, and changes no verdict.
+- The day summary can show the two weeks up to a day at once: for every day the defect rate, the number of inspections and the misses people corrected; a day opens its summary. `GET /results/summary` has `held` and `missed` per hour for it (left out when 0).
+- While calls to a self-hosted VLM server fail, the engine asks that server for its model list every 10 seconds, without photos or tokens. Once it was unreachable and answers again, `judge_calls` in `GET /health` has `reachable_at`, and the tablet and the day summary say that the captures without a verdict can be tried again, without anyone having to photograph an item first.
 - The tablet's own list judges the photos of an outage again («N건 다시 판정»), and the operator screen tells when the judge answers again.
 
 ### Changed
@@ -34,6 +37,9 @@ Changes to the `UVision.Hosting` and `UVision.Client` NuGet packages. Versions 0
 - The list of captures to check, opened while the server was away, kept its error after the server was back and offered no «다시 판정» until it was closed and opened again.
 - While waiting captures were sent after an outage, items that already had a verdict stayed under «판정을 기다리는 제품» until the last one was done.
 - «최근» follows the time of the photo instead of the arrival of the answer.
+- On a slow device automatic capture photographed one item twice and then fell behind until it skipped items: camera frames were handed to the motion detection faster than it could look at them, so a stop was noticed seconds late. It now gets the next frame only after it answered the last one. «N개 앞 제품» also counted the empty places in between.
+- After a tablet woke from sleep the camera picture could stay on an old item without a word, and that picture was judged for the item in front of the camera. The operator screen now notices a picture that stands still or a camera another app took, does not photograph meanwhile, and starts it again.
+- Pressing «판정 대기» opens the list at the waiting items, also when many captures to check fill the top.
 - With a long verdict and a full recent list the shutter button moved below the edge of an 800 pixel high screen.
 
 ## [0.15.0] - 2026-12-29

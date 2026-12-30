@@ -512,7 +512,7 @@ public static class MetricsAggregator
     private static double? SpecificAgreement(int both, int discordant) =>
         2 * both + discordant == 0 ? null : 2.0 * both / (2 * both + discordant);
 
-    private static bool IsBinaryNg(string label) =>
+    internal static bool IsBinaryNg(string label) =>
         string.Equals(label, NgLabel, StringComparison.OrdinalIgnoreCase);
 
     /// <summary>분모 0 이면 null(undefined 를 0.0 으로 위장하지 않음 — 정직성).</summary>

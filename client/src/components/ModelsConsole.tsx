@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 
 import type { RunWithPin } from '../hooks/usePin'
 import { useResource } from '../hooks/useResource'
-import { getAuthority, getDatasetSummary, getMemory, getMetrics, getModelDuel, getModelHistory, getModelSwap, getTraining, getTrainingReadiness, listModels, listScenarioTypes, startTraining } from '../lib/api'
+import { getAuthority, getDatasetSummary, getMemory, getMetrics, getModelDuel, getModelHistory, getModelSwap, getStrictness, getTraining, getTrainingReadiness, listModels, listScenarioTypes, startTraining } from '../lib/api'
 import { evidenceSummary } from '../lib/authority'
 import { modelsNow, type NowAction, type NowTarget } from '../lib/modelsNow'
 import { classNameOf } from '../lib/labels'
@@ -16,6 +16,7 @@ import { ModelHistoryPanel } from './ModelHistoryPanel'
 import { ModelSwapPanel } from './ModelSwapPanel'
 import { ModelVersionsPanel } from './ModelVersionsPanel'
 import { QuestionCard } from './QuestionCard'
+import { StrictnessPanel } from './StrictnessPanel'
 import { TrainingPanel } from './TrainingPanel'
 
 /** 학습의 시작 · 겨루기 · 교체는 엔진의 점검이 한다 — 곧 바뀔 것이 있는 동안만 다시 읽는다. */
@@ -90,6 +91,12 @@ export function ModelsConsole({
     scenarioId && trainable && windowDays !== null ? `evidence|${scenarioId}|${windowDays}` : null,
     () => getMetrics(scenarioId, new Date().toISOString().slice(0, 10), windowDays ?? 1),
     '격상 근거 조회 실패',
+  )
+  // 읽는 양이 커서(16주) 주기로 다시 읽지 않는다 — 서빙 판이 바뀌면 새로 센다.
+  const strictness = useResource(
+    scenarioId && trainable && models.data ? `strictness|${scenarioId}|${models.data.active_version ?? ''}` : null,
+    () => getStrictness(scenarioId),
+    '확실함 표 조회 실패',
   )
   // 다시 읽기가 실패한 것은 마지막으로 읽은 값으로 — 맨 위를 흐리게 하고 언제 읽은 값인지 말한다.
   const latest = <T,>(r: { data: T | undefined; stale: { data: T } | null }) => r.data ?? r.stale?.data
@@ -176,6 +183,8 @@ export function ModelsConsole({
           nameOf={classNameOf(scenario)}
         />
       )}
+
+      {scenarioId && trainable && <StrictnessPanel strictness={strictness} />}
 
       {scenarioId && trainable && (
         <ModelHistoryPanel key={`history|${scenarioId}`} scenarioId={scenarioId} history={history} photosOf={photosOf} nameOf={classNameOf(scenario)} />

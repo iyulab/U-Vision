@@ -59,6 +59,14 @@ public sealed record JudgeCallStatus
     [JsonPropertyName("last_duration_ms")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public long? LastDurationMs { get; init; }
+
+    /// <summary>
+    /// 호출이 실패한 뒤 끊겼던 서버에 다시 닿은 시각 — 판정이 되는지는 아직 모른다(다음 호출이 정하고 이 칸을 지운다).
+    /// 주소가 설정에 있는 셀프호스트 VLM 서버만 확인하고, 줄곧 닿는데 판정만 실패하는 서버에는 나오지 않는다.
+    /// </summary>
+    [JsonPropertyName("reachable_at")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public DateTimeOffset? ReachableAt { get; init; }
 }
 
 /// <summary>

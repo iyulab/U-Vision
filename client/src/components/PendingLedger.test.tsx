@@ -69,6 +69,15 @@ describe('LedgerSheet', () => {
     expect(list.textContent).toContain('2건이 더')
   })
 
+  it('«판정 대기» 를 눌러 열었으면 확인할 캡처가 많아도 기다리는 제품부터 보인다', async () => {
+    h.waiting.mockResolvedValue([{ id: 'w1', bytes: new ArrayBuffer(1), type: 'image/jpeg', capturedAt: '2026-11-29T05:00:00Z' }])
+    const scroll = vi.spyOn(Element.prototype, 'scrollIntoView').mockImplementation(() => undefined)
+    sheet({ entries: [entry('a'), entry('b')], waiting: 1, waitingFirst: true })
+    const list = await screen.findByTestId('waiting-list')
+    expect(scroll.mock.instances).toEqual([list])
+    scroll.mockRestore()
+  })
+
   it('«확인함» 은 그 항목 하나만 넘긴다', () => {
     const props = sheet({ entries: [entry('a'), entry('b')] })
     fireEvent.click(screen.getAllByText('확인함')[0])

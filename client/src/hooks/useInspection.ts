@@ -12,6 +12,7 @@ import { classifyTriggerError } from '../lib/inspectionError'
 import { itemOf, itemsAgo } from '../lib/itemOrder'
 import { neededInterval, PACE_WINDOW, type Settled } from '../lib/linePace'
 import { catchUp, isHeld } from '../lib/ledgerCatchUp'
+import { useJudgeReachable } from './useJudgeReachable'
 import { getPendingLedger } from '../lib/ledgerStore'
 import { arrivalAlertKind, entryFromFailure, entryFromResult, sortLedger, type LedgerEntry } from '../lib/pendingLedger'
 import type { QueueCause, RetryInfo, SendOutcome, SettledOutcome } from '../lib/queueSender'
@@ -87,6 +88,8 @@ export interface InspectionState {
   settledLater: number
   /** 판정하지 못한 캡처가 남아 있는데 판정원이 다시 답하기 시작했다 — 지금 다시 판정하면 된다. */
   judgeBack: boolean
+  /** 판정하지 못한 캡처가 남아 있고, 끊겼던 판정 서버에 엔진이 다시 닿았다 — 판정이 되는지는 아직 모른다. */
+  judgeReachable: boolean
   /** 판정하지 못했던 캡처가 그 뒤 판정됐는지 지금 묻는다(방금 다시 판정했을 때). */
   checkHeld: () => void
   /** «판정 불가» · «흐립니다» 안내를 접는다 — 판정받지 못한 캡처는 장부에 남는다. */
@@ -318,6 +321,8 @@ export function useInspection(
 
   // 서버에 남은 «판정 못함» 이 있는 동안 그 뒤 판정됐는지 묻는다 — 다시 판정은 관리 화면이나 다른 기기에서 누른다.
   const holding = ledgerAll.some(isHeld)
+  const heldHere = ledgerAll.some((e) => isHeld(e) && e.scenarioId === scenarioId)
+  const judgeReachable = useJudgeReachable(heldHere && !judgeAnswers)
   useEffect(() => {
     if (!holding) return
     let cancelled = false
@@ -701,7 +706,8 @@ export function useInspection(
     arrival,
     acknowledgeLedger,
     settledLater,
-    judgeBack: judgeAnswers && ledgerAll.some((e) => isHeld(e) && e.scenarioId === scenarioId),
+    judgeBack: judgeAnswers && heldHere,
+    judgeReachable,
     checkHeld,
     dismissNotice,
     lastCapturedAt,

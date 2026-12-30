@@ -166,12 +166,29 @@ export function Thumb({ thumb, size = 'h-14 w-20' }: { thumb: LedgerEntry['thumb
 /** 한 번에 보이는 대기 사진 수 — 먼저 찍은 것부터. */
 const WAITING_SHOWN = 12
 
+const showFirst = (el: HTMLElement | null) => el?.scrollIntoView({ block: 'start' })
+
 /** 판정을 기다리는 제품들 — 사진과 찍은 시각. 하나가 판정될 때마다(건수가 줄 때마다) 다시 읽는다. */
-function WaitingList({ waiting, current }: { waiting: number; /** 화면의 «판정 중» 인 제품도 이 수에 들어 있다. */ current: boolean }) {
+function WaitingList({
+  waiting,
+  current,
+  first,
+}: {
+  waiting: number
+  /** 화면의 «판정 중» 인 제품도 이 수에 들어 있다. */
+  current: boolean
+  /** 이 목록을 보려고 열었다 — 확인할 캡처가 위를 채우고 있어도 여기부터 보인다. */
+  first: boolean
+}) {
   const { data = [] } = useResource(String(waiting), () => waitingCaptures(WAITING_SHOWN), '대기 중인 캡처를 읽지 못했습니다')
   if (data.length === 0) return null
   return (
-    <section aria-label="판정을 기다리는 제품" data-testid="waiting-list" className="rounded-2xl border border-slate-700 bg-slate-900 p-2.5">
+    <section
+      ref={first ? showFirst : undefined}
+      aria-label="판정을 기다리는 제품"
+      data-testid="waiting-list"
+      className="rounded-2xl border border-slate-700 bg-slate-900 p-2.5"
+    >
       <h3 className="text-sm font-bold">판정을 기다리는 제품 {waiting}건{current && ' (지금 제품 포함)'}</h3>
       <ul className="mt-2 grid grid-cols-3 gap-2">
         {data.map((item) => (
@@ -344,6 +361,7 @@ export function LedgerSheet({
   durable,
   waiting,
   judgingNow = false,
+  waitingFirst = false,
   scenario,
   onJudged,
   sending,
@@ -359,6 +377,8 @@ export function LedgerSheet({
   waiting: number
   /** 기다리는 것 가운데 하나가 지금 화면에서 «판정 중» 인 제품이다. */
   judgingNow?: boolean
+  /** «판정 대기» 를 눌러 열었다 — 기다리는 제품부터 보인다. */
+  waitingFirst?: boolean
   /** 지금 시나리오 — 주면 판정하지 못한 캡처를 이 자리에서 다시 판정한다. */
   scenario?: { scenario_id: string; name: string }
   /** 이 자리에서 하나라도 다시 판정했다. */
@@ -429,7 +449,7 @@ export function LedgerSheet({
             … {rows.length - shown.length}줄 더 ▾ (한 번에 {PAGE}줄까지 그립니다)
           </button>
         )}
-        {waiting > 0 && <WaitingList waiting={waiting} current={judgingNow} />}
+        {waiting > 0 && <WaitingList waiting={waiting} current={judgingNow} first={waitingFirst} />}
         {sending && (
           <div role="status" className="rounded-xl border border-dashed border-slate-600 px-3 py-3 text-center text-sm text-slate-300">
             대기 중이던 캡처 {waiting}건을 서버로 보내는 중… 결과가 오면 여기에 올라옵니다.

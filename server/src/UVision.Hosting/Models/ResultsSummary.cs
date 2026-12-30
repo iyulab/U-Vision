@@ -61,6 +61,16 @@ public sealed record ResultsHour
     [JsonPropertyName("total")] public required int Total { get; init; }
 
     [JsonPropertyName("ng")] public required int Ng { get; init; }
+
+    /// <summary>판정이 없는 건수(보류 · 판정 못함) — 비율의 분모에서 뺀다. 0 이면 생략.</summary>
+    [JsonPropertyName("held")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public int Held { get; init; }
+
+    /// <summary>OK 쪽으로 판정했는데 사람이 불량으로 고친 건수. 0 이면 생략.</summary>
+    [JsonPropertyName("missed")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public int Missed { get; init; }
 }
 
 /// <summary>클래스 하나의 건수.</summary>

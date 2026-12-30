@@ -87,6 +87,8 @@ export function judgeTroubles(calls: HealthStatus['judge_calls']): string[] {
   return (calls ?? []).flatMap((j) => {
     const who = j.role === 'ml' ? '전용 모델 서버' : 'AI 판정 서버'
     if (failingNow(j)) {
+      if (j.reachable_at)
+        return [`${who}에 다시 닿습니다(${shortTime(j.reachable_at)}) — 판정이 되는지는 한 건을 판정해 봐야 압니다. 판정하지 못한 캡처가 있으면 지금 다시 판정하세요.`]
       const last = j.last_success_at ? `마지막으로 답한 때 ${shortTime(j.last_success_at)}` : '엔진이 시작된 뒤 아직 답한 적이 없습니다'
       return [`${who}가 답하지 않습니다 — ${last}. ${ERROR_EFFECT[j.role] ?? ''}`.trim()]
     }

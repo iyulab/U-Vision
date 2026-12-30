@@ -6,12 +6,14 @@ import { getResultsSummary } from '../lib/api'
 import { classNameOf } from '../lib/labels'
 import { addDays, boundsOfLocalDay, shortDayText } from '../lib/localDay'
 import { percent } from '../lib/resultSummary'
+import { TREND_DAYS } from '../lib/trend'
 import type { Scenario, ScenarioResultsSummary } from '../lib/types'
 import { termOf } from '../lib/verification'
 import { DayNav } from './DayNav'
 import { HeldCaptures } from './HeldCaptures'
 import { JudgeTrouble } from './JudgeTrouble'
 import { TabletQueues } from './TabletQueues'
+import { TrendView } from './TrendView'
 
 /** 두 날을 견주려면 양쪽 모두 판정이 이만큼은 있어야 한다 — 몇 건의 비율은 한 건에 크게 흔들린다. */
 const MIN_COMPARED = 20
@@ -48,6 +50,7 @@ export function DaySummary({
   const today = useLocalToday()
   const [picked, setPicked] = useState<string | null>(startDay)
   const day = picked ?? today
+  const [trend, setTrend] = useState(false)
   const res = useResource(
     day,
     async () => {
@@ -75,10 +78,32 @@ export function DaySummary({
   return (
     <div className="max-w-4xl space-y-4">
       <DayNav day={day} today={today} onChange={(d) => setPicked(d === today ? null : d)} />
+      <div role="group" aria-label="보는 길이" className="flex gap-2">
+        {[false, true].map((two) => (
+          <button
+            key={String(two)}
+            aria-pressed={trend === two}
+            onClick={() => setTrend(two)}
+            className={`min-h-11 rounded-lg px-4 text-sm font-medium ${trend === two ? 'bg-slate-200 text-slate-900' : 'bg-slate-700 text-slate-200 hover:bg-slate-600'}`}
+          >
+            {two ? `이날까지 ${TREND_DAYS}일` : '하루'}
+          </button>
+        ))}
+      </div>
       {day === today && <JudgeTrouble />}
       <HeldCaptures scenarios={scenarios} onJudged={() => void res.reload()} onLook={(id, on, ids) => onOpen(id, on, null, false, ids)} status={judgeStatus} />
       {day === today && <TabletQueues />}
-      {res.loading ? (
+      {trend ? (
+        <TrendView
+          key={day}
+          scenarios={scenarios}
+          last={day}
+          onPick={(d) => {
+            setPicked(d === today ? null : d)
+            setTrend(false)
+          }}
+        />
+      ) : res.loading ? (
         <p className="text-slate-400">불러오는 중…</p>
       ) : res.error !== null ? (
         <div className="space-y-3 text-slate-300" data-testid="summary-unread">

@@ -64,6 +64,35 @@ describe('DaySummary', () => {
     expect(onOpen).toHaveBeenCalledWith('flange', '2026-12-28', 9)
   })
 
+  it('두 주를 한 장으로 보고, 날을 누르면 그날의 요약으로 간다', async () => {
+    answer([busy], [])
+    render(<DaySummary scenarios={scenarios} onOpen={vi.fn()} />)
+    await screen.findByRole('region', { name: '플랜지' })
+    const hours = [{ start: '2026-12-26T01:00:00Z', total: 40, ng: 2, missed: 1 }, { start: '2026-12-28T00:00:00Z', total: 101, ng: 10, held: 1 }]
+    let fail = true
+    vi.mocked(api.getResultsSummary).mockImplementation(async (from, to) => {
+      if (fail && from < '2026-12-25') {
+        fail = false
+        throw new Error('끊김')
+      }
+      const its = hours.filter((h) => h.start >= from && h.start < to)
+      return { from, to, scenarios: [sum('flange', { total: its.reduce((n, h) => n + h.total, 0), hours: its })] }
+    })
+    fireEvent.click(screen.getByRole('button', { name: '이날까지 14일' }))
+
+    expect(await screen.findByRole('button', { name: '12월 28일(월) 101건 · NG 10%' })).toBeTruthy()
+    // 읽다 끊기면 읽은 날은 그대로 두고 그 앞부터 다시 읽는다 — 읽지 않은 날을 «검사 없음» 이라 하지 않는다.
+    expect(await screen.findByText(/부터 그 앞의 기록을 읽지 못했습니다/)).toBeTruthy()
+    expect(screen.getByRole('button', { name: '12월 15일(화) 아직 읽지 않음' })).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: '다시 읽기' }))
+    expect(await screen.findByRole('button', { name: '12월 15일(화) 검사 없음' })).toBeTruthy()
+    expect(api.getResultsSummary).toHaveBeenLastCalledWith('2026-12-14T15:00:00.000Z', '2026-12-15T15:00:00.000Z')
+    expect((screen.getByRole('button', { name: '12월 27일(일) 검사 없음' }) as HTMLButtonElement).disabled).toBe(true)
+    fireEvent.click(screen.getByRole('button', { name: /^12월 26일.* NG 5% · 놓침 1건$/ }))
+    expect(screen.getByTestId('day').textContent).toContain('12월 26일')
+    expect(await screen.findByRole('button', { name: '하루', pressed: true })).toBeTruthy()
+  })
+
   it('판정하지 못한 것은 비율에서 빼고 따로 세며, 다른 날에 남은 것까지 한꺼번에 판정할 수 있다', async () => {
     answer([sum('flange', { total: 30, ng: 2, unjudged: 10 })], [])
     vi.mocked(api.listUnjudged).mockResolvedValue({ total: 12, items: [] })

@@ -48,6 +48,7 @@ public class ResultsSummaryTests
         Assert.Equal(
             [("2026-12-24T15:00:00Z", 1, 1), ("2026-12-25T02:00:00Z", 1, 0), ("2026-12-25T03:00:00Z", 1, 0)],
             demo.Hours.Select(h => (h.Start, h.Total, h.Ng)));
+        Assert.Equal([(0, 0), (0, 1), (1, 0)], demo.Hours.Select(h => (h.Held, h.Missed))); // 정오의 OK 는 사람이 불량으로 고쳤다
         Assert.Equal([("scratch", 1, 1)], demo.Classes.Select(c => (c.Class, c.Total, c.Ng)));
     }
 

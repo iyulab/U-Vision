@@ -27,6 +27,34 @@ public static class MetricsWindow
         CancellationToken cancellationToken, Func<IReadOnlyList<MetricsRow>, IReadOnlyList<MetricsRow>>? selectRows = null,
         int? utcOffset = null)
     {
+        var read = await ReadAsync(scenarioId, date, days, metricsStore, labelStore, scenarioStore, cancellationToken, utcOffset);
+        // 메트릭 없음(ML 비활성·미검사)도 빈 집계 — "데이터 없음"을 오류가 아니라 0 으로 정직히.
+        return MetricsAggregator.Summarize(
+            scenarioId, read.Date, selectRows is null ? read.Rows : selectRows(read.Rows), read.Labels, authorityOptions,
+            read.Scenario?.NgLabelRule, days > 1 ? days : null, read.Scenario is null ? null : read.Scenario.Declares,
+            hasDefectClass: read.Scenario is null || read.Scenario.HasDefectClass);
+    }
+
+    /// <summary>쌓인 불량 점수를 여러 선으로 다시 센다(<see cref="StrictnessReplay"/>) — 창은 <paramref name="date"/> 가 마지막 날인 16주.</summary>
+    /// <exception cref="ArgumentException">시나리오 id 나 날짜가 형식 위반.</exception>
+    public static async Task<StrictnessReport> StrictnessAsync(
+        string scenarioId, string? date,
+        IMetricsStore metricsStore, ILabelStore labelStore, IScenarioStore scenarioStore, AuthorityOptions authorityOptions,
+        CancellationToken cancellationToken)
+    {
+        var read = await ReadAsync(scenarioId, date, StrictnessReplay.WindowDays, metricsStore, labelStore, scenarioStore, cancellationToken, utcOffset: null);
+        return StrictnessReplay.Replay(
+            scenarioId, read.Date, read.Rows, read.Labels, authorityOptions,
+            read.Scenario?.NgLabelRule, read.Scenario is null ? null : read.Scenario.Declares);
+    }
+
+    private sealed record WindowRead(string Date, List<MetricsRow> Rows, List<StoredLabel> Labels, EffectiveScenario? Scenario);
+
+    private static async Task<WindowRead> ReadAsync(
+        string scenarioId, string? date, int days,
+        IMetricsStore metricsStore, ILabelStore labelStore, IScenarioStore scenarioStore,
+        CancellationToken cancellationToken, int? utcOffset)
+    {
         // date 생략 시 오늘(UTC) — /results 와 동일 규약.
         date ??= DateTime.UtcNow.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
         var rows = new List<MetricsRow>();
@@ -47,10 +75,6 @@ public static class MetricsWindow
         // 삭제된 시나리오의 지난 메트릭은 이분 판정으로 읽는다.
         var scenario = await scenarioStore.GetAsync(scenarioId, cancellationToken);
         var effective = scenario is null ? null : EffectiveScenario.Resolve(scenario, mlEnabled: false);
-        var isNg = effective?.NgLabelRule;
-        // 메트릭 없음(ML 비활성·미검사)도 빈 집계 — "데이터 없음"을 오류가 아니라 0 으로 정직히.
-        return MetricsAggregator.Summarize(
-            scenarioId, date, selectRows is null ? rows : selectRows(rows), labels, authorityOptions, isNg, days > 1 ? days : null, effective is null ? null : effective.Declares,
-            hasDefectClass: effective is null || effective.HasDefectClass);
+        return new WindowRead(date, rows, labels, effective);
     }
 }

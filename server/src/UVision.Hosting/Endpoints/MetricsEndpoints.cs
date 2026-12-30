@@ -29,6 +29,30 @@ public static class MetricsEndpoints
             .WithName("ListMetricsDates")
             .Produces<IReadOnlyList<string>>()
             .ProducesProblem(400);
+        group.MapGet("/metrics/strictness", GetStrictnessAsync)
+            .WithName("GetStrictness")
+            .Produces<StrictnessReport>()
+            .ProducesProblem(400);
+    }
+
+    private static async Task<IResult> GetStrictnessAsync(
+        [FromQuery(Name = "scenario_id")] string scenarioId,
+        IMetricsStore metricsStore,
+        ILabelStore labelStore,
+        IScenarioStore scenarioStore,
+        AuthorityOptions authorityOptions,
+        CancellationToken cancellationToken,
+        [FromQuery(Name = "date")] string? date = null)
+    {
+        try
+        {
+            return Results.Ok(await MetricsWindow.StrictnessAsync(
+                scenarioId, date, metricsStore, labelStore, scenarioStore, authorityOptions, cancellationToken));
+        }
+        catch (ArgumentException) // 형식 위반 scenario_id/date → 400
+        {
+            return Results.Problem(statusCode: 400, detail: "유효하지 않은 scenario_id 또는 date");
+        }
     }
 
     private static async Task<IResult> ListMetricsDatesAsync(

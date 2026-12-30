@@ -1,4 +1,4 @@
-import type { UnjudgedCapture, UnjudgedCaptures, CriteriaStatus, AdminStatus, Ambiguity, AnomalyMap, AuthorityState, DatasetExportManifest, DatasetSummaryList, DecisionEvidence, EdgeNode, EdgeNodeEvents, EdgeTokenInput, EdgeTokenIssued, RejudgeResponse, EventsStatus, FlywheelReport, HealthStatus, InspectResultV2, JudgeSources, JudgesStatus, ModelDuel, ModelDuelStatus, ModelHistory, ModelSwapStatus, ModelList, MemoryReport, MetricsSummary, MlResult, Question, QuestionAnswer, Reference, RetentionPurgeInput, RetentionPurgeResponse, Scenario, ResultsSummary, ScenarioRecords, ScenarioTypeInfo, SolverTrust, ScenarioInput, StoredLabel, StoredResult, TrainingList, TabletReport, TabletState, TrainingReadiness, TrainingRun } from './types'
+import type { UnjudgedCapture, UnjudgedCaptures, CriteriaStatus, AdminStatus, Ambiguity, AnomalyMap, AuthorityState, DatasetExportManifest, DatasetSummaryList, DecisionEvidence, EdgeNode, EdgeNodeEvents, EdgeTokenInput, EdgeTokenIssued, RejudgeResponse, EventsStatus, FlywheelReport, HealthStatus, InspectResultV2, JudgeSources, JudgesStatus, ModelDuel, ModelDuelStatus, ModelHistory, ModelSwapStatus, ModelList, MemoryReport, MetricsSummary, MlResult, Question, QuestionAnswer, Reference, RetentionPurgeInput, RetentionPurgeResponse, Scenario, ResultsSummary, ScenarioRecords, ScenarioTypeInfo, SolverTrust, StrictnessReport, ScenarioInput, StoredLabel, StoredResult, TrainingList, TabletReport, TabletState, TrainingReadiness, TrainingRun } from './types'
 import type { QuestionAnswerInput } from './contract.gen'
 import type { AuthorityStage } from './authority'
 import { resolveApiBase } from './runtimeConfig'
@@ -407,6 +407,13 @@ export async function getMetrics(scenarioId: string, date: string, days = 1, utc
   )
   await ensureOk(res, '메트릭 조회')
   return (await res.json()) as MetricsSummary
+}
+
+/** 쌓인 불량 점수를 여러 선으로 다시 센 것(최근 16주, 무인증 읽기). */
+export async function getStrictness(scenarioId: string): Promise<StrictnessReport> {
+  const res = await fetch(`${API_BASE}/metrics/strictness?scenario_id=${encodeURIComponent(scenarioId)}`)
+  await ensureOk(res, '확실함 표 조회')
+  return (await res.json()) as StrictnessReport
 }
 
 /** 확정 사례 기억의 상태와 그날의 문턱 재생(무인증 읽기). 꺼져 있으면 `enabled: false`. */

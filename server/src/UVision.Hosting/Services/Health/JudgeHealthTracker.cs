@@ -16,7 +16,7 @@ public static class JudgeRoles
 /// <summary>한 판정원의 마지막 호출 결과 — 성공과 실패를 따로 기억한다(한쪽이 다른 쪽을 지우지 않는다).</summary>
 public sealed record JudgeHealthSnapshot(
     DateTimeOffset? LastSuccessAt, DateTimeOffset? LastErrorAt, string? LastError, int ConsecutiveFailures,
-    long? LastDurationMs = null);
+    long? LastDurationMs = null, DateTimeOffset? ReachableAt = null);
 
 /// <summary>
 /// 판정원(VLM · ML · 기억 · 학습기) 호출의 마지막 성공 · 마지막 오류 · 연속 실패 수. 콘솔의 «연결 상태» 가 «왜 안 되는가» 를 보이는 근거다 —
@@ -35,6 +35,8 @@ public sealed class JudgeHealthTracker(TimeProvider clock)
         public string? LastError;
         public int ConsecutiveFailures;
         public long? LastDurationMs;
+        public DateTimeOffset? ReachableAt;
+        public bool SeenDown;
     }
 
     private readonly ConcurrentDictionary<string, Cell> _cells = new(StringComparer.Ordinal);
@@ -49,6 +51,7 @@ public sealed class JudgeHealthTracker(TimeProvider clock)
             cell.LastSuccessAt = clock.GetUtcNow();
             cell.LastDurationMs = took is { } t ? (long)t.TotalMilliseconds : null;
             cell.ConsecutiveFailures = 0;
+            (cell.ReachableAt, cell.SeenDown) = (null, false);
         }
     }
 
@@ -61,6 +64,22 @@ public sealed class JudgeHealthTracker(TimeProvider clock)
             cell.LastErrorAt = clock.GetUtcNow();
             cell.LastError = text;
             cell.ConsecutiveFailures++;
+            (cell.ReachableAt, cell.SeenDown) = (null, false);
+        }
+    }
+
+    /// <summary>
+    /// 호출이 실패한 뒤 서버에 닿는지 물은 결과 — 닿지 않는 것을 본 다음에 닿아야 «다시 닿는다» 로 적는다. 판정이 되는지는 다음 호출이 정하고,
+    /// 그 호출의 결과가 이 표시를 지운다.
+    /// </summary>
+    public void Reached(string role, bool answers)
+    {
+        if (!_cells.TryGetValue(role, out var cell)) return;
+        lock (cell.Gate)
+        {
+            if (cell.ConsecutiveFailures == 0) return;
+            if (!answers) cell.SeenDown = true;
+            else if (cell.SeenDown) cell.ReachableAt ??= clock.GetUtcNow();
         }
     }
 
@@ -68,7 +87,7 @@ public sealed class JudgeHealthTracker(TimeProvider clock)
     {
         if (!_cells.TryGetValue(role, out var cell)) return new(null, null, null, 0);
         lock (cell.Gate)
-            return new(cell.LastSuccessAt, cell.LastErrorAt, cell.LastError, cell.ConsecutiveFailures, cell.LastDurationMs);
+            return new(cell.LastSuccessAt, cell.LastErrorAt, cell.LastError, cell.ConsecutiveFailures, cell.LastDurationMs, cell.ReachableAt);
     }
 
     private static string Truncate(string message) =>

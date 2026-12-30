@@ -14,6 +14,10 @@ namespace UVision.Client.Models
     {
         /// <summary>Stores additional data not described in the OpenAPI description found when deserializing. Can be used for serialization as well.</summary>
         public IDictionary<string, object> AdditionalData { get; set; }
+        /// <summary>The held property</summary>
+        public int? Held { get; set; }
+        /// <summary>The missed property</summary>
+        public int? Missed { get; set; }
         /// <summary>The ng property</summary>
         public int? Ng { get; set; }
         /// <summary>The start property</summary>
@@ -51,6 +55,8 @@ namespace UVision.Client.Models
         {
             return new Dictionary<string, Action<IParseNode>>
             {
+                { "held", n => { Held = n.GetIntValue(); } },
+                { "missed", n => { Missed = n.GetIntValue(); } },
                 { "ng", n => { Ng = n.GetIntValue(); } },
                 { "start", n => { Start = n.GetStringValue(); } },
                 { "total", n => { Total = n.GetIntValue(); } },
@@ -63,6 +69,8 @@ namespace UVision.Client.Models
         public virtual void Serialize(ISerializationWriter writer)
         {
             if(ReferenceEquals(writer, null)) throw new ArgumentNullException(nameof(writer));
+            writer.WriteIntValue("held", Held);
+            writer.WriteIntValue("missed", Missed);
             writer.WriteIntValue("ng", Ng);
             writer.WriteStringValue("start", Start);
             writer.WriteIntValue("total", Total);

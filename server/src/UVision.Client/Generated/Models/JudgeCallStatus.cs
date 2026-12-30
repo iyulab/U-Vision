@@ -22,6 +22,8 @@ namespace UVision.Client.Models
         public DateTimeOffset? LastErrorAt { get; set; }
         /// <summary>The last_success_at property</summary>
         public DateTimeOffset? LastSuccessAt { get; set; }
+        /// <summary>The reachable_at property</summary>
+        public DateTimeOffset? ReachableAt { get; set; }
         /// <summary>The role property</summary>
 #if NETSTANDARD2_1_OR_GREATER || NETCOREAPP3_1_OR_GREATER
 #nullable enable
@@ -59,6 +61,7 @@ namespace UVision.Client.Models
                 { "last_duration_ms", n => { LastDurationMs = n.GetLongValue(); } },
                 { "last_error_at", n => { LastErrorAt = n.GetDateTimeOffsetValue(); } },
                 { "last_success_at", n => { LastSuccessAt = n.GetDateTimeOffsetValue(); } },
+                { "reachable_at", n => { ReachableAt = n.GetDateTimeOffsetValue(); } },
                 { "role", n => { Role = n.GetStringValue(); } },
             };
         }
@@ -73,6 +76,7 @@ namespace UVision.Client.Models
             writer.WriteLongValue("last_duration_ms", LastDurationMs);
             writer.WriteDateTimeOffsetValue("last_error_at", LastErrorAt);
             writer.WriteDateTimeOffsetValue("last_success_at", LastSuccessAt);
+            writer.WriteDateTimeOffsetValue("reachable_at", ReachableAt);
             writer.WriteStringValue("role", Role);
             writer.WriteAdditionalData(AdditionalData);
         }

@@ -197,6 +197,8 @@ export interface Contract {
   StoredLabel?: StoredLabel
   StoredResult?: StoredResult
   Stream?: Stream
+  StrictnessLine?: StrictnessLine
+  StrictnessReport?: StrictnessReport
   TabletReport?: TabletReport
   TabletState?: TabletState
   TrainingAutoAttempt?: TrainingAutoAttempt
@@ -1256,6 +1258,7 @@ export interface JudgeCallStatus {
   last_error_at?: string
   consecutive_failures: number
   last_duration_ms?: number
+  reachable_at?: string
 }
 /**
  * This interface was referenced by `Contract`'s JSON-Schema
@@ -1937,6 +1940,8 @@ export interface ResultsHour {
   start: string
   total: number
   ng: number
+  held?: number
+  missed?: number
 }
 /**
  * This interface was referenced by `Contract`'s JSON-Schema
@@ -2234,6 +2239,32 @@ export interface StoredResult {
   unlisted_anomaly?: string
   vlm?: VlmOpinion
   unanswered?: string
+}
+/**
+ * This interface was referenced by `Contract`'s JSON-Schema
+ * via the `definition` "StrictnessLine".
+ */
+export interface StrictnessLine {
+  threshold: number
+  missed: number
+  passed: number
+  miss_upper_95?: number
+  state: string
+}
+/**
+ * This interface was referenced by `Contract`'s JSON-Schema
+ * via the `definition` "StrictnessReport".
+ */
+export interface StrictnessReport {
+  scenario_id: string
+  date: string
+  window_days: number
+  miss_limit: number
+  model?: string
+  defects: number
+  normals: number
+  defects_needed: number
+  lines: StrictnessLine[]
 }
 /**
  * This interface was referenced by `Contract`'s JSON-Schema

@@ -47,6 +47,7 @@ public static class InspectEndpoints
                         {
                             Role = j.Role, LastSuccessAt = j.Last.LastSuccessAt, LastErrorAt = j.Last.LastErrorAt,
                             ConsecutiveFailures = j.Last.ConsecutiveFailures, LastDurationMs = j.Last.LastDurationMs,
+                            ReachableAt = j.Last.ReachableAt,
                         }),
                 ];
                 return Results.Ok(new HealthResponse

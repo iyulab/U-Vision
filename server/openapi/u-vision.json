@@ -2023,6 +2023,53 @@
         }
       }
     },
+    "/api/u-vision/metrics/strictness": {
+      "get": {
+        "tags": [
+          "U-Vision"
+        ],
+        "operationId": "GetStrictness",
+        "parameters": [
+          {
+            "name": "scenario_id",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "date",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StrictnessReport"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/u-vision/memory": {
       "get": {
         "tags": [
@@ -8478,6 +8525,10 @@
           "last_duration_ms": {
             "type": "integer",
             "format": "int64"
+          },
+          "reachable_at": {
+            "type": "string",
+            "format": "date-time"
           }
         }
       },
@@ -10467,6 +10518,14 @@
           "ng": {
             "type": "integer",
             "format": "int32"
+          },
+          "held": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "missed": {
+            "type": "integer",
+            "format": "int32"
           }
         }
       },
@@ -11595,6 +11654,86 @@
       "Stream": {
         "type": "string",
         "format": "binary"
+      },
+      "StrictnessLine": {
+        "required": [
+          "threshold",
+          "missed",
+          "passed",
+          "state"
+        ],
+        "type": "object",
+        "properties": {
+          "threshold": {
+            "type": "number",
+            "format": "double"
+          },
+          "missed": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "passed": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "miss_upper_95": {
+            "type": "number",
+            "format": "double"
+          },
+          "state": {
+            "type": "string"
+          }
+        }
+      },
+      "StrictnessReport": {
+        "required": [
+          "scenario_id",
+          "date",
+          "window_days",
+          "miss_limit",
+          "defects",
+          "normals",
+          "defects_needed",
+          "lines"
+        ],
+        "type": "object",
+        "properties": {
+          "scenario_id": {
+            "type": "string"
+          },
+          "date": {
+            "type": "string"
+          },
+          "window_days": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "miss_limit": {
+            "type": "number",
+            "format": "double"
+          },
+          "model": {
+            "type": "string"
+          },
+          "defects": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "normals": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "defects_needed": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StrictnessLine"
+            }
+          }
+        }
       },
       "TabletReport": {
         "required": [

@@ -12,7 +12,9 @@ const getTraining = vi.fn()
 const startTraining = vi.fn()
 const listModels = vi.fn()
 const getModelDuel = vi.fn()
+const getStrictness = vi.fn()
 const READINESS = { scenario_id: 's1', classes: [{ id: 'OK', count: 3 }, { id: 'NG', count: 1 }], min_per_class: 20, build_ready: false, opening: { id: 'NG', count: 1 }, rebuild_min_new_labels: 50 }
+const NO_SCORES = { scenario_id: 's1', date: '2026-12-30', window_days: 112, miss_limit: 0.05, defects: 0, normals: 0, defects_needed: 59, lines: [] }
 const ADVISORY = { scenario_id: 's1', stage: 'advisory', previous_stage: null, updated_at: '', updated_by: '', reason: null, history: [] }
 
 vi.mock('../lib/api', () => ({
@@ -28,6 +30,7 @@ vi.mock('../lib/api', () => ({
   getJudges: () => getJudges(),
   getDatasetSummary: () => getDatasetSummary(),
   getMetrics: () => getMetrics(),
+  getStrictness: () => getStrictness(),
   listModels: () => listModels(),
   getAuthority: () => getAuthority(),
 }))
@@ -44,6 +47,7 @@ beforeEach(() => {
   getTraining.mockReset().mockResolvedValue({ enabled: false, provider: 'none', runs: [], checked_at: null })
   getModelDuel.mockReset().mockResolvedValue({ state: 'off', photos_needed: 30 })
   startTraining.mockReset().mockResolvedValue({})
+  getStrictness.mockReset().mockResolvedValue(NO_SCORES)
   listModels.mockReset().mockResolvedValue({ active_version: null, previous_version: null, versions: [] })
 })
 
@@ -107,6 +111,30 @@ describe('ModelsConsole', () => {
     fireEvent.click(await screen.findByRole('button', { name: '지금 다시 시도' }))
     expect(await screen.findByText('학습기에 닿지 못함')).toBeTruthy()
     expect(startTraining).toHaveBeenCalledWith('s1', '1234')
+  })
+
+  it('쌓인 점수를 선마다 다시 센 표를 보이고, 점수가 붙은 라벨이 없으면 칸을 두지 않는다', async () => {
+    getStrictness.mockResolvedValue({
+      ...NO_SCORES, defects: 80, normals: 200,
+      lines: [
+        { threshold: 0.01, missed: 0, passed: 90, miss_upper_95: 0.037, state: 'held' },
+        { threshold: 0.5, missed: 20, passed: 198, miss_upper_95: 0.34, state: 'broken' },
+      ],
+    })
+    render(<ModelsConsole scenarios={inspection} initialScenarioId="s1" />)
+
+    const held = (await screen.findByTestId('strictness-0.01')).textContent
+    expect(held).toContain('1% 미만')
+    expect(held).toContain('90 / 200 (45.0%)')
+    expect(held).toContain('약속 안')
+    expect(screen.getByTestId('strictness-0.5').textContent).toContain('약속 밖')
+
+    cleanup()
+    getStrictness.mockResolvedValue(NO_SCORES)
+    render(<ModelsConsole scenarios={inspection} initialScenarioId="s1" />)
+    await screen.findByTestId('models-now')
+    await waitFor(() => expect(getStrictness).toHaveBeenCalledTimes(2))
+    expect(screen.queryByRole('region', { name: '얼마나 확실할 때 맡길 수 있나' })).toBeNull()
   })
 
   it('엔진이 서빙 판을 바꾸면 데이터셋의 «쓰인 모델» 도 다시 읽는다', async () => {

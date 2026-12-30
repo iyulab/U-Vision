@@ -9,6 +9,7 @@ using System.Threading.Tasks;
 using System.Threading;
 using System;
 using UVision.Client.Metrics.Dates;
+using UVision.Client.Metrics.Strictness;
 using UVision.Client.Models;
 namespace UVision.Client.Metrics
 {
@@ -22,6 +23,11 @@ namespace UVision.Client.Metrics
         public global::UVision.Client.Metrics.Dates.DatesRequestBuilder Dates
         {
             get => new global::UVision.Client.Metrics.Dates.DatesRequestBuilder(PathParameters, RequestAdapter);
+        }
+        /// <summary>The strictness property</summary>
+        public global::UVision.Client.Metrics.Strictness.StrictnessRequestBuilder Strictness
+        {
+            get => new global::UVision.Client.Metrics.Strictness.StrictnessRequestBuilder(PathParameters, RequestAdapter);
         }
         /// <summary>
         /// Instantiates a new <see cref="global::UVision.Client.Metrics.MetricsRequestBuilder"/> and sets the default values.

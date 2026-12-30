@@ -39,6 +39,7 @@ const state = (over: Partial<InspectionState> = {}): InspectionState => ({
   acknowledgedCount: 0,
   settledLater: 0,
   judgeBack: false,
+  judgeReachable: false,
   checkHeld: vi.fn(),
   dismissNotice: vi.fn(),
   lastCapturedAt: null,

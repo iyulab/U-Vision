@@ -18,7 +18,7 @@ public static class ResultsSummarizer
         DateTimeOffset from, DateTimeOffset to, Func<string, bool> isNg)
     {
         int total = 0, ok = 0, ng = 0, abstained = 0, unjudged = 0, corrected = 0, toNg = 0, toOk = 0, pending = 0;
-        var hours = new SortedDictionary<int, (int Total, int Ng)>();
+        var hours = new SortedDictionary<int, (int Total, int Ng, int Held, int Missed)>();
         var classes = new Dictionary<string, (int Total, int Ng)>(StringComparer.Ordinal);
         foreach (var r in records)
         {
@@ -26,6 +26,7 @@ public static class ResultsSummarizer
                 continue;
             total++;
             var held = r.Undecided;
+            var missed = false;
             var bad = !held && r.Verdict == Verdict.NG;
             if (r.Unjudged is not null)
                 unjudged++;
@@ -45,13 +46,13 @@ public static class ResultsSummarizer
                 if (isNg(label) != bad)
                 {
                     if (bad) toOk++;
-                    else toNg++;
+                    else (toNg, missed) = (toNg + 1, true);
                 }
             }
             var taken = At(r.CapturedAt) is { } c && c >= from && c < to ? c : recorded;
             var slot = (int)(taken - from).TotalHours;
             var hour = hours.GetValueOrDefault(slot);
-            hours[slot] = (hour.Total + 1, hour.Ng + (bad ? 1 : 0));
+            hours[slot] = (hour.Total + 1, hour.Ng + (bad ? 1 : 0), hour.Held + (held ? 1 : 0), hour.Missed + (missed ? 1 : 0));
             if (!held && r.Class is { } cls)
             {
                 var count = classes.GetValueOrDefault(cls);
@@ -62,7 +63,7 @@ public static class ResultsSummarizer
         {
             ScenarioId = scenarioId, Total = total, Ok = ok, Ng = ng, Abstained = abstained, Unjudged = unjudged, Corrected = corrected,
             CorrectedToNg = toNg, CorrectedToOk = toOk, Pending = pending,
-            Hours = [.. hours.Select(h => new ResultsHour { Start = Iso(from.AddHours(h.Key)), Total = h.Value.Total, Ng = h.Value.Ng })],
+            Hours = [.. hours.Select(h => new ResultsHour { Start = Iso(from.AddHours(h.Key)), Total = h.Value.Total, Ng = h.Value.Ng, Held = h.Value.Held, Missed = h.Value.Missed })],
             Classes = [.. classes.OrderByDescending(c => c.Value.Total).ThenBy(c => c.Key, StringComparer.Ordinal)
                 .Select(c => new ResultsClassCount { Class = c.Key, Total = c.Value.Total, Ng = c.Value.Ng })],
         };
