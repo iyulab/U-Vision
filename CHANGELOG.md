@@ -4,7 +4,12 @@ Changes to the `UVision.Hosting` and `UVision.Client` NuGet packages. Versions 0
 
 ## [Unreleased]
 
+### Added
+- Photos taken while the judge (VLM, model or detector) does not answer stay on the server. Once it is back, a person presses «N건 다시 판정» in the day summary or the history and they are judged one after another, oldest first; the run can be stopped, tells how many need a look, and moves on to the next scenario when one still gets no answer. Each verdict goes into the record made when the photo arrived, so counts and dates do not shift.
+- `GET /results/unjudged` lists those photos and `POST /results/judge` judges one of them. Records carry `unjudged` (the reason, while there is no verdict) and `judged_at` (when it was judged later); `GET /results/summary` counts them in `unjudged`.
+
 ### Changed
+- An inspection the judge could not answer (503) now leaves a record: `verdict` `NG` as the fail-closed view, `unjudged`, waiting for a person. It used to leave nothing. The 503 body names it (`image_id`; `decision_id` in v2 is now that `img_…` id instead of `dec_…`), and sending the same `Idempotency-Key` again fills that record instead of adding one. A caller that counts records by `verdict` should leave out those with `unjudged`, like `abstained`. If the photo cannot be stored the answer is 500, so that the caller sends it again.
 - A device that never picked a scenario waits for the pick when there are two or more, and does not photograph before it. It used to start with the first of the list, so opening the page left verdicts by other criteria in the records. With a single scenario it still starts at once.
 
 ### Fixed

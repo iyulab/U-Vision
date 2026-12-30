@@ -103,6 +103,14 @@ namespace UVision.Client.Models
 #else
         public string GroupId { get; set; }
 #endif
+        /// <summary>The judged_at property</summary>
+#if NETSTANDARD2_1_OR_GREATER || NETCOREAPP3_1_OR_GREATER
+#nullable enable
+        public string? JudgedAt { get; set; }
+#nullable restore
+#else
+        public string JudgedAt { get; set; }
+#endif
         /// <summary>The primary error message.</summary>
         public override string Message { get => base.Message; }
         /// <summary>The ml property</summary>
@@ -236,6 +244,7 @@ namespace UVision.Client.Models
                 { "device_label", n => { DeviceLabel = n.GetStringValue(); } },
                 { "findings", n => { Findings = n.GetStringValue(); } },
                 { "group_id", n => { GroupId = n.GetStringValue(); } },
+                { "judged_at", n => { JudgedAt = n.GetStringValue(); } },
                 { "ml", n => { Ml = n.GetObjectValue<global::UVision.Client.Models.MlResult>(global::UVision.Client.Models.MlResult.CreateFromDiscriminatorValue); } },
                 { "ml_hint", n => { MlHint = n.GetObjectValue<global::UVision.Client.Models.MlResult>(global::UVision.Client.Models.MlResult.CreateFromDiscriminatorValue); } },
                 { "origin", n => { Origin = n.GetStringValue(); } },
@@ -272,6 +281,7 @@ namespace UVision.Client.Models
             writer.WriteStringValue("device_label", DeviceLabel);
             writer.WriteStringValue("findings", Findings);
             writer.WriteStringValue("group_id", GroupId);
+            writer.WriteStringValue("judged_at", JudgedAt);
             writer.WriteObjectValue<global::UVision.Client.Models.MlResult>("ml", Ml);
             writer.WriteObjectValue<global::UVision.Client.Models.MlResult>("ml_hint", MlHint);
             writer.WriteStringValue("origin", Origin);

@@ -127,6 +127,7 @@ public static class UVisionServiceExtensions
         services.AddSingleton<Services.Inspection.RejudgeService>();
         services.AddSingleton<Services.Health.JudgeHealthTracker>(sp => new(sp.GetRequiredService<TimeProvider>()));
         services.AddSingleton<Services.Inspection.InspectionPipeline>();
+        services.AddSingleton<Services.Inspection.HeldCaptures>();
         services.AddSingleton<Services.Scenarios.CriteriaTrials>();
         services.AddSingleton(options.Storage);
         services.AddSingleton<Services.Inspection.InspectionReplays>();

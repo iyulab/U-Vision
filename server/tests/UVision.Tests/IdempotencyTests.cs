@@ -139,15 +139,15 @@ public class IdempotencyTests
         var capture = new InspectionCapture(Jpeg, "image/jpeg", "tab-1", null);
         var runs = 0;
 
-        async Task<(IResult, object?)> Run(CancellationToken ct)
+        async Task<ReplayRun> Run(CancellationToken ct)
         {
             Interlocked.Increment(ref runs);
             var outcome = await pipeline.RunAsync(scenario, capture, ct);
-            return (Results.Ok(), outcome is InspectionOutcome.Completed done ? done.V2 : null);
+            return new ReplayRun(Results.Ok(), outcome is InspectionOutcome.Completed done ? done.V2 : null);
         }
 
         using var abort = new CancellationTokenSource();
-        var first = replays.RunAsync("demo", "k-abort", "fp", () => Run(abort.Token), abort.Token);
+        var first = replays.RunAsync("demo", "k-abort", "fp", _ => Run(abort.Token), abort.Token);
         await metrics.Reached.Task.WaitAsync(TimeSpan.FromSeconds(10)); // 레코드는 이미 써졌다
         Assert.Equal(1, ResultRecords(factory.DataPath));
         await abort.CancelAsync(); // 장치가 연결을 끊었다
@@ -155,7 +155,7 @@ public class IdempotencyTests
         await first.WaitAsync(TimeSpan.FromSeconds(20)); // 응답을 받을 사람은 없지만 서버 쪽 마무리는 끝난다
 
         // 같은 키의 재시도는 판정을 다시 돌리지 않고 저장된 응답을 본다.
-        await replays.RunAsync("demo", "k-abort", "fp", () => Run(CancellationToken.None), CancellationToken.None)
+        await replays.RunAsync("demo", "k-abort", "fp", _ => Run(CancellationToken.None), CancellationToken.None)
             .WaitAsync(TimeSpan.FromSeconds(20));
 
         Assert.Equal(1, runs);

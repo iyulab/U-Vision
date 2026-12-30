@@ -21,6 +21,16 @@ beforeEach(() => vi.stubEnv('TZ', 'Asia/Seoul'))
 afterEach(() => vi.unstubAllEnvs())
 
 describe('resultsToCsv', () => {
+  it('판정하지 못한 레코드 · 나중에 판정한 레코드가 있으면 그 사유와 시각의 열이 붙는다', () => {
+    const lines = resultsToCsv(
+      [{ ...base, findings: '', unjudged: 'vlm_unavailable' }, { ...base, image_id: 'img_2', findings: '', judged_at: '2026-12-30T05:00:00Z' }],
+      new Map(),
+    ).split(CRLF)
+    expect(lines[0].endsWith(',unjudged,judged_at')).toBe(true)
+    expect(lines[1].endsWith(',vlm_unavailable,')).toBe(true)
+    expect(lines[2].endsWith(',,2026-12-30T05:00:00Z')).toBe(true)
+  })
+
   it('기권 레코드가 있을 때만 abstained 열이 붙는다', () => {
     expect(resultsToCsv([base], new Map()).split(CRLF)[0].endsWith('human_label')).toBe(true)
     const lines = resultsToCsv([{ ...base, findings: '' }, { ...base, image_id: 'img_2', findings: '', abstained: true }], new Map()).split(CRLF)

@@ -405,6 +405,10 @@ public class InspectTests : IClassFixture<UVisionApiFactory>
             CancellationToken cancellationToken = default) =>
             throw new IOException("디스크 쓰기 실패(테스트)");
 
+        public Task<IReadOnlyList<(string Date, StoredResult Result)>> ListUnjudgedAsync(
+            string scenarioId, CancellationToken cancellationToken = default) =>
+            Task.FromResult<IReadOnlyList<(string Date, StoredResult Result)>>([]);
+
         public Task<IReadOnlyList<StoredResult>> ListAsync(
             string scenarioId, string date, CancellationToken cancellationToken = default) =>
             Task.FromResult<IReadOnlyList<StoredResult>>([]);

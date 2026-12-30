@@ -1,7 +1,7 @@
 import { useState } from 'react'
 
 import { resultImageUrl } from '../lib/api'
-import { agreementOf, decidedClassOf, latestOracleOpinion, operativeEventOf, sameClass } from '../lib/labels'
+import { agreementOf, decidedClassOf, latestOracleOpinion, operativeEventOf, sameClass, undecidedText } from '../lib/labels'
 import { hasReviewQueue, reviewReasonOf, reviewStateOf, type ReviewState } from '../lib/review'
 import { abstainText } from '../lib/evidence'
 import { channelText, judgeCell, judgeColumns, judgeTitle, scoreText } from '../lib/judgeSources'
@@ -190,8 +190,8 @@ export function ResultsTable({
                   )}
                 </td>
                 <td className="px-2 py-2">
-                  {/* 기권 기록은 견줄 판정이 없다 — 사람 라벨이 곧 답이다. */}
-                  {!r.abstained && <AgreementMark decided={decidedClassOf(r)} label={current} />}
+                  {/* 판정이 없는 기록은 견줄 것이 없다 — 사람 라벨이 곧 답이다. */}
+                  {undecidedText(r) === undefined && <AgreementMark decided={decidedClassOf(r)} label={current} />}
                 </td>
               </tr>
             )
@@ -237,6 +237,8 @@ function JudgeCellView({
   /** 클래스 칩의 바탕 — 최종 칸과 같은 규칙(식별 색, 없으면 OK 초록 · 나머지 빨강). */
   paint: (cls: string) => string
 }) {
+  // 판정하지 못한 기록에는 장부 줄이 없다 — «열이 생기기 전» 이 아니다.
+  if (record.unjudged !== undefined) return <span className="text-xs text-slate-400">답 없음</span>
   if (failed) return <span className="text-xs text-slate-400">근거를 읽지 못했습니다</span>
   if (loading) return <span className="text-xs text-slate-400">…</span>
   const cell = judgeCell(source, tier)
@@ -378,18 +380,19 @@ function VerdictPill({
   nameOf,
   colorOf,
 }: {
-  result: Pick<StoredResult, 'verdict' | 'class' | 'abstained'>
+  result: Pick<StoredResult, 'verdict' | 'class' | 'abstained' | 'unjudged'>
   scenarioType?: Scenario['type']
   nameOf: (value: string) => string
   colorOf?: (classId: string) => string | undefined
 }) {
   const ng = result.verdict === 'NG'
-  const pill = verdictPillText(result.verdict, result.class, scenarioType, nameOf, result.abstained)
+  const undecided = undecidedText(result)
+  const pill = verdictPillText(result.verdict, result.class, scenarioType, nameOf, undecided)
   const identity = result.class !== undefined ? colorOf?.(result.class) : undefined
   return (
     <span
       className={`inline-flex items-center rounded px-2 py-0.5 text-xs font-bold text-white ${
-        result.abstained ? 'bg-amber-700' : identity ? '' : ng ? 'bg-red-600' : 'bg-emerald-700'
+        undecided !== undefined ? 'bg-amber-700' : identity ? '' : ng ? 'bg-red-600' : 'bg-emerald-700'
       }`}
       style={identity ? { background: identity } : undefined}
     >

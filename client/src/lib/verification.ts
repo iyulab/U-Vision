@@ -107,10 +107,10 @@ export function verdictPillText(
   decidedClass: string | undefined,
   scenarioType: Scenario['type'] | undefined,
   nameOf: (value: string) => string,
-  abstained?: boolean,
+  /** 판정이 없는 레코드면 그 말(`undecidedText`) — verdict(NG)는 판정이 아니라 안전한 쪽 보기다. */
+  undecided?: string,
 ): { text: string; detail?: string } {
-  // 기권 레코드의 verdict(NG)는 판정이 아니다 — 판정처럼 읽히지 않게 본문을 바꾼다.
-  if (abstained) return { text: '판단 보류' }
+  if (undecided !== undefined) return { text: undecided }
   if (scenarioType === 'classification' && decidedClass !== undefined) return { text: nameOf(decidedClass) }
   return {
     text: termOf(verdict, scenarioType),

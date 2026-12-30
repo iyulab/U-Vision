@@ -42,6 +42,13 @@ describe('이력 거르기', () => {
     ])
   })
 
+  it('판정하지 못한 것은 NG 도 판단 보류도 아니다', () => {
+    const rs = [...results, rec('gone', { verdict: 'NG', unjudged: 'vlm_unavailable' })]
+    expect(ids(filterResults(rs, labels, { ...NO_FILTER, verdict: 'NG' }, false))).toEqual(['ng'])
+    expect(ids(filterResults(rs, labels, { ...NO_FILTER, verdict: 'held' }, false))).toEqual(['held'])
+    expect(ids(filterResults(rs, labels, { ...NO_FILTER, verdict: 'unjudged' }, false))).toEqual(['gone'])
+  })
+
   it('시간은 찍은 시각의 현지 시, 태블릿은 이름이 있으면 이름이다', () => {
     expect(hoursOf(results)).toEqual([7, 10, 11])
     expect(ids(filterResults(results, labels, { ...NO_FILTER, hour: 7 }, false))).toEqual(['late'])

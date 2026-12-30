@@ -1,7 +1,7 @@
-import { agreementOf, decidedClassOf, operativeLabel } from './labels'
+import { agreementOf, decidedClassOf, operativeLabel, undecidedText } from './labels'
 import type { StoredLabel, StoredResult } from './types'
 
-/** 이력을 거르는 조건 — 빈 값은 «모두». `verdict` 는 `held` · `corrected`, 아니면 판정 값(다중 분류면 클래스 id). */
+/** 이력을 거르는 조건 — 빈 값은 «모두». `verdict` 는 `held` · `unjudged` · `corrected`, 아니면 판정 값(다중 분류면 클래스 id). */
 export interface ResultFilter {
   verdict: string
   /** 현지 시각의 시(0~23). */
@@ -17,13 +17,14 @@ export const isFiltered = (f: ResultFilter) => f.verdict !== '' || f.hour !== nu
 export const takenAt = (r: Pick<StoredResult, 'captured_at' | 'timestamp'>): Date => new Date(r.captured_at ?? r.timestamp)
 
 const correctedOf = (r: StoredResult, labels: Map<string, StoredLabel>) =>
-  !r.abstained && agreementOf(decidedClassOf(r), operativeLabel(labels.get(r.image_id))) === 'mismatch'
+  undecidedText(r) === undefined && agreementOf(decidedClassOf(r), operativeLabel(labels.get(r.image_id))) === 'mismatch'
 
 const matchesVerdict = (r: StoredResult, verdict: string, labels: Map<string, StoredLabel>, byClass: boolean) => {
   if (verdict === '') return true
   if (verdict === 'held') return r.abstained === true
+  if (verdict === 'unjudged') return r.unjudged !== undefined
   if (verdict === 'corrected') return correctedOf(r, labels)
-  return !r.abstained && (byClass ? (r.class ?? r.verdict) : r.verdict) === verdict
+  return undecidedText(r) === undefined && (byClass ? (r.class ?? r.verdict) : r.verdict) === verdict
 }
 
 export function filterResults(
@@ -47,11 +48,11 @@ export function verdictChoices(
   labels: Map<string, StoredLabel>,
   byClass: boolean,
 ): { value: string; count: number }[] {
-  const values = byClass ? [...new Set(results.filter((r) => !r.abstained).map((r) => r.class ?? r.verdict))] : ['NG', 'OK']
+  const values = byClass ? [...new Set(results.filter((r) => undecidedText(r) === undefined).map((r) => r.class ?? r.verdict))] : ['NG', 'OK']
   const count = (value: string) => ({ value, count: results.filter((r) => matchesVerdict(r, value, labels, byClass)).length })
   const verdicts = values.map(count)
   if (byClass) verdicts.sort((a, b) => b.count - a.count || a.value.localeCompare(b.value))
-  return [...verdicts, count('held'), count('corrected')].filter((c) => c.count > 0)
+  return [...verdicts, count('held'), count('unjudged'), count('corrected')].filter((c) => c.count > 0)
 }
 
 /** 태블릿을 부르는 말 — 이름을 적지 않은 태블릿은 끝 네 자리로 가른다(긴 식별자는 사람이 읽을 수 없다). */

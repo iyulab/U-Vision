@@ -98,7 +98,12 @@ describe('항목 만들기', () => {
     expect(entryFromResult('c1', 't', 's', result(), 'now')).toBeNull()
   })
 
-  it('판정 불가로 끝난 캡처는 서버 레코드가 없다 — 사유를 작업자의 말로', () => {
+  it('판정 불가는 서버에 남은 레코드를 가리킨다', () => {
+    const e = entryFromFailure('c2', 't', 's', new DetectionUnavailableError('vlm_unavailable', undefined, { imageId: 'img_1', timestamp: 'ts' }), 'now')
+    expect(e).toMatchObject({ kind: 'unjudged', imageId: 'img_1', serverTimestamp: 'ts' })
+  })
+
+  it('서버가 레코드를 알려 주지 않은 판정 불가는 가리킬 것이 없다 — 사유를 작업자의 말로', () => {
     const e = entryFromFailure('c2', '2026-11-29T05:00:00Z', 's', new DetectionUnavailableError('vlm_unavailable'), 'now')
     expect(e).toMatchObject({ kind: 'unjudged', label: '판정 못함' })
     expect(e.imageId).toBeUndefined()

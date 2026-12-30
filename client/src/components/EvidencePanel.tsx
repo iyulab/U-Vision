@@ -166,7 +166,8 @@ function EvidenceView({
         </div>
       )}
 
-      {runWithPin !== undefined && (
+      {/* 판정이 없는 기록은 견줄 원 판정이 없다 — 재판정이 아니라 첫 판정이 남아 있다. */}
+      {runWithPin !== undefined && e.unjudged === undefined && (
         <RejudgeForm target={target} runWithPin={runWithPin} onDone={(r) => setFresh((f) => [...f, r])} />
       )}
     </div>

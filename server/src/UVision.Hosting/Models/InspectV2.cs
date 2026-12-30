@@ -6,12 +6,12 @@ namespace UVision.Api.Models;
 /// <summary>
 /// 결과 v2 — <c>POST {ApiBasePath}/v2/inspect</c> 의 응답. 판정 값을 시나리오의 클래스 id 로, 누가 확정했는지와
 /// 판정 라우터가 단마다 무엇을 했는지를 함께 돌려준다. v1 <c>/inspect</c> 응답은 이 결과의 OK/NG 보기다.
-/// 판정할 수 없으면(<see cref="DetectionUnavailable"/>) 클래스 · 확정자 없이 사유와 경로만 온다(HTTP 503).
+/// 판정할 수 없으면(<see cref="DetectionUnavailable"/>) 클래스 · 확정자 없이 사유와 경로만 온다(HTTP 503) — 사진은 남아 다시 판정된다.
 /// 판정원이 기권하면(<see cref="Abstained"/>) 클래스 · 확정자 없이 기록과 사유가 온다(HTTP 200 — 사람 확인 대기).
 /// </summary>
 public sealed record InspectResultV2
 {
-    /// <summary>판정 식별자 — 레코드가 있으면 그 <c>image_id</c>, 판정 불가면 장부 항목 id.</summary>
+    /// <summary>판정 식별자 — 그 레코드의 <c>image_id</c>. 판정 불가여도 사진과 레코드는 남는다.</summary>
     [JsonPropertyName("decision_id")] public required string DecisionId { get; init; }
 
     [JsonPropertyName("scenario_id")] public required string ScenarioId { get; init; }
@@ -112,7 +112,7 @@ public sealed record InspectResultV2
     /// <summary>
     /// 판정원이 기권했다(«모름» · 선언 밖 답) — 판정은 없고(<c>class</c> · <c>settled_by</c> 없음) 레코드가 남아 사람 확인을 기다린다
     /// (HTTP 200, <c>decision_id</c> = 레코드 id, <c>verdict</c> = fail-closed 보기 <c>NG</c>, <c>requires_review</c> · <c>review_block</c>).
-    /// 판정원 호출 실패(<see cref="DetectionUnavailable"/>, 503 · 레코드 없음)와 다르다. 기권이 아니면 생략.
+    /// 판정원 호출 실패(<see cref="DetectionUnavailable"/>, 503 · 다시 판정할 레코드)와 다르다. 기권이 아니면 생략.
     /// </summary>
     [JsonPropertyName("abstained")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
@@ -155,6 +155,11 @@ public sealed record InspectResultV2
     [JsonPropertyName("unlisted_anomaly")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? UnlistedAnomaly { get; init; }
+
+    /// <summary>나중에 판정한 시각 — 판정하지 못하고 남아 있던 캡처를 판정한 결과에만(<c>timestamp</c> 는 받은 시각).</summary>
+    [JsonPropertyName("judged_at")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? JudgedAt { get; init; }
 }
 
 /// <summary>

@@ -23,7 +23,7 @@ export interface LedgerEntry {
   label: string
   /** 한두 줄 설명 — 소견 · 판정 불가 사유. */
   summary: string
-  /** 서버에 레코드가 있을 때만 — 결과 조회에서 그 레코드를 연다. «판정 못함» 은 서버에 흔적이 없다. */
+  /** 서버에 레코드가 있을 때만 — 결과 조회에서 그 레코드를 연다. 서버가 거절한 캡처는 흔적이 없다. */
   imageId?: string
   /** 서버가 받은 시각(UTC ISO) — 결과 조회의 날짜 버킷을 가리킨다. */
   serverTimestamp?: string
@@ -99,7 +99,7 @@ export function buildLedgerRows(entries: LedgerEntry[]): LedgerRow[] {
 
 /** 서버가 판정 불가 · 거절로 끝낸 캡처의 사유 문장 — 판정 불가는 작업자가 읽는 말로, 그 밖은 서버 메시지 그대로. */
 export function failureReason(error: unknown): string {
-  if (error instanceof DetectionUnavailableError) return `서버가 판정 불가로 거절했습니다 — ${unavailableReasonText(error.reason)}`
+  if (error instanceof DetectionUnavailableError) return `판정 불가 — ${unavailableReasonText(error.reason)}`
   return `서버가 거절했습니다 — ${error instanceof Error ? error.message : '판정 실패'}`
 }
 
@@ -135,7 +135,10 @@ export function entryFromResult(
   }
 }
 
-/** 서버가 판정 불가 · 거절로 끝낸 캡처 → «판정 못함» 항목. 서버에 사진 · 기록이 없다 — 기기 장부가 유일한 흔적이다. */
+/**
+ * 서버가 판정 불가 · 거절로 끝낸 캡처 → «판정 못함» 항목. 판정 불가는 서버에 사진이 남아 나중에 판정할 수 있고(`imageId`), 거절은 기기 장부가
+ * 유일한 흔적이다.
+ */
 export function entryFromFailure(
   id: string,
   capturedAt: string,
@@ -144,6 +147,7 @@ export function entryFromFailure(
   now: string,
   thumb?: LedgerEntry['thumb'],
 ): LedgerEntry {
+  const record = error instanceof DetectionUnavailableError ? error.record : undefined
   return {
     id,
     kind: 'unjudged',
@@ -152,6 +156,7 @@ export function entryFromFailure(
     scenarioId,
     label: LEDGER_KIND_NAME.unjudged,
     summary: failureReason(error),
+    ...(record ? { imageId: record.imageId, serverTimestamp: record.timestamp } : {}),
     thumb,
   }
 }

@@ -32,6 +32,7 @@ public sealed class DecisionEvidenceReader(
             Date = date,
             Class = record.Class ?? record.Verdict.ToString(),
             Abstained = record.Abstained,
+            Unjudged = record.Unjudged,
             Confidence = record.Confidence,
             Findings = string.IsNullOrEmpty(record.Findings) ? null : record.Findings,
             RequiresReview = record.RequiresReview,
@@ -60,8 +61,8 @@ public sealed class DecisionEvidenceReader(
     /// </summary>
     private static SettledBy? SettledByOf(PredictionProvenance? provenance, StoredResult record)
     {
-        if (provenance is null || record.Abstained == true)
-            return null; // 기권 — 아무도 확정하지 않았다
+        if (provenance is null || record.Undecided)
+            return null; // 기권 · 판정 못함 — 아무도 확정하지 않았다
         var source = provenance.Annotations?.GetValueOrDefault("operative:source");
         if (record.Count is null && source is "vlm" or "ml")
             return new SettledBy { Tier = source, Kind = source };

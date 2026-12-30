@@ -9,6 +9,7 @@ import { percent } from '../lib/resultSummary'
 import type { Scenario, ScenarioResultsSummary } from '../lib/types'
 import { termOf } from '../lib/verification'
 import { DayNav } from './DayNav'
+import { HeldCaptures } from './HeldCaptures'
 
 /** 두 날을 견주려면 양쪽 모두 판정이 이만큼은 있어야 한다 — 몇 건의 비율은 한 건에 크게 흔들린다. */
 const MIN_COMPARED = 20
@@ -21,7 +22,7 @@ interface Earlier {
   sum: ScenarioResultsSummary
 }
 
-const decidedOf = (s: ScenarioResultsSummary) => s.total - s.abstained
+const decidedOf = (s: ScenarioResultsSummary) => s.total - s.abstained - s.unjudged
 const rateOf = (s: ScenarioResultsSummary) => (decidedOf(s) === 0 ? null : s.ng / decidedOf(s))
 
 /**
@@ -69,6 +70,7 @@ export function DaySummary({
   return (
     <div className="max-w-4xl space-y-4">
       <DayNav day={day} today={today} onChange={(d) => setPicked(d === today ? null : d)} />
+      <HeldCaptures scenarios={scenarios} onJudged={() => void res.reload()} />
       {res.loading ? (
         <p className="text-slate-400">불러오는 중…</p>
       ) : res.error !== null ? (
@@ -148,6 +150,11 @@ function Card({
         {now.abstained > 0 && (
           <span className="text-amber-300">
             판단 보류 <b>{now.abstained}</b>
+          </span>
+        )}
+        {now.unjudged > 0 && (
+          <span className="text-amber-300" data-testid="unjudged">
+            판정 못함 <b>{now.unjudged}</b>
           </span>
         )}
         {now.corrected > 0 && (

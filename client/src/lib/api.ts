@@ -1,4 +1,4 @@
-import type { CriteriaStatus, AdminStatus, Ambiguity, AnomalyMap, AuthorityState, DatasetExportManifest, DatasetSummaryList, DecisionEvidence, EdgeNode, EdgeNodeEvents, EdgeTokenInput, EdgeTokenIssued, RejudgeResponse, EventsStatus, FlywheelReport, HealthStatus, InspectResultV2, JudgeSources, JudgesStatus, ModelDuel, ModelDuelStatus, ModelHistory, ModelSwapStatus, ModelList, MemoryReport, MetricsSummary, MlResult, Question, QuestionAnswer, Reference, RetentionPurgeInput, RetentionPurgeResponse, Scenario, ResultsSummary, ScenarioRecords, ScenarioTypeInfo, SolverTrust, ScenarioInput, StoredLabel, StoredResult, TrainingList, TrainingReadiness, TrainingRun } from './types'
+import type { UnjudgedCapture, UnjudgedCaptures, CriteriaStatus, AdminStatus, Ambiguity, AnomalyMap, AuthorityState, DatasetExportManifest, DatasetSummaryList, DecisionEvidence, EdgeNode, EdgeNodeEvents, EdgeTokenInput, EdgeTokenIssued, RejudgeResponse, EventsStatus, FlywheelReport, HealthStatus, InspectResultV2, JudgeSources, JudgesStatus, ModelDuel, ModelDuelStatus, ModelHistory, ModelSwapStatus, ModelList, MemoryReport, MetricsSummary, MlResult, Question, QuestionAnswer, Reference, RetentionPurgeInput, RetentionPurgeResponse, Scenario, ResultsSummary, ScenarioRecords, ScenarioTypeInfo, SolverTrust, ScenarioInput, StoredLabel, StoredResult, TrainingList, TrainingReadiness, TrainingRun } from './types'
 import type { QuestionAnswerInput } from './contract.gen'
 import type { AuthorityStage } from './authority'
 import { resolveApiBase } from './runtimeConfig'
@@ -24,6 +24,8 @@ export class DetectionUnavailableError extends Error {
   constructor(
     readonly reason: string,
     readonly mlHint?: MlResult,
+    /** 서버에 남은 사진의 레코드 — 판정원이 돌아온 뒤 이 레코드를 판정한다. 없으면 서버에 흔적이 없다. */
+    readonly record?: { imageId: string; timestamp: string },
   ) {
     super('판정 불가 — 사람 확인 필요')
     this.name = 'DetectionUnavailableError'
@@ -47,7 +49,7 @@ export class NetworkError extends Error {
  */
 export const INSPECT_TIMEOUT_MS = 90_000
 
-async function post(url: string, body: FormData, headers?: HeadersInit, timeoutMs = INSPECT_TIMEOUT_MS): Promise<Response> {
+async function post(url: string, body: FormData | string, headers?: HeadersInit, timeoutMs = INSPECT_TIMEOUT_MS): Promise<Response> {
   const abort = new AbortController()
   const timer = setTimeout(() => abort.abort(), timeoutMs)
   try {
@@ -110,12 +112,35 @@ export async function inspectImageV2(
   if (capturedAt) form.append('captured_at', capturedAt)
 
   const res = await post(`${API_BASE}/v2/inspect`, form, idempotency(captureId))
+  return readJudged(res, '판정 요청')
+}
+
+async function readJudged(res: Response, what: string): Promise<InspectResultV2> {
   if (res.status === 503) {
     const body = (await res.json().catch(() => null)) as InspectResultV2 | null
-    if (body?.detection_unavailable) throw new DetectionUnavailableError(body.reason ?? 'unavailable', body.ml_hint)
+    if (body?.detection_unavailable)
+      throw new DetectionUnavailableError(
+        body.reason ?? 'unavailable',
+        body.ml_hint,
+        // 레코드가 있으면 결정 id 가 그 이미지 id 다 — 레코드 없는 판정 불가(옛 서버)는 다른 머리글자를 쓴다.
+        body.decision_id?.startsWith('img_') ? { imageId: body.decision_id, timestamp: body.timestamp } : undefined,
+      )
   }
-  await ensureOk(res, '판정 요청')
+  await ensureOk(res, what)
   return (await res.json()) as InspectResultV2
+}
+
+/** 판정하지 못하고 사진만 남은 캡처(먼저 받은 것부터, 무인증). 시나리오를 주지 않으면 전부. */
+export async function listUnjudged(scenarioId?: string): Promise<UnjudgedCaptures> {
+  const res = await fetch(`${API_BASE}/results/unjudged${scenarioId === undefined ? '' : `?scenario_id=${encodeURIComponent(scenarioId)}`}`)
+  await ensureOk(res, '판정하지 못한 캡처 목록')
+  return (await res.json()) as UnjudgedCaptures
+}
+
+/** 남은 캡처 하나를 지금 판정한다(무인증) — 이미 판정됐으면 그 결과가 온다. 여전히 판정할 수 없으면 DetectionUnavailableError. */
+export async function judgeHeld(item: Pick<UnjudgedCapture, 'scenario_id' | 'date' | 'image_id'>): Promise<InspectResultV2> {
+  const body = JSON.stringify({ scenario_id: item.scenario_id, date: item.date, image_id: item.image_id })
+  return readJudged(await post(`${API_BASE}/results/judge`, body, { 'Content-Type': 'application/json' }), '다시 판정')
 }
 
 // --- 결과 조회 (무인증 읽기 — 서버 /api/results* 계약) --------------------

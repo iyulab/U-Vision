@@ -112,7 +112,7 @@ public class InspectV2Tests
 
         Assert.True(body.GetProperty("detection_unavailable").GetBoolean());
         Assert.False(string.IsNullOrEmpty(body.GetProperty("reason").GetString()));
-        Assert.StartsWith("dec_", body.GetProperty("decision_id").GetString());
+        Assert.StartsWith("img_", body.GetProperty("decision_id").GetString());
         Assert.Equal("abstained", body.GetProperty("path").EnumerateArray().Last().GetProperty("outcome").GetString());
         Assert.False(body.TryGetProperty("class", out _));
         Assert.False(body.TryGetProperty("settled_by", out _));

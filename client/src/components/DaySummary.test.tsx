@@ -5,7 +5,7 @@ import * as api from '../lib/api'
 import type { Scenario, ScenarioResultsSummary } from '../lib/types'
 import { DaySummary } from './DaySummary'
 
-vi.mock('../lib/api', async (original) => ({ ...(await original<typeof api>()), getResultsSummary: vi.fn() }))
+vi.mock('../lib/api', async (original) => ({ ...(await original<typeof api>()), getResultsSummary: vi.fn(), listUnjudged: vi.fn() }))
 
 const sum = (id: string, over: Partial<ScenarioResultsSummary> = {}): ScenarioResultsSummary => ({
   scenario_id: id,
@@ -13,6 +13,7 @@ const sum = (id: string, over: Partial<ScenarioResultsSummary> = {}): ScenarioRe
   ok: 0,
   ng: 0,
   abstained: 0,
+  unjudged: 0,
   corrected: 0,
   corrected_to_ng: 0,
   corrected_to_ok: 0,
@@ -40,6 +41,7 @@ const answer = (today: ScenarioResultsSummary[], before: ScenarioResultsSummary[
 
 beforeEach(() => {
   vi.stubEnv('TZ', 'Asia/Seoul')
+  vi.mocked(api.listUnjudged).mockResolvedValue({ total: 0, items: [] })
   vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-28T05:00:00Z') })
 })
 afterEach(() => {
@@ -60,6 +62,15 @@ describe('DaySummary', () => {
     expect(screen.getByText(/이날 검사가 없는 시나리오: 쉬는 라인/)).toBeTruthy()
     fireEvent.click(card.getByRole('button', { name: /^9시 101건/ }))
     expect(onOpen).toHaveBeenCalledWith('flange', '2026-12-28', 9)
+  })
+
+  it('판정하지 못한 것은 비율에서 빼고 따로 세며, 다른 날에 남은 것까지 한꺼번에 판정할 수 있다', async () => {
+    answer([sum('flange', { total: 30, ng: 2, unjudged: 10 })], [])
+    vi.mocked(api.listUnjudged).mockResolvedValue({ total: 12, items: [] })
+    render(<DaySummary scenarios={scenarios} onOpen={vi.fn()} />)
+    expect((await screen.findByTestId('rate')).textContent).toContain('10%')
+    expect(screen.getByTestId('unjudged').textContent).toBe('판정 못함 10')
+    expect(await screen.findByRole('button', { name: '12건 다시 판정' })).toBeTruthy()
   })
 
   it('전날 표본이 적으면 견주지 않는다', async () => {

@@ -14,7 +14,7 @@ namespace UVision.Tests;
 
 /// <summary>
 /// ③.5 E2 fail-closed — VLM 검출원 실패 시 503 + detection_unavailable 본문(+ML 활성 시 ml_hint),
-/// StoredResult 미저장, ML 활성 시 fail-closed 메트릭 행 기록.
+/// «판정 못함» 레코드(뒤의 판정은 HeldCapturesTests), ML 활성 시 fail-closed 메트릭 행 기록.
 /// </summary>
 public class FailClosedEndpointTests
 {
@@ -94,16 +94,18 @@ public class FailClosedEndpointTests
     }
 
     [Fact]
-    public async Task VlmDown_DoesNotPersistResult()
+    public async Task VlmDown_KeepsThePhoto_AsARecordThatIsNotAVerdict()
     {
         using var factory = new UVisionApiFactory();
         var client = ClientWithDownVlm(factory);
         await client.PostAsync("/api/u-vision/inspect", Form("demo"));
 
-        // 정상 클라(VLM mock)로 결과 목록 조회 — fail-closed 는 저장되지 않아야 한다.
         var list = await factory.CreateClient().GetFromJsonAsync<JsonElement>(
             "/api/u-vision/results?scenario_id=demo");
-        Assert.Equal(0, list.GetArrayLength());
+        var record = Assert.Single(list.EnumerateArray());
+        Assert.Equal("vlm_unavailable", record.GetProperty("unjudged").GetString());
+        Assert.Equal("NG", record.GetProperty("verdict").GetString()); // 이 칸을 모르는 받는 쪽도 OK 로 읽지 않는다
+        Assert.True(record.GetProperty("requires_review").GetBoolean());
     }
 
     /// <summary>답하지 않는 VLM(멈춘 게이트웨이 · 오래 추론하는 모델) — 취소될 때까지 기다린다.</summary>

@@ -23,6 +23,9 @@ export function resultsToCsv(
   const alerted = results.some((r) => r.alert !== undefined)
   // 기권(판정원이 «모름») 레코드가 하나라도 있을 때만 — 그 행의 verdict(NG)는 판정이 아니라 fail-closed 보기다.
   const abstentions = results.some((r) => r.abstained === true)
+  // 판정하지 못한 레코드도 같다 — verdict(NG)가 판정으로 읽히지 않게 사유 열을 더한다. 나중에 판정한 것은 그 시각을 싣는다.
+  const unjudged = results.some((r) => r.unjudged !== undefined)
+  const judgedLater = results.some((r) => r.judged_at !== undefined)
   const header = [
     'image_id',
     'timestamp',
@@ -42,6 +45,8 @@ export function resultsToCsv(
     'human_label',
     ...(alerted ? ['alert'] : []),
     ...(abstentions ? ['abstained'] : []),
+    ...(unjudged ? ['unjudged'] : []),
+    ...(judgedLater ? ['judged_at'] : []),
   ]
   const rows = results.map((r) => [
     r.image_id,
@@ -62,6 +67,8 @@ export function resultsToCsv(
     operativeLabel(labels.get(r.image_id)),
     ...(alerted ? [r.alert] : []),
     ...(abstentions ? [r.abstained === true] : []),
+    ...(unjudged ? [r.unjudged] : []),
+    ...(judgedLater ? [r.judged_at] : []),
   ])
   return '﻿' + [header, ...rows].map((row) => row.map(cell).join(',')).join('\r\n') + '\r\n'
 }

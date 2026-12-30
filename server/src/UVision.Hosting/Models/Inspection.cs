@@ -272,12 +272,68 @@ public sealed record StoredResult
     public bool? Abstained { get; init; }
 
     /// <summary>
+    /// 아직 판정하지 못했다 — 값은 그 사유다(판정원을 부르지 못함). 사진과 요청만 남은 레코드라 <c>verdict</c> 는 판정이 아니라 fail-closed
+    /// 보기(<c>NG</c>)다. <c>POST {api}/results/judge</c> 가 판정하면 같은 레코드가 채워지고 이 칸은 없어진다. 판정된 레코드면 생략.
+    /// </summary>
+    [JsonPropertyName("unjudged")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Unjudged { get; init; }
+
+    /// <summary>
+    /// 받은 때가 아니라 나중에 판정한 시각(UTC ISO 8601) — 판정하지 못하고 남아 있다가 채워진 레코드에만. <c>timestamp</c> 는 받은 시각 그대로다.
+    /// </summary>
+    [JsonPropertyName("judged_at")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? JudgedAt { get; init; }
+
+    /// <summary>
     /// 판정 기준에 없지만 정상이 아닌 것으로 본 것(판정은 OK 그대로, <c>requires_review</c> 로 사람 확인을 기다린다). 묻도록 설정한
     /// 검사(<c>UVision:Vlm:ReportUnlisted</c>)에서 보였을 때만 — 없으면 칸이 없다.
     /// </summary>
     [JsonPropertyName("unlisted_anomaly")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? UnlistedAnomaly { get; init; }
+
+    /// <summary>판정이 없는 레코드인가(기권 · 판정 못함) — <c>verdict</c> 를 판정으로 읽으면 안 된다.</summary>
+    [JsonIgnore]
+    public bool Undecided => Abstained == true || Unjudged is not null;
+}
+
+/// <summary><c>GET {api}/results/unjudged</c> — 사진은 남았지만 아직 판정하지 못했고 사람도 정하지 않은 캡처.</summary>
+public sealed record UnjudgedCaptures
+{
+    /// <summary>기다리는 전체 수 — <c>items</c> 는 먼저 받은 것부터 상한까지만 싣는다.</summary>
+    [JsonPropertyName("total")] public required int Total { get; init; }
+
+    /// <summary>먼저 받은 것부터.</summary>
+    [JsonPropertyName("items")] public required IReadOnlyList<UnjudgedCapture> Items { get; init; }
+}
+
+/// <summary>판정을 기다리는 캡처 하나 — 앞의 세 칸이 <c>POST {api}/results/judge</c> 의 요청이다.</summary>
+public sealed record UnjudgedCapture
+{
+    [JsonPropertyName("scenario_id")] public required string ScenarioId { get; init; }
+
+    /// <summary>레코드가 든 날짜 폴더(<c>yyyy-MM-dd</c>, UTC).</summary>
+    [JsonPropertyName("date")] public required string Date { get; init; }
+
+    [JsonPropertyName("image_id")] public required string ImageId { get; init; }
+
+    /// <summary>판정하지 못한 사유.</summary>
+    [JsonPropertyName("reason")] public required string Reason { get; init; }
+
+    /// <summary>찍은 시각 — 장치가 보내지 않았으면 서버가 받은 시각.</summary>
+    [JsonPropertyName("taken_at")] public required string TakenAt { get; init; }
+}
+
+/// <summary><c>POST {api}/results/judge</c> 요청 — 판정하지 못하고 남은 레코드 하나를 지금 판정한다.</summary>
+public sealed record JudgeHeldRequest
+{
+    [JsonPropertyName("scenario_id")] public required string ScenarioId { get; init; }
+
+    [JsonPropertyName("date")] public required string Date { get; init; }
+
+    [JsonPropertyName("image_id")] public required string ImageId { get; init; }
 }
 
 /// <summary>
@@ -301,8 +357,7 @@ public sealed record DetectionUnavailableResponse
     public MlResult? MlHint { get; init; }
 
     /// <summary>
-    /// 판정원이 기권해 판정 없이 <b>기록만</b> 남았을 때(<c>reason = vlm_abstained</c>) 그 레코드 id — 사람 확인 · 보정에 쓴다.
-    /// 판정원 호출 실패(기록 없음)면 생략.
+    /// 판정 없이 남은 레코드의 id — 기권(<c>reason = vlm_abstained</c>)이면 사람 확인을, 그 밖(판정원 호출 실패)이면 다시 판정을 기다린다.
     /// </summary>
     [JsonPropertyName("image_id")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]

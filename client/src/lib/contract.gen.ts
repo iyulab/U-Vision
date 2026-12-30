@@ -112,6 +112,7 @@ export interface Contract {
   JsonElement?: JsonElement
   JudgeAnswer?: JudgeAnswer
   JudgeComparison?: JudgeComparison
+  JudgeHeldRequest?: JudgeHeldRequest
   JudgeLatencySummary?: JudgeLatencySummary
   JudgeSources?: JudgeSources
   JudgesStatusResponse?: JudgesStatusResponse
@@ -202,6 +203,8 @@ export interface Contract {
   TrainingListResponse?: TrainingListResponse
   TrainingReadinessResponse?: TrainingReadinessResponse
   TrainingRun?: TrainingRun
+  UnjudgedCapture?: UnjudgedCapture
+  UnjudgedCaptures?: UnjudgedCaptures
   Verdict?: Verdict
   WebhookStatus?: WebhookStatus
 }
@@ -675,6 +678,7 @@ export interface DecisionEvidence {
   date: string
   class: string
   abstained?: boolean
+  unjudged?: string
   confidence: number
   findings?: string
   requires_review?: boolean
@@ -1272,6 +1276,7 @@ export interface InspectResultV2 {
   origin_ref?: string
   group_id?: string
   unlisted_anomaly?: string
+  judged_at?: string
 }
 /**
  * This interface was referenced by `Contract`'s JSON-Schema
@@ -1293,6 +1298,15 @@ export interface JudgeAnswer {
   score?: number
   score_kind?: string
   detail?: string
+}
+/**
+ * This interface was referenced by `Contract`'s JSON-Schema
+ * via the `definition` "JudgeHeldRequest".
+ */
+export interface JudgeHeldRequest {
+  scenario_id: string
+  date: string
+  image_id: string
 }
 /**
  * This interface was referenced by `Contract`'s JSON-Schema
@@ -1912,6 +1926,7 @@ export interface ScenarioResultsSummary {
   ok: number
   ng: number
   abstained: number
+  unjudged: number
   corrected: number
   corrected_to_ng: number
   corrected_to_ok: number
@@ -2183,6 +2198,8 @@ export interface StoredResult {
   alert?: string
   count?: CountInfo
   abstained?: boolean
+  unjudged?: string
+  judged_at?: string
   unlisted_anomaly?: string
 }
 /**
@@ -2265,4 +2282,23 @@ export interface TrainingReadinessResponse {
   dropped_undeclared?: number
   rebuild_suggested?: boolean
   selection?: DatasetSelection
+}
+/**
+ * This interface was referenced by `Contract`'s JSON-Schema
+ * via the `definition` "UnjudgedCapture".
+ */
+export interface UnjudgedCapture {
+  scenario_id: string
+  date: string
+  image_id: string
+  reason: string
+  taken_at: string
+}
+/**
+ * This interface was referenced by `Contract`'s JSON-Schema
+ * via the `definition` "UnjudgedCaptures".
+ */
+export interface UnjudgedCaptures {
+  total: number
+  items: UnjudgedCapture[]
 }

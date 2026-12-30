@@ -59,12 +59,15 @@ public sealed partial class InspectionPipeline(
     public Task<Scenario?> FindScenarioAsync(string scenarioId, CancellationToken cancellationToken) =>
         scenarioStore.GetAsync(scenarioId, cancellationToken);
 
-    /// <summary>캡처 한 장을 판정하고 기록한다.</summary>
+    /// <summary>
+    /// 캡처 한 장을 판정하고 기록한다. <paramref name="waiting"/> 은 앞서 판정하지 못하고 남겨 둔 레코드 — 있으면 새 레코드를 만들지 않고
+    /// 그 레코드를 채운다(부르는 쪽은 <see cref="HeldCaptures"/>: 한 레코드를 두 번 채우지 않게 줄을 세운다).
+    /// </summary>
     public async Task<InspectionOutcome> RunAsync(
-        Scenario scenario, InspectionCapture capture, CancellationToken cancellationToken)
+        Scenario scenario, InspectionCapture capture, CancellationToken cancellationToken, StoredResult? waiting = null)
     {
         Interlocked.Increment(ref _judging);
-        try { return await JudgeAsync(scenario, capture, cancellationToken); }
+        try { return await JudgeAsync(scenario, capture, waiting, cancellationToken); }
         finally { Interlocked.Decrement(ref _judging); }
     }
 
@@ -73,12 +76,65 @@ public sealed partial class InspectionPipeline(
     /// <summary>지금 판정하고 있는 캡처 수 — 급하지 않은 물음(기준 글 시험)이 라인에 자리를 내준다.</summary>
     internal int Judging => Volatile.Read(ref _judging);
 
+    /// <summary>
+    /// 이 판정을 적을 자리 — 새 캡처면 새 id 와 지금, 기다리던 캡처면 그 레코드의 id 와 받은 시각(같은 날짜 폴더 · 장부 · 메트릭에 놓인다)에
+    /// 판정한 시각을 더한다.
+    /// </summary>
+    private static (string ImageId, string Timestamp, string? JudgedAt) SlotFor(StoredResult? waiting)
+    {
+        var now = DateTime.UtcNow.ToString("o", CultureInfo.InvariantCulture);
+        return waiting is null ? ($"img_{Guid.NewGuid():N}", now, null) : (waiting.ImageId, waiting.Timestamp, now);
+    }
+
+    /// <summary>
+    /// 판정하지 못한 캡처를 남긴다 — 판정원이 돌아오면 이 레코드에 판정을 채운다. 저장까지 실패하면 false(500): 어디에도 남지 않은 사진을
+    /// «판정 불가» 로 답하면 보낸 장치가 다시 보내지 않아 사진을 잃는다. 이미 기다리던 캡처는 레코드가 있으므로 아무것도 하지 않는다.
+    /// </summary>
+    private async Task<bool> HoldAsync(
+        Scenario scenario, InspectionCapture capture, string imageId, string timestamp, string reason,
+        StoredResult? waiting, CancellationToken cancellationToken)
+    {
+        if (waiting is not null)
+            return true;
+        var ext = ImageFiles.ExtensionFor(capture.ContentType);
+        try
+        {
+            await inspectionStore.SaveAsync(capture.Image, ext, new StoredResult
+            {
+                ScenarioId = scenario.ScenarioId,
+                ImageId = imageId,
+                Verdict = Verdict.NG,
+                Findings = "",
+                Confidence = 0,
+                Timestamp = timestamp,
+                ImageFile = imageId + ext,
+                DeviceId = capture.DeviceId ?? "",
+                DeviceLabel = capture.DeviceLabel ?? "",
+                RequiresReview = true,
+                Posture = "review_block",
+                ExpectedPart = capture.Context?.ExpectedPart,
+                ObservedCode = capture.Context?.ObservedCode,
+                CapturedAt = capture.CapturedAt,
+                Origin = capture.Origin?.Kind,
+                OriginRef = capture.Origin?.Ref,
+                GroupId = capture.GroupId,
+                Unjudged = reason,
+            }, cancellationToken);
+            return true;
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
+        {
+            logger.LogError(ex, "판정하지 못한 캡처 영속화 실패 (scenario={ScenarioId}, image={ImageId})", scenario.ScenarioId, imageId);
+            return false;
+        }
+    }
+
     private async Task<InspectionOutcome> JudgeAsync(
-        Scenario scenario, InspectionCapture capture, CancellationToken cancellationToken)
+        Scenario scenario, InspectionCapture capture, StoredResult? waiting, CancellationToken cancellationToken)
     {
         var effective = EffectiveScenario.Resolve(scenario, classifier.IsEnabled, memory.IsEnabled);
         if (effective.IsCounting)
-            return await RunCountingAsync(scenario, effective, capture, cancellationToken);
+            return await RunCountingAsync(scenario, effective, capture, waiting, cancellationToken);
         // 전용 ML 은 시나리오의 단에 있을 때만 부른다 — 기본 파생([ml, vlm])이면 지금과 같고, 오투입 확인처럼
         // ML 이 뜻 없는 시나리오는 부르지 않는다.
         // 아직 쓰는 판이 없는 시나리오도 묻지 않는다 — 없는 모델을 부르면 판정마다 «분류 실패» 로 남아 고장으로 읽힌다.
@@ -97,9 +153,9 @@ public sealed partial class InspectionPipeline(
         if (decision.Posture == InspectionPosture.FailClosed
             && decision.VerdictSource == VerdictSource.Vlm && evidence.VlmAbstain is { } abstainReason)
             return await RecordAbstainedAsync(
-                scenario, effective, capture, evidence, stage, decision, abstainReason, mlActive, cancellationToken);
+                scenario, effective, capture, evidence, stage, decision, abstainReason, mlActive, waiting, cancellationToken);
 
-        // fail-closed: 자동 판정 없음 → StoredResult 미저장, 503(+ML 활성 시 메트릭).
+        // fail-closed: 자동 판정 없음 → 503. 사진과 요청은 «판정 못함» 레코드로 남아 판정원이 돌아온 뒤 판정된다.
         // posture == FailClosed 로 분기: ml-primary 에서 ML-down 도 포함하는 일반 게이트.
         if (decision.Posture == InspectionPosture.FailClosed)
         {
@@ -107,27 +163,33 @@ public sealed partial class InspectionPipeline(
                 "판정 불가(fail-closed) (scenario={ScenarioId}, reason={Reason})",
                 scenario.ScenarioId, decision.Reason);
 
-            var failedAt = DateTime.UtcNow.ToString("o", CultureInfo.InvariantCulture);
-            await WriteFailClosedMetricSafelyAsync(
-                scenario.ScenarioId, ml, failedAt, vlmOnly: !mlActive || evidence.Ml?.StoodDown is not null, MatchOf(effective, capture.Context), capture.Origin?.Kind,
-                cancellationToken, mlNgScore: ml?.NgScore(effective.NgLabelRule), timings: evidence.Timings);
+            var (heldId, failedAt, _) = SlotFor(waiting);
+            if (!await HoldAsync(scenario, capture, heldId, failedAt, decision.Reason!, waiting, cancellationToken))
+                return new InspectionOutcome.RecordFailed();
+            cancellationToken = CancellationToken.None; // 레코드가 써졌다 — 아래 성공 경로와 같은 까닭
+            // 기다리던 캡처의 실패는 처음 한 번만 센다 — 복구를 기다리며 다시 눌러 본 횟수가 판정 불가율을 올리지 않게.
+            if (waiting is null)
+                await WriteFailClosedMetricSafelyAsync(
+                    scenario.ScenarioId, ml, failedAt, vlmOnly: !mlActive || evidence.Ml?.StoodDown is not null, MatchOf(effective, capture.Context), capture.Origin?.Kind,
+                    cancellationToken, mlNgScore: ml?.NgScore(effective.NgLabelRule), timings: evidence.Timings);
             var failedSubject = new LedgerSubject(
                 $"dec_{Guid.NewGuid():N}", effective, failedAt, result, evidence.Ml, capture.Context, evidence.Memory, capture.Origin,
                 evidence.TeacherEdition);
             var failedRoute = await ledger.DecideAsync(failedSubject, cancellationToken);
-            await ledger.RecordAsync(
-                failedSubject, failedRoute,
-                new OperativeDecision(null, SourceName(decision), AuthorityStageJsonConverter.ToWire(stage), MetricsRow.PostureFailClosed),
-                cancellationToken);
+            if (waiting is null)
+                await ledger.RecordAsync(
+                    failedSubject, failedRoute,
+                    new OperativeDecision(null, SourceName(decision), AuthorityStageJsonConverter.ToWire(stage), MetricsRow.PostureFailClosed),
+                    cancellationToken);
 
             var mlHint = decision.VerdictSource == VerdictSource.Ml
                 ? (result is null ? null : new MlResult { Label = result.Verdict.ToString(), Confidence = result.Confidence })
                 : (ml is null ? null : new MlResult { Label = ml.Label, Confidence = ml.Confidence });
             return new InspectionOutcome.Unavailable(
-                new DetectionUnavailableResponse { Reason = decision.Reason!, MlHint = mlHint },
+                new DetectionUnavailableResponse { Reason = decision.Reason!, MlHint = mlHint, ImageId = heldId },
                 new InspectResultV2
                 {
-                    DecisionId = failedSubject.DecisionId,
+                    DecisionId = heldId,
                     ScenarioId = scenario.ScenarioId,
                     Timestamp = failedAt,
                     Path = PathStepV2.From(failedRoute),
@@ -151,8 +213,7 @@ public sealed partial class InspectionPipeline(
         var findings = useMl ? "" : result!.Findings;
         var confidence = useMl ? ml!.Confidence : result!.Confidence;
 
-        var imageId = $"img_{Guid.NewGuid():N}";
-        var timestamp = DateTime.UtcNow.ToString("o", CultureInfo.InvariantCulture);
+        var (imageId, timestamp, judgedAt) = SlotFor(waiting);
         var ext = ImageFiles.ExtensionFor(capture.ContentType);
 
         // SurfaceMl=false(shadow)면 ml/agreement/review 생략 → 응답 byte-identical.
@@ -200,6 +261,7 @@ public sealed partial class InspectionPipeline(
             Class = effective.IsMultiClass ? decidedClass : null,
             Alert = alert,
             UnlistedAnomaly = unlisted,
+            JudgedAt = judgedAt,
         };
 
         // must-succeed: system-of-record 이므로 영속화 실패 시 200 위장 금지(→500).
@@ -285,6 +347,7 @@ public sealed partial class InspectionPipeline(
             Origin = capture.Origin?.Kind,
             OriginRef = capture.Origin?.Ref,
             GroupId = capture.GroupId,
+            JudgedAt = judgedAt,
         };
 
         // 판정 사건(P4) — outbox 에 남기기만 한다(보내기는 따로). 관측 · 통합 경로라 실패는 degrade.
@@ -323,7 +386,8 @@ public sealed partial class InspectionPipeline(
     /// </summary>
     private async Task<InspectionOutcome> RecordAbstainedAsync(
         Scenario scenario, EffectiveScenario effective, InspectionCapture capture, JudgeEvidence evidence,
-        AuthorityStage stage, AuthorityDecision decision, string reason, bool mlActive, CancellationToken cancellationToken)
+        AuthorityStage stage, AuthorityDecision decision, string reason, bool mlActive, StoredResult? waiting,
+        CancellationToken cancellationToken)
     {
         logger.LogWarning(
             "판정원 기권 — 기록만 남기고 사람 확인으로 (scenario={ScenarioId}, reason={Reason})", scenario.ScenarioId, reason);
@@ -332,8 +396,7 @@ public sealed partial class InspectionPipeline(
         var mlResult = decision.SurfaceMl && ml is not null
             ? new MlResult { Label = ml.Label, Confidence = ml.Confidence, ModelVersion = ml.ModelVersion }
             : null;
-        var imageId = $"img_{Guid.NewGuid():N}";
-        var timestamp = DateTime.UtcNow.ToString("o", CultureInfo.InvariantCulture);
+        var (imageId, timestamp, judgedAt) = SlotFor(waiting);
         var ext = ImageFiles.ExtensionFor(capture.ContentType);
         var findings = evidence.VlmAbstainFindings ?? "";
         const string Posture = "review_block";
@@ -359,6 +422,7 @@ public sealed partial class InspectionPipeline(
             OriginRef = capture.Origin?.Ref,
             GroupId = capture.GroupId,
             Abstained = true,
+            JudgedAt = judgedAt,
         };
         try
         {
@@ -427,6 +491,7 @@ public sealed partial class InspectionPipeline(
             Origin = capture.Origin?.Kind,
             OriginRef = capture.Origin?.Ref,
             GroupId = capture.GroupId,
+            JudgedAt = judgedAt,
         };
         try
         {
@@ -452,7 +517,7 @@ public sealed partial class InspectionPipeline(
     /// 계수 시나리오의 판정 — VLM 이 아니라 검출기가 상자를 내고, 순수 함수(<see cref="CountEvaluator"/>)가 신뢰도 문턱으로 걸러
     /// 센 수를 기대 개수 ± 허용 오차와 견줘 OK/NG 를 낸다. 단은 검출기 하나라 그것이 확정한다.
     /// <para>
-    /// 실패 등급은 검사와 같다: 검출기가 꺼졌거나 답하지 못하면 개수를 모르므로 판정 불가(503, 레코드 없음 — 개수를 모르는 채
+    /// 실패 등급은 검사와 같다: 검출기가 꺼졌거나 답하지 못하면 개수를 모르므로 판정 불가(503, «판정 못함» 레코드 — 개수를 모르는 채
     /// OK 를 내지 않는다), 레코드 저장은 must-succeed, 장부 · 사건은 degrade. 문턱 근처 상자가 결론을 바꾸는 사진은 NG 로 두고
     /// 사람 확인(<c>review_block</c>)을 요구한다.
     /// </para>
@@ -461,7 +526,8 @@ public sealed partial class InspectionPipeline(
     /// 주석과 레코드의 <c>count</c> 로 읽는다.
     /// </summary>
     private async Task<InspectionOutcome> RunCountingAsync(
-        Scenario scenario, EffectiveScenario effective, InspectionCapture capture, CancellationToken cancellationToken)
+        Scenario scenario, EffectiveScenario effective, InspectionCapture capture, StoredResult? waiting,
+        CancellationToken cancellationToken)
     {
         string? unavailable = null;
         DetectionSet? detected = null;
@@ -494,22 +560,28 @@ public sealed partial class InspectionPipeline(
         var stage = AuthorityStageJsonConverter.ToWire(AuthorityStage.Advisory);
         if (detected is null)
         {
-            var failedAt = DateTime.UtcNow.ToString("o", CultureInfo.InvariantCulture);
+            var (heldId, failedAt, _) = SlotFor(waiting);
+            if (!await HoldAsync(scenario, capture, heldId, failedAt, unavailable!, waiting, cancellationToken))
+                return new InspectionOutcome.RecordFailed();
+            cancellationToken = CancellationToken.None;
             var failedSubject = new LedgerSubject(
                 $"dec_{Guid.NewGuid():N}", effective, failedAt, null, null, capture.Context, null, capture.Origin, null);
             var failedRoute = await ledger.DecideAsync(failedSubject, cancellationToken);
-            await ledger.RecordAsync(
-                failedSubject, failedRoute,
-                new OperativeDecision(null, ScenarioVocabulary.DetectorTier, stage, MetricsRow.PostureFailClosed),
-                cancellationToken);
-            // 검출기 불능은 «VLM 판정 불가» 가 아니다 — 행은 쓰되 fail_closed 로 세지 않고 계수 집계의 불능으로 센다.
-            await WriteCountingMetricSafelyAsync(
-                scenario.ScenarioId, failedAt, null, new MetricsCount { Unavailable = true }, capture.Origin?.Kind, cancellationToken);
+            if (waiting is null)
+            {
+                await ledger.RecordAsync(
+                    failedSubject, failedRoute,
+                    new OperativeDecision(null, ScenarioVocabulary.DetectorTier, stage, MetricsRow.PostureFailClosed),
+                    cancellationToken);
+                // 검출기 불능은 «VLM 판정 불가» 가 아니다 — 행은 쓰되 fail_closed 로 세지 않고 계수 집계의 불능으로 센다.
+                await WriteCountingMetricSafelyAsync(
+                    scenario.ScenarioId, failedAt, null, new MetricsCount { Unavailable = true }, capture.Origin?.Kind, cancellationToken);
+            }
             return new InspectionOutcome.Unavailable(
-                new DetectionUnavailableResponse { Reason = unavailable! },
+                new DetectionUnavailableResponse { Reason = unavailable!, ImageId = heldId },
                 new InspectResultV2
                 {
-                    DecisionId = failedSubject.DecisionId,
+                    DecisionId = heldId,
                     ScenarioId = scenario.ScenarioId,
                     Timestamp = failedAt,
                     Path = PathStepV2.From(failedRoute),
@@ -555,8 +627,7 @@ public sealed partial class InspectionPipeline(
         bool? requiresReview = counted.Uncertain ? true : null;
         var posture = counted.Uncertain ? "review_block" : null;
 
-        var imageId = $"img_{Guid.NewGuid():N}";
-        var timestamp = DateTime.UtcNow.ToString("o", CultureInfo.InvariantCulture);
+        var (imageId, timestamp, judgedAt) = SlotFor(waiting);
         var ext = ImageFiles.ExtensionFor(capture.ContentType);
         var stored = new StoredResult
         {
@@ -577,6 +648,7 @@ public sealed partial class InspectionPipeline(
             GroupId = capture.GroupId,
             Count = info,
             Alert = ScenarioClass.AlertOf(effective.Classes, decidedClass),
+            JudgedAt = judgedAt,
         };
         try
         {
@@ -620,6 +692,7 @@ public sealed partial class InspectionPipeline(
             Origin = capture.Origin?.Kind,
             OriginRef = capture.Origin?.Ref,
             GroupId = capture.GroupId,
+            JudgedAt = judgedAt,
         };
         try
         {
@@ -794,7 +867,7 @@ public sealed partial class InspectionPipeline(
 
     /// <summary>
     /// VLM 답을 셋으로 가른다 — 답 · 기권 · 실패(<see cref="VlmAccepted"/>). «모름» 으로 답했거나 선언하지 않은 클래스 · 불량 유형으로
-    /// 답했으면 기권이다(답이 아니지만 판정원은 응답했다 — 기록되는 검토 대기). 호출 실패(null)는 실패다(레코드 없는 fail-closed).
+    /// 답했으면 기권이다(답이 아니지만 판정원은 응답했다 — 기록되는 검토 대기). 호출 실패(null)는 실패다(다시 판정할 «판정 못함» 레코드).
     /// 받은 답은 클래스 · 유형 id 를 선언한 철자로 맞춘다.
     /// </summary>
     private VlmAccepted AcceptVlm(InspectionResult? result, EffectiveScenario effective)
@@ -1181,7 +1254,10 @@ public abstract record InspectionOutcome
     /// <param name="V2">결과 v2.</param>
     public sealed record Completed(InspectResponse Response, InspectResultV2 V2) : InspectionOutcome;
 
-    /// <summary>자동 판정 불가(fail-closed) — 레코드를 남기지 않았다.</summary>
+    /// <summary>
+    /// 자동 판정 불가(fail-closed) — 사진과 요청이 «판정 못함» 레코드(<see cref="StoredResult.Unjudged"/>)로 남아 판정을 기다린다.
+    /// <paramref name="V2"/> 의 <c>decision_id</c> 가 그 레코드 id 다.
+    /// </summary>
     public sealed record Unavailable(DetectionUnavailableResponse Response, InspectResultV2 V2) : InspectionOutcome;
 
     /// <summary>

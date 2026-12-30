@@ -103,6 +103,18 @@ public static class InspectEndpoints
             .Produces<RejudgeResponse>()
             .ProducesProblem(400)
             .ProducesProblem(404);
+        // 판정 못함 — 판정원을 부르지 못해 사진만 남은 캡처. 목록을 읽고 하나씩 판정한다. 미뤄 둔 그 검사를 마저 하는 것이라 /inspect 처럼 PIN 이 없다.
+        group.MapGet("/results/unjudged", ListUnjudgedAsync)
+            .WithName("ListUnjudgedResults")
+            .Produces<UnjudgedCaptures>()
+            .ProducesProblem(400);
+        group.MapPost("/results/judge", JudgeHeldAsync)
+            .WithName("JudgeHeldResult")
+            .Produces<InspectResultV2>()
+            .Produces<InspectResultV2>(503)
+            .ProducesProblem(400)
+            .ProducesProblem(404)
+            .ProducesProblem(500);
         group.MapGet("/results/image", ServeResultImageAsync)
             .WithName("GetResultImage")
             .Produces(200, typeof(Stream), "image/jpeg", "image/png")
@@ -119,6 +131,7 @@ public static class InspectEndpoints
         [FromHeader(Name = InspectionReplays.KeyHeader)] string? idempotencyKey,
         InspectionPipeline pipeline,
         InspectionReplays replays,
+        HeldCaptures held,
         VlmOptions options,
         CancellationToken cancellationToken) =>
         RunAsync(
@@ -132,7 +145,7 @@ public static class InspectEndpoints
                 InspectionOutcome.RecordFailed => (Results.Problem(statusCode: 500, detail: "검사 결과 저장 실패"), null),
                 _ => throw new InvalidOperationException($"처리하지 않은 판정 결과: {outcome.GetType().Name}"),
             },
-            pipeline, replays, options, cancellationToken);
+            pipeline, replays, held, options, cancellationToken);
 
     private static async Task<IResult> InspectV2Async(
         IFormFile image,
@@ -148,6 +161,7 @@ public static class InspectEndpoints
         [FromHeader(Name = InspectionReplays.KeyHeader)] string? idempotencyKey,
         InspectionPipeline pipeline,
         InspectionReplays replays,
+        HeldCaptures held,
         VlmOptions options,
         CancellationToken cancellationToken)
     {
@@ -174,7 +188,7 @@ public static class InspectEndpoints
                 InspectionOutcome.RecordFailed => (Results.Problem(statusCode: 500, detail: "검사 결과 저장 실패"), null),
                 _ => throw new InvalidOperationException($"처리하지 않은 판정 결과: {outcome.GetType().Name}"),
             },
-            pipeline, replays, options, cancellationToken, string.IsNullOrWhiteSpace(groupId) ? null : groupId);
+            pipeline, replays, held, options, cancellationToken, string.IsNullOrWhiteSpace(groupId) ? null : groupId);
     }
 
     /// <summary>
@@ -186,7 +200,7 @@ public static class InspectEndpoints
         string operation, IFormFile image, string scenarioId, string? deviceId, string? deviceLabel, string? capturedAt,
         InspectionContext? context, CaptureOrigin? origin, string? idempotencyKey,
         Func<InspectionOutcome, (IResult Result, object? Replayable)> respond,
-        InspectionPipeline pipeline, InspectionReplays replays, VlmOptions options, CancellationToken cancellationToken, string? groupId = null)
+        InspectionPipeline pipeline, InspectionReplays replays, HeldCaptures heldCaptures, VlmOptions options, CancellationToken cancellationToken, string? groupId = null)
     {
         if (idempotencyKey is not null && !InspectionReplays.IsValidKey(idempotencyKey))
             return Results.Problem(statusCode: 400,
@@ -237,8 +251,61 @@ public static class InspectEndpoints
         var fingerprint = InspectionReplays.Fingerprint(operation, data, groupId is null ? fields : [.. fields, groupId]);
         return await replays.RunAsync(
             scenario.ScenarioId, idempotencyKey, fingerprint,
-            async () => respond(await pipeline.RunAsync(scenario, capture, cancellationToken)),
+            async held =>
+            {
+                var outcome = (held is null ? null : await heldCaptures.JudgeAsync(scenario, held.Date, held.ImageId, cancellationToken))
+                    ?? await pipeline.RunAsync(scenario, capture, cancellationToken);
+                var (result, replayable) = respond(outcome);
+                return new ReplayRun(result, replayable, outcome is InspectionOutcome.Unavailable u
+                    ? new HeldCapture(StoragePaths.DateBucketOf(u.V2.Timestamp), u.V2.DecisionId)
+                    : null);
+            },
             cancellationToken);
+    }
+
+    private static async Task<IResult> ListUnjudgedAsync(
+        HeldCaptures held, IScenarioStore scenarioStore, CancellationToken cancellationToken,
+        [FromQuery(Name = "scenario_id")] string? scenarioId = null)
+    {
+        try
+        {
+            IEnumerable<string> ids = scenarioId is not null
+                ? [scenarioId]
+                : (await scenarioStore.ListAsync(cancellationToken)).Select(s => s.ScenarioId);
+            return Results.Ok(await held.ListAsync(ids, cancellationToken));
+        }
+        catch (ArgumentException) // 형식 위반 scenario_id → 400
+        {
+            return Results.Problem(statusCode: 400, detail: "유효하지 않은 scenario_id");
+        }
+    }
+
+    private static async Task<IResult> JudgeHeldAsync(
+        JudgeHeldRequest request, HeldCaptures held, InspectionPipeline pipeline, CancellationToken cancellationToken)
+    {
+        try
+        {
+            var scenario = await pipeline.FindScenarioAsync(request.ScenarioId, cancellationToken);
+            if (scenario is null)
+                return Results.Problem(statusCode: 404, detail: $"시나리오 없음: {request.ScenarioId}");
+            return await held.JudgeAsync(scenario, request.Date, request.ImageId, cancellationToken) switch
+            {
+                null => Results.Problem(statusCode: 404, detail: "기록 또는 사진 없음"),
+                InspectionOutcome.Completed c => Results.Ok(c.V2),
+                InspectionOutcome.Abstained a => Results.Ok(a.V2),
+                InspectionOutcome.Unavailable u => Results.Json(u.V2, statusCode: StatusCodes.Status503ServiceUnavailable),
+                InspectionOutcome.RecordFailed => Results.Problem(statusCode: 500, detail: "검사 결과 저장 실패"),
+                var other => throw new InvalidOperationException($"처리하지 않은 판정 결과: {other.GetType().Name}"),
+            };
+        }
+        catch (HeldCaptureMismatchException ex)
+        {
+            return Results.Problem(statusCode: 400, detail: ex.Message);
+        }
+        catch (ArgumentException) // 형식 위반 scenario_id/date/image_id → 400
+        {
+            return Results.Problem(statusCode: 400, detail: "scenario_id · date · image_id 형식 위반");
+        }
     }
 
     /// <summary>한 쪽에 받을 수 있는 최대 건수 — 쪽을 두는 이유가 «읽는 레코드 수에 상한» 이라 상한 없는 limit 는 의미가 없다.</summary>

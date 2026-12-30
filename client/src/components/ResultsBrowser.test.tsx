@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import * as api from '../lib/api'
 import { getDeviceId } from '../lib/deviceIdentity'
-import type { Scenario, StoredResult } from '../lib/types'
+import type { DecisionEvidence, InspectResultV2, Scenario, StoredResult } from '../lib/types'
 import { ResultsBrowser } from './ResultsBrowser'
 
 vi.mock('../lib/api', async (original) => ({
@@ -15,6 +15,9 @@ vi.mock('../lib/api', async (original) => ({
   putLabel: vi.fn(),
   deleteLabel: vi.fn(),
   referResult: vi.fn(),
+  listUnjudged: vi.fn(),
+  judgeHeld: vi.fn(),
+  getDecisionEvidence: vi.fn(),
 }))
 
 const scenario = { scenario_id: 'flange', name: '플랜지', criteria: '', min_sharpness: 0 } as unknown as Scenario
@@ -43,6 +46,7 @@ beforeEach(() => {
   vi.mocked(api.listResults).mockImplementation(async (_s, date) => folders[date] ?? [])
   vi.mocked(api.listLabels).mockResolvedValue([])
   vi.mocked(api.listSources).mockResolvedValue([])
+  vi.mocked(api.listUnjudged).mockResolvedValue({ total: 0, items: [] })
   vi.mocked(api.putLabel).mockResolvedValue(undefined)
 })
 afterEach(() => {
@@ -161,6 +165,52 @@ describe('ResultsBrowser — 검토 대기', () => {
     fireEvent.click(screen.getByLabelText('검토 대기만 보기'))
     expect(shownImages()).toHaveLength(1)
     expect(shownImages()[0]).toContain('held')
+  })
+})
+
+describe('ResultsBrowser — 판정하지 못한 캡처', () => {
+  const waiting = {
+    ...record('waiting', '2026-12-25T02:00:00Z'),
+    verdict: 'NG',
+    unjudged: 'vlm_unavailable',
+    requires_review: true,
+    posture: 'review_block',
+  } as StoredResult
+
+  it('NG 로 읽히지 않고, 상세는 까닭을 말하며 재판정을 내지 않는다', async () => {
+    vi.mocked(api.listResults).mockImplementation(async (_s, date) => (date === '2026-12-25' ? [record('plain', '2026-12-25T01:00:00Z'), waiting] : []))
+    vi.mocked(api.getDecisionEvidence).mockResolvedValue({
+      image_id: 'waiting', scenario_id: 'flange', date: '2026-12-25', class: 'NG', unjudged: 'vlm_unavailable', confidence: 0, ledger_recorded: false,
+    } as unknown as DecisionEvidence)
+    render(<ResultsBrowser scenarios={[scenario]} initialScenarioId="flange" runWithPin={vi.fn()} />)
+    await waitFor(() => expect(shownImages()).toHaveLength(2))
+    expect(screen.getByTestId('unjudged-count').textContent).toBe('판정 못함1')
+    expect(screen.getByTestId('review-reasons').textContent).toBe('판정 못함 1')
+    fireEvent.click(screen.getByRole('button', { name: '판정 못함 1' }))
+    expect(shownImages()).toHaveLength(1)
+    fireEvent.click(screen.getByTitle('확대'))
+    fireEvent.click(await screen.findByText(/판정 근거/))
+    expect(await screen.findByText(/아직 판정되지 않았습니다 — AI 판정 서버/)).toBeTruthy()
+    expect(screen.queryByText('다시 판정', { exact: false, selector: 'button' })).toBeNull()
+    expect(screen.queryByText('확신')).toBeNull()
+  })
+
+  it('이 시나리오에 남은 것을 눌러 판정하면 목록을 다시 읽는다', async () => {
+    let judged = false
+    const item = { scenario_id: 'flange', date: '2026-12-25', image_id: 'waiting', reason: 'vlm_unavailable', taken_at: '2026-12-25T02:00:00Z' }
+    vi.mocked(api.listUnjudged).mockImplementation(async () => (judged ? { total: 0, items: [] } : { total: 1, items: [item] }))
+    vi.mocked(api.judgeHeld).mockImplementation(async () => {
+      judged = true
+      return { class: 'OK' } as InspectResultV2
+    })
+    vi.mocked(api.listResults).mockImplementation(async (_s, date) =>
+      date === '2026-12-25' ? [judged ? record('waiting', '2026-12-25T02:00:00Z') : waiting] : [],
+    )
+    render(<ResultsBrowser scenarios={[scenario]} initialScenarioId="flange" />)
+    expect(await screen.findByTestId('unjudged-count')).toBeTruthy()
+    fireEvent.click(await screen.findByRole('button', { name: '1건 다시 판정' }))
+    await waitFor(() => expect(screen.queryByTestId('unjudged-count')).toBeNull())
+    expect(screen.getByText('남은 캡처를 모두 판정했습니다')).toBeTruthy()
   })
 })
 

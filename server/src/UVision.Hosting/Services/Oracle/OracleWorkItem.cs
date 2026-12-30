@@ -17,11 +17,12 @@ public static class OracleSweepPlanner
     /// <summary>
     /// requires_review 이고 아직 오라클 소견이 없으면 처리 대상(멱등성 기준). 판정원이 기권한 기록은 대상이 아니다 — 오라클도 VLM 이라
     /// 같은 사진에 «모름» 으로 답하기 쉬운데 그 기권을 적을 칸이 없어(소견이 아니다) 스윕마다 같은 호출이 되풀이된다. 기권 사진은
-    /// 사람이 정하고, 오라클에 묻고 싶으면 재판정으로 명시적으로 묻는다. 재개 조건: 라벨 사이드카가 오라클의 기권을 적을 수 있게 될 때.
+    /// 사람이 정하고, 오라클에 묻고 싶으면 재판정으로 명시적으로 묻는다. 판정하지 못한 기록도 아니다 — 먼저 판정을 받는다.
+    /// 재개 조건: 라벨 사이드카가 오라클의 기권을 적을 수 있게 될 때.
     /// </summary>
     public static bool NeedsOracle(StoredResult result, StoredLabel? sidecar)
     {
-        if (result.RequiresReview != true || result.Abstained == true)
+        if (result.RequiresReview != true || result.Undecided)
             return false;
         var oracled = sidecar?.History?.Any(e => e.Mode == LabelMode.Oracle) ?? false;
         return !oracled;

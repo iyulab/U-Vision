@@ -59,6 +59,8 @@ public sealed class RejudgeService(
             : await inspections.ReadImageAsync(request.ScenarioId, request.Date, request.ImageId, cancellationToken);
         if (original is null || image is null)
             return new RejudgeOutcome.NotFound("판정 기록 또는 이미지 없음");
+        if (original.Unjudged is not null)
+            return new RejudgeOutcome.Rejected("아직 판정하지 못한 캡처다 — 견줄 원 판정이 없다. POST /results/judge 로 판정한다");
         var record = await inspections.ReadResultAsync(request.ScenarioId, request.Date, request.ImageId, cancellationToken);
         var context = record?.ExpectedPart is null && record?.ObservedCode is null
             ? null

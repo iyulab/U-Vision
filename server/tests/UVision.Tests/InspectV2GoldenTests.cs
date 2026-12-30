@@ -163,7 +163,7 @@ public partial class InspectV2GoldenTests
         """;
     private const string ExpectedUnavailable =
         """
-        {"decision_id":"dec_ID","scenario_id":"demo","timestamp":"TS","path":[{"tier":"vlm","outcome":"abstained"}],"detection_unavailable":true,"reason":"vlm_unavailable","device_id":"tab-1","device_label":"라인1"}
+        {"decision_id":"img_ID","scenario_id":"demo","timestamp":"TS","path":[{"tier":"vlm","outcome":"abstained"}],"detection_unavailable":true,"reason":"vlm_unavailable","device_id":"tab-1","device_label":"라인1"}
         """;
     private const string ExpectedVerification =
         """

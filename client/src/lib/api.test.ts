@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { ApiError, INSPECT_TIMEOUT_MS, NetworkError, inspectImageV2, demoteAuthority, getAdminStatus, getAnomalyMap, listAuditSample, putAudit, questionImageUrl, setupAdmin } from './api'
+import { ApiError, INSPECT_TIMEOUT_MS, NetworkError, inspectImageV2, demoteAuthority, getAdminStatus, getAnomalyMap, listAuditSample, putAudit, questionImageUrl, setupAdmin, judgeHeld } from './api'
 
 function mockFetch(status: number, body: unknown) {
   return vi.fn().mockResolvedValue({
@@ -132,3 +132,19 @@ describe('오류 문구', () => {
   })
 })
 
+
+describe('판정 불가 응답', () => {
+  afterEach(() => vi.unstubAllGlobals())
+  const answer = (decision_id: string) =>
+    vi.stubGlobal('fetch', async () => new Response(JSON.stringify({ detection_unavailable: true, reason: 'vlm_unavailable', decision_id, timestamp: 't1' }), { status: 503 }))
+
+  it('서버에 남은 레코드를 알려 주고, 레코드가 없는 응답이면 지어내지 않는다', async () => {
+    answer('img_1')
+    await expect(judgeHeld({ scenario_id: 's', date: 'd', image_id: 'img_1' })).rejects.toMatchObject({
+      reason: 'vlm_unavailable',
+      record: { imageId: 'img_1', timestamp: 't1' },
+    })
+    answer('dec_1')
+    await expect(judgeHeld({ scenario_id: 's', date: 'd', image_id: 'img_1' })).rejects.toMatchObject({ record: undefined })
+  })
+})

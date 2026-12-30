@@ -39,6 +39,12 @@ export function labelToneOf(
   return (value) => (sameClass(value, 'OK') ? 'ok' : 'ng')
 }
 
+/** 판정이 없는 레코드인가 — 판정원이 기권했거나 아직 판정하지 못했다. 이때 verdict(NG)는 판정이 아니다. */
+export function undecidedText(r: Pick<StoredResult, 'abstained' | 'unjudged'>): string | undefined {
+  if (r.unjudged !== undefined) return '판정 못함'
+  return r.abstained ? '판단 보류' : undefined
+}
+
 /** 레코드가 판정한 클래스 — 불량 유형 시나리오면 `class`, 그 밖은 `verdict` 가 곧 클래스다. */
 export function decidedClassOf(r: Pick<StoredResult, 'verdict' | 'class'>): string {
   return r.class ?? r.verdict

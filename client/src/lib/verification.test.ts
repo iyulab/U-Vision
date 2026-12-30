@@ -267,7 +267,7 @@ describe('기권(판정원이 «모름»)', () => {
   })
 
   it('결과 표의 알약은 저장된 NG 를 판정처럼 보이지 않는다', () => {
-    expect(verdictPillText('NG', undefined, 'inspection', (v) => v, true)).toEqual({ text: '판단 보류' })
-    expect(verdictPillText('NG', 'A', 'classification', (v) => v, true)).toEqual({ text: '판단 보류' })
+    expect(verdictPillText('NG', undefined, 'inspection', (v) => v, '판단 보류')).toEqual({ text: '판단 보류' })
+    expect(verdictPillText('NG', 'A', 'classification', (v) => v, '판단 보류')).toEqual({ text: '판단 보류' })
   })
 })

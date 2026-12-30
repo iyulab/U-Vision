@@ -76,10 +76,16 @@ describe('LedgerSheet', () => {
     expect(vi.mocked(props.onAcknowledge).mock.calls[0][0]).toHaveLength(1)
   })
 
-  it('판정 못함은 서버에 기록이 없다고 말하고 «결과 조회에서 열기» 가 없다', () => {
-    sheet({ entries: [entry('a', { kind: 'unjudged', label: '판정 못함', summary: '서버가 판정 불가로 거절했습니다' })], onOpenResult: vi.fn() })
-    expect(screen.getByText(/아직 한 번도 판정되지 않았습니다/)).toBeTruthy()
+  it('거절된 캡처는 서버에 사진이 없다고 말하고 «결과 조회에서 열기» 가 없다', () => {
+    sheet({ entries: [entry('a', { kind: 'unjudged', label: '판정 못함', summary: '서버가 거절했습니다' })], onOpenResult: vi.fn() })
+    expect(screen.getByText(/한 번도 판정되지 않았고 서버에 사진도 없습니다/)).toBeTruthy()
     expect(screen.queryByText('결과 조회에서 열기')).toBeNull()
+  })
+
+  it('판정 불가로 사진이 서버에 남은 캡처는 나중에 다시 판정할 수 있다고 말하고 그 기록을 연다', () => {
+    sheet({ entries: [entry('a', { kind: 'unjudged', label: '판정 못함', summary: '판정 불가', imageId: 'img_1' })], onOpenResult: vi.fn() })
+    expect(screen.getByText(/사진은 서버에 남아 있어/)).toBeTruthy()
+    expect(screen.getByText('결과 조회에서 열기')).toBeTruthy()
   })
 
   it('서버 레코드가 있는 항목만 «결과 조회에서 열기» 를 보인다', () => {

@@ -108,6 +108,14 @@ namespace UVision.Client.Models
 #else
         public string ImageId { get; set; }
 #endif
+        /// <summary>The judged_at property</summary>
+#if NETSTANDARD2_1_OR_GREATER || NETCOREAPP3_1_OR_GREATER
+#nullable enable
+        public string? JudgedAt { get; set; }
+#nullable restore
+#else
+        public string JudgedAt { get; set; }
+#endif
         /// <summary>The ml property</summary>
 #if NETSTANDARD2_1_OR_GREATER || NETCOREAPP3_1_OR_GREATER
 #nullable enable
@@ -166,6 +174,14 @@ namespace UVision.Client.Models
 #else
         public string Timestamp { get; set; }
 #endif
+        /// <summary>The unjudged property</summary>
+#if NETSTANDARD2_1_OR_GREATER || NETCOREAPP3_1_OR_GREATER
+#nullable enable
+        public string? Unjudged { get; set; }
+#nullable restore
+#else
+        public string Unjudged { get; set; }
+#endif
         /// <summary>The unlisted_anomaly property</summary>
 #if NETSTANDARD2_1_OR_GREATER || NETCOREAPP3_1_OR_GREATER
 #nullable enable
@@ -215,6 +231,7 @@ namespace UVision.Client.Models
                 { "group_id", n => { GroupId = n.GetStringValue(); } },
                 { "image_file", n => { ImageFile = n.GetStringValue(); } },
                 { "image_id", n => { ImageId = n.GetStringValue(); } },
+                { "judged_at", n => { JudgedAt = n.GetStringValue(); } },
                 { "ml", n => { Ml = n.GetObjectValue<global::UVision.Client.Models.MlResult>(global::UVision.Client.Models.MlResult.CreateFromDiscriminatorValue); } },
                 { "observed_code", n => { ObservedCode = n.GetStringValue(); } },
                 { "origin", n => { Origin = n.GetStringValue(); } },
@@ -223,6 +240,7 @@ namespace UVision.Client.Models
                 { "requires_review", n => { RequiresReview = n.GetBoolValue(); } },
                 { "scenario_id", n => { ScenarioId = n.GetStringValue(); } },
                 { "timestamp", n => { Timestamp = n.GetStringValue(); } },
+                { "unjudged", n => { Unjudged = n.GetStringValue(); } },
                 { "unlisted_anomaly", n => { UnlistedAnomaly = n.GetStringValue(); } },
                 { "verdict", n => { Verdict = n.GetEnumValue<global::UVision.Client.Models.Verdict>(); } },
             };
@@ -248,6 +266,7 @@ namespace UVision.Client.Models
             writer.WriteStringValue("group_id", GroupId);
             writer.WriteStringValue("image_file", ImageFile);
             writer.WriteStringValue("image_id", ImageId);
+            writer.WriteStringValue("judged_at", JudgedAt);
             writer.WriteObjectValue<global::UVision.Client.Models.MlResult>("ml", Ml);
             writer.WriteStringValue("observed_code", ObservedCode);
             writer.WriteStringValue("origin", Origin);
@@ -256,6 +275,7 @@ namespace UVision.Client.Models
             writer.WriteBoolValue("requires_review", RequiresReview);
             writer.WriteStringValue("scenario_id", ScenarioId);
             writer.WriteStringValue("timestamp", Timestamp);
+            writer.WriteStringValue("unjudged", Unjudged);
             writer.WriteStringValue("unlisted_anomaly", UnlistedAnomaly);
             writer.WriteEnumValue<global::UVision.Client.Models.Verdict>("verdict", Verdict);
             writer.WriteAdditionalData(AdditionalData);

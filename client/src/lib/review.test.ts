@@ -58,6 +58,7 @@ describe('review', () => {
   it('대기 사유는 레코드에 남은 것만으로 — 가르지 못하면 지어내지 않는다', () => {
     const ml = { label: 'ok', confidence: 0.5 }
     expect(reviewReasonOf(result({ abstained: true }))).toBe('기권')
+    expect(reviewReasonOf(result({ unjudged: 'vlm_unavailable' }))).toBe('판정 못함')
     expect(reviewReasonOf(result({ ml, agreement: false, posture: 'review_block' }))).toBe('불일치')
     expect(reviewReasonOf(result({ posture: 'review_block' }))).toBe('충돌')
     expect(reviewReasonOf(result({ unlisted_anomaly: '망이 빠짐' }))).toBe('기준에 없는 이상')

@@ -54,6 +54,8 @@ namespace UVision.Client.Models
 #endif
         /// <summary>The total property</summary>
         public int? Total { get; set; }
+        /// <summary>The unjudged property</summary>
+        public int? Unjudged { get; set; }
         /// <summary>
         /// Instantiates a new <see cref="global::UVision.Client.Models.ScenarioResultsSummary"/> and sets the default values.
         /// </summary>
@@ -90,6 +92,7 @@ namespace UVision.Client.Models
                 { "pending", n => { Pending = n.GetIntValue(); } },
                 { "scenario_id", n => { ScenarioId = n.GetStringValue(); } },
                 { "total", n => { Total = n.GetIntValue(); } },
+                { "unjudged", n => { Unjudged = n.GetIntValue(); } },
             };
         }
         /// <summary>
@@ -110,6 +113,7 @@ namespace UVision.Client.Models
             writer.WriteIntValue("pending", Pending);
             writer.WriteStringValue("scenario_id", ScenarioId);
             writer.WriteIntValue("total", Total);
+            writer.WriteIntValue("unjudged", Unjudged);
             writer.WriteAdditionalData(AdditionalData);
         }
     }

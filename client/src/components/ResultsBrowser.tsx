@@ -6,7 +6,7 @@ import { deleteLabel, LabelConflictError, listLabels, listResultDates, listResul
 import { useLocalToday } from '../hooks/useToday'
 import { getDeviceId } from '../lib/deviceIdentity'
 import { localDayOf, utcDatesOfLocalDay } from '../lib/localDay'
-import { classNameOf, labelMapOf, labelsOf, labelToneOf, operativeEventOf } from '../lib/labels'
+import { classNameOf, labelMapOf, labelsOf, labelToneOf, operativeEventOf, undecidedText } from '../lib/labels'
 import { hasReviewQueue, pendingReasons, pendingReviewCount, reviewStateOf } from '../lib/review'
 import { classDistribution, percent, summarizeResults } from '../lib/resultSummary'
 import { deviceOf, devicesOf, deviceText, filterResults, hoursOf, isFiltered, NO_FILTER, takenAt, verdictChoices } from '../lib/resultFilter'
@@ -15,6 +15,7 @@ import { AnomalyImage } from './AnomalyImage'
 import { ConfirmDialog } from './ConfirmDialog'
 import { CountImage } from './CountImage'
 import { DayNav } from './DayNav'
+import { HeldCaptures } from './HeldCaptures'
 import { EvidencePanel } from './EvidencePanel'
 import type { RunWithPin } from '../hooks/usePin'
 import { ResultsTable } from './ResultsTable'
@@ -288,6 +289,8 @@ export function ResultsBrowser({
         )}
       </div>
 
+      {scenario && <HeldCaptures key={scenarioId} scenarios={[scenario]} onJudged={() => void Promise.all([view.reload(), sourcesRes.reload()])} />}
+
       {results.length > 0 && !loading && (
         <SummaryStrip
           results={scope}
@@ -443,7 +446,7 @@ export function ResultsBrowser({
   )
 }
 
-const CHOICE_TEXT: Record<string, string> = { held: '판단 보류', corrected: '사람이 고침' }
+const CHOICE_TEXT: Record<string, string> = { held: '판단 보류', unjudged: '판정 못함', corrected: '사람이 고침' }
 
 /** 거르기 — 그날 있는 값만 고르게 하고 건수를 함께 보인다. 태블릿 · 시간이 하나뿐이면 그 고르기는 없다. */
 function FilterBar({
@@ -561,6 +564,12 @@ function SummaryStrip({
           <dd className="font-semibold text-amber-300">{s.abstained}</dd>
         </div>
       )}
+      {s.unjudged > 0 && (
+        <div className="flex gap-2" data-testid="unjudged-count">
+          <dt className="text-slate-400">판정 못함</dt>
+          <dd className="font-semibold text-amber-300">{s.unjudged}</dd>
+        </div>
+      )}
       {distribution.length > 0 && (
         <div className="flex gap-2" data-testid="class-distribution">
           <dt className="text-slate-400">클래스 분포</dt>
@@ -606,8 +615,9 @@ function ResultDetail({
   runWithPin?: RunWithPin
   onClose: () => void
 }) {
-  const ng = result.verdict === 'NG'
-  const corrected = label !== undefined && (result.abstained || label.toLowerCase() !== (result.class ?? result.verdict).toLowerCase())
+  const undecided = undecidedText(result)
+  const ng = undecided === undefined && result.verdict === 'NG'
+  const corrected = label !== undefined && (undecided !== undefined || label.toLowerCase() !== (result.class ?? result.verdict).toLowerCase())
   const labelText = label === 'OK' || label === 'NG' ? termOf(label, scenarioType) : nameOf(label ?? '')
   return (
     <div
@@ -623,7 +633,7 @@ function ResultDetail({
             verdict={result.verdict}
             defect={result.class === undefined ? undefined : nameOf(result.class)}
             scenarioType={scenarioType}
-            abstained={result.abstained}
+            undecided={undecided}
             large
           />
           <button
@@ -662,14 +672,24 @@ function ResultDetail({
 
         <dl className="grid grid-cols-2 gap-2 text-sm">
           {/* 어느 판정원의 수치인지는 판정 근거(위)가 말한다 — 여기서는 퍼센트(확률처럼 읽힘)로 쓰지 않는다. */}
-          <dt className="text-slate-400">확신</dt>
-          <dd className="text-right font-mono text-emerald-400">{result.confidence.toFixed(2)}</dd>
+          {undecided === undefined && (
+            <>
+              <dt className="text-slate-400">확신</dt>
+              <dd className="text-right font-mono text-emerald-400">{result.confidence.toFixed(2)}</dd>
+            </>
+          )}
           <dt className="text-slate-400">촬영</dt>
           <dd className="text-right text-slate-200">{formatDateTime(result.captured_at ?? result.timestamp)}</dd>
           {result.captured_at && (
             <>
-              <dt className="text-slate-400">판정 기록</dt>
+              <dt className="text-slate-400">서버가 받음</dt>
               <dd className="text-right text-slate-200">{formatDateTime(result.timestamp)}</dd>
+            </>
+          )}
+          {result.judged_at && (
+            <>
+              <dt className="text-slate-400">나중에 판정함</dt>
+              <dd className="text-right text-slate-200">{formatDateTime(result.judged_at)}</dd>
             </>
           )}
           <dt className="text-slate-400">태블릿</dt>
@@ -697,23 +717,23 @@ function VerdictPill({
   defect,
   large,
   scenarioType,
-  abstained,
+  undecided,
 }: {
   verdict: 'OK' | 'NG'
   /** 레코드 클래스의 표시 이름 — 시나리오가 NG 를 유형으로 나눌 때만 있다. */
   defect?: string
   large?: boolean
   scenarioType?: Scenario['type']
-  /** 판정원이 기권한 레코드 — verdict(NG)는 판정이 아니라 «판단 보류» 로 보인다. */
-  abstained?: boolean
+  /** 판정이 없는 레코드 — verdict(NG) 대신 이 말을 보인다. */
+  undecided?: string
 }) {
   const ng = verdict === 'NG'
   // defect 는 이미 표시 이름이다 — 문구 규칙(다중 분류는 클래스 이름이 본문)만 같은 함수를 쓴다.
-  const pill = verdictPillText(verdict, defect, scenarioType, (v) => v, abstained)
+  const pill = verdictPillText(verdict, defect, scenarioType, (v) => v, undecided)
   return (
     <span
       className={`inline-flex items-center rounded-lg font-bold text-white ${
-        abstained ? 'bg-amber-700' : ng ? 'bg-red-600' : 'bg-emerald-700'
+        undecided !== undefined ? 'bg-amber-700' : ng ? 'bg-red-600' : 'bg-emerald-700'
       } ${large ? 'px-4 py-1.5 text-lg' : 'px-2.5 py-1 text-sm'}`}
     >
       {pill.text}

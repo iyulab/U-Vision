@@ -346,7 +346,7 @@ public class CountingInspectTests
     }
 
     [Fact]
-    public async Task DetectorDown_TheDayHasNoRecord_ButStillAppearsInTheMetricsDates()
+    public async Task DetectorDown_KeepsThePhoto_AndTheDayAppearsInTheMetricsDates()
     {
         using var factory = new UVisionApiFactory();
         Seed(factory, expected: 3);
@@ -354,16 +354,16 @@ public class CountingInspectTests
 
         await client.PostAsync("/api/u-vision/v2/inspect", Form());
 
-        // 검출기 불능은 레코드를 남기지 않아 검사 날짜 목록에는 그 날이 없다 — 메트릭 날짜 목록에는 있어야 콘솔이 그 날의
-        // «검출기 불능 100 %» 를 읽을 수 있다(하루 종일 불능이었던 날이 가장 알려야 할 날이다).
-        Assert.Empty(await client.GetFromJsonAsync<string[]>($"/api/u-vision/results/dates?scenario_id={ScenarioId}") ?? []);
+        var waiting = await client.GetFromJsonAsync<UnjudgedCaptures>("/api/u-vision/results/unjudged");
+        Assert.Equal(ScenarioId, Assert.Single(waiting!.Items).ScenarioId);
+        // 하루 종일 불능이었던 날이 가장 알려야 할 날이다 — 콘솔이 그 날의 «검출기 불능 100 %» 를 읽는다.
         Assert.Equal([Day], (await client.GetFromJsonAsync<string[]>($"/api/u-vision/metrics/dates?scenario_id={ScenarioId}"))!);
     }
 
     // ── 검출기가 없거나 답하지 못함 = 판정 불가 ───────────────────────────────
 
     [Fact]
-    public async Task DetectorOff_Returns503_WithoutARecord_AndNeverOk()
+    public async Task DetectorOff_Returns503_AndTheHeldRecordIsNeverOk()
     {
         using var factory = new UVisionApiFactory(); // Detection:Provider = none (기본)
         Seed(factory, expected: 0); // 기대 0 — 아무것도 못 센 사진이 «OK» 로 보이기 쉬운 경우
@@ -377,7 +377,8 @@ public class CountingInspectTests
         Assert.True(body.GetProperty("detection_unavailable").GetBoolean());
         Assert.Contains("검출기", body.GetProperty("reason").GetString());
         Assert.False(body.TryGetProperty("class", out _));
-        Assert.False(Directory.Exists(Path.Combine(factory.DataPath, ScenarioId, Day))); // 레코드 없음
+        var held = Assert.Single((await client.GetFromJsonAsync<StoredResult[]>($"/api/u-vision/results?scenario_id={ScenarioId}"))!);
+        Assert.Equal((Verdict.NG, body.GetProperty("reason").GetString()), (held.Verdict, held.Unjudged));
         Assert.Equal("abstained", body.GetProperty("path")[0].GetProperty("outcome").GetString());
     }
 
@@ -392,7 +393,7 @@ public class CountingInspectTests
         Assert.Equal(HttpStatusCode.ServiceUnavailable, resp.StatusCode);
         var body = await resp.Content.ReadFromJsonAsync<JsonElement>();
         Assert.True(body.GetProperty("detection_unavailable").GetBoolean());
-        Assert.False(Directory.Exists(Path.Combine(factory.DataPath, ScenarioId, Day)));
+        Assert.StartsWith("img_", body.GetProperty("image_id").GetString());
     }
 
     // ── 계수가 아닌 시나리오는 그대로 ───────────────────────────────────────

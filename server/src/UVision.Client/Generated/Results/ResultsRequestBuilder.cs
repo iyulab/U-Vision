@@ -15,11 +15,13 @@ using UVision.Client.Results.AuditSample;
 using UVision.Client.Results.Dates;
 using UVision.Client.Results.Decision;
 using UVision.Client.Results.Image;
+using UVision.Client.Results.Judge;
 using UVision.Client.Results.Label;
 using UVision.Client.Results.Labels;
 using UVision.Client.Results.Rejudge;
 using UVision.Client.Results.Sources;
 using UVision.Client.Results.Summary;
+using UVision.Client.Results.Unjudged;
 namespace UVision.Client.Results
 {
     /// <summary>
@@ -58,6 +60,11 @@ namespace UVision.Client.Results
         {
             get => new global::UVision.Client.Results.Image.ImageRequestBuilder(PathParameters, RequestAdapter);
         }
+        /// <summary>The judge property</summary>
+        public global::UVision.Client.Results.Judge.JudgeRequestBuilder Judge
+        {
+            get => new global::UVision.Client.Results.Judge.JudgeRequestBuilder(PathParameters, RequestAdapter);
+        }
         /// <summary>The label property</summary>
         public global::UVision.Client.Results.Label.LabelRequestBuilder Label
         {
@@ -82,6 +89,11 @@ namespace UVision.Client.Results
         public global::UVision.Client.Results.Summary.SummaryRequestBuilder Summary
         {
             get => new global::UVision.Client.Results.Summary.SummaryRequestBuilder(PathParameters, RequestAdapter);
+        }
+        /// <summary>The unjudged property</summary>
+        public global::UVision.Client.Results.Unjudged.UnjudgedRequestBuilder Unjudged
+        {
+            get => new global::UVision.Client.Results.Unjudged.UnjudgedRequestBuilder(PathParameters, RequestAdapter);
         }
         /// <summary>
         /// Instantiates a new <see cref="global::UVision.Client.Results.ResultsRequestBuilder"/> and sets the default values.

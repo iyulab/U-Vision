@@ -16,13 +16,20 @@ public interface IInspectionStore
 {
     /// <summary>
     /// 캡처 이미지와 판정 결과를 atomic 하게 저장한다. must-succeed —
-    /// 실패 시 예외를 던진다(endpoint 에서 500, 200 위장 금지).
+    /// 실패 시 예외를 던진다(endpoint 에서 500, 200 위장 금지). 같은 id 로 다시 저장하면 그 레코드를 바꾼다(판정 못함 → 판정).
     /// </summary>
     Task SaveAsync(
         ReadOnlyMemory<byte> image,
         string ext,
         StoredResult result,
         CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// 아직 판정하지 못한 레코드(<see cref="StoredResult.Unjudged"/>)를 먼저 받은 것부터 — 날짜 폴더를 훑지 않고 표지로 찾는다.
+    /// 표지는 파생 색인이다: 레코드가 없거나 이미 판정된 표지는 읽으면서 치운다.
+    /// </summary>
+    Task<IReadOnlyList<(string Date, StoredResult Result)>> ListUnjudgedAsync(
+        string scenarioId, CancellationToken cancellationToken = default);
 
     /// <summary>시나리오·날짜의 완결 레코드를 image_id 순으로 조회한다.</summary>
     Task<IReadOnlyList<StoredResult>> ListAsync(

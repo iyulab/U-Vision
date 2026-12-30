@@ -1021,6 +1021,115 @@
         }
       }
     },
+    "/api/u-vision/results/unjudged": {
+      "get": {
+        "tags": [
+          "U-Vision"
+        ],
+        "operationId": "ListUnjudgedResults",
+        "parameters": [
+          {
+            "name": "scenario_id",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnjudgedCaptures"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/u-vision/results/judge": {
+      "post": {
+        "tags": [
+          "U-Vision"
+        ],
+        "operationId": "JudgeHeldResult",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/JudgeHeldRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InspectResultV2"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InspectResultV2"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/u-vision/results/image": {
       "get": {
         "tags": [
@@ -7005,6 +7114,9 @@
           "abstained": {
             "type": "boolean"
           },
+          "unjudged": {
+            "type": "string"
+          },
           "confidence": {
             "type": "number",
             "format": "double"
@@ -8228,6 +8340,9 @@
           },
           "unlisted_anomaly": {
             "type": "string"
+          },
+          "judged_at": {
+            "type": "string"
           }
         }
       },
@@ -8283,6 +8398,25 @@
           "vlm_better": {
             "type": "integer",
             "format": "int32"
+          }
+        }
+      },
+      "JudgeHeldRequest": {
+        "required": [
+          "scenario_id",
+          "date",
+          "image_id"
+        ],
+        "type": "object",
+        "properties": {
+          "scenario_id": {
+            "type": "string"
+          },
+          "date": {
+            "type": "string"
+          },
+          "image_id": {
+            "type": "string"
           }
         }
       },
@@ -10834,6 +10968,7 @@
           "ok",
           "ng",
           "abstained",
+          "unjudged",
           "corrected",
           "corrected_to_ng",
           "corrected_to_ok",
@@ -10859,6 +10994,10 @@
             "format": "int32"
           },
           "abstained": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "unjudged": {
             "type": "integer",
             "format": "int32"
           },
@@ -11330,6 +11469,12 @@
           "abstained": {
             "type": "boolean"
           },
+          "unjudged": {
+            "type": "string"
+          },
+          "judged_at": {
+            "type": "string"
+          },
           "unlisted_anomaly": {
             "type": "string"
           }
@@ -11610,6 +11755,52 @@
           },
           "completed_at": {
             "type": "string"
+          }
+        }
+      },
+      "UnjudgedCapture": {
+        "required": [
+          "scenario_id",
+          "date",
+          "image_id",
+          "reason",
+          "taken_at"
+        ],
+        "type": "object",
+        "properties": {
+          "scenario_id": {
+            "type": "string"
+          },
+          "date": {
+            "type": "string"
+          },
+          "image_id": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "taken_at": {
+            "type": "string"
+          }
+        }
+      },
+      "UnjudgedCaptures": {
+        "required": [
+          "total",
+          "items"
+        ],
+        "type": "object",
+        "properties": {
+          "total": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/UnjudgedCapture"
+            }
           }
         }
       },

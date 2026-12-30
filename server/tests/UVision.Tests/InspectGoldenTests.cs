@@ -118,7 +118,7 @@ public partial class InspectGoldenTests
         var (body, stored, metrics) = await InspectAsync(factory, client);
 
         Assert.Equal(ExpectedFailClosedBody, body);
-        Assert.Null(stored); // fail-closed → 레코드 미저장
+        Assert.Equal(ExpectedUnjudgedStored, stored);
         Assert.Equal(ExpectedFailClosedMetrics, metrics);
     }
 
@@ -175,7 +175,23 @@ public partial class InspectGoldenTests
         {"image_id":"img_ID","timestamp":"TS","verdict":"NG","vlm_confidence":0.79,"ml_label":"ng","ml_confidence":0.6922,"ml_ng_score":0.6922,"agreement":true,"requires_review":false,"ml_degraded":false,"vlm_ms":MS,"ml_ms":MS}
         """.ReplaceLineEndings("\n") + "\n";
     private static readonly string ExpectedFailClosedBody = """
-        {"detection_unavailable":true,"reason":"vlm_unavailable","ml_hint":{"label":"ng","confidence":0.6922}}
+        {"detection_unavailable":true,"reason":"vlm_unavailable","ml_hint":{"label":"ng","confidence":0.6922},"image_id":"img_ID"}
+        """.ReplaceLineEndings("\n");
+    private static readonly string ExpectedUnjudgedStored = """
+        {
+          "scenario_id": "demo",
+          "image_id": "img_ID",
+          "verdict": "NG",
+          "findings": "",
+          "confidence": 0,
+          "timestamp": "TS",
+          "image_file": "img_ID.jpg",
+          "device_id": "tab-1",
+          "device_label": "라인1",
+          "requires_review": true,
+          "posture": "review_block",
+          "unjudged": "vlm_unavailable"
+        }
         """.ReplaceLineEndings("\n");
     private static readonly string ExpectedFailClosedMetrics = """
         {"image_id":"img_ID","timestamp":"TS","verdict":null,"vlm_confidence":null,"ml_label":"ng","ml_confidence":0.6922,"ml_ng_score":0.6922,"agreement":null,"requires_review":null,"ml_degraded":false,"posture":"fail_closed","vlm_ms":MS,"ml_ms":MS}

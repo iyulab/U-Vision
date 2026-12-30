@@ -28,6 +28,11 @@ public sealed record DecisionEvidence
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public bool? Abstained { get; init; }
 
+    /// <summary>아직 판정하지 못한 사유 — 사진만 남아 판정을 기다린다(<see cref="StoredResult.Unjudged"/>). 판정됐으면 생략.</summary>
+    [JsonPropertyName("unjudged")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Unjudged { get; init; }
+
     [JsonPropertyName("confidence")] public required double Confidence { get; init; }
 
     [JsonPropertyName("findings")]

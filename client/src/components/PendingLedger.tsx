@@ -204,7 +204,13 @@ function EntryRow({
         </div>
         <p className="mt-1.5 text-sm leading-snug text-slate-100">
           {entry.summary}
-          {entry.kind === 'unjudged' && <b> 이 품목은 아직 한 번도 판정되지 않았습니다 — 직접 확인하거나 다시 찍어 판정하세요.</b>}
+          {entry.kind === 'unjudged' && (
+            <b>
+              {entry.imageId
+                ? ' 찍었을 때 판정하지 못한 품목입니다 — 직접 확인하세요. 사진은 서버에 남아 있어 판정 서버가 돌아오면 이력에서 다시 판정할 수 있습니다.'
+                : ' 이 품목은 아직 한 번도 판정되지 않았고 서버에 사진도 없습니다 — 직접 확인하거나 다시 찍어 판정하세요.'}
+            </b>
+          )}
           {entry.kind === 'review_block' && ' 지난 품목이라 촬영은 막지 않습니다.'}
         </p>
         <div className="mt-2 flex flex-wrap gap-2">
@@ -253,7 +259,12 @@ function GroupRow({
         </span>
       </div>
       <p className="mt-1.5 text-sm leading-snug text-slate-100">
-        {reason.replace(/\.$/, '')}. 서버에도 사진 · 기록이 없습니다 — <b>이 품목들은 아직 한 번도 판정되지 않았습니다.</b>
+        {reason.replace(/\.$/, '')}. <b>찍었을 때 판정하지 못한 품목들입니다 — 직접 확인하세요.</b>{' '}
+        {entries.every((e) => e.imageId)
+          ? '사진은 서버에 남아 있어 판정 서버가 돌아오면 이력에서 한꺼번에 다시 판정할 수 있습니다.'
+          : entries.some((e) => e.imageId)
+            ? '일부는 서버에 사진이 없습니다.'
+            : '서버에도 사진 · 기록이 없습니다.'}
       </p>
       <div className={`my-2 flex gap-1.5 ${expanded ? 'flex-wrap' : 'overflow-x-auto'}`}>
         {sorted.map((e) => (

@@ -20,7 +20,7 @@ public sealed record ScenarioResultsSummary
 {
     [JsonPropertyName("scenario_id")] public required string ScenarioId { get; init; }
 
-    /// <summary>판정 기록 전부(기권 포함).</summary>
+    /// <summary>기록 전부(기권 · 판정 못함 포함).</summary>
     [JsonPropertyName("total")] public required int Total { get; init; }
 
     [JsonPropertyName("ok")] public required int Ok { get; init; }
@@ -29,6 +29,9 @@ public sealed record ScenarioResultsSummary
 
     /// <summary>판정원이 기권해 사람을 기다리는(기다린) 기록 — <c>ok</c> · <c>ng</c> 에 들지 않는다.</summary>
     [JsonPropertyName("abstained")] public required int Abstained { get; init; }
+
+    /// <summary>판정하지 못하고 사진만 남은 기록(사람이 정한 것도 든다) — <c>ok</c> · <c>ng</c> · <c>abstained</c> 에 들지 않는다.</summary>
+    [JsonPropertyName("unjudged")] public required int Unjudged { get; init; }
 
     /// <summary>사람 라벨이 판정과 다른 기록 — 기권은 고칠 판정이 없어 세지 않는다.</summary>
     [JsonPropertyName("corrected")] public required int Corrected { get; init; }
@@ -39,7 +42,7 @@ public sealed record ScenarioResultsSummary
     /// <summary>판정은 불량이었는데 사람이 불량이 아니라고 고친 것 — 오경보.</summary>
     [JsonPropertyName("corrected_to_ok")] public required int CorrectedToOk { get; init; }
 
-    /// <summary>검토가 필요하다고 표시됐고 아직 사람이 답하지 않은 기록(기권 포함).</summary>
+    /// <summary>검토가 필요하다고 표시됐고 아직 사람이 답하지 않은 기록(기권 · 판정 못함 포함).</summary>
     [JsonPropertyName("pending")] public required int Pending { get; init; }
 
     /// <summary>판정이 있는 시간만, 이른 것부터. 구간의 시작부터 한 시간씩 자른다.</summary>

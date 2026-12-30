@@ -99,6 +99,23 @@ public sealed partial class StoragePaths
     public string LabelJson(string scenarioId, string date, string imageId) =>
         Path.Combine(DateDir(scenarioId, date), Id(imageId) + ".label.json");
 
+    // --- 판정 못함 표지 (판정원이 돌아오면 판정할 캡처) ------------------------------
+    // 날짜 폴더를 모두 훑지 않고 «아직 판정하지 못한 레코드» 를 찾는 파생 색인 — 이름이 곧 내용이다. <c>unjudged</c> 도 날짜로 파싱되지 않아
+    // 목록에서 빠진다.
+
+    internal const string UnjudgedExtension = ".wait";
+
+    /// <summary>판정 못함 표지 디렉터리 <c>{scenario}/unjudged</c>.</summary>
+    public string UnjudgedDir(string scenarioId) => Path.Combine(ScenarioDir(scenarioId), "unjudged");
+
+    /// <summary>표지 하나 <c>{scenario}/unjudged/{date}.{imageId}.wait</c>.</summary>
+    public string UnjudgedMarker(string scenarioId, string date, string imageId) =>
+        Path.Combine(UnjudgedDir(scenarioId), Date(date) + "." + Id(imageId) + UnjudgedExtension);
+
+    /// <summary>표지 파일 이름 → 날짜 · 이미지 id.</summary>
+    internal static (string Date, string ImageId) ParseUnjudgedMarker(string fileName) =>
+        (fileName[..10], fileName[11..^UnjudgedExtension.Length]);
+
     /// <summary>기준 이미지 디렉토리 — <c>references/{ok|ng}/</c>. label 은 enum(닫힌 집합).</summary>
     public string ReferenceDir(string scenarioId, Models.ReferenceLabel label) =>
         Path.Combine(ScenarioDir(scenarioId), "references", label.ToString().ToLowerInvariant());
@@ -280,6 +297,10 @@ public sealed partial class StoragePaths
     public string ReplayFile(string scenarioId, string key) =>
         Path.Combine(ReplayDir(scenarioId),
             Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(Id(key))))[..2], key + ".json");
+
+    /// <summary>키가 남긴 «판정 못함» 레코드의 자리 <c>{scenario}/idempotency/{hh}/{key}.held.json</c> — 같은 키의 재전송이 그 레코드를 채운다.</summary>
+    public string HeldReplayFile(string scenarioId, string key) =>
+        Path.ChangeExtension(ReplayFile(scenarioId, key), ".held.json");
 
     /// <summary>모든 시나리오 디렉터리(사건 보내기가 outbox 를 찾는 범위).</summary>
     public IEnumerable<string> ScenarioIds() =>

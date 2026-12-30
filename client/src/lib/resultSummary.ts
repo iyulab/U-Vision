@@ -1,4 +1,4 @@
-import { agreementOf, decidedClassOf, operativeLabel } from './labels'
+import { agreementOf, decidedClassOf, operativeLabel, undecidedText } from './labels'
 import type { StoredLabel, StoredResult } from './types'
 
 /** 하루치 검사 결과의 요약 — 결과 조회 화면 머리에 보인다. */
@@ -8,11 +8,13 @@ export interface ResultSummary {
   ng: number
   /** 판정원이 기권해 사람 확인을 기다리는 기록 — 판정이 아니라 OK · NG · 비율에 들지 않는다. */
   abstained: number
+  /** 판정원이 답하지 못해 사진만 남은 기록 — 역시 OK · NG · 비율에 들지 않는다. */
+  unjudged: number
   /** NG 비율(0~1) — 판정이 난 기록 가운데. 판정이 없으면 null. */
   ngRate: number | null
   /** 사람 라벨이 붙은 건수. */
   labeled: number
-  /** 사람 라벨이 판정과 다른 건수 — 판정이 틀렸다고 사람이 고친 것(기권 기록은 고칠 판정이 없어 세지 않는다). */
+  /** 사람 라벨이 판정과 다른 건수 — 판정이 틀렸다고 사람이 고친 것(판정이 없는 기록은 고칠 것이 없어 세지 않는다). */
   corrected: number
   /** NG 의 불량 유형 분포(많은 순) — 시나리오가 유형을 나눌 때만 채워진다. */
   defects: { id: string; count: number }[]
@@ -22,12 +24,14 @@ export function summarizeResults(results: StoredResult[], labels: Map<string, St
   let ok = 0
   let ng = 0
   let abstained = 0
+  let unjudged = 0
   let labeled = 0
   let corrected = 0
   const defectCounts = new Map<string, number>()
   for (const r of results) {
-    if (r.abstained) {
-      abstained++
+    if (undecidedText(r) !== undefined) {
+      if (r.unjudged !== undefined) unjudged++
+      else abstained++
       if (operativeLabel(labels.get(r.image_id)) !== undefined) labeled++
       continue
     }
@@ -41,8 +45,8 @@ export function summarizeResults(results: StoredResult[], labels: Map<string, St
     if (agreement === 'mismatch') corrected++
   }
   const defects = [...defectCounts].map(([id, count]) => ({ id, count })).sort((a, b) => b.count - a.count)
-  const decided = results.length - abstained
-  return { total: results.length, ok, ng, abstained, ngRate: decided ? ng / decided : null, labeled, corrected, defects }
+  const decided = results.length - abstained - unjudged
+  return { total: results.length, ok, ng, abstained, unjudged, ngRate: decided ? ng / decided : null, labeled, corrected, defects }
 }
 
 /**

@@ -24,9 +24,47 @@ public sealed class FileInspectionStore : IInspectionStore
         var imagePath = _paths.ImageFile(result.ScenarioId, date, result.ImageId, ext);
         var resultPath = _paths.ResultFile(result.ScenarioId, date, result.ImageId);
 
+        // 표지를 레코드보다 먼저 — 사이에서 멈추면 짝 없는 표지가 남을 뿐이고(읽을 때 치운다), 거꾸로면 아무도 찾지 못하는 «판정 못함» 이 남는다.
+        var marker = _paths.UnjudgedMarker(result.ScenarioId, date, result.ImageId);
+        if (result.Unjudged is not null)
+            await StoragePaths.AtomicWriteAsync(marker, ReadOnlyMemory<byte>.Empty, cancellationToken);
+
         // 이미지 먼저, json 으로 커밋 — json 존재 = 완결 레코드.
         await StoragePaths.AtomicWriteAsync(imagePath, image, cancellationToken);
         await StoragePaths.AtomicWriteJsonAsync(resultPath, result, cancellationToken);
+
+        if (result.JudgedAt is not null)
+            DropMarker(marker);
+    }
+
+    /// <summary>레코드를 쓰는 중일 수 있는 표지는 이 시간 동안 치우지 않는다.</summary>
+    private static readonly TimeSpan MarkerGrace = TimeSpan.FromMinutes(10);
+
+    public async Task<IReadOnlyList<(string Date, StoredResult Result)>> ListUnjudgedAsync(
+        string scenarioId, CancellationToken cancellationToken = default)
+    {
+        var dir = _paths.UnjudgedDir(scenarioId); // 형식 위반이면 ArgumentException(→400)
+        var found = new List<(string Date, StoredResult Result)>();
+        if (!Directory.Exists(dir))
+            return found;
+        foreach (var marker in new DirectoryInfo(dir).EnumerateFiles("*" + StoragePaths.UnjudgedExtension))
+        {
+            var (date, imageId) = StoragePaths.ParseUnjudgedMarker(marker.Name);
+            var record = await ReadResultAsync(scenarioId, date, imageId, cancellationToken);
+            if (record?.Unjudged is not null)
+                found.Add((date, record));
+            else if (record is not null || DateTime.UtcNow - marker.LastWriteTimeUtc > MarkerGrace)
+                DropMarker(marker.FullName);
+        }
+        found.Sort((a, b) => NewestFirst(b.Result, a.Result));
+        return found;
+    }
+
+    /// <summary>표지는 파생 색인이라 지우지 못해도 저장은 성공이다 — 다음 읽기가 다시 치운다.</summary>
+    private static void DropMarker(string path)
+    {
+        try { File.Delete(path); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
     }
 
     public async Task<IReadOnlyList<StoredResult>> ListAsync(

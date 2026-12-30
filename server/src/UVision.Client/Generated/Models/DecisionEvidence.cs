@@ -144,6 +144,14 @@ namespace UVision.Client.Models
 #else
         public string TierVersion { get; set; }
 #endif
+        /// <summary>The unjudged property</summary>
+#if NETSTANDARD2_1_OR_GREATER || NETCOREAPP3_1_OR_GREATER
+#nullable enable
+        public string? Unjudged { get; set; }
+#nullable restore
+#else
+        public string Unjudged { get; set; }
+#endif
         /// <summary>
         /// Instantiates a new <see cref="global::UVision.Client.Models.DecisionEvidence"/> and sets the default values.
         /// </summary>
@@ -189,6 +197,7 @@ namespace UVision.Client.Models
                 { "scenario_id", n => { ScenarioId = n.GetStringValue(); } },
                 { "settled_by", n => { SettledBy = n.GetObjectValue<global::UVision.Client.Models.SettledBy>(global::UVision.Client.Models.SettledBy.CreateFromDiscriminatorValue); } },
                 { "tier_version", n => { TierVersion = n.GetStringValue(); } },
+                { "unjudged", n => { Unjudged = n.GetStringValue(); } },
             };
         }
         /// <summary>
@@ -218,6 +227,7 @@ namespace UVision.Client.Models
             writer.WriteStringValue("scenario_id", ScenarioId);
             writer.WriteObjectValue<global::UVision.Client.Models.SettledBy>("settled_by", SettledBy);
             writer.WriteStringValue("tier_version", TierVersion);
+            writer.WriteStringValue("unjudged", Unjudged);
             writer.WriteAdditionalData(AdditionalData);
         }
     }
