@@ -93,15 +93,7 @@ public static class OpcUaTrust
     public static async Task<OpcUaTestClient> ConnectTrustedAsync(OpcUaServerFixture server, string name)
     {
         var pki = Path.Combine(server.Root, "client-pki-" + name);
-        // 첫 시도의 «실패» 는 거절이 아니라 시간 초과일 수도 있다 — 부하가 큰 실행에서는 서버가 인증서를 처리해 거절 폴더에 두기 전에 8초가
-        // 지난다(거절 폴더가 아직 없어 이 절차 전체가 «찾지 못함» 으로 무너지고, 시험들이 공유하는 신뢰 클라이언트가 함께 실패했다).
-        // 그래서 거절 인증서가 나타났는지를 직접 기다리고, 나타나지 않았으면 첫 시도를 되풀이한다.
-        for (var attempt = 1; ; attempt++)
-        {
-            await Assert.ThrowsAnyAsync<Exception>(() =>
-                OpcUaTestClient.ConnectAsync(pki, server.EndpointUrl, name, TimeSpan.FromSeconds(8)));
-            if (await WaitForRejectedAsync(server, name, TimeSpan.FromSeconds(10)) || attempt >= 3) break;
-        }
+        await ConnectUntilRejectedAsync(server, pki, name);
         TrustRejected(server, name);
         // 서버가 신뢰 목록을 캐시할 수 있어 짧게 간격을 두고 몇 번 다시 시도한다.
         Exception? last = null;
@@ -120,7 +112,21 @@ public static class OpcUaTrust
         throw new InvalidOperationException("trusted client could not connect", last);
     }
 
-    private static string[] RejectedCertificates(OpcUaServerFixture server, string name)
+    /// <summary>신뢰되지 않은 인증서로 접속을 시도해, 서버가 그 인증서를 거절 폴더에 둘 때까지 되풀이한다.</summary>
+    public static async Task ConnectUntilRejectedAsync(OpcUaServerFixture server, string pki, string name)
+    {
+        // 첫 시도의 «실패» 는 거절이 아니라 시간 초과일 수도 있다 — 부하가 큰 실행에서는 서버가 인증서를 처리해 거절 폴더에 두기 전에 8초가
+        // 지난다(거절 폴더가 아직 없어 이 절차 전체가 «찾지 못함» 으로 무너지고, 시험들이 공유하는 신뢰 클라이언트가 함께 실패했다).
+        // 그래서 거절 인증서가 나타났는지를 직접 기다리고, 나타나지 않았으면 첫 시도를 되풀이한다.
+        for (var attempt = 1; ; attempt++)
+        {
+            await Assert.ThrowsAnyAsync<Exception>(() =>
+                OpcUaTestClient.ConnectAsync(pki, server.EndpointUrl, name, TimeSpan.FromSeconds(8)));
+            if (await WaitForRejectedAsync(server, name, TimeSpan.FromSeconds(10)) || attempt >= 3) break;
+        }
+    }
+
+    public static string[] RejectedCertificates(OpcUaServerFixture server, string name)
     {
         var rejected = Path.Combine(server.ServerPki, "rejected", "certs");
         // 폴더는 스택이 첫 거절에서 만든다 — 아직 없으면 «아직 없음» 이다.
@@ -328,10 +334,8 @@ public sealed class OpcUaResultTests(OpcUaServerFixture server, ITestOutputHelpe
         var pki = Path.Combine(server.Root, "client-pki-" + name);
 
         // 1) 신뢰 목록에 없는 인증서 — 접속이 안 되고, 서버가 그 인증서를 거절 폴더에 둔다.
-        await Assert.ThrowsAnyAsync<Exception>(() =>
-            OpcUaTestClient.ConnectAsync(pki, server.EndpointUrl, name, TimeSpan.FromSeconds(8)));
-        var rejected = Directory.EnumerateFiles(Path.Combine(server.ServerPki, "rejected", "certs"), "UVisionTestClient-flow *.der").ToArray();
-        Assert.NotEmpty(rejected);
+        await OpcUaTrust.ConnectUntilRejectedAsync(server, pki, name);
+        Assert.NotEmpty(OpcUaTrust.RejectedCertificates(server, name));
         Assert.False(Directory.Exists(Path.Combine(server.ServerPki, "trusted", "certs"))
             && Directory.EnumerateFiles(Path.Combine(server.ServerPki, "trusted", "certs"), "UVisionTestClient-flow *.der").Any());
         foreach (var root in new[] { server.ServerPki, pki })
