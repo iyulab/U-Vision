@@ -1201,6 +1201,62 @@
         }
       }
     },
+    "/api/u-vision/tablets/report": {
+      "post": {
+        "tags": [
+          "U-Vision"
+        ],
+        "operationId": "ReportTablet",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TabletReport"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/u-vision/tablets": {
+      "get": {
+        "tags": [
+          "U-Vision"
+        ],
+        "operationId": "ListTablets",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/TabletState"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/u-vision/scenario-types": {
       "get": {
         "tags": [
@@ -11539,6 +11595,62 @@
       "Stream": {
         "type": "string",
         "format": "binary"
+      },
+      "TabletReport": {
+        "required": [
+          "device_id",
+          "waiting"
+        ],
+        "type": "object",
+        "properties": {
+          "device_id": {
+            "type": "string"
+          },
+          "device_label": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "waiting": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "oldest_captured_at": {
+            "type": "string"
+          }
+        }
+      },
+      "TabletState": {
+        "required": [
+          "device_id",
+          "waiting",
+          "reported_at",
+          "seconds_since"
+        ],
+        "type": "object",
+        "properties": {
+          "device_id": {
+            "type": "string"
+          },
+          "device_label": {
+            "type": "string"
+          },
+          "waiting": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "oldest_captured_at": {
+            "type": "string"
+          },
+          "reported_at": {
+            "type": "string"
+          },
+          "seconds_since": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
       },
       "TrainingAutoAttempt": {
         "required": [

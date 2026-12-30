@@ -9,6 +9,7 @@ public static class UVisionEndpoints
         group.MapAdminEndpoints();
         group.MapJudgeStatusEndpoints();
         group.MapInspectEndpoints();
+        group.MapTabletEndpoints();
         group.MapScenarioEndpoints();
         group.MapCriteriaEndpoints();
         group.MapReferenceEndpoints();

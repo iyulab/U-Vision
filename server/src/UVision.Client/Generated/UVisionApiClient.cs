@@ -23,6 +23,7 @@ using UVision.Client.Questions;
 using UVision.Client.Results;
 using UVision.Client.ScenarioTypes;
 using UVision.Client.Scenarios;
+using UVision.Client.Tablets;
 using UVision.Client.V2;
 namespace UVision.Client
 {
@@ -96,6 +97,11 @@ namespace UVision.Client
         public global::UVision.Client.ScenarioTypes.ScenarioTypesRequestBuilder ScenarioTypes
         {
             get => new global::UVision.Client.ScenarioTypes.ScenarioTypesRequestBuilder(PathParameters, RequestAdapter);
+        }
+        /// <summary>The tablets property</summary>
+        public global::UVision.Client.Tablets.TabletsRequestBuilder Tablets
+        {
+            get => new global::UVision.Client.Tablets.TabletsRequestBuilder(PathParameters, RequestAdapter);
         }
         /// <summary>The v2 property</summary>
         public global::UVision.Client.V2.V2RequestBuilder V2

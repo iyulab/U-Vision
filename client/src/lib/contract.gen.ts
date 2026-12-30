@@ -197,6 +197,8 @@ export interface Contract {
   StoredLabel?: StoredLabel
   StoredResult?: StoredResult
   Stream?: Stream
+  TabletReport?: TabletReport
+  TabletState?: TabletState
   TrainingAutoAttempt?: TrainingAutoAttempt
   TrainingAutoStart?: TrainingAutoStart
   TrainingAutoStatus?: TrainingAutoStatus
@@ -2232,6 +2234,28 @@ export interface StoredResult {
   unlisted_anomaly?: string
   vlm?: VlmOpinion
   unanswered?: string
+}
+/**
+ * This interface was referenced by `Contract`'s JSON-Schema
+ * via the `definition` "TabletReport".
+ */
+export interface TabletReport {
+  device_id: string
+  device_label?: null | string
+  waiting: number
+  oldest_captured_at?: string
+}
+/**
+ * This interface was referenced by `Contract`'s JSON-Schema
+ * via the `definition` "TabletState".
+ */
+export interface TabletState {
+  device_id: string
+  device_label?: string
+  waiting: number
+  oldest_captured_at?: string
+  reported_at: string
+  seconds_since: number
 }
 /**
  * This interface was referenced by `Contract`'s JSON-Schema

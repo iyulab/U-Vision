@@ -56,6 +56,11 @@ public sealed partial class StoragePaths
     public string EdgeTokenFile(string tokenId) =>
         Path.Combine(_root, EdgeSegment, "tokens", Id(tokenId) + ".json");
 
+    /// <summary>촬영 기기마다의 마지막 알림 <c>{DataPath}/edge/tablets/{deviceId}.json</c>.</summary>
+    public string TabletsDir() => Path.Combine(_root, EdgeSegment, "tablets");
+
+    public string TabletFile(string deviceId) => Path.Combine(TabletsDir(), Id(deviceId) + ".json");
+
     /// <summary>노드 레코드 디렉터리들의 부모 <c>{DataPath}/edge/nodes</c>.</summary>
     public string EdgeNodesDir() => Path.Combine(_root, EdgeSegment, "nodes");
 
