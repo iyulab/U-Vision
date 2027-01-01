@@ -51,7 +51,8 @@ try
 }
 catch (DetectionUnavailableResponse unavailable)
 {
-    // The engine could not decide (for example, the vision model is down). It keeps no record; send the image again later.
+    // The engine could not decide (for example, the vision model is down). It kept the photo as an `unjudged` record that can be
+    // judged later (POST /results/judge). Sending the image again adds a second record, unless it carries the same Idempotency-Key.
     Console.Error.WriteLine($"no decision: {unavailable.Reason}");
     return 1;
 }
