@@ -4,6 +4,8 @@ Changes to the `UVision.Hosting` and `UVision.Client` NuGet packages. Versions 0
 
 ## [Unreleased]
 
+## [0.16.0] - 2027-01-02
+
 ### Added
 - Photos taken while the judge (VLM, model or detector) does not answer stay on the server. Once it is back, a person presses «N건 다시 판정» in the day summary or the history and they are judged one after another, oldest first; the run can be stopped, tells how many need a look, and moves on to the next scenario when one still gets no answer. Each verdict goes into the record made when the photo arrived, so counts and dates do not shift.
 - `GET /results/unjudged` lists those photos and `POST /results/judge` judges one of them. Records carry `unjudged` (the reason, while there is no verdict) and `judged_at` (when it was judged later); `GET /results/summary` counts them in `unjudged`.
