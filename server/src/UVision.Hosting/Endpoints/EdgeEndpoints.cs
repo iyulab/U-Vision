@@ -102,7 +102,10 @@ public static class EdgeEndpoints
     {
         try
         {
-            foreach (var id in input.Scenarios.Distinct(StringComparer.Ordinal))
+            // 이미 배정돼 있던 지워진 시나리오는 막지 않는다 — 배정을 통째로 바꾸는 요청이라, 막으면 다른 시나리오를 배정할 길이 없어진다.
+            StoragePaths.Id(node_id);
+            var held = (await nodes.ListAsync(ct)).FirstOrDefault(n => n.NodeId == node_id)?.Scenarios ?? [];
+            foreach (var id in input.Scenarios.Distinct(StringComparer.Ordinal).Except(held, StringComparer.Ordinal))
                 if (await scenarios.GetAsync(id, ct) is null)
                     return Results.Problem(statusCode: 400, detail: $"시나리오 없음: {id}");
             return await nodes.SetScenariosAsync(node_id, input.Scenarios, ct) is { } node

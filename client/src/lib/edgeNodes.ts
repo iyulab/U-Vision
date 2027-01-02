@@ -1,4 +1,4 @@
-import type { EdgeNode } from './types'
+import type { EdgeNode, Scenario } from './types'
 
 /**
  * 엣지 노드 목록의 화면 문구 — 서버가 준 값을 «운영자가 무엇을 봐야 하는가» 로 읽는다. 순수 함수만 둔다(시계는 인자로 받는다).
@@ -18,6 +18,8 @@ export interface NodeFlag {
 export interface NodeRow {
   node: EdgeNode
   revoked: boolean
+  /** 연락이 끊겼거나(또는 연결된 적 없거나) 회수됐다 — 이 노드가 보낸 마지막 값은 지금의 값이 아니다. */
+  lost: boolean
   /** 가장 심각한 깃발의 심각도(없으면 null) — 줄의 색을 정한다. */
   worst: FlagSeverity | null
   flags: NodeFlag[]
@@ -54,7 +56,7 @@ export function describeNode(node: EdgeNode, now: number): NodeRow {
 
   if (revoked) {
     flags.push({ severity: 'info', text: '회수됨 — 이 노드의 자격은 더는 통하지 않습니다' })
-    return { node, revoked, worst: 'info', flags, lastSeenText: lastSeenOf(node, now), backlogText: null }
+    return { node, revoked, lost: true, worst: 'info', flags, lastSeenText: lastSeenOf(node, now), backlogText: null }
   }
 
   const seenAge = ageMs(node.last_seen, now)
@@ -115,6 +117,7 @@ export function describeNode(node: EdgeNode, now: number): NodeRow {
   return {
     node,
     revoked,
+    lost: seenAge === null || seenAge > STALE_AFTER_MS,
     worst,
     flags,
     lastSeenText: lastSeenOf(node, now),
@@ -144,6 +147,11 @@ export function validateTokenInput(name: string, ttlMinutes: number): string | n
   if (/[\u0000-\u001f\u007f]/.test(trimmed)) return '이름에 제어 문자를 쓸 수 없습니다.'
   if (!Number.isInteger(ttlMinutes) || ttlMinutes < 1 || ttlMinutes > 1440) return '유효 시간은 1~1440분이어야 합니다.'
   return null
+}
+
+/** 노드에 배정해도 하는 일이 없는 시나리오인가 — 노드는 영상 규칙만 돌린다(사진 판정은 하지 않는다). */
+export function idleOnNode(scenario: Pick<Scenario, 'rules'>): boolean {
+  return (scenario.rules ?? []).length === 0
 }
 
 /** 선택한 시나리오가 노드에 배정된 것과 다른가(저장 버튼의 활성 조건). 순서는 보지 않는다. */

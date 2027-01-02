@@ -19,8 +19,9 @@ vi.mock('../lib/api', () => ({
 import { EdgeNodesPanel } from './EdgeNodesPanel'
 
 const scenarios = [
-  { scenario_id: 'line1', name: '1라인' },
-  { scenario_id: 'line2', name: '2라인' },
+  { scenario_id: 'line1', name: '1라인', rules: [{ id: 'r', kind: 'count', source: 'cam' }] },
+  { scenario_id: 'line2', name: '2라인', rules: [{ id: 'r', kind: 'count', source: 'cam' }] },
+  { scenario_id: 'photo', name: '기판 검사' },
 ] as unknown as Scenario[]
 
 function node(over: Partial<EdgeNode> = {}): EdgeNode {
@@ -122,6 +123,38 @@ describe('EdgeNodesPanel', () => {
 
     await waitFor(() => expect(setEdgeNodeScenarios).toHaveBeenCalledWith('node_aaaa', ['line1', 'line2'], '1234'))
     await waitFor(() => expect(listEdgeNodes).toHaveBeenCalledTimes(2)) // 저장 뒤 다시 읽는다
+  })
+
+  it('says a photo scenario does nothing on a node, both on the card and in the editor', async () => {
+    listEdgeNodes.mockResolvedValue([node({ scenarios: ['photo'] })])
+    render(<EdgeNodesPanel scenarios={scenarios} runWithPin={runWithPin} />)
+    fireEvent.click(screen.getByRole('button', { name: '노드 불러오기' }))
+    expect((await screen.findByText(/^배정:/)).textContent).toContain('이 노드가 하는 일이 없음')
+    fireEvent.click(screen.getByRole('button', { name: '배정 편집' }))
+    expect(screen.getByLabelText(/기판 검사 .*하는 일이 없음/)).toBeTruthy()
+  })
+
+  it('lists a deleted scenario that is still assigned, so it can be taken off', async () => {
+    listEdgeNodes.mockResolvedValue([node({ scenarios: ['gone', 'line1'] })])
+    setEdgeNodeScenarios.mockResolvedValue(node())
+    render(<EdgeNodesPanel scenarios={scenarios} runWithPin={runWithPin} />)
+    fireEvent.click(screen.getByRole('button', { name: '노드 불러오기' }))
+    fireEvent.click(await screen.findByRole('button', { name: '배정 편집' }))
+    fireEvent.click(screen.getByLabelText('gone (지워진 시나리오)'))
+    fireEvent.click(screen.getByRole('button', { name: '배정 저장' }))
+    await waitFor(() => expect(setEdgeNodeScenarios).toHaveBeenCalledWith('node_aaaa', ['line1'], '1234'))
+  })
+
+  it('shows a failed assignment inside the card where it was pressed', async () => {
+    listEdgeNodes.mockResolvedValue([node()])
+    setEdgeNodeScenarios.mockRejectedValue(new Error('시나리오 없음: line2'))
+    render(<EdgeNodesPanel scenarios={scenarios} runWithPin={runWithPin} />)
+    fireEvent.click(screen.getByRole('button', { name: '노드 불러오기' }))
+    const card = await screen.findByRole('listitem', { name: '노드 3라인 젯슨' })
+    fireEvent.click(within(card).getByRole('button', { name: '배정 편집' }))
+    fireEvent.click(within(card).getByLabelText('2라인'))
+    fireEvent.click(within(card).getByRole('button', { name: '배정 저장' }))
+    expect((await within(card).findByRole('alert')).textContent).toBe('시나리오 없음: line2')
   })
 
   it('revokes only after a second, explicit confirmation', async () => {

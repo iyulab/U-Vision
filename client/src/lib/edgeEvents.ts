@@ -17,6 +17,16 @@ export interface CurrentLine {
   stale: boolean
 }
 
+/** 마지막으로 들은 값이 «지금» 의 값일 수 있는가 — 노드의 연락과 지금 배정 · 구성에서 나온다. 주지 않으면 사건만 보고 읽는다. */
+export interface CurrentContext {
+  /** 노드와 연락이 끊겼거나 회수됐다 — 어느 값도 지금의 것이 아니다. */
+  nodeLost: boolean
+  /** 노드에 지금 배정된 시나리오. */
+  assigned: readonly string[]
+  /** 시나리오가 지금 가진 규칙 id — 지워진 시나리오면 undefined. */
+  rulesOf: (scenarioId: string) => readonly string[] | undefined
+}
+
 export interface CurrentView {
   counts: CurrentLine[]
   alarms: CurrentLine[]
@@ -100,13 +110,28 @@ function describeSource(s: EdgeCurrentSource): CurrentLine {
   }
 }
 
+/** 아무도 더는 새로 말하지 않는 값인가 — 그렇다면 왜인지. 새 사건이 올 수 없는 값을 «정상» 으로 보이면 소리 없는 실패다. */
+function silentReason(context: CurrentContext | undefined, scenarioId: string, rule?: string): string | null {
+  if (!context) return null
+  if (context.nodeLost) return '노드와 연락이 끊김'
+  if (!context.assigned.includes(scenarioId)) return `이 노드에 지금 배정되지 않은 시나리오(${scenarioId})`
+  const rules = context.rulesOf(scenarioId)
+  if (!rules) return `지워진 시나리오(${scenarioId})`
+  if (rule === undefined ? rules.length === 0 : !rules.includes(rule)) return '시나리오에 지금 없는 규칙'
+  return null
+}
+
+function silence(line: CurrentLine, reason: string | null): CurrentLine {
+  return reason === null ? line : { ...line, text: `${line.text} · 지금 값이 아님 — ${reason}, 마지막으로 들은 것`, tone: 'muted', stale: true }
+}
+
 /** 서버가 파생한 «지금 상태» 를 줄로. 값이 하나도 없으면 세 목록이 모두 비어 있다 — 호출부가 «아직 사건이 없습니다» 를 보인다. */
-export function describeCurrent(view: EdgeNodeEvents): CurrentView {
+export function describeCurrent(view: EdgeNodeEvents, context?: CurrentContext): CurrentView {
   const { counts, alarms, sources } = view.current
   return {
-    counts: counts.map((c) => describeCount(c, sources)),
-    alarms: alarms.map((a) => describeAlarm(a, sources)),
-    sources: sources.map(describeSource),
+    counts: counts.map((c) => silence(describeCount(c, sources), silentReason(context, c.scenario_id, c.rule))),
+    alarms: alarms.map((a) => silence(describeAlarm(a, sources), silentReason(context, a.scenario_id, a.rule))),
+    sources: sources.map((s) => silence(describeSource(s), silentReason(context, s.scenario_id))),
   }
 }
 

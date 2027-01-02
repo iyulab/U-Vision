@@ -22,6 +22,10 @@ Changes to the `UVision.Hosting` and `UVision.Client` NuGet packages. Versions 0
 - A `VLM_API_KEY` with characters that cannot be sent, typically a comment after an empty value, made every judgement fail as if the server were down. The engine now says so and does not start.
 - Opened over plain http, the camera screen showed a program error. It now says to open the https address.
 - With the shutter, the large verdict stayed up to ten seconds after the product was replaced, so an «OK» could lie over the next, defective one. Motion now folds it away as in auto capture.
+- The node screen kept showing the last count and camera state in green after the scenario was taken off the node or deleted, or after the node went silent. Such values now say they are not current, and why. While the values are open, the node's last contact and warnings refresh with them.
+- A node that still had a deleted scenario assigned refused every other assignment, and the screen did not show the deleted one. It can now be seen and taken off, and no longer blocks the rest.
+- Assigning a photo inspection to a node looked as if the node would inspect. The screen now says the node has nothing to do for it, and that nodes count and raise count alarms but do not judge products.
+- A failed assignment is shown in the node's card instead of at the top of the page.
 - When the training server refused a large dataset (for example, because the token had expired), the screen only said that copying to a stream failed. It now shows the server's reason, such as 401.
 - The training server's status stayed at "no calls yet" after training had failed to start. It now shows the last error.
 - When the dedicated model did not answer and the VLM did, the "cannot judge" panel called the VLM's opinion the ML's.

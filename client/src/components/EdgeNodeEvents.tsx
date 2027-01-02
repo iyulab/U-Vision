@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 
 import type { PinRunResult } from '../hooks/usePin'
 import { listEdgeNodeEvents } from '../lib/api'
-import { clock, describeCurrent, describeEvent, type CurrentLine, type Tone } from '../lib/edgeEvents'
+import { clock, describeCurrent, describeEvent, type CurrentContext, type CurrentLine, type Tone } from '../lib/edgeEvents'
 import type { EdgeNodeEvents } from '../lib/types'
 
 type RunWithPin = (action: (pin: string) => Promise<void>) => Promise<PinRunResult>
@@ -20,9 +20,20 @@ const TONE_STYLE: Record<Tone, string> = {
 /**
  * 노드가 보낸 사건 — 규칙별 «지금 센 값 · 경보 · 소스 상태» 와 최근 사건 목록(최신 먼저). 읽기 전용이고 판정에 쓰이지 않는다.
  * 열면 주기적으로 다시 읽는다. PIN 을 주지 않으면(취소 · 불일치) 다시 묻지 않고 닫는다 — 주기 읽기가 PIN 창을 반복해 띄우면 안 된다.
- * 값은 서버가 사건 장부에서 파생한 것을 그대로 보이며, 소스가 정상이 아니면 센 값은 지우지 않고 «낡음» 으로 표시한다.
+ * 값은 서버가 사건 장부에서 파생한 것을 그대로 보이며, 소스가 정상이 아니거나 더는 새 값이 올 수 없으면(연락 끊김 · 배정에서 빠짐) 지우지
+ * 않고 «지금 값이 아님» 으로 표시한다. `onRead` 는 주기 읽기마다 함께 부른다 — 노드 카드의 연락 · 깃발이 이 칸보다 낡지 않게.
  */
-export function EdgeNodeEventsSection({ nodeId, runWithPin }: { nodeId: string; runWithPin: RunWithPin }) {
+export function EdgeNodeEventsSection({
+  nodeId,
+  runWithPin,
+  context,
+  onRead,
+}: {
+  nodeId: string
+  runWithPin: RunWithPin
+  context?: CurrentContext
+  onRead?: (pin: string) => Promise<void>
+}) {
   const [open, setOpen] = useState(false)
   const [view, setView] = useState<EdgeNodeEvents | null>(null)
   const [readAt, setReadAt] = useState<string | null>(null)
@@ -30,8 +41,10 @@ export function EdgeNodeEventsSection({ nodeId, runWithPin }: { nodeId: string; 
 
   // 주기 읽기는 오래 산 타이머가 부르므로 최신 러너를 ref 로 든다(렌더 중 ref 를 쓰지 않고 effect 에서 갱신).
   const runRef = useRef(runWithPin)
+  const onReadRef = useRef(onRead)
   useEffect(() => {
     runRef.current = runWithPin
+    onReadRef.current = onRead
   })
   const inFlight = useRef(false)
 
@@ -44,6 +57,7 @@ export function EdgeNodeEventsSection({ nodeId, runWithPin }: { nodeId: string; 
         setView(v)
         setReadAt(new Date().toISOString())
         setError(null)
+        await onReadRef.current?.(pin)
       })
       if (result !== 'ok') {
         setOpen(false)
@@ -67,7 +81,7 @@ export function EdgeNodeEventsSection({ nodeId, runWithPin }: { nodeId: string; 
     }
   }, [open, load])
 
-  const current = view ? describeCurrent(view) : null
+  const current = view ? describeCurrent(view, context) : null
   const events = view ? view.events.map(describeEvent) : []
   const none = current !== null && current.counts.length + current.alarms.length + current.sources.length === 0 && events.length === 0
 

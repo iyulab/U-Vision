@@ -39,6 +39,29 @@ describe('describeCurrent', () => {
     expect(unknown.text).toContain('알 수 없는 상태')
   })
 
+  it('never shows a value nobody can update any more as current', () => {
+    const now = { nodeLost: false, assigned: ['s'], rulesOf: () => ['stock'] }
+    const v = view({ counts: [count], sources: [source('ok')] })
+    expect(describeCurrent(v, now).counts[0]).toMatchObject({ tone: 'ok', stale: false })
+    expect(describeCurrent(v, now).sources[0]).toMatchObject({ tone: 'ok', stale: false })
+
+    const cases = [
+      [{ ...now, nodeLost: true }, '연락이 끊김'],
+      [{ ...now, assigned: [] }, '배정되지 않은'],
+      [{ ...now, rulesOf: () => [] }, '지금 없는 규칙'],
+      [{ ...now, rulesOf: () => undefined }, '지워진 시나리오'],
+    ] as const
+    for (const [context, why] of cases) {
+      const got = describeCurrent(v, context)
+      for (const line of [got.counts[0], got.sources[0]]) {
+        expect(line).toMatchObject({ tone: 'muted', stale: true })
+        expect(line.text).toContain('지금 값이 아님')
+        expect(line.text).toContain(why)
+      }
+      expect(got.counts[0].text).toContain('4개') // 지우지는 않는다
+    }
+  })
+
   it('does not mix up sources of different scenarios', () => {
     const other = { ...source('no_signal'), scenario_id: 'other' }
     expect(describeCurrent(view({ counts: [count], sources: [other] })).counts[0].stale).toBe(false)

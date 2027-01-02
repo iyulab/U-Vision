@@ -171,6 +171,23 @@ public class EdgeConfigTests
     }
 
     [Fact]
+    public async Task ADeletedScenarioStillAssigned_DoesNotBlockAssigningAnother_ButANewUnknownOneIsRefused()
+    {
+        using var f = new ConfigFactory();
+        var admin = Admin(f);
+        var (_, nodeId) = await NodeAsync(f);
+        await SeedCountingAsync(admin, "gone");
+        await SeedCountingAsync(admin, "kept");
+        await admin.PutAsJsonAsync($"{Base}/nodes/{nodeId}/scenarios", new { scenarios = new[] { "gone" } });
+        await admin.DeleteAsync("/api/u-vision/scenarios/gone");
+
+        Task<HttpResponseMessage> Put(params string[] scenarios) => admin.PutAsJsonAsync($"{Base}/nodes/{nodeId}/scenarios", new { scenarios });
+        Assert.Equal(HttpStatusCode.OK, (await Put("gone", "kept")).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await Put("kept")).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await Put("kept", "gone")).StatusCode);
+    }
+
+    [Fact]
     public async Task AMonitoringScenario_ReachesTheNodeWithItsRules_AndOnlyACameraAlias()
     {
         using var f = new ConfigFactory();

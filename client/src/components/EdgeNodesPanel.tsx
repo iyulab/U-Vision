@@ -2,7 +2,7 @@ import { useState } from 'react'
 
 import { issueEdgeToken, listEdgeNodes, revokeEdgeNode, setEdgeNodeScenarios } from '../lib/api'
 import type { PinRunResult } from '../hooks/usePin'
-import { assignmentChanged, describeNode, sortRows, validateTokenInput, type FlagSeverity } from '../lib/edgeNodes'
+import { assignmentChanged, describeNode, idleOnNode, sortRows, validateTokenInput, type FlagSeverity } from '../lib/edgeNodes'
 import type { EdgeNode, EdgeTokenIssued, Scenario } from '../lib/types'
 import { EdgeNodeEventsSection } from './EdgeNodeEvents'
 
@@ -24,7 +24,7 @@ type RunWithPin = (action: (pin: string) => Promise<void>) => Promise<PinRunResu
 /**
  * 엣지 노드 — 현장 추론 장비(에이전트)의 목록과 관리. 노드 목록은 관리자만 읽으므로(무인증 읽기가 아니다) 첫 조회에서 PIN 을 받는다.
  * 보이는 것은 서버가 준 값 그대로다: 마지막 연락 · 배정된 시나리오 · 에이전트가 스스로 보고한 대기/버린 크롭/따로 둔 항목 · 시계 어긋남.
- * 판정에는 쓰이지 않는 관찰 화면이며, 하는 일은 셋이다 — 등록 토큰 발급 · 시나리오 배정 · 회수(되돌릴 수 없음).
+ * 사진 판정에는 쓰이지 않는 관찰 화면이며, 하는 일은 셋이다 — 등록 토큰 발급 · 시나리오 배정 · 회수(되돌릴 수 없음).
  */
 export function EdgeNodesPanel({ scenarios, runWithPin }: { scenarios: Scenario[]; runWithPin: RunWithPin }) {
   const [nodes, setNodes] = useState<EdgeNode[] | null>(null)
@@ -32,14 +32,17 @@ export function EdgeNodesPanel({ scenarios, runWithPin }: { scenarios: Scenario[
   const [loadedAt, setLoadedAt] = useState(0)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  /** 오류가 난 노드 — 그 카드 안에 보인다(목록이 길면 맨 위 알림은 누른 자리에서 안 보인다). */
+  const [errorNode, setErrorNode] = useState<string | null>(null)
 
   const [tokenName, setTokenName] = useState('')
   const [ttl, setTtl] = useState(60)
   const [issued, setIssued] = useState<EdgeTokenIssued | null>(null)
 
-  async function guarded(action: (pin: string) => Promise<void>): Promise<boolean> {
+  async function guarded(action: (pin: string) => Promise<void>, nodeId: string | null = null): Promise<boolean> {
     setBusy(true)
     setError(null)
+    setErrorNode(nodeId)
     try {
       const result = await runWithPin(action)
       if (result === 'unauthorized') setError('PIN 이 올바르지 않습니다.')
@@ -52,12 +55,14 @@ export function EdgeNodesPanel({ scenarios, runWithPin }: { scenarios: Scenario[
     }
   }
 
+  async function readNodes(pin: string): Promise<void> {
+    const list = await listEdgeNodes(pin)
+    setNodes(list)
+    setLoadedAt(Date.now())
+  }
+
   async function refresh(): Promise<boolean> {
-    return guarded(async (pin) => {
-      const list = await listEdgeNodes(pin)
-      setNodes(list)
-      setLoadedAt(Date.now())
-    })
+    return guarded(readNodes)
   }
 
   async function issue() {
@@ -71,7 +76,7 @@ export function EdgeNodesPanel({ scenarios, runWithPin }: { scenarios: Scenario[
   async function assign(nodeId: string, selected: string[]): Promise<boolean> {
     const ok = await guarded(async (pin) => {
       await setEdgeNodeScenarios(nodeId, selected, pin)
-    })
+    }, nodeId)
     if (ok) await refresh()
     return ok
   }
@@ -79,7 +84,7 @@ export function EdgeNodesPanel({ scenarios, runWithPin }: { scenarios: Scenario[
   async function revoke(nodeId: string): Promise<void> {
     const ok = await guarded(async (pin) => {
       await revokeEdgeNode(nodeId, pin)
-    })
+    }, nodeId)
     if (ok) await refresh()
   }
 
@@ -90,10 +95,14 @@ export function EdgeNodesPanel({ scenarios, runWithPin }: { scenarios: Scenario[
     <div className="max-w-3xl space-y-5">
       <p className="text-sm text-slate-400">
         현장의 추론 장비(에이전트)가 엔진에 나가는 방향으로만 연결합니다. 이 화면은 노드 목록을 읽고, 등록 토큰을 발급하고, 노드에
-        시나리오를 배정하고, 노드를 회수합니다. 판정에는 쓰이지 않습니다.
+        시나리오를 배정하고, 노드를 회수합니다.
+      </p>
+      <p className="text-sm text-slate-400">
+        노드가 하는 일은 고정 카메라 영상에서 <strong className="font-semibold text-slate-300">개수를 세고 개수 경보를 내는 것</strong>까지입니다 —
+        지나가는 제품의 불량은 판정하지 않습니다. 영상 시나리오는 아직 관리 화면에서 만들 수 없고 시나리오 API 로 만듭니다.
       </p>
 
-      {error && <div className="rounded-lg bg-red-600/90 px-4 py-2 text-sm">{error}</div>}
+      {error && errorNode === null && <div className="rounded-lg bg-red-600/90 px-4 py-2 text-sm">{error}</div>}
 
       <section className="space-y-3 rounded-2xl border border-slate-700 bg-slate-800/50 p-5" aria-labelledby="edge-token">
         <h2 id="edge-token" className="text-sm font-semibold text-slate-200">
@@ -164,7 +173,7 @@ export function EdgeNodesPanel({ scenarios, runWithPin }: { scenarios: Scenario[
         ) : (
           <ul className="space-y-3">
             {rows.map((row) => (
-              <NodeCard key={row.node.node_id} row={row} scenarios={scenarios} busy={busy} onAssign={assign} onRevoke={revoke} runWithPin={runWithPin} />
+              <NodeCard key={row.node.node_id} row={row} scenarios={scenarios} busy={busy} error={errorNode === row.node.node_id ? error : null} onAssign={assign} onRevoke={revoke} runWithPin={runWithPin} onRead={readNodes} />
             ))}
           </ul>
         )}
@@ -177,22 +186,34 @@ function NodeCard({
   row,
   scenarios,
   busy,
+  error,
   onAssign,
   onRevoke,
   runWithPin,
+  onRead,
 }: {
   row: ReturnType<typeof describeNode>
   scenarios: Scenario[]
   busy: boolean
+  error: string | null
   onAssign: (nodeId: string, selected: string[]) => Promise<boolean>
   onRevoke: (nodeId: string) => Promise<void>
   runWithPin: RunWithPin
+  onRead: (pin: string) => Promise<void>
 }) {
   const { node } = row
   const [editing, setEditing] = useState(false)
   const [selected, setSelected] = useState<string[]>(node.scenarios)
   const [confirmRevoke, setConfirmRevoke] = useState(false)
-  const nameOf = (id: string) => scenarios.find((s) => s.scenario_id === id)?.name ?? id
+  const scenarioOf = (id: string) => scenarios.find((s) => s.scenario_id === id)
+  const nameOf = (id: string) => {
+    const s = scenarioOf(id)
+    if (!s) return `${id} (지워진 시나리오)`
+    return idleOnNode(s) ? `${s.name} (영상 규칙이 없어 이 노드가 하는 일이 없음)` : s.name
+  }
+  // 지워진 시나리오도 편집기에 보인다 — 보이지 않으면 배정에서 뺄 수 없다.
+  const gone = node.scenarios.filter((id) => !scenarioOf(id))
+  const choices = [...scenarios.map((s) => s.scenario_id), ...gone]
 
   return (
     <li
@@ -229,26 +250,39 @@ function NodeCard({
         </ul>
       )}
 
-      <EdgeNodeEventsSection nodeId={node.node_id} runWithPin={runWithPin} />
+      <EdgeNodeEventsSection
+        nodeId={node.node_id}
+        runWithPin={runWithPin}
+        onRead={onRead}
+        context={{
+          nodeLost: row.lost,
+          assigned: node.scenarios,
+          rulesOf: (id) => {
+            const s = scenarioOf(id)
+            return s && (s.rules ?? []).map((r) => r.id)
+          },
+        }}
+      />
 
       {!row.revoked && (
         <div className="space-y-2 pt-1">
           {editing ? (
             <fieldset className="space-y-1 rounded-lg border border-slate-700 p-3">
               <legend className="px-1 text-xs text-slate-400">배정할 시나리오 (저장하면 전체 교체)</legend>
-              {scenarios.length === 0 && <p className="text-xs text-slate-400">시나리오가 없습니다.</p>}
-              {scenarios.map((s) => (
-                <label key={s.scenario_id} className="flex items-center gap-2 text-sm">
+              {choices.length === 0 && <p className="text-xs text-slate-400">시나리오가 없습니다.</p>}
+              {choices.map((id) => (
+                <label key={id} className="flex items-center gap-2 text-sm">
                   <input
                     type="checkbox"
-                    checked={selected.includes(s.scenario_id)}
+                    checked={selected.includes(id)}
                     onChange={(e) =>
-                      setSelected((prev) => (e.target.checked ? [...prev, s.scenario_id] : prev.filter((x) => x !== s.scenario_id)))
+                      setSelected((prev) => (e.target.checked ? [...prev, id] : prev.filter((x) => x !== id)))
                     }
                   />
-                  <span>{s.name}</span>
+                  <span>{nameOf(id)}</span>
                 </label>
               ))}
+              {error && <p role="alert" className="text-sm text-red-300">{error}</p>}
               <div className="flex gap-2 pt-1">
                 <button
                   disabled={busy || !assignmentChanged(node.scenarios, selected)}
@@ -270,6 +304,7 @@ function NodeCard({
             </fieldset>
           ) : (
             <div className="flex flex-wrap gap-2">
+              {error && <p role="alert" className="w-full text-sm text-red-300">{error}</p>}
               <button
                 onClick={() => {
                   setSelected(node.scenarios)
