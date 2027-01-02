@@ -13,6 +13,7 @@ import { DayNav } from './DayNav'
 import { HeldCaptures } from './HeldCaptures'
 import { JudgeOutages } from './JudgeOutages'
 import { JudgeTrouble } from './JudgeTrouble'
+import { PeriodReport } from './PeriodReport'
 import { TabletQueues } from './TabletQueues'
 import { TrendView } from './TrendView'
 
@@ -51,7 +52,8 @@ export function DaySummary({
   const today = useLocalToday()
   const [picked, setPicked] = useState<string | null>(startDay)
   const day = picked ?? today
-  const [trend, setTrend] = useState(false)
+  const [view, setView] = useState<'day' | 'trend' | 'period'>('day')
+  const trend = view === 'trend'
   const res = useResource(
     day,
     async () => {
@@ -78,31 +80,33 @@ export function DaySummary({
 
   return (
     <div className="max-w-4xl space-y-4">
-      <DayNav day={day} today={today} onChange={(d) => setPicked(d === today ? null : d)} />
       <div role="group" aria-label="보는 길이" className="flex gap-2">
-        {[false, true].map((two) => (
+        {(['day', 'trend', 'period'] as const).map((v) => (
           <button
-            key={String(two)}
-            aria-pressed={trend === two}
-            onClick={() => setTrend(two)}
-            className={`min-h-11 rounded-lg px-4 text-sm font-medium ${trend === two ? 'bg-slate-200 text-slate-900' : 'bg-slate-700 text-slate-200 hover:bg-slate-600'}`}
+            key={v}
+            aria-pressed={view === v}
+            onClick={() => setView(v)}
+            className={`min-h-11 rounded-lg px-4 text-sm font-medium ${view === v ? 'bg-slate-200 text-slate-900' : 'bg-slate-700 text-slate-200 hover:bg-slate-600'}`}
           >
-            {two ? `이날까지 ${TREND_DAYS}일` : '하루'}
+            {v === 'day' ? '하루' : v === 'trend' ? `이날까지 ${TREND_DAYS}일` : '기간 보고'}
           </button>
         ))}
       </div>
+      {view !== 'period' && <DayNav day={day} today={today} onChange={(d) => setPicked(d === today ? null : d)} />}
       {day === today && <JudgeTrouble />}
       <HeldCaptures scenarios={scenarios} onJudged={() => void res.reload()} onLook={(id, on, ids) => onOpen(id, on, null, false, ids)} status={judgeStatus} />
       {day === today && <TabletQueues />}
-      {!trend && <JudgeOutages day={day} />}
-      {trend ? (
+      {view === 'day' && <JudgeOutages day={day} />}
+      {view === 'period' ? (
+        <PeriodReport scenarios={scenarios} last={day} today={today} />
+      ) : trend ? (
         <TrendView
           key={day}
           scenarios={scenarios}
           last={day}
           onPick={(d) => {
             setPicked(d === today ? null : d)
-            setTrend(false)
+            setView('day')
           }}
         />
       ) : res.loading ? (

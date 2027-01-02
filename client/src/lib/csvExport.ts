@@ -77,8 +77,13 @@ export function resultsToCsv(
     ...(opinions ? [r.vlm?.class, r.vlm?.confidence, r.vlm?.findings] : []),
     ...(unanswered ? [r.unanswered] : []),
   ])
-  return '﻿' + [header, ...rows].map((row) => row.map(cell).join(',')).join('\r\n') + '\r\n'
+  return csvOf([header, ...rows])
 }
+
+type Cell = string | number | boolean | undefined | null
+
+/** 줄들을 CSV 한 덩이로 — UTF-8 BOM · CRLF · 수식 막기를 모든 내보내기가 같이 쓴다. */
+export const csvOf = (rows: Cell[][]): string => '﻿' + rows.map((row) => row.map(cell).join(',')).join('\r\n') + '\r\n'
 
 /** 스프레드시트가 날짜로 읽는 현지 시각 — `2026-12-27 14:03:05`. */
 function localTime(d: Date): string {
@@ -87,7 +92,7 @@ function localTime(d: Date): string {
 }
 
 /** 한 셀 — 빈 값은 빈 칸, 쉼표 · 따옴표 · 줄바꿈은 따옴표로 감싼다. */
-function cell(value: string | number | boolean | undefined | null): string {
+function cell(value: Cell): string {
   if (value === undefined || value === null) return ''
   let s = String(value)
   // 수식 주입 — 스프레드시트가 =, +, -, @, 탭, CR 로 시작하는 셀을 수식으로 해석한다. 숫자는 그대로 둔다.
@@ -95,7 +100,7 @@ function cell(value: string | number | boolean | undefined | null): string {
   return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s
 }
 
-/** 파일 이름 — 시나리오 · 날짜. 둘 다 서버가 화이트리스트로 거른 id 라 그대로 쓴다. */
+/** 파일 이름 — 시나리오 · 날짜(기간이면 `첫날_끝날`). 둘 다 서버가 화이트리스트로 거른 id 라 그대로 쓴다. */
 export function csvFileName(scenarioId: string, date: string): string {
   return `u-vision-${scenarioId}-${date}.csv`
 }

@@ -7,6 +7,8 @@ Changes to the `UVision.Hosting` and `UVision.Client` NuGet packages. Versions 0
 ### Added
 
 - **The day summary says when the judge server was down.** The engine keeps each stretch in which a judge (`vlm` or `ml`) did not answer, from the first failed call to the first successful one, across restarts. `GET /judge-outages?from=&to=` returns them (no PIN; no endpoint address or error text).
+- **A report over a chosen period.** The day summary has «기간 보고»: pick a first and a last day (up to 92 days) and each scenario shows its totals, the share of verdicts a person checked, and the share of those the person corrected. Two CSV downloads: one line per day, or every record of the period.
+- `GET /results/summary` counts `labeled`: verdicts a person answered, including those they agreed with.
 
 ### Changed
 

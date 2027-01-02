@@ -2,7 +2,7 @@ import { useEffect, useEffectEvent, useRef, useState } from 'react'
 
 import { useResource } from '../hooks/useResource'
 
-import { deleteLabel, LabelConflictError, listLabels, listResultDates, listResults, listSources, putLabel, referResult } from '../lib/api'
+import { deleteLabel, LabelConflictError, listResultDates, listResults, listSources, putLabel, referResult } from '../lib/api'
 import { useLocalToday } from '../hooks/useToday'
 import { getDeviceId } from '../lib/deviceIdentity'
 import { localDayOf, utcDatesOfLocalDay } from '../lib/localDay'
@@ -10,7 +10,7 @@ import { classNameOf, labelMapOf, labelsOf, labelToneOf, operativeEventOf, undec
 import { hasReviewQueue, pendingReasons, pendingReviewCount, reviewStateOf } from '../lib/review'
 import { unansweredText, vlmOpinionText } from '../lib/judgeSources'
 import { classDistribution, percent, summarizeResults } from '../lib/resultSummary'
-import { deviceOf, devicesOf, deviceText, filterResults, hoursOf, isFiltered, NO_FILTER, takenAt, verdictChoices } from '../lib/resultFilter'
+import { deviceOf, devicesOf, deviceText, filterResults, hoursOf, isFiltered, NO_FILTER, verdictChoices } from '../lib/resultFilter'
 import type { ResultFilter } from '../lib/resultFilter'
 import { AnomalyImage } from './AnomalyImage'
 import { ConfirmDialog } from './ConfirmDialog'
@@ -24,24 +24,7 @@ import { classColorOf } from '../lib/labelColors'
 import type { Scenario, StoredLabel, StoredResult } from '../lib/types'
 import { termOf, verdictPillText } from '../lib/verification'
 import { csvFileName, downloadCsv, resultsToCsv } from '../lib/csvExport'
-
-/**
- * 한 화면의 결과 — 현지 하루에 걸친 폴더들에서 그 하루만 거른 것, 찍은 시각의 늦은 것부터. 라벨 · 사진 · 근거는 레코드가 든 폴더로
- * 찾아야 하므로 어느 폴더의 것인지 함께 둔다.
- */
-async function loadResults(scenarioId: string, dates: string[], localDay: string) {
-  const folders = await Promise.all(dates.map((d) => listResults(scenarioId, d)))
-  const dateOf = new Map<string, string>()
-  const results = folders.flatMap((items, i) =>
-    items.filter((r) => {
-      if (localDayOf(r.timestamp) !== localDay) return false
-      dateOf.set(r.image_id, dates[i])
-      return true
-    }),
-  )
-  results.sort((a, b) => takenAt(b).getTime() - takenAt(a).getTime())
-  return { results, dateOf }
-}
+import { loadLabels, loadResults } from '../lib/resultsOfDay'
 
 /** `before` 앞에서 기록이 있는 가장 늦은 현지 하루 — 없으면 null. 폴더는 UTC 라 열어 보아야 어느 현지 하루인지 안다. */
 async function latestDayBefore(scenarioId: string, before: string): Promise<string | null> {
@@ -59,9 +42,6 @@ async function openingDay(scenarioId: string, today: string): Promise<string> {
   if (latest === undefined || utcDatesOfLocalDay(today).includes(latest)) return today
   return (await latestDayBefore(scenarioId, today)) ?? today
 }
-
-const loadLabels = async (scenarioId: string, dates: string[]) =>
-  (await Promise.all(dates.map((d) => listLabels(scenarioId, d)))).flat()
 
 /**
  * 결과 조회 — 영속화된 과거 검사 기록을 시나리오·날짜별로 본다(무인증 읽기).

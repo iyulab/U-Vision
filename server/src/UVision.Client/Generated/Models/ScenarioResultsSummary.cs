@@ -38,6 +38,8 @@ namespace UVision.Client.Models
 #else
         public List<global::UVision.Client.Models.ResultsHour> Hours { get; set; }
 #endif
+        /// <summary>The labeled property</summary>
+        public int? Labeled { get; set; }
         /// <summary>The ng property</summary>
         public int? Ng { get; set; }
         /// <summary>The ok property</summary>
@@ -87,6 +89,7 @@ namespace UVision.Client.Models
                 { "corrected_to_ng", n => { CorrectedToNg = n.GetIntValue(); } },
                 { "corrected_to_ok", n => { CorrectedToOk = n.GetIntValue(); } },
                 { "hours", n => { Hours = n.GetCollectionOfObjectValues<global::UVision.Client.Models.ResultsHour>(global::UVision.Client.Models.ResultsHour.CreateFromDiscriminatorValue)?.AsList(); } },
+                { "labeled", n => { Labeled = n.GetIntValue(); } },
                 { "ng", n => { Ng = n.GetIntValue(); } },
                 { "ok", n => { Ok = n.GetIntValue(); } },
                 { "pending", n => { Pending = n.GetIntValue(); } },
@@ -108,6 +111,7 @@ namespace UVision.Client.Models
             writer.WriteIntValue("corrected_to_ng", CorrectedToNg);
             writer.WriteIntValue("corrected_to_ok", CorrectedToOk);
             writer.WriteCollectionOfObjectValues<global::UVision.Client.Models.ResultsHour>("hours", Hours);
+            writer.WriteIntValue("labeled", Labeled);
             writer.WriteIntValue("ng", Ng);
             writer.WriteIntValue("ok", Ok);
             writer.WriteIntValue("pending", Pending);

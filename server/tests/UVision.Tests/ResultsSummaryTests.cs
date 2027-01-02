@@ -44,6 +44,7 @@ public class ResultsSummaryTests
         var demo = Assert.Single(summary.Scenarios, s => s.ScenarioId == "demo");
         Assert.Equal((3, 1, 1, 1, 1), (demo.Total, demo.Ok, demo.Ng, demo.Abstained, demo.Corrected));
         Assert.Equal((1, 0, 0), (demo.CorrectedToNg, demo.CorrectedToOk, demo.Pending));
+        Assert.Equal(2, demo.Labeled); // 맞다고 한 것도 든다, 기권에 답한 것은 들지 않는다
         // 찍은 시각(11:59)의 칸에 든다 — 기록한 시각(12:05)이 아니라.
         Assert.Equal(
             [("2026-12-24T15:00:00Z", 1, 1), ("2026-12-25T02:00:00Z", 1, 0), ("2026-12-25T03:00:00Z", 1, 0)],

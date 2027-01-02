@@ -17,7 +17,7 @@ public static class ResultsSummarizer
         string scenarioId, IEnumerable<StoredResult> records, IReadOnlyDictionary<string, string> labels,
         DateTimeOffset from, DateTimeOffset to, Func<string, bool> isNg)
     {
-        int total = 0, ok = 0, ng = 0, abstained = 0, unjudged = 0, corrected = 0, toNg = 0, toOk = 0, pending = 0;
+        int total = 0, ok = 0, ng = 0, abstained = 0, unjudged = 0, labeled = 0, corrected = 0, toNg = 0, toOk = 0, pending = 0;
         var hours = new SortedDictionary<int, (int Total, int Ng, int Held, int Missed)>();
         var classes = new Dictionary<string, (int Total, int Ng)>(StringComparer.Ordinal);
         foreach (var r in records)
@@ -40,13 +40,17 @@ public static class ResultsSummarizer
             {
                 if (r.RequiresReview == true) pending++;
             }
-            else if (!held && !string.Equals(label, r.Class ?? r.Verdict.ToString(), StringComparison.OrdinalIgnoreCase))
+            else if (!held)
             {
-                corrected++;
-                if (isNg(label) != bad)
+                labeled++;
+                if (!string.Equals(label, r.Class ?? r.Verdict.ToString(), StringComparison.OrdinalIgnoreCase))
                 {
-                    if (bad) toOk++;
-                    else (toNg, missed) = (toNg + 1, true);
+                    corrected++;
+                    if (isNg(label) != bad)
+                    {
+                        if (bad) toOk++;
+                        else (toNg, missed) = (toNg + 1, true);
+                    }
                 }
             }
             var taken = At(r.CapturedAt) is { } c && c >= from && c < to ? c : recorded;
@@ -61,7 +65,7 @@ public static class ResultsSummarizer
         }
         return new ScenarioResultsSummary
         {
-            ScenarioId = scenarioId, Total = total, Ok = ok, Ng = ng, Abstained = abstained, Unjudged = unjudged, Corrected = corrected,
+            ScenarioId = scenarioId, Total = total, Ok = ok, Ng = ng, Abstained = abstained, Unjudged = unjudged, Labeled = labeled, Corrected = corrected,
             CorrectedToNg = toNg, CorrectedToOk = toOk, Pending = pending,
             Hours = [.. hours.Select(h => new ResultsHour { Start = Iso(from.AddHours(h.Key)), Total = h.Value.Total, Ng = h.Value.Ng, Held = h.Value.Held, Missed = h.Value.Missed })],
             Classes = [.. classes.OrderByDescending(c => c.Value.Total).ThenBy(c => c.Key, StringComparer.Ordinal)

@@ -14,6 +14,7 @@ const sum = (id: string, over: Partial<ScenarioResultsSummary> = {}): ScenarioRe
   ng: 0,
   abstained: 0,
   unjudged: 0,
+  labeled: 0,
   corrected: 0,
   corrected_to_ng: 0,
   corrected_to_ok: 0,

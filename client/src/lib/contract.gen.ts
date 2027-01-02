@@ -1976,6 +1976,7 @@ export interface ScenarioResultsSummary {
   ng: number
   abstained: number
   unjudged: number
+  labeled: number
   corrected: number
   corrected_to_ng: number
   corrected_to_ok: number

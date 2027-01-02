@@ -1,7 +1,5 @@
-import { useEffect, useState } from 'react'
-
-import { getResultsSummary } from '../lib/api'
-import { addDays, boundsOfLocalDay, shortDayText } from '../lib/localDay'
+import { useDailySummaries } from '../hooks/useDailySummaries'
+import { addDays, shortDayText } from '../lib/localDay'
 import { percent } from '../lib/resultSummary'
 import { TREND_DAYS, trendDays, type TrendDay } from '../lib/trend'
 import type { Scenario, ScenarioResultsSummary } from '../lib/types'
@@ -13,26 +11,8 @@ import { termOf } from '../lib/verification'
  * 마지막 날이 바뀌면 부르는 쪽이 `key` 로 새로 세운다.
  */
 export function TrendView({ scenarios, last, onPick }: { scenarios: Scenario[]; last: string; onPick: (day: string) => void }) {
-  /** 읽은 날마다의 요약 — 마지막 날부터 거슬러. */
-  const [pages, setPages] = useState<ScenarioResultsSummary[][]>([])
-  const [failed, setFailed] = useState(false)
+  const { pages, failed, retry } = useDailySummaries(last, TREND_DAYS)
   const read = pages.length
-  useEffect(() => {
-    if (failed || read === TREND_DAYS) return
-    let cancelled = false
-    const { from, to } = boundsOfLocalDay(addDays(last, -read))
-    getResultsSummary(from, to).then(
-      (r) => {
-        if (!cancelled) setPages((all) => [...all, r.scenarios])
-      },
-      () => {
-        if (!cancelled) setFailed(true)
-      },
-    )
-    return () => {
-      cancelled = true
-    }
-  }, [last, read, failed])
 
   const sums = new Map<string, { scenario_id: string; total: number; hours: ScenarioResultsSummary['hours'] }>()
   for (const s of pages.flat()) {
@@ -60,7 +40,7 @@ export function TrendView({ scenarios, last, onPick }: { scenarios: Scenario[]; 
           <p>
             {read === 0 ? '추세를' : `${shortDayText(addDays(last, -read))}부터 그 앞의 기록을`} 읽지 못했습니다. 검사 기록은 서버에 그대로 있습니다 — 연결을 확인하고 다시 읽으세요.
           </p>
-          <button onClick={() => setFailed(false)} className="min-h-11 rounded-lg bg-slate-700 px-4 py-2 text-sm font-medium hover:bg-slate-600">
+          <button onClick={retry} className="min-h-11 rounded-lg bg-slate-700 px-4 py-2 text-sm font-medium hover:bg-slate-600">
             다시 읽기
           </button>
         </div>

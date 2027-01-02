@@ -33,6 +33,9 @@ public sealed record ScenarioResultsSummary
     /// <summary>판정하지 못하고 사진만 남은 기록(사람이 정한 것도 든다) — <c>ok</c> · <c>ng</c> · <c>abstained</c> 에 들지 않는다.</summary>
     [JsonPropertyName("unjudged")] public required int Unjudged { get; init; }
 
+    /// <summary>판정이 난 기록 가운데 사람이 답한 것(맞다고 한 것도 든다) — 고친 비율의 분모. 기권 · 판정 못함은 세지 않는다.</summary>
+    [JsonPropertyName("labeled")] public required int Labeled { get; init; }
+
     /// <summary>사람 라벨이 판정과 다른 기록 — 기권은 고칠 판정이 없어 세지 않는다.</summary>
     [JsonPropertyName("corrected")] public required int Corrected { get; init; }
 
