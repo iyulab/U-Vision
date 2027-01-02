@@ -30,7 +30,7 @@ export function InspectionHistory({
           const row = (
             <>
               <span className={`min-w-0 break-words text-left ${it.verdict === 'NG' ? 'text-red-400' : 'text-emerald-400'}`}>
-                <span className={fixed ? 'line-through opacity-70' : ''}>{shortVerdictLabel(it)}</span>
+                <span className={fixed ? 'line-through' : ''}>{shortVerdictLabel(it)}</span>
                 {fixed && <span className="ml-1 font-semibold text-white">→ {fixed}</span>}
                 {it.late && <span className="ml-1 text-[10px] text-amber-300">지연</span>}
               </span>

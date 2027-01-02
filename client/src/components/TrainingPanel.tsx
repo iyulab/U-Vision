@@ -261,7 +261,7 @@ export function TrainingPanel({
                 setCancelling(null)
                 void mutate(async (pin) => void (await cancelTraining(scenarioId, target, pin)))
               }}
-              className="rounded-lg bg-red-500 px-3 py-1.5 font-semibold text-white disabled:opacity-50"
+              className="rounded-lg bg-red-600 px-3 py-1.5 font-semibold text-white disabled:opacity-50"
             >
               취소한다
             </button>
@@ -286,7 +286,7 @@ export function TrainingPanel({
                 setAbandoning(null)
                 void mutate(async (pin) => void (await abandonTraining(scenarioId, target, pin)))
               }}
-              className="rounded-lg bg-red-500 px-3 py-1.5 font-semibold text-white disabled:opacity-50"
+              className="rounded-lg bg-red-600 px-3 py-1.5 font-semibold text-white disabled:opacity-50"
             >
               멈춘 것으로 처리
             </button>

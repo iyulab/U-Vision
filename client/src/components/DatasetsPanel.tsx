@@ -174,7 +174,7 @@ export function DatasetsPanel({
                   setNotice(`쓰이지 않는 데이터셋 ${done}개를 지웠습니다.`)
                 }, true)
               }}
-              className="rounded-lg bg-red-500 px-3 py-1.5 font-semibold text-white disabled:opacity-50"
+              className="rounded-lg bg-red-600 px-3 py-1.5 font-semibold text-white disabled:opacity-50"
             >
               {unused.length}개 지우기
             </button>
@@ -295,7 +295,7 @@ export function DatasetsPanel({
                 setDeleting(null)
                 void guarded((pin) => deleteDataset(scenarioId, target, pin), true)
               }}
-              className="rounded-lg bg-red-500 px-3 py-1.5 font-semibold text-white disabled:opacity-50"
+              className="rounded-lg bg-red-600 px-3 py-1.5 font-semibold text-white disabled:opacity-50"
             >
               지우기
             </button>
