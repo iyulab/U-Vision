@@ -653,6 +653,7 @@ public sealed record PromotionCheck
     /// <summary>
     /// <c>judged</c>(ML 이 답한 판정 수) · <c>defect_samples</c> · <c>ok_samples</c>(ML 점수와 사람 라벨이 함께 있는 불량 · 정상 수) ·
     /// <c>recall</c>(정상 오경보를 상한으로 묶었을 때 잡은 불량의 비율) · <c>recall_vs_vlm</c>(같은 값을 VLM 의 불량 재현율과 견줌) ·
+    /// <c>recall_answered</c>(모델이 실제로 낸 답이 잡은 불량의 비율 — 판정을 맡기면 쓰이는 답이다) · <c>recall_answered_vs_vlm</c>(그 값을 VLM 과 견줌) ·
     /// <c>recall_confident</c>(<c>recall</c> 의 단측 95 % 신뢰 하한 — 이것만 모자라면 신호는 미달이 아니라 부재다) ·
     /// <c>false_alarm</c>(정상을 불량으로 부른 비율) · <c>agreement</c>(VLM 과의 일치율). <c>false_alarm</c> 만 <c>value</c> ≤ <c>limit</c>,
     /// 나머지는 <c>value</c> ≥ <c>limit</c> 이어야 충족이다.
@@ -664,7 +665,7 @@ public sealed record PromotionCheck
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public double? Value { get; init; }
 
-    /// <summary>넘어야(넘지 말아야) 하는 값 — 설치 설정값이고, <c>recall_vs_vlm</c> 은 VLM 의 재현율이다(잴 수 없으면 생략).</summary>
+    /// <summary>넘어야(넘지 말아야) 하는 값 — 설치 설정값이고, <c>recall_vs_vlm</c> · <c>recall_answered_vs_vlm</c> 은 VLM 의 재현율이다(잴 수 없으면 생략).</summary>
     [JsonPropertyName("limit")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public double? Limit { get; init; }

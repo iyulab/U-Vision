@@ -807,7 +807,7 @@ public class MetricsAggregatorTests
     }
 
     [Fact]
-    public void PromotionEligible_ReadsTheRecallAtAFixedFalseAlarmRate_NotTheRecallOfOneOperatingPoint()
+    public void PromotionEligible_IsFalse_WhenTheRankingIsPerfectButTheAnswersLetDefectsThrough()
     {
         // 순위는 완벽(불량 점수 0.6 > 정상 0.1)인데 모델의 argmax 문턱이 높아 불량을 모두 OK 로 가른다 — 한 작동점의 재현율은 0 이다.
         var (rows, labels) = ScoredWindow(_ => ("OK", 0.6), _ => ("OK", 0.1));
@@ -818,7 +818,8 @@ public class MetricsAggregatorTests
         Assert.Equal(1.0, s.MlRecallAtFar);
         Assert.Equal(60, s.MlRankedNg);
         Assert.Equal(30, s.MlRankedOk);
-        Assert.True(s.PromotionEligible); // 문턱 의존인 argmax 재현율이 신호를 가르지 않는다
+        // 점수 순서만 보면 적격이지만, 맡긴 뒤의 판정은 이 모델이 실제로 내는 답이다 — 불량을 모두 놓치는 모델을 적격이라 하지 않는다.
+        Assert.False(s.PromotionEligible);
     }
 
     [Fact]

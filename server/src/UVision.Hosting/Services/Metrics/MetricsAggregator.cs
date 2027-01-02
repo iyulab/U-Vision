@@ -117,7 +117,7 @@ public static class MetricsAggregator
         // 이전과 같은 판정이다. 아래 b* 는 기준 판의 몫이고, 기준 판이 없으면 창 전체와 값이 같다. 다른 지표(ml_ng_recall · ml_auroc …)는 창 전체 그대로다.
         var basisModel = rows.LastOrDefault(r => r.MlModel is not null)?.MlModel;
         bool InBasis(MetricsRow r) => basisModel is null || string.Equals(r.MlModel, basisModel, StringComparison.Ordinal);
-        int bChecked = 0, bNonDegraded = 0, bAgreements = 0, bNgScored = 0, bOkScored = 0, bFalseAlarms = 0;
+        int bChecked = 0, bNonDegraded = 0, bAgreements = 0, bNgScored = 0, bNgHits = 0, bOkScored = 0, bFalseAlarms = 0;
         var bRankedNormal = new List<double>();
         var bRankedDefect = new List<double>();
         // 같은 물건을 여러 장 찍은 불량은 서로 무관한 증거가 아니다 — 신뢰 하한은 묶음마다 하나로 세고, 묶음의 점수는 가장 낮은 것이다
@@ -234,6 +234,7 @@ public static class MetricsAggregator
                 if (InBasis(r))
                 {
                     bNgScored++;
+                    if (isNg(r.MlLabel)) bNgHits++;
                     if (r.MlNgScore is { } bNgScore)
                     {
                         bRankedDefect.Add(bNgScore);
@@ -265,6 +266,9 @@ public static class MetricsAggregator
         // (실제로 라벨을 정하는 argmax 의 오경보율이다 — 격상 뒤의 운영 작동점).
         var mlFalseAlarmRate = Rate(mlFalseAlarms, mlOkScored);
         var signalFalseAlarmRate = Rate(bFalseAlarms, bOkScored);
+        // 순위만으로는 문턱이 어긋난 모델도 통과한다 — 점수 순서는 완벽한데 실제 답은 불량을 절반 넘게 «정상» 이라 하는 모델이 있고, 맡긴 뒤의
+        // 판정은 그 실제 답이다. 그래서 실제로 답한 라벨의 재현율도 같은 두 선을 넘어야 한다(더 엄해지기만 한다 — 순위 기준은 그대로다).
+        var signalAnsweredRecall = Rate(bNgHits, bNgScored);
         // 신호는 이 기준들에서만 나온다 — 화면이 보이는 «무엇이 모자란가» 와 신호가 갈라질 수 없게. 표본 셋은 점수 표본 하나로 센다
         // (점수 표본 ⊆ 그 판이 답한 라벨 ⊆ 사람 라벨이라 가장 좁은 것이 하한을 채우면 나머지도 채운다).
         PromotionCheck[] samples =
@@ -277,6 +281,8 @@ public static class MetricsAggregator
         [
             AtLeast("recall", signalRecallAtFar, options.RecallFloor),
             AtLeast("recall_vs_vlm", signalRecallAtFar, vlmRecall),
+            AtLeast("recall_answered", signalAnsweredRecall, options.RecallFloor),
+            AtLeast("recall_answered_vs_vlm", signalAnsweredRecall, vlmRecall),
             AtMost("false_alarm", signalFalseAlarmRate, options.FalseAlarmCeiling),
             AtLeast("agreement", signalAgreementRate, options.AgreementFloor),
         ];

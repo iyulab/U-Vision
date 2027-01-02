@@ -158,6 +158,48 @@ public class PromotionBasisModelTests
     }
 
     [Theory]
+    [InlineData(0, true)]     // 점수 순서도 실제 답도 불량을 잡는다
+    [InlineData(3, true)]     // 실제 답 95 % — 바닥에 닿는다
+    [InlineData(4, false)]    // 93.3 %
+    [InlineData(35, false)]   // 순서는 완벽해도 실제 답은 절반 넘게 놓친다
+    public void APerfectRanking_IsNotEnough_TheAnswersThemselvesMustCatchTheDefects(int answeredOk, bool eligible)
+    {
+        var rows = new List<MetricsRow>();
+        var labels = new List<StoredLabel>();
+        for (int i = 0; i < 100; i++) Add(rows, labels, $"oldng{i}", true, Old, "NG", 0.9); // 옛 판의 좋은 답은 새 판의 몫이 아니다
+        for (int i = 0; i < 60; i++) Add(rows, labels, $"ng{i}", true, New, i < answeredOk ? "OK" : "NG", 0.45);
+        for (int i = 0; i < 40; i++) Add(rows, labels, $"ok{i}", false, New, "OK", 0.1);
+
+        var s = MetricsAggregator.Summarize("demo", "2027-01-02", rows, labels, new AuthorityOptions());
+
+        Assert.Equal(eligible, s.PromotionEligible);
+        var checks = s.PromotionChecks!.ToDictionary(c => c.Rule);
+        Assert.Equal(1, checks["recall"].Value);
+        Assert.Equal((60 - answeredOk) / 60.0, checks["recall_answered"].Value!.Value, 6);
+        Assert.Equal(eligible, checks["recall_answered"].Met);
+    }
+
+    [Fact]
+    public void AnswersThatCatchLessThanTheVlm_AreNotEligible_EvenAboveTheFloor()
+    {
+        var rows = new List<MetricsRow>();
+        var labels = new List<StoredLabel>();
+        for (int i = 0; i < 100; i++)
+        {
+            Add(rows, labels, $"ng{i}", true, New, i < 3 ? "OK" : "NG", 0.9);
+            rows[^1] = rows[^1] with { Verdict = Verdict.NG }; // VLM 은 모두 잡았다
+        }
+        for (int i = 0; i < 40; i++) Add(rows, labels, $"ok{i}", false, New, "OK", 0.1);
+
+        var s = MetricsAggregator.Summarize("demo", "2027-01-02", rows, labels, new AuthorityOptions());
+
+        var checks = s.PromotionChecks!.ToDictionary(c => c.Rule);
+        Assert.True(checks["recall_answered"].Met);
+        Assert.False(checks["recall_answered_vs_vlm"].Met);
+        Assert.False(s.PromotionEligible);
+    }
+
+    [Theory]
     [InlineData(1, 1, true)]     // 물건 60개를 한 장씩 — 60개의 증거
     [InlineData(5, 1, null)]     // 물건 12개를 다섯 장씩 — 사진은 60장이지만 증거는 12개
     [InlineData(5, 5, true)]     // 물건 60개를 다섯 장씩 — 다시 60개

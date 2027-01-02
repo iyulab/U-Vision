@@ -206,7 +206,9 @@ const CHECK_NAME: Record<string, string> = {
   ok_samples: '정상 표본 (사람 라벨 + 모델 점수)',
   recall: '불량을 잡았을 비율 (점수 순서로만 · 오경보를 상한으로 묶었을 때)',
   recall_confident: '그 비율을 표본이 받치는가 (95 % 신뢰 하한 · 같은 물건의 사진은 하나로 셈)',
-  recall_vs_vlm: 'VLM 보다 못하지 않은가 (잡은 비율)',
+  recall_vs_vlm: '그 비율이 VLM 보다 못하지 않은가',
+  recall_answered: '모델이 실제로 낸 답이 잡은 불량 (맡기면 이 답이 판정이 된다)',
+  recall_answered_vs_vlm: '실제로 낸 답이 VLM 보다 못하지 않은가 (잡은 불량)',
   false_alarm: '정상을 불량으로 부른 비율',
   agreement: 'VLM 과의 일치율',
 }
