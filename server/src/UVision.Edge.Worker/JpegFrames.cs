@@ -1,7 +1,8 @@
 namespace UVision.Edge.Worker;
 
 /// <summary>One decoded camera frame as a JPEG with its pixel size (read from the JPEG header, so the detector's pixel boxes can be normalised).</summary>
-public sealed record Frame(byte[] Jpeg, int Width, int Height);
+/// <param name="Luma">Mean brightness of the picture, 0 (black) to 255 - null when the decoder did not say.</param>
+public sealed record Frame(byte[] Jpeg, int Width, int Height, double? Luma = null);
 
 /// <summary>
 /// Splits an <c>image2pipe</c> MJPEG byte stream into single JPEG images. Inside entropy-coded JPEG data a 0xFF byte is always followed by

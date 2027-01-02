@@ -51,7 +51,8 @@ public static class WorkerProtocol
                 case "source_state":
                     var state = Text(root, "state");
                     if (state is null || !SourceStates.All.Contains(state)) return Fail("state 는 ok | no_signal | degraded", out reason);
-                    message = new SourceStateMessage(camera, state, time);
+                    // 까닭은 덧붙임이다 — 모르는 값이라고 상태를 버리면 «보지 못한다» 는 사실이 사라진다. 아는 값만 옮긴다.
+                    message = new SourceStateMessage(camera, state, time, Text(root, "reason") is { } why && SourceStates.Reasons.Contains(why) ? why : null);
                     return true;
                 default:
                     return Fail($"모르는 type: {type}", out reason);

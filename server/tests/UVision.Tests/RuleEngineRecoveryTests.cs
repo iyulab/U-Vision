@@ -58,6 +58,20 @@ public class RuleEngineRecoveryTests
     private static IEnumerable<TrackFrame> Steady(double from, double to, params TrackSample[] tracks) =>
         Enumerable.Range((int)from, (int)(to - from) + 1).Select(s => Frame(s, tracks));
 
+    [Fact]
+    public void TheReasonOfASourceState_IsCarried_AlsoToANewScenario_AndGoneWhenItIsOkAgain()
+    {
+        var engine = new RuleEngine([Scenario([Stock()])]);
+        var dark = engine.OnSourceState(new SourceStateMessage("dock-1", "degraded", T0, "dark"));
+        Assert.Equal("dark", Get<string>(Assert.Single(dark), "reason"));
+
+        var rebuilt = new RuleEngine([Scenario([Stock(2)])], engine);   // 구성이 바뀌었다 — 새로 선 시나리오도 까닭을 듣는다
+        Assert.Equal("dark", Get<string>(Assert.Single(rebuilt.AnnounceInheritedSourceStates(T0.AddSeconds(1))), "reason"));
+
+        var ok = rebuilt.OnSourceState(new SourceStateMessage("dock-1", "ok", T0.AddSeconds(2)));
+        Assert.False(Assert.Single(ok).Data.TryGetProperty("reason", out _));
+    }
+
     // --- count ---
 
     [Fact]

@@ -967,6 +967,7 @@ export interface EdgeCurrentSource {
   source: null | string
   camera: null | string
   state: string
+  reason?: string
   device_time: string
   received_at: string
 }

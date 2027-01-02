@@ -30,6 +30,14 @@ namespace UVision.Client.Models
 #else
         public string DeviceTime { get; set; }
 #endif
+        /// <summary>The reason property</summary>
+#if NETSTANDARD2_1_OR_GREATER || NETCOREAPP3_1_OR_GREATER
+#nullable enable
+        public string? Reason { get; set; }
+#nullable restore
+#else
+        public string Reason { get; set; }
+#endif
         /// <summary>The received_at property</summary>
 #if NETSTANDARD2_1_OR_GREATER || NETCOREAPP3_1_OR_GREATER
 #nullable enable
@@ -89,6 +97,7 @@ namespace UVision.Client.Models
             {
                 { "camera", n => { Camera = n.GetStringValue(); } },
                 { "device_time", n => { DeviceTime = n.GetStringValue(); } },
+                { "reason", n => { Reason = n.GetStringValue(); } },
                 { "received_at", n => { ReceivedAt = n.GetStringValue(); } },
                 { "scenario_id", n => { ScenarioId = n.GetStringValue(); } },
                 { "source", n => { Source = n.GetStringValue(); } },
@@ -104,6 +113,7 @@ namespace UVision.Client.Models
             if(ReferenceEquals(writer, null)) throw new ArgumentNullException(nameof(writer));
             writer.WriteStringValue("camera", Camera);
             writer.WriteStringValue("device_time", DeviceTime);
+            writer.WriteStringValue("reason", Reason);
             writer.WriteStringValue("received_at", ReceivedAt);
             writer.WriteStringValue("scenario_id", ScenarioId);
             writer.WriteStringValue("source", Source);

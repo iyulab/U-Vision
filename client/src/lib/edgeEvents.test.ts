@@ -32,6 +32,14 @@ describe('describeCurrent', () => {
     expect(line.text).toContain('신호 없음')
   })
 
+  it('says the picture is too dark, what to check, and that the count is the last one before it', () => {
+    const v = describeCurrent(view({ counts: [count], sources: [{ ...source('degraded'), reason: 'dark' }] }))
+    expect(v.counts[0].stale).toBe(true)
+    expect(v.counts[0].text).toContain('영상이 너무 어두움')
+    expect(v.sources[0].tone).toBe('warn')
+    expect(v.sources[0].text).toContain('조명과 렌즈 가림을 확인하세요')
+  })
+
   it('reads a degraded source as a warning, and an unknown state as not-ok', () => {
     expect(describeCurrent(view({ counts: [count], sources: [source('degraded')] })).counts[0].tone).toBe('warn')
     const unknown = describeCurrent(view({ counts: [count], sources: [source('weird')] })).counts[0]

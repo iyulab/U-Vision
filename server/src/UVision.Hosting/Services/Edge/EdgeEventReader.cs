@@ -173,7 +173,7 @@ public static class EdgeCurrentStateBuilder
         return new EdgeCurrentSource
         {
             ScenarioId = e.ScenarioId, Source = Str(d, "source"), Camera = Str(d, "camera"), State = Str(d, "state")!,
-            DeviceTime = e.DeviceTime, ReceivedAt = e.ReceivedAt,
+            Reason = Str(d, "reason"), DeviceTime = e.DeviceTime, ReceivedAt = e.ReceivedAt,
         };
     }
 }

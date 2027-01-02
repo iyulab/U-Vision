@@ -43,7 +43,8 @@ export interface EventLine {
 const SOURCE_STATE_TEXT: Record<string, string> = { ok: '정상', no_signal: '신호 없음', degraded: '검출 이상' }
 
 /** 알려지지 않은 상태 문자열은 그대로 보이되 정상으로 읽지 않는다. */
-function sourceStateText(state: string): string {
+function sourceStateText(state: string, reason?: string | number | null): string {
+  if (state === 'degraded' && reason === 'dark') return '영상이 너무 어두움'
   return SOURCE_STATE_TEXT[state] ?? `알 수 없는 상태(${state})`
 }
 
@@ -54,9 +55,8 @@ function sourceTone(state: string): Tone {
 }
 
 /** 같은 시나리오의 같은 소스 상태 — 사건이 한 번도 없었던 소스는 목록에 없고, 그것은 처음부터 정상으로 본다. */
-function stateOfSource(sources: readonly EdgeCurrentSource[], scenarioId: string, source: string | null | undefined): string {
-  if (!source) return 'ok'
-  return sources.find((s) => s.scenario_id === scenarioId && s.source === source)?.state ?? 'ok'
+function stateOfSource(sources: readonly EdgeCurrentSource[], scenarioId: string, source: string | null | undefined): Pick<EdgeCurrentSource, 'state' | 'reason'> {
+  return sources.find((s) => !!source && s.scenario_id === scenarioId && s.source === source) ?? { state: 'ok' }
 }
 
 /** ISO 시각 → 현지 시:분:초. 읽을 수 없으면 원문을 그대로(숨기지 않는다). */
@@ -74,12 +74,12 @@ function where(zone: string | null | undefined, cls: string | null | undefined):
 const AWAITING_TEXT = '소스가 돌아왔으나 아직 새 프레임으로 다시 확인하지 못함'
 
 function describeCount(c: EdgeCurrentCount, sources: readonly EdgeCurrentSource[]): CurrentLine {
-  const state = stateOfSource(sources, c.scenario_id, c.source)
+  const { state, reason } = stateOfSource(sources, c.scenario_id, c.source)
   const lost = state !== 'ok'
   const awaiting = !lost && c.awaiting_confirmation === true
   const stale = lost || awaiting
   const parts = [`${c.rule} · ${where(c.zone, c.class)}: ${c.count}개`, `${clock(c.since ?? c.device_time)} 부터`]
-  if (lost) parts.push(`낡은 값 — 소스 ${sourceStateText(state)}, 마지막으로 센 값`)
+  if (lost) parts.push(`낡은 값 — 소스 ${sourceStateText(state, reason)}, 마지막으로 센 값`)
   if (awaiting) parts.push(`낡은 값 — ${AWAITING_TEXT}, 끊기기 전에 센 값`)
   if (c.config_stale) parts.push('구성이 낡은 채 낸 값')
   const tone: Tone = lost ? sourceTone(state) : awaiting || c.config_stale ? 'warn' : 'ok'
@@ -87,14 +87,14 @@ function describeCount(c: EdgeCurrentCount, sources: readonly EdgeCurrentSource[
 }
 
 function describeAlarm(a: EdgeCurrentAlarm, sources: readonly EdgeCurrentSource[]): CurrentLine {
-  const state = stateOfSource(sources, a.scenario_id, a.source)
+  const { state, reason } = stateOfSource(sources, a.scenario_id, a.source)
   const lost = state !== 'ok'
   const awaiting = !lost && a.awaiting_confirmation === true
   const stale = lost || awaiting
   const raised = a.state === 'raised'
   const parts = [`${a.rule} · ${where(a.zone, a.class)}: ${raised ? '경보 올라가 있음' : '경보 해제됨'}`, `${clock(a.device_time)}`]
   if (a.count != null) parts.push(`그때 개수 ${a.count}`)
-  if (lost) parts.push(`낡은 상태 — 소스 ${sourceStateText(state)}`)
+  if (lost) parts.push(`낡은 상태 — 소스 ${sourceStateText(state, reason)}`)
   if (awaiting) parts.push(`낡은 상태 — ${AWAITING_TEXT}`)
   if (a.config_stale) parts.push('구성이 낡은 채 낸 사건')
   const tone: Tone = raised ? 'bad' : lost ? sourceTone(state) : awaiting ? 'warn' : 'ok'
@@ -104,7 +104,7 @@ function describeAlarm(a: EdgeCurrentAlarm, sources: readonly EdgeCurrentSource[
 function describeSource(s: EdgeCurrentSource): CurrentLine {
   return {
     key: `${s.scenario_id}/${s.camera ?? s.source ?? ''}`,
-    text: `${s.camera ?? s.source ?? '소스'}: ${sourceStateText(s.state)} · ${clock(s.device_time)} 부터`,
+    text: `${s.camera ?? s.source ?? '소스'}: ${sourceStateText(s.state, s.reason)} · ${clock(s.device_time)} 부터${s.reason === 'dark' ? ' — 세지 않고 있습니다. 조명과 렌즈 가림을 확인하세요' : ''}`,
     tone: sourceTone(s.state),
     stale: false,
   }
@@ -173,7 +173,7 @@ export function describeEvent(e: EdgeEvent): EventLine {
     }
     case 'source_state': {
       const state = String(field(e, 'state') ?? '?')
-      text = `${field(e, 'camera') ?? field(e, 'source') ?? '소스'} · ${field(e, 'previous') == null ? '처음' : sourceStateText(String(field(e, 'previous')))} → ${sourceStateText(state)}`
+      text = `${field(e, 'camera') ?? field(e, 'source') ?? '소스'} · ${field(e, 'previous') == null ? '처음' : sourceStateText(String(field(e, 'previous')))} → ${sourceStateText(state, field(e, 'reason'))}`
       tone = sourceTone(state)
       break
     }

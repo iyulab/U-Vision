@@ -45,6 +45,18 @@ public sealed class WorkerSocketTests : IDisposable
         Assert.Equal(0.30 + 0.18, frame.Tracks[0].GroundY, 9);
     }
 
+    [Theory]
+    [InlineData("dark", "dark")]
+    [InlineData("something-new", null)]   // 모르는 까닭 때문에 «보지 못한다» 는 사실을 버리지 않는다
+    public void Parse_AStateLine_CarriesAKnownReason(string reason, string? read)
+    {
+        var line = $$"""{"v":1,"type":"source_state","source_id":"dock-1","state":"degraded","reason":"{{reason}}","t":"2027-01-02T09:00:00Z"}""";
+        Assert.True(WorkerProtocol.TryParse(System.Text.Encoding.UTF8.GetBytes(line), out var message, out _));
+        var state = Assert.IsType<SourceStateMessage>(message);
+        Assert.Equal("degraded", state.State);
+        Assert.Equal(read, state.Reason);
+    }
+
     [Fact]
     public void Parse_AStateLine_BecomesASourceStateMessage()
     {

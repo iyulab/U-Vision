@@ -7629,6 +7629,9 @@
           "state": {
             "type": "string"
           },
+          "reason": {
+            "type": "string"
+          },
           "device_time": {
             "type": "string"
           },

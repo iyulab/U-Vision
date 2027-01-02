@@ -267,6 +267,8 @@ public class EdgeWorkerTests
     {
         var ok = WorkerOptions.FromEnvironment(Env(("UVISION_CLASSES", "helmet, head")));
         Assert.Equal(2, ok.SampleFps);
+        Assert.Equal(16, ok.DarkBelow);
+        Assert.Equal(0, WorkerOptions.FromEnvironment(Env(("UVISION_DARK_BELOW", "0"))).DarkBelow);
         Assert.False(ok.Loop);
         Assert.Equal(["head", "helmet"], ok.Classes.Order());
 
@@ -337,6 +339,90 @@ public class EdgeWorkerTests
             if (failAfter is not null) throw failAfter;
             if (endless) await Task.Delay(Timeout.Infinite, ct);
         }
+    }
+
+    private sealed class Pictures(Func<int> taken, params double?[] luma) : IFrameSource
+    {
+        public async IAsyncEnumerable<Frame> ReadAsync([System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken ct)
+        {
+            foreach (var l in luma)
+            {
+                // A dark frame never reaches the detector, so give the runner a moment instead of waiting for it to be taken.
+                var before = taken();
+                yield return new Frame([1], 100, 100, l);
+                if (l is null or >= 20) while (taken() == before) await Task.Delay(1, ct);
+                else await Task.Delay(50, ct);
+            }
+        }
+    }
+
+    [Fact]
+    public async Task Runner_ADarkPicture_IsNotCounted_AndTurnsDegradedWithTheReason_ThenBackToOk()
+    {
+        var sink = new Sink();
+        var detector = new ScriptedDetector(_ => [D("box", 0.1, 0.1)]);
+        var runner = new CameraRunner("dock-1", sink, detector, TimeProvider.System, darkBelow: 16);
+
+        // 18 is above the limit but not clearly - a camera that is already dark stays dark.
+        await runner.RunAsync(new Pictures(() => detector.Calls, 60, 5, 5, 5, 18, 60, null), CancellationToken.None);
+
+        Assert.Equal(3, sink.TrackFrames());
+        Assert.Equal([CameraState.Degraded, CameraState.Ok], sink.States());
+        Assert.Contains(sink.Snapshot(), l => l.Contains("\"reason\":\"dark\""));
+        Assert.DoesNotContain(sink.Snapshot(), l => l.Contains("\"state\":\"ok\"") && l.Contains("reason"));
+    }
+
+    [Fact]
+    public async Task Runner_WithTheDarkCheckOff_CountsADarkPicture()
+    {
+        var sink = new Sink();
+        var detector = new ScriptedDetector(_ => []);
+        var runner = new CameraRunner("dock-1", sink, detector, TimeProvider.System);
+
+        await runner.RunAsync(new Pictures(() => detector.Calls, 0, 0, 0, 0), CancellationToken.None);
+
+        Assert.Equal(4, sink.TrackFrames());
+        Assert.Empty(sink.States());
+    }
+
+    [Fact]
+    public void Brightness_KeepsTheNewestValue_AndLeavesDecoderMessagesAlone()
+    {
+        var b = new Brightness();
+        Assert.Null(b.Latest);
+        Assert.True(b.Read("frame:0    pts:0       pts_time:0"));
+        Assert.True(b.Read("lavfi.signalstats.YAVG=51.9292"));
+        Assert.Equal(51.9292, b.Latest);
+        Assert.True(b.Read("lavfi.signalstats.YAVG=nonsense"));
+        Assert.Equal(51.9292, b.Latest);
+        Assert.False(b.Read("Connection refused"));
+    }
+
+    [Theory]
+    [InlineData("black", 0, 1)]
+    [InlineData("gray", 120, 135)]
+    public async Task Decoder_SaysHowBrightEachFrameIs(string color, double from, double to)
+    {
+        var clip = Path.Combine(Path.GetTempPath(), $"uvision-{color}-{Guid.NewGuid():N}.avi");
+        try
+        {
+            try
+            {
+                var make = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("ffmpeg",
+                    ["-loglevel", "error", "-f", "lavfi", "-i", $"color={color}:size=160x120:rate=5:duration=1", "-c:v", "mjpeg", clip]) { CreateNoWindow = true })!;
+                await make.WaitForExitAsync(TestContext.Current.CancellationToken);
+            }
+            catch (System.ComponentModel.Win32Exception) { Assert.Skip("ffmpeg is not installed here"); }
+
+            var luma = new List<double?>();
+            await foreach (var frame in new FfmpegFrameSourceFactory("ffmpeg", 5, 960).Open(clip).ReadAsync(TestContext.Current.CancellationToken))
+                luma.Add(frame.Luma);
+
+            // The report and the picture travel on two pipes; the first frame may overtake its line, the later ones must carry a value.
+            Assert.True(luma.Count >= 3, $"{luma.Count} frames");
+            Assert.All(luma.Skip(1), l => Assert.InRange(l!.Value, from, to));
+        }
+        finally { File.Delete(clip); }
     }
 
     private sealed class Factory(Func<string, IFrameSource> open) : IFrameSourceFactory

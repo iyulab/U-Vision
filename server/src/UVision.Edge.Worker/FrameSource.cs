@@ -60,8 +60,14 @@ internal sealed class FfmpegFrameSource(string ffmpegPath, string source, double
 
         using var _ = process;
         // The decoder's messages are only kept for the failure case; draining them keeps its stderr pipe from filling and stalling it.
+        // The brightness of each frame arrives on the same pipe, just before the frame itself.
         var stderr = new System.Text.StringBuilder();
-        process.ErrorDataReceived += (_, e) => { if (e.Data is not null && stderr.Length < 4000) stderr.AppendLine(e.Data); };
+        var brightness = new Brightness();
+        process.ErrorDataReceived += (_, e) =>
+        {
+            if (e.Data is null || brightness.Read(e.Data)) return;
+            lock (stderr) if (stderr.Length < 4000) stderr.AppendLine(e.Data);
+        };
         process.BeginErrorReadLine();
 
         await using var stop = ct.Register(() => Kill(process));
@@ -69,14 +75,14 @@ internal sealed class FfmpegFrameSource(string ffmpegPath, string source, double
         await foreach (var frame in JpegFrames.ReadAsync(process.StandardOutput.BaseStream, ct))
         {
             frames++;
-            yield return frame;
+            yield return frame with { Luma = brightness.Latest };
         }
 
         Kill(process);
         await process.WaitForExitAsync(CancellationToken.None);
         // No frame at all means the source never opened (missing stream, unreadable file) - that is a failure, not the end of a recording.
         if (frames == 0 && !ct.IsCancellationRequested)
-            throw new FrameSourceException($"the source produced no frames: {Last(stderr.ToString())}");
+            throw new FrameSourceException($"the source produced no frames: {Last(stderr)}");
     }
 
     private IEnumerable<string> Arguments()
@@ -89,7 +95,8 @@ internal sealed class FfmpegFrameSource(string ffmpegPath, string source, double
         yield return source;
         yield return "-an";
         yield return "-vf";
-        yield return FormattableString.Invariant($"fps={sampleFps},scale='min({maxWidth},iw)':-2");
+        // The brightness report goes to stderr (pipe 2) - the colon is escaped twice, once for the option and once for the filter graph.
+        yield return FormattableString.Invariant($"fps={sampleFps},scale='min({maxWidth},iw)':-2:out_range=pc,signalstats,metadata=mode=print:key={Brightness.Key}:direct=1:file=pipe\\\\:2");
         yield return "-f";
         yield return "image2pipe";
         yield return "-c:v";
@@ -105,6 +112,30 @@ internal sealed class FfmpegFrameSource(string ffmpegPath, string source, double
         catch (Exception e) when (e is InvalidOperationException or System.ComponentModel.Win32Exception) { /* already gone */ }
     }
 
-    private static string Last(string text) =>
-        text.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).LastOrDefault() ?? "no message";
+    private static string Last(System.Text.StringBuilder stderr)
+    {
+        string text;
+        lock (stderr) text = stderr.ToString();
+        return text.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).LastOrDefault() ?? "no message";
+    }
+}
+
+/// <summary>Reads the decoder's per-frame brightness lines (<c>frame:… pts:…</c> then <c>lavfi.signalstats.YAVG=52.1</c>) and keeps the newest value.</summary>
+public sealed class Brightness
+{
+    public const string Key = "lavfi.signalstats.YAVG";
+    private double _latest = double.NaN;
+
+    /// <summary>Mean brightness 0..255 of the newest frame, null before the first one.</summary>
+    public double? Latest => Volatile.Read(ref _latest) is var v && double.IsNaN(v) ? null : v;
+
+    /// <summary>True when the line belongs to the brightness report (and is therefore not a decoder message).</summary>
+    public bool Read(string line)
+    {
+        if (line.StartsWith("frame:", StringComparison.Ordinal)) return true;
+        if (!line.StartsWith(Key + "=", StringComparison.Ordinal)) return false;
+        if (double.TryParse(line.AsSpan(Key.Length + 1), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var v) && double.IsFinite(v))
+            Volatile.Write(ref _latest, v);
+        return true;
+    }
 }

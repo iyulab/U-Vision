@@ -18,15 +18,20 @@ public enum RunEnd
 /// <list type="bullet">
 /// <item>A frame whose detection failed is <b>not</b> reported as "no objects" - that would be a made-up zero. After
 /// <see cref="DegradedAfter"/> failures in a row the camera is reported <c>degraded</c>, and it returns to <c>ok</c> on the next good frame.</item>
+/// <item>A frame too dark to look at is treated the same way: the detector still finds some of the objects in a dark picture, so the count
+/// would quietly shrink. It is not reported, and a few in a row turn the camera <c>degraded</c> with the reason <c>dark</c>.</item>
 /// <item>Frames are taken newest-first: if the detector is slower than the camera the older frames are dropped, so what the agent hears
 /// stays close to the wall clock instead of lagging further behind.</item>
 /// <item>The state the agent last heard is remembered; a non-ok state is said again when the agent reconnects, because a restarted
 /// agent starts out believing every camera is ok.</item>
 /// </list>
 /// </summary>
-public sealed class CameraRunner(string alias, ILineSink sink, IDetector detector, TimeProvider clock, Action<string>? log = null)
+public sealed class CameraRunner(string alias, ILineSink sink, IDetector detector, TimeProvider clock, Action<string>? log = null, double darkBelow = 0)
 {
     public const int DegradedAfter = 3;
+
+    /// <summary>A dark camera is light again only clearly above the limit, so a picture right at the limit does not flip back and forth.</summary>
+    private const double LightAgain = 1.25;
 
     /// <summary>
     /// <c>UVISION_TRACE_FRAMES=1</c> — 프레임마다 검출 개수와 점수를 로그에 남긴다. 실효 처리 속도(CPU 에서 프레임당 ~1.4 초)와 규칙의 안정 구간이
@@ -47,15 +52,15 @@ public sealed class CameraRunner(string alias, ILineSink sink, IDetector detecto
     public string State => _announced;
 
     /// <summary>Reports a state (only when it changed, or again after a reconnect while it is not ok).</summary>
-    public async ValueTask SetStateAsync(string state, CancellationToken ct)
+    public async ValueTask SetStateAsync(string state, CancellationToken ct, string? reason = null)
     {
         var connections = sink.Connections;
         var changed = state != _announced;
         var reconnected = state != CameraState.Ok && connections != _announcedOnConnection;
         if (!changed && !reconnected) return;
-        if (changed) log?.Invoke($"camera={alias} state={state}");
+        if (changed) log?.Invoke($"camera={alias} state={state}{(reason is null ? "" : $" reason={reason}")}");
         _announced = state;
-        if (await sink.SendAsync(Wire.SourceStateLine(alias, state, clock.GetUtcNow()), ct))
+        if (await sink.SendAsync(Wire.SourceStateLine(alias, state, clock.GetUtcNow(), reason), ct))
             _announcedOnConnection = sink.Connections;
     }
 
@@ -86,6 +91,7 @@ public sealed class CameraRunner(string alias, ILineSink sink, IDetector detecto
         }, CancellationToken.None);
 
         var failures = 0;
+        var darkFrames = 0;
         try
         {
             while (await latest.Reader.WaitToReadAsync(ct))
@@ -94,6 +100,14 @@ public sealed class CameraRunner(string alias, ILineSink sink, IDetector detecto
                 var time = clock.GetUtcNow();
                 Heartbeat();
                 _frames++;
+                if (frame.Luma is { } luma && luma < darkBelow * (darkFrames >= DegradedAfter ? LightAgain : 1))
+                {
+                    if (++darkFrames == DegradedAfter)
+                        log?.Invoke(FormattableString.Invariant($"camera={alias} too dark: brightness {luma:0.0} is below {darkBelow:0.0} (UVISION_DARK_BELOW)"));
+                    if (darkFrames >= DegradedAfter) await SetStateAsync(CameraState.Degraded, ct, CameraState.Dark);
+                    continue;
+                }
+                darkFrames = 0;
                 IReadOnlyList<Detection> detections;
                 try
                 {

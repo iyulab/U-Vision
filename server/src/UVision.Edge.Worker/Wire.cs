@@ -70,7 +70,7 @@ public static class Wire
         return Encoding.UTF8.GetString(buffer.ToArray()) + "\n";
     }
 
-    public static string SourceStateLine(string cameraAlias, string state, DateTimeOffset time)
+    public static string SourceStateLine(string cameraAlias, string state, DateTimeOffset time, string? reason = null)
     {
         var buffer = new MemoryStream();
         using (var w = new Utf8JsonWriter(buffer))
@@ -80,6 +80,7 @@ public static class Wire
             w.WriteString("type", "source_state");
             w.WriteString("source_id", cameraAlias);
             w.WriteString("state", state);
+            if (reason is not null) w.WriteString("reason", reason);
             w.WriteString("t", Iso(time));
             w.WriteEndObject();
         }
@@ -97,4 +98,7 @@ public static class CameraState
     public const string Ok = "ok";
     public const string NoSignal = "no_signal";
     public const string Degraded = "degraded";
+
+    /// <summary>Reason for <see cref="Degraded"/>: the picture is too dark to look at.</summary>
+    public const string Dark = "dark";
 }

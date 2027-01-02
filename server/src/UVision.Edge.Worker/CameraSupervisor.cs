@@ -141,7 +141,7 @@ public sealed class CameraSupervisor(
     /// </summary>
     internal async Task CameraLoopAsync(string alias, CancellationToken ct)
     {
-        var runner = new CameraRunner(alias, sink, detector, clock, log);
+        var runner = new CameraRunner(alias, sink, detector, clock, log, options.DarkBelow);
         var endedKey = (string?)null;
         while (!ct.IsCancellationRequested)
         {

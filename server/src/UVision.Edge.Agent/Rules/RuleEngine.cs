@@ -3,7 +3,8 @@ using System.Text.Json;
 namespace UVision.Edge.Agent.Rules;
 
 /// <summary>워커가 알리는 카메라 상태 — <c>ok</c> · <c>no_signal</c>(영상이 끊김) · <c>degraded</c>(보이지만 품질이 나쁨).</summary>
-public sealed record SourceStateMessage(string CameraRef, string State, DateTimeOffset Time);
+/// <param name="Reason"><c>ok</c> 가 아닌 까닭 — <see cref="SourceStates.Reasons"/> 의 값이거나 null(워커가 말하지 않음).</param>
+public sealed record SourceStateMessage(string CameraRef, string State, DateTimeOffset Time, string? Reason = null);
 
 public static class SourceStates
 {
@@ -12,6 +13,11 @@ public static class SourceStates
     public const string Degraded = "degraded";
 
     public static readonly IReadOnlySet<string> All = new HashSet<string>(StringComparer.Ordinal) { Ok, NoSignal, Degraded };
+
+    /// <summary>영상이 너무 어두워 볼 수 없다.</summary>
+    public const string Dark = "dark";
+
+    public static readonly IReadOnlySet<string> Reasons = new HashSet<string>(StringComparer.Ordinal) { Dark };
 }
 
 /// <summary>
@@ -35,6 +41,7 @@ public sealed class RuleEngine
     private readonly List<string> _skipped = [];
     private readonly Dictionary<string, List<(string ScenarioId, string SourceId)>> _cameras = new(StringComparer.Ordinal);
     private readonly Dictionary<string, string> _cameraState = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, string> _cameraReason = new(StringComparer.Ordinal);   // ok 가 아닌 까닭 — 워커가 말한 카메라만
     private readonly Dictionary<string, string> _scenarioKeys = new(StringComparer.Ordinal);
     private readonly HashSet<string> _fresh = new(StringComparer.Ordinal);   // 이 구성에서 새로 서거나 바뀌어 처음부터 시작한 시나리오
     private readonly HashSet<(string ScenarioId, string Camera)> _sourceAnnounced = [];   // 소스 상태 사건을 한 번이라도 받은 (시나리오, 카메라) — 첫 프레임의 ok 기준선은 여기 없을 때만
@@ -77,7 +84,10 @@ public sealed class RuleEngine
         if (carryOver is not null)
             foreach (var (camera, state) in carryOver._cameraState)
                 if (_cameras.ContainsKey(camera))
+                {
                     _cameraState[camera] = state;
+                    if (carryOver._cameraReason.TryGetValue(camera, out var reason)) _cameraReason[camera] = reason;
+                }
     }
 
     /// <summary>건너뛴 규칙과 사유 — 비어 있어야 정상이다.</summary>
@@ -184,6 +194,8 @@ public sealed class RuleEngine
         if (previous == message.State)
             return [];
         _cameraState[message.CameraRef] = message.State;
+        if (message.Reason is { } why) _cameraReason[message.CameraRef] = why;
+        else _cameraReason.Remove(message.CameraRef);
 
         // ok 가 아니었다가 돌아왔다 — 끊긴 동안은 관찰이 아니다(규칙이 지속 시간을 다시 세고 알린 값을 다시 확인한다).
         // 프레임이 오지 않는 사이 평가가 없다는 것은 규칙의 약속이고, 그 사이를 «이어진 시간» 으로 세는 것은 보지 않은 시간을 근거로 삼는 것이다.
@@ -196,13 +208,13 @@ public sealed class RuleEngine
         foreach (var (scenarioId, sourceId) in users)
         {
             _sourceAnnounced.Add((scenarioId, message.CameraRef));
-            var e = new RuleEvent(scenarioId, "source_state", message.Time, RuleData.Of(new Dictionary<string, object?>
+            var e = new RuleEvent(scenarioId, "source_state", message.Time, RuleData.Of(WithReason(message.CameraRef, new Dictionary<string, object?>
             {
                 ["source"] = sourceId,
                 ["camera"] = message.CameraRef,
                 ["state"] = message.State,
                 ["previous"] = previous,
-            }));
+            })));
             if (Allowed(e, ruleId: ""))
                 events.Add(e);
         }
@@ -224,17 +236,24 @@ public sealed class RuleEngine
             {
                 if (!_fresh.Contains(scenarioId)) continue;
                 _sourceAnnounced.Add((scenarioId, camera));
-                var e = new RuleEvent(scenarioId, "source_state", at, RuleData.Of(new Dictionary<string, object?>
+                var e = new RuleEvent(scenarioId, "source_state", at, RuleData.Of(WithReason(camera, new Dictionary<string, object?>
                 {
                     ["source"] = sourceId,
                     ["camera"] = camera,
                     ["state"] = state,
                     ["previous"] = SourceStates.Ok,
-                }));
+                })));
                 if (Allowed(e, ruleId: "")) events.Add(e);
             }
         }
         return events;
+    }
+
+    /// <summary>까닭은 있을 때만 싣는다 — 없는 사건의 모양은 그대로다.</summary>
+    private Dictionary<string, object?> WithReason(string camera, Dictionary<string, object?> data)
+    {
+        if (_cameraReason.TryGetValue(camera, out var reason)) data["reason"] = reason;
+        return data;
     }
 
     /// <summary>워커와의 연결이 끊겼다 — 알려진 모든 카메라가 소실로 바뀐다(이미 소실인 것은 그대로). 연결이 돌아와 프레임이 오면 풀린다.</summary>

@@ -39,6 +39,12 @@ public sealed record WorkerOptions
     /// <summary>Start a recording over when it ends (a stand-in for a camera that never ends). Off by default: the end of a recording is reported as lost signal.</summary>
     public bool Loop { get; init; }
 
+    /// <summary>
+    /// A picture whose mean brightness (0 black .. 255 white) is below this is too dark to look at: it is not counted, and a few in a row
+    /// turn the camera <c>degraded</c> with the reason <c>dark</c>. 0 turns the check off - for a camera whose normal picture is this dark.
+    /// </summary>
+    public double DarkBelow { get; init; } = 16;
+
     public string Ffmpeg { get; init; } = "ffmpeg";
 
     /// <summary>Frames wider than this are scaled down before the model sees them.</summary>
@@ -95,6 +101,7 @@ public sealed record WorkerOptions
 
         var fps = Number("UVISION_SAMPLE_FPS", 2, 0.1, 30);
         var threshold = Number("UVISION_SCORE_THRESHOLD", 0.3, 0, 1);
+        var dark = Number("UVISION_DARK_BELOW", 16, 0, 255);
         var width = (int)Number("UVISION_MAX_WIDTH", 960, 64, 7680);
         var poll = Number("UVISION_POLL_SECONDS", 2, 0.2, 3600);
         var classes = (Get("UVISION_CLASSES") ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).ToHashSet(StringComparer.Ordinal);
@@ -103,7 +110,7 @@ public sealed record WorkerOptions
         return new WorkerOptions
         {
             SocketPath = socket!, CamerasFile = cameras!, DetectorUrl = detector!, DetectorToken = token,
-            SampleFps = fps, ScoreThreshold = threshold, Classes = classes, Loop = loop,
+            SampleFps = fps, ScoreThreshold = threshold, Classes = classes, Loop = loop, DarkBelow = dark,
             Ffmpeg = Get("UVISION_FFMPEG") ?? "ffmpeg", MaxWidth = width, Poll = TimeSpan.FromSeconds(poll),
         };
     }

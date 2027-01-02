@@ -128,6 +128,11 @@ public sealed record EdgeCurrentSource
 
     [JsonPropertyName("state")] public required string State { get; init; }
 
+    /// <summary><c>ok</c> 가 아닌 까닭 — <c>dark</c>(영상이 너무 어두워 세지 않는다). 노드가 말하지 않았으면 생략.</summary>
+    [JsonPropertyName("reason")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Reason { get; init; }
+
     [JsonPropertyName("device_time")] public required string DeviceTime { get; init; }
 
     [JsonPropertyName("received_at")] public required string ReceivedAt { get; init; }
