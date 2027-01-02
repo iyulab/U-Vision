@@ -16,8 +16,8 @@ export type NowAction =
   | { do: 'go'; target: NowTarget; label: string }
   /** 지금 라벨로 학습을 시작한다(PIN). */
   | { do: 'train'; label: string }
-  /** 이 시나리오의 문제 큐를 연다. */
-  | { do: 'questions'; label: string }
+  /** 이 시나리오의 문제 큐를 연다 — `exam` 이면 시험지로 뗀 사진만. */
+  | { do: 'questions'; label: string; exam?: true }
 
 export interface ModelsNow {
   tone: 'go' | 'wait' | 'bad' | 'hold' | 'off'
@@ -76,6 +76,7 @@ const score = (d: ModelDuel) =>
   `같은 시험지 ${d.photos.toLocaleString()}장에서 ${topic(d.candidate)} ${d.candidate_wrong}장, ${topic(d.champion)} ${d.champion_wrong}장을 틀렸습니다.`
 
 const QUESTIONS: NowAction = { do: 'questions', label: '문제 풀기' }
+const EXAM: NowAction = { do: 'questions', label: '시험 문제 풀기', exam: true }
 const judges = (label: string): NowAction => ({ do: 'go', target: 'judges', label })
 
 export function modelsNow(i: NowInput): { now: ModelsNow | null; cells: NowCell[] } {
@@ -212,7 +213,7 @@ function nowOf(i: NowInput): ModelsNow | null {
         tone: 'wait',
         now: short > 0 ? `${object(candidate)} 다 배웠지만 겨룰 시험지가 ${short}장 모자랍니다.` : `${object(candidate)} 다 배웠지만 시험지에 ${missing} 사진이 없습니다.`,
         why: `${short > 0 ? '적은 사진으로 겨루면 운으로 갈립니다.' : '놓치면 안 되는 불량을 잡는지 볼 수 없습니다.'} ${topic(candidate)} 버리지 않고 기다립니다.`,
-        you: { title: short > 0 ? `시험 문제 ${short}장 풀기` : '시험 문제 풀기', note: '무작위로 뽑힌 사진의 답만 시험지가 됩니다.', action: QUESTIONS },
+        you: { title: short > 0 ? `시험 문제 ${short}장 풀기` : '시험 문제 풀기', note: '시험지로 떼어 둔 사진만 나옵니다. 다른 사진의 답은 시험지가 되지 않습니다.', action: EXAM },
       }
     }
     if (duel.state === 'ready')

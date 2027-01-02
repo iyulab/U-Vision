@@ -1,4 +1,4 @@
-import type { TrainingAutoStatus, TrainingReadiness, TrainingRun } from './types'
+import type { TrainingAutoStatus, TrainingList, TrainingReadiness, TrainingRun } from './types'
 
 /** 학습 준비 신호를 한 줄로 — 메트릭 탭이 보인다. `ready` 는 관리자가 할 일이 생긴 상태다. */
 export function readinessLine(
@@ -149,4 +149,10 @@ function autoNow(a: TrainingAutoStatus): string {
     default:
       return ''
   }
+}
+
+/** 마지막 학습이 이 목록을 읽기 1분 안에 끝났는가 — 두 시각 모두 서버의 것이라 기기 시계가 틀려도 같다. */
+export function finishedJustNow(list: Pick<TrainingList, 'runs' | 'checked_at'>): boolean {
+  const end = list.runs[0]?.completed_at
+  return end !== undefined && !!list.checked_at && Date.parse(list.checked_at) - Date.parse(end) < 60_000
 }

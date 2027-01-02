@@ -334,10 +334,10 @@ export async function deleteLabel(
 
 // --- 문제 큐 (무인증 운영 데이터 — 서버 /questions/next · /questions/answer 계약) -----------
 
-/** 다음 문제를 받는다(무인증). 풀이자(`by` = 장치 id)에게 답하지 않은 문제가 있으면 서버가 그것을 다시 준다. 물을 사진이 없으면 null(204). */
-export async function getNextQuestion(scenarioId: string, by: string): Promise<Question | null> {
+/** 다음 문제를 받는다(무인증). 풀이자(`by` = 장치 id)에게 답하지 않은 문제가 있으면 서버가 그것을 다시 준다. 물을 사진이 없으면 null(204). `exam` 이면 시험지로 뗀 사진만. */
+export async function getNextQuestion(scenarioId: string, by: string, exam = false): Promise<Question | null> {
   const res = await fetch(
-    `${API_BASE}/questions/next?scenario_id=${encodeURIComponent(scenarioId)}&by=${encodeURIComponent(by)}`,
+    `${API_BASE}/questions/next?scenario_id=${encodeURIComponent(scenarioId)}&by=${encodeURIComponent(by)}${exam ? '&exam=true' : ''}`,
   )
   if (res.status === 204) return null
   await ensureOk(res, '다음 문제')

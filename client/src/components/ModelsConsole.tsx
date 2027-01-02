@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useEffectEvent, useRef, useState } from 'react'
 
 import type { RunWithPin } from '../hooks/usePin'
 import { useResource } from '../hooks/useResource'
@@ -7,6 +7,7 @@ import { evidenceSummary } from '../lib/authority'
 import { modelsNow, type NowAction, type NowTarget } from '../lib/modelsNow'
 import { classNameOf } from '../lib/labels'
 import { typeOf } from '../lib/scenarioTypes'
+import { finishedJustNow } from '../lib/training'
 import type { Scenario } from '../lib/types'
 import { DatasetsPanel } from './DatasetsPanel'
 import { ModelsNowPanel } from './ModelsNowPanel'
@@ -89,6 +90,16 @@ export function ModelsConsole({
     if (seenBasis.current !== null && seenBasis.current !== basis) void reloadDatasets()
     seenBasis.current = basis
   }, [settled, basis, reloadDatasets])
+  // 학습을 마무리하고 후보 판을 올리는 것은 학습 상태를 읽는 그 요청이다 — 탭을 열며 나란히 읽은 나머지는 그 앞의 모습일 수 있어
+  // («v2 끝» 옆에 «배우는 중» · «새 판이 없습니다»), 방금 끝난 학습을 처음 보았으면 모두 한 번 더 읽는다.
+  const reread = useEffectEvent(refresh)
+  const firstRead = useRef<string | null>(null)
+  const justFinished = training.data !== undefined && finishedJustNow(training.data)
+  useEffect(() => {
+    if (!settled || firstRead.current === scenarioId) return
+    firstRead.current = scenarioId
+    if (justFinished) reread()
+  }, [settled, scenarioId, justFinished])
   // 격상 신호 — 권한 탭의 근거와 같은 창(서버가 준 일수)의 집계. 맨 위 «내가 할 일» 만 쓴다.
   const windowDays = authority.data?.evidence?.window_days ?? null
   const evidence = useResource(
@@ -119,7 +130,7 @@ export function ModelsConsole({
     nameOf: classNameOf(scenario),
     failed,
   })
-  const [asking, setAsking] = useState(false)
+  const [asking, setAsking] = useState<'any' | 'exam' | null>(null)
   const [actionError, setActionError] = useState<string | null>(null)
   const go = (target: NowTarget) => {
     if (target === 'authority') return onOpenAuthority?.(scenarioId)
@@ -127,7 +138,7 @@ export function ModelsConsole({
   }
   const act = async (action: NowAction) => {
     if (action.do === 'go') return go(action.target)
-    if (action.do === 'questions') return setAsking(true)
+    if (action.do === 'questions') return setAsking(action.exam ? 'exam' : 'any')
     setActionError(null)
     try {
       const result = await runWithPin?.(async (pin) => void (await startTraining(scenarioId, pin)))
@@ -264,11 +275,11 @@ export function ModelsConsole({
       {asking && scenario && (
         <div role="dialog" aria-label="문제 풀기" className="fixed inset-0 z-50 flex flex-col bg-slate-900 text-slate-100">
           <header className="flex items-center justify-between border-b border-slate-700 px-6 py-4">
-            <h1 className="text-lg font-semibold">사진 확인 — {scenario.name}</h1>
+            <h1 className="text-lg font-semibold">{asking === 'exam' ? '시험 문제' : '사진 확인'} — {scenario.name}</h1>
             <button
               type="button"
               onClick={() => {
-                setAsking(false)
+                setAsking(null)
                 refresh()
               }}
               className="rounded-lg bg-slate-700 px-4 py-2 text-sm font-medium hover:bg-slate-600"
@@ -277,7 +288,7 @@ export function ModelsConsole({
             </button>
           </header>
           <main className="flex-1 overflow-y-auto p-6">
-            <QuestionCard key={scenario.scenario_id} scenario={scenario} />
+            <QuestionCard key={scenario.scenario_id} scenario={scenario} exam={asking === 'exam'} />
           </main>
         </div>
       )}

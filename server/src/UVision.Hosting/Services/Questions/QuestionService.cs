@@ -139,7 +139,11 @@ public sealed class QuestionService
         _plants = plants;
     }
 
-    public async Task<QuestionOutcome> NextAsync(string scenarioId, string by, CancellationToken cancellationToken)
+    /// <param name="examOnly">
+    /// 시험 몫의 사진만 낸다 — 겨루기의 시험지를 채우러 온 사람에게 학습용 문제를 섞으면 풀어도 시험지가 늘지 않는다. 시험 몫 안에서는 그대로
+    /// 균등하게 뽑으므로 표본이 치우치지 않는다. 이 풀이자에게 열려 있는 학습용 문제 · 넘긴 사진 · 심은 문제는 그대로 두고 건너뛴다.
+    /// </param>
+    public async Task<QuestionOutcome> NextAsync(string scenarioId, string by, CancellationToken cancellationToken, bool examOnly = false)
     {
         var scenario = await _scenarios.GetAsync(scenarioId, cancellationToken);
         if (scenario is null)
@@ -155,21 +159,21 @@ public sealed class QuestionService
         {
             var asked = await _questions.ListAsync(scenarioId, cancellationToken);
             // 풀이자가 이미 받은 문제가 열려 있으면 그것을 다시 보여 준다(새로고침 · 앱 재시작으로 문제를 건너뛰지 않게).
-            var open = asked.Where(q => q.State == QuestionState.Open && q.AskedTo == by)
+            var open = asked.Where(q => q.State == QuestionState.Open && q.AskedTo == by && (!examOnly || q.Reason == QuestionReason.Exam))
                 .OrderBy(q => q.CreatedAt, StringComparer.Ordinal).FirstOrDefault();
             if (open is not null)
                 return new QuestionOutcome.Asked(open, effective.Labels, ShownReason(open, effective, asked));
 
             // 다른 작업자가 넘긴 사진이 먼저다 — 사람이 답을 기다린다. 이 장치가 넘긴 것은 물을 것이 더 없을 때만 돌아온다.
-            if (await TakeReferredAsync(asked, by, mine: false, cancellationToken) is { } referred)
+            if (!examOnly && await TakeReferredAsync(asked, by, mine: false, cancellationToken) is { } referred)
                 return new QuestionOutcome.Asked(referred, effective.Labels, referred.Reason);
             async Task<QuestionOutcome> OwnReferralOrNothingAsync() =>
-                await TakeReferredAsync(asked, by, mine: true, cancellationToken) is { } own
+                !examOnly && await TakeReferredAsync(asked, by, mine: true, cancellationToken) is { } own
                     ? new QuestionOutcome.Asked(own, effective.Labels, own.Reason)
                     : new QuestionOutcome.NothingToAsk();
 
             // 정답 심기 — 켜져 있고(기본 꺼짐) 이번이 심을 차례이면 일반 문제 대신 정답을 아는 기준 이미지 한 장. 심을 이미지가 없으면 일반 문제로.
-            if (_plants is not null && PlantPicker.ShouldPlant(_options.PlantRate, _rng)
+            if (!examOnly && _plants is not null && PlantPicker.ShouldPlant(_options.PlantRate, _rng)
                 && await _plants.PickAsync(scenario, effective, asked, by, _rng, cancellationToken) is { } plant)
             {
                 var planted = new StoredQuestion
@@ -207,14 +211,14 @@ public sealed class QuestionService
             // 학습기가 없어도 뗀다 — 판정 기준 글을 시험할 때도 쓰고, 나중에 학습기를 켜면 첫 겨루기의 시험지가 이미 있다.
             var examShare = _options.ExamShare;
             var examPool = pool.Where(c => ExamPhotos.Holds(scenarioId, c.ExamKey, examShare)).ToList();
-            pool = pool.Except(examPool).ToList();
+            pool = examOnly ? [] : pool.Except(examPool).ToList();
             pool = effective.IsClassification
                 ? WithClassMemoryUncertainty(pool, candidates, asked, effective)
                 : WithOperatingJudgeUncertainty(pool, candidates, asked);
 
             QuestionPick PickExam(IReadOnlyList<QuestionCandidate> from) => new(from[_rng.Next(from.Count)], QuestionReason.Exam, null, from.Count);
             QuestionPick PickLearn(IReadOnlyList<QuestionCandidate> from) => Pick(from, effective.IsClassification);
-            var examFirst = examPool.Count > 0 && _rng.NextDouble() < examShare;
+            var examFirst = examOnly || examPool.Count > 0 && _rng.NextDouble() < examShare;
             var pick = examFirst
                 ? await PickUnlabeledAsync(scenarioId, examPool, dates, PickExam, cancellationToken)
                     ?? await PickUnlabeledAsync(scenarioId, pool, dates, PickLearn, cancellationToken)

@@ -332,6 +332,14 @@ public sealed record MetricsSummary
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public int? LabeledUndeclared { get; init; }
 
+    /// <summary>
+    /// 사람 라벨이 학습용 흐름(작업 화면의 정정 · 학습용 문제)이라 측정에 쓰지 않은 건 — 라벨이 없는 것과 다르다. <see cref="Labeled"/> 와 같은
+    /// 기준(판정 행과 조인된 라벨)으로 세고, <see cref="Labeled"/> 에는 들지 않는다. 없으면 생략.
+    /// </summary>
+    [JsonPropertyName("labeled_learning")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public int? LabeledLearning { get; init; }
+
     /// <summary>labeled_ok 중 VLM verdict 가 NG 인 건(오경보).</summary>
     [JsonPropertyName("vlm_false_alarms")] public int VlmFalseAlarms { get; init; }
 

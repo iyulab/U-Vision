@@ -136,11 +136,12 @@ public static class QuestionEndpoints
         [FromQuery(Name = "scenario_id")] string scenarioId,
         QuestionService questions,
         CancellationToken cancellationToken,
-        [FromQuery(Name = "by")] string? by = null)
+        [FromQuery(Name = "by")] string? by = null,
+        [FromQuery(Name = "exam")] bool exam = false)
     {
         try
         {
-            return await questions.NextAsync(scenarioId, by ?? "", cancellationToken) switch
+            return await questions.NextAsync(scenarioId, by ?? "", cancellationToken, exam) switch
             {
                 QuestionOutcome.Asked a => Results.Ok(new QuestionResponse
                 {

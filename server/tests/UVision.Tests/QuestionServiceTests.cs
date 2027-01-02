@@ -548,6 +548,35 @@ public class QuestionServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task ExamOnly_AsksExamPhotosUntilTheyRunOut_AndLeavesTheOpenLearningQuestionAlone()
+    {
+        _source.Candidates = Enumerable.Range(0, 60).Select(i => C($"p{i}", i / 60.0)).ToList();
+        var exams = _source.Candidates.Count(c => ExamPhotos.Holds(Scenario, c.ImageId, 0.3));
+        var s = Training(0.3);
+        StoredQuestion learning;
+        do // 학습용 문제 하나가 열린 채로 둔다
+        {
+            learning = await AskedAsync(s);
+            if (learning.Reason == QuestionReason.Exam)
+            {
+                exams--;
+                await s.AnswerAsync(Scenario, learning.QuestionId, "OK", false, "dev", default);
+            }
+        } while (learning.Reason == QuestionReason.Exam);
+
+        for (var i = 0; i < exams; i++)
+        {
+            var q = Assert.IsType<QuestionOutcome.Asked>(await s.NextAsync(Scenario, "dev", default, examOnly: true)).Question;
+            Assert.Equal(QuestionReason.Exam, q.Reason);
+            await s.AnswerAsync(Scenario, q.QuestionId, "OK", false, "dev", default);
+            Assert.True((await _labels.ReadAsync(Scenario, q.Date, q.ImageId))!.IsExam);
+        }
+
+        Assert.IsType<QuestionOutcome.NothingToAsk>(await s.NextAsync(Scenario, "dev", default, examOnly: true)); // 학습용으로 새지 않는다
+        Assert.Equal(learning.QuestionId, (await AskedAsync(s)).QuestionId);
+    }
+
+    [Fact]
     public async Task ExamPhotos_AreNeverAskedForLearning_AndTheirAnswersAreMarkedMeasure()
     {
         // 불확실도가 있는 후보 — 학습용 출제는 헷갈리는 순으로 가져간다. 시험 몫의 사진은 아무리 헷갈려도 거기 섞이지 않는다.

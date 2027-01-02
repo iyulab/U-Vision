@@ -11,6 +11,7 @@ const getDatasetSummary = vi.fn()
 const getTrainingReadiness = vi.fn()
 const getTraining = vi.fn()
 const startTraining = vi.fn()
+const getNextQuestion = vi.fn()
 const listModels = vi.fn()
 const getModelDuel = vi.fn()
 const getStrictness = vi.fn()
@@ -22,7 +23,7 @@ vi.mock('../lib/api', () => ({
   getTrainingReadiness: () => getTrainingReadiness(),
   getTraining: () => getTraining(),
   startTraining: (...args: unknown[]) => startTraining(...args),
-  getNextQuestion: () => Promise.resolve(null),
+  getNextQuestion: (...args: unknown[]) => getNextQuestion(...args),
   getModelHistory: () => Promise.reject(new Error('기록 없음')),
   listScenarioTypes: () => Promise.resolve(SCENARIO_TYPES),
   getMemory: () => Promise.reject(new Error('기억 꺼짐')),
@@ -50,6 +51,7 @@ beforeEach(() => {
   getTraining.mockReset().mockResolvedValue({ enabled: false, provider: 'none', runs: [], checked_at: null })
   getModelDuel.mockReset().mockResolvedValue({ state: 'off', photos_needed: 30 })
   startTraining.mockReset().mockResolvedValue({})
+  getNextQuestion.mockReset().mockResolvedValue(null)
   getStrictness.mockReset().mockResolvedValue(NO_SCORES)
   listModels.mockReset().mockResolvedValue({ active_version: null, previous_version: null, versions: [] })
 })
@@ -148,6 +150,36 @@ describe('ModelsConsole', () => {
     fireEvent.click(await screen.findByRole('button', { name: '지금 다시 시도' }))
     expect(await screen.findByText('학습기에 닿지 못함')).toBeTruthy()
     expect(startTraining).toHaveBeenCalledWith('s1', '1234')
+  })
+
+  it('겨룰 시험지가 모자라면 «시험 문제 풀기» 가 시험지로 뗀 사진만 부른다', async () => {
+    const version = (v: string) => ({ version: v, scenario_id: 's1', model_name: v, endpoint: null, export_id: 'd1', metrics: null, created_at: '2026-12-30T00:00:00Z', created_by: '', note: null })
+    getTraining.mockResolvedValue({ enabled: true, provider: 'mloop', runs: [], checked_at: null })
+    listModels.mockResolvedValue({ active_version: 'v1', previous_version: null, versions: [version('v1'), version('v2')], roles: { v1: 'serving', v2: 'candidate' } })
+    getModelDuel.mockResolvedValue({ state: 'waiting', candidate: 'v2', champion: 'v1', photos: 0, photos_needed: 30 })
+    render(<ModelsConsole scenarios={inspection} initialScenarioId="s1" />)
+
+    fireEvent.click(await screen.findByRole('button', { name: '시험 문제 풀기' }))
+
+    expect(await screen.findByText('시험지로 뗀 사진을 다 풀었습니다.')).toBeTruthy()
+    expect(getNextQuestion.mock.calls[0][0]).toBe('s1')
+    expect(getNextQuestion.mock.calls[0][2]).toBe(true)
+  })
+
+  it('탭을 여는 그 읽기가 학습을 마무리했으면 나란히 읽은 목록을 한 번 더 읽는다', async () => {
+    const run = { run_id: 'r1', scenario_id: 's1', state: 'completed', export_id: 'd1', model_name: 'm', job_id: null, registered_version: 'v2', started_by: '', started_at: '2026-12-30T00:00:00Z', updated_at: '2026-12-30T00:01:00Z', completed_at: '2026-12-30T00:01:00Z' }
+    getTraining.mockResolvedValue({ enabled: true, provider: 'mloop', runs: [run], checked_at: '2026-12-30T00:01:01Z' })
+    render(<ModelsConsole scenarios={inspection} initialScenarioId="s1" />)
+    await waitFor(() => expect(getModelDuel).toHaveBeenCalledTimes(2))
+    expect(listModels).toHaveBeenCalledTimes(2)
+
+    cleanup()
+    listModels.mockClear()
+    getTraining.mockResolvedValue({ enabled: true, provider: 'mloop', runs: [run], checked_at: '2026-12-30T09:00:00Z' })
+    render(<ModelsConsole scenarios={inspection} initialScenarioId="s1" />)
+    await screen.findByTestId('models-now')
+    await new Promise((resolve) => setTimeout(resolve, 100))
+    expect(listModels).toHaveBeenCalledTimes(1)
   })
 
   it('쌓인 점수를 선마다 다시 센 표를 보이고, 점수가 붙은 라벨이 없으면 칸을 두지 않는다', async () => {

@@ -196,6 +196,22 @@ public class RemovedClassLabelTests
         Assert.Equal(1, s.LabeledUndeclared);
     }
 
+    [Fact]
+    public void Metrics_CountCorrectionsKeptForLearning_ApartFromUnlabeledPhotos()
+    {
+        var rows = new[] { Row("a"), Row("b"), Row("c") };
+        var fixedOnTheLine = Label("b", "A") with
+        {
+            History = [new LabelEvent { Label = "A", By = "tablet", At = Today + "T13:00:00.0000000Z", Mode = LabelMode.Label, Stream = LabelStream.Learn }],
+        };
+
+        var s = MetricsAggregator.Summarize(Id, Today, rows, [Label("a", "A"), fixedOnTheLine], new AuthorityOptions());
+
+        Assert.Equal(1, s.Labeled);            // 측정에는 그대로 들지 않는다
+        Assert.Equal(1, s.LabeledLearning);
+        Assert.Null(MetricsAggregator.Summarize(Id, Today, rows, [Label("a", "A")], new AuthorityOptions()).LabeledLearning);
+    }
+
     private static MetricsRow Row(string imageId) => new()
     {
         ImageId = imageId, Timestamp = Today + "T12:00:00.0000000Z", Verdict = Verdict.OK, VlmConfidence = 0.9,

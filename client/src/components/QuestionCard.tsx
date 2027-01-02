@@ -22,8 +22,15 @@ const ABSTAIN_BUTTON =
  * 푼다. 엄지로 누르는 큰 버튼만 둔다. 어떤 이유로 이 사진이 골라졌는지 · 어느 판정원이 그 클래스를 골랐는지는 보이지 않는다(고른
  * 방식이 답에 영향을 주지 않게). 카메라 위에 덮는 화면이라 카메라는 계속 살아 있다.
  */
-export function QuestionCard({ scenario }: { scenario: Scenario }) {
-  const queue = useQuestionQueue(scenario.scenario_id, getDeviceId())
+export function QuestionCard({
+  scenario,
+  exam = false,
+}: {
+  scenario: Scenario
+  /** 시험지를 채우러 왔다 — 시험지로 뗀 사진만 나온다. */
+  exam?: boolean
+}) {
+  const queue = useQuestionQueue(scenario.scenario_id, getDeviceId(), exam)
   const { view } = queue
 
   return (
@@ -31,14 +38,17 @@ export function QuestionCard({ scenario }: { scenario: Scenario }) {
       <p className="text-sm text-slate-400">
         이번에 푼 사진 <span className="font-semibold text-slate-200">{queue.solved}</span>장 · 확실하지 않으면 «모르겠음»
         을 누르세요.
+        {exam && ' 시험지로 뗀 사진만 나옵니다 — 답한 만큼 시험지가 늘고, «모르겠음» 은 들지 않습니다.'}
       </p>
 
       {view.phase === 'loading' && <p className="py-16 text-center text-slate-400">불러오는 중…</p>}
 
       {view.phase === 'empty' && (
         <div className="space-y-3 py-16 text-center">
-          <p className="text-lg text-slate-200">지금은 확인할 사진이 없습니다.</p>
-          <p className="text-sm text-slate-400">검사가 쌓이면 다시 오세요.</p>
+          <p className="text-lg text-slate-200">{exam ? '시험지로 뗀 사진을 다 풀었습니다.' : '지금은 확인할 사진이 없습니다.'}</p>
+          <p className="text-sm text-slate-400">
+            {exam ? '찍는 사진의 일부만 시험지로 떼므로, 검사가 더 쌓여야 새로 생깁니다.' : '검사가 쌓이면 다시 오세요.'}
+          </p>
           <button
             onClick={queue.retry}
             className="rounded-lg bg-slate-700 px-4 py-2 text-sm font-medium hover:bg-slate-600"
@@ -72,6 +82,7 @@ function QuestionBody({ question, scenario, queue }: { question: Question; scena
   const colored = isClassification(scenario)
   // «아니다» 를 누른 뒤의 선택 단계 — 확인형에서만 쓴다.
   const [rejected, setRejected] = useState(false)
+  const [enlarged, setEnlarged] = useState(false)
   const predicted = question.form === 'confirm' ? (question.predicted_class ?? null) : null
 
   const classButton = (id: string) => {
@@ -90,12 +101,21 @@ function QuestionBody({ question, scenario, queue }: { question: Question; scena
   }
 
   // «아니다» 뒤 선택 단계는 사진을 줄여(선택지에 자리를 준다) — 클래스가 많아도 «모르겠음» 이 화면 안에 남는다.
+  // 작은 흠은 줄인 사진에서 보이지 않는다 — 누르면 화면 가득 본다.
+  const src = questionImageUrl(question.scenario_id, question.question_id)
   const photo = (compact: boolean) => (
-    <img
-      src={questionImageUrl(question.scenario_id, question.question_id)}
-      alt="확인할 사진"
-      className={`${compact ? 'max-h-[30vh]' : 'max-h-[60vh]'} w-full rounded-lg bg-black object-contain`}
-    />
+    <>
+      <button type="button" aria-label="사진 크게 보기" onClick={() => setEnlarged(true)} className="relative block w-full">
+        <img src={src} alt="확인할 사진" className={`${compact ? 'max-h-[30vh]' : 'max-h-[60vh]'} w-full rounded-lg bg-black object-contain`} />
+        <span className="absolute bottom-2 right-2 rounded bg-black/70 px-2 py-1 text-xs text-slate-200">크게 보기</span>
+      </button>
+      {enlarged && (
+        <button type="button" aria-label="사진 닫기" onClick={() => setEnlarged(false)} className="fixed inset-0 z-50 bg-black">
+          <img src={src} alt="크게 본 사진" className="h-full w-full object-contain" />
+          <span className="absolute bottom-4 left-1/2 -translate-x-1/2 rounded bg-black/70 px-3 py-2 text-sm text-slate-200">누르면 닫힙니다</span>
+        </button>
+      )}
+    </>
   )
   const referredNote = question.reason === 'referred' && (
     <p className="text-center text-sm text-sky-300">다른 작업자가 판단하기 어려워 넘긴 사진입니다.</p>

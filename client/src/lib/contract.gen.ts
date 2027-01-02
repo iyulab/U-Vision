@@ -1564,6 +1564,7 @@ export interface MetricsSummary {
   vlm_ng_hits: number
   labeled_ok: number
   labeled_undeclared?: number
+  labeled_learning?: number
   vlm_false_alarms: number
   ml_ok_scored: number
   ml_false_alarms: number

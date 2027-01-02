@@ -488,7 +488,14 @@ function Cards({ summary }: { summary: MetricsSummary }) {
       )}
 
       <p className="text-xs text-slate-400">
-        라벨 진척 {fraction(summary.labeled, summary.inspections)} · 미라벨 검사는 NG recall · 오경보율 분모에서 제외됩니다.
+        라벨 진척 {fraction(summary.labeled, summary.inspections)} · 라벨이 없는 검사는 NG recall · 오경보율 분모에서 제외됩니다.
+        {summary.labeled_learning !== undefined && (
+          <span data-testid="labeled-learning">
+            {' '}
+            작업 화면에서 고쳤거나 학습용 문제로 답한 {summary.labeled_learning}건은 학습에만 쓰고 위 라벨 수와 비율에는 넣지 않았습니다 — 알아챈 것만 고치거나 헷갈리는 것만
+            골라 물은 답이라 성적이 치우칩니다.
+          </span>
+        )}
         {summary.labeled_undeclared !== undefined && (
           <span data-testid="labeled-undeclared">
             {' '}

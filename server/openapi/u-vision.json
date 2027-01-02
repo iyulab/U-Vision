@@ -1700,6 +1700,14 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "exam",
+            "in": "query",
+            "schema": {
+              "type": "boolean",
+              "default": false
+            }
           }
         ],
         "responses": {
@@ -9361,6 +9369,10 @@
             "format": "int32"
           },
           "labeled_undeclared": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "labeled_learning": {
             "type": "integer",
             "format": "int32"
           },

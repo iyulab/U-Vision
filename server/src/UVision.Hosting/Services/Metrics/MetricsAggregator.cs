@@ -44,6 +44,8 @@ public static class MetricsAggregator
         // 학습용 출제(능동 선택)로 모은 라벨은 어려운 사례가 농축된 표본이라 측정(재현율 · 격상 신호 · 일관성)이 읽지 않는다 —
         // 읽으면 재현율이 어려운 쪽으로 치우친다.
         var measured = labels.Where(l => !l.IsLearnStream).ToList();
+        // 빼되 몇 장인지는 말한다 — 말하지 않으면 화면이 사람이 고친 사진을 «라벨 없음» 으로 센다.
+        var learningImages = labels.Where(l => l.IsLearnStream && l.OperativeLabel is not null).Select(l => l.ImageId).ToHashSet(StringComparer.Ordinal);
         foreach (var l in measured)
         {
             switch (l.Audit?.Status ?? LabelAuditStatus.Unaudited)
@@ -74,7 +76,7 @@ public static class MetricsAggregator
         // 마지막 값 우선(라벨은 last-write-wins 사이드카).
         var labelOf = new Dictionary<string, string>(StringComparer.Ordinal);
         var undeclaredImages = new HashSet<string>(StringComparer.Ordinal); // 지운 클래스의 라벨 — 정답에서 빼고 수만 드러낸다.
-        var labeledUndeclared = 0;
+        int labeledUndeclared = 0, labeledLearning = 0;
         var oracledImages = new HashSet<string>(StringComparer.Ordinal); // 오라클 소견이 기록된 image_id(커버리지 조인).
         foreach (var l in measured)
         {
@@ -188,6 +190,7 @@ public static class MetricsAggregator
             {
                 // labeled 와 같은 기준(판정 행과 조인된 라벨)으로 센다 — 행이 없는 라벨까지 세면 두 수를 나란히 읽을 수 없다.
                 if (undeclaredImages.Contains(r.ImageId)) labeledUndeclared++;
+                else if (learningImages.Contains(r.ImageId)) labeledLearning++;
                 continue;
             }
             labeled++;
@@ -324,6 +327,7 @@ public static class MetricsAggregator
             LabeledNg = labeledNg,
             LabeledOk = labeledOk,
             LabeledUndeclared = labeledUndeclared > 0 ? labeledUndeclared : null,
+            LabeledLearning = labeledLearning > 0 ? labeledLearning : null,
             VlmFalseAlarms = vlmFalseAlarms,
             MlOkScored = mlOkScored,
             MlFalseAlarms = mlFalseAlarms,

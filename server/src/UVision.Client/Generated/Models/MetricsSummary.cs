@@ -82,6 +82,8 @@ namespace UVision.Client.Models
         public int? LabelConsistent { get; set; }
         /// <summary>The labeled property</summary>
         public int? Labeled { get; set; }
+        /// <summary>The labeled_learning property</summary>
+        public int? LabeledLearning { get; set; }
         /// <summary>The labeled_ng property</summary>
         public int? LabeledNg { get; set; }
         /// <summary>The labeled_ok property</summary>
@@ -224,6 +226,7 @@ namespace UVision.Client.Models
                 { "label_consistency_rate", n => { LabelConsistencyRate = n.GetDoubleValue(); } },
                 { "label_consistent", n => { LabelConsistent = n.GetIntValue(); } },
                 { "labeled", n => { Labeled = n.GetIntValue(); } },
+                { "labeled_learning", n => { LabeledLearning = n.GetIntValue(); } },
                 { "labeled_ng", n => { LabeledNg = n.GetIntValue(); } },
                 { "labeled_ok", n => { LabeledOk = n.GetIntValue(); } },
                 { "labeled_undeclared", n => { LabeledUndeclared = n.GetIntValue(); } },
@@ -292,6 +295,7 @@ namespace UVision.Client.Models
             writer.WriteDoubleValue("label_consistency_rate", LabelConsistencyRate);
             writer.WriteIntValue("label_consistent", LabelConsistent);
             writer.WriteIntValue("labeled", Labeled);
+            writer.WriteIntValue("labeled_learning", LabeledLearning);
             writer.WriteIntValue("labeled_ng", LabeledNg);
             writer.WriteIntValue("labeled_ok", LabeledOk);
             writer.WriteIntValue("labeled_undeclared", LabeledUndeclared);

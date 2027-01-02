@@ -22,7 +22,7 @@ namespace UVision.Client.Questions.Next
         /// </summary>
         /// <param name="pathParameters">Path parameters for the request</param>
         /// <param name="requestAdapter">The request adapter to use to execute the requests.</param>
-        public NextRequestBuilder(Dictionary<string, object> pathParameters, IRequestAdapter requestAdapter) : base(requestAdapter, "{+baseurl}/questions/next?scenario_id={scenario_id}{&by*}", pathParameters)
+        public NextRequestBuilder(Dictionary<string, object> pathParameters, IRequestAdapter requestAdapter) : base(requestAdapter, "{+baseurl}/questions/next?scenario_id={scenario_id}{&by*,exam*}", pathParameters)
         {
         }
         /// <summary>
@@ -30,7 +30,7 @@ namespace UVision.Client.Questions.Next
         /// </summary>
         /// <param name="rawUrl">The raw URL to use for the request builder.</param>
         /// <param name="requestAdapter">The request adapter to use to execute the requests.</param>
-        public NextRequestBuilder(string rawUrl, IRequestAdapter requestAdapter) : base(requestAdapter, "{+baseurl}/questions/next?scenario_id={scenario_id}{&by*}", rawUrl)
+        public NextRequestBuilder(string rawUrl, IRequestAdapter requestAdapter) : base(requestAdapter, "{+baseurl}/questions/next?scenario_id={scenario_id}{&by*,exam*}", rawUrl)
         {
         }
         /// <returns>A <see cref="global::UVision.Client.Models.QuestionResponse"/></returns>
@@ -98,6 +98,10 @@ namespace UVision.Client.Questions.Next
             public string By { get; set; }
             #pragma warning restore CS1591
 #endif
+            #pragma warning disable CS1591
+            [QueryParameter("exam")]
+            public bool? Exam { get; set; }
+            #pragma warning restore CS1591
 #if NETSTANDARD2_1_OR_GREATER || NETCOREAPP3_1_OR_GREATER
 #nullable enable
             #pragma warning disable CS1591

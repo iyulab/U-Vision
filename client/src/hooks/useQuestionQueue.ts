@@ -30,10 +30,10 @@ const LOAD_FAILED = '문제를 불러오지 못했습니다. 네트워크를 확
  * 한 번에 한 문제씩 푸는 큐 — 받기 → 답하기 → 다음 받기. 상태 전이만 맡는다: 사진을 어떻게 고르는지는 서버의 일이고, 이 훅은
  * 서버가 준 문제를 그대로 보인다. 시나리오가 바뀌면 키가 바뀌어 새로 읽는다(이전 시나리오의 문제는 보이지 않는다).
  */
-export function useQuestionQueue(scenarioId: string, deviceId: string): QuestionQueue {
+export function useQuestionQueue(scenarioId: string, deviceId: string, exam = false): QuestionQueue {
   const next = useResource(
-    `${scenarioId}|${deviceId}`,
-    () => getNextQuestion(scenarioId, deviceId),
+    `${scenarioId}|${deviceId}|${exam}`,
+    () => getNextQuestion(scenarioId, deviceId, exam),
     LOAD_FAILED,
   )
   const [busy, setBusy] = useState(false)
