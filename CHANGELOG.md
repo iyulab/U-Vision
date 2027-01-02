@@ -19,9 +19,11 @@ Changes to the `UVision.Hosting` and `UVision.Client` NuGet packages. Versions 0
 
 ### Fixed
 
-- `samples/OnPrem/restore.sh` deleted the current data before it unpacked the backup, so a damaged or cut-off backup file left an empty server. It now unpacks first, swaps only when the whole archive came out, and otherwise leaves the data as it was. Both scripts tell how many scenarios and files the copy holds, and start the engine again when they are interrupted.
+- `samples/OnPrem/restore.sh` deleted the current data before it unpacked the backup, so a damaged or cut-off backup file left an empty server. It now unpacks first, swaps only when the whole archive came out, and otherwise leaves the data as it was. It also refuses a backup with files missing, told by the list of files that `backup.sh` now puts in the archive (`--partial` takes what is left), and an archive without any scenario. Both scripts tell how many scenarios and files the copy holds, and start the engine again when they are interrupted.
 - `samples/OnPrem/compose.yaml` passed only six settings to the engine; others in `.env`, such as `VLM_MAX_OUTPUT_TOKENS`, were silently ignored. It now passes all of them (docker compose 2.24 or later).
 - A `VLM_API_KEY` with characters that cannot be sent, typically a comment after an empty value, made every judgement fail as if the server were down. The engine now says so and does not start.
+- The judge status panel names `VLM_ENDPOINT`, `VLM_MODEL` and `VLM_API_KEY` when the VLM does not answer, not the setting that turns it on, and says that a container has to be created again to read new settings. «Slow» now starts at 20 seconds instead of 10, which healthy models that look at several reference photos could exceed.
+- After waiting captures were judged, the day summary kept saying that the judge server was still down.
 - Opened over plain http, the camera screen showed a program error. It now says to open the https address.
 - «Products that passed without a photo» piled up on a tablet or PC that was only being used for the admin screens. They are no longer counted on a device that has not taken a photo yet, and otherwise the message says they passed while the admin screen was open.
 - With the shutter, the large verdict stayed up to ten seconds after the product was replaced, so an «OK» could lie over the next, defective one. Motion now folds it away as in auto capture.

@@ -12,7 +12,9 @@ ENGINE=$(docker compose ps -aq engine)
 docker compose stop engine
 trap 'docker compose start engine' EXIT
 trap 'exit 130' INT TERM   # dash skips the EXIT trap on Ctrl+C unless the shell exits by itself
+# The archive carries its own list of files (.backup-files), so that restore.sh can tell a complete backup from one with files missing.
 docker run --rm --volumes-from "$ENGINE" -v "$HERE/backup:/backup" alpine sh -c '
-  tar czf "/backup/$1" -C /data . && cd /data &&
-  echo "holds $(ls -d */scenario.json 2>/dev/null | wc -l) scenarios, $(find . -type f | wc -l) files"' sh "u-vision-data-$STAMP.tgz"
+  cd /data && find . -type f ! -path ./.backup-files > /tmp/files && cp /tmp/files .backup-files &&
+  tar czf "/backup/$1" -C /data . && rm -f .backup-files &&
+  echo "holds $(ls -d */scenario.json 2>/dev/null | wc -l) scenarios, $(wc -l < /tmp/files) files"' sh "u-vision-data-$STAMP.tgz"
 echo "backup/u-vision-data-$STAMP.tgz"
