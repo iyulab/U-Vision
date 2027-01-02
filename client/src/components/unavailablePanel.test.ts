@@ -5,6 +5,9 @@ describe('unavailableHintText', () => {
   it('mlHint 있으면 참고 의견 문구', () => {
     expect(unavailableHintText({ label: 'ng', confidence: 0.83 })).toBe('ML 참고 의견: NG (83%)')
   })
+  it('전용 ML 이 못 답한 자리의 의견은 VLM 의 것이다', () => {
+    expect(unavailableHintText({ label: 'NG', confidence: 0.6 }, 'ml_unavailable')).toBe('VLM 참고 의견: NG (60%)')
+  })
   it('mlHint 없으면 null', () => {
     expect(unavailableHintText(undefined)).toBeNull()
   })

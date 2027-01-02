@@ -5,6 +5,7 @@ import type { Scenario } from '../lib/types'
 
 const getAuthority = vi.fn()
 const getMetrics = vi.fn()
+const listModels = vi.fn()
 const promoteAuthority = vi.fn()
 const demoteAuthority = vi.fn()
 
@@ -14,6 +15,7 @@ vi.mock('../lib/api', () => ({
   promoteAuthority: (...args: unknown[]) => promoteAuthority(...args),
   demoteAuthority: (...args: unknown[]) => demoteAuthority(...args),
   listScenarioTypes: () => Promise.resolve(SCENARIO_TYPES),
+  listModels: () => listModels(),
 }))
 
 import { SCENARIO_TYPES } from '../lib/scenarioTypes.fixture'
@@ -189,6 +191,16 @@ describe('AuthorityPanel', () => {
     fireEvent.click(screen.getByText('근거 없이 격상 확정'))
     await waitFor(() => expect(promoteAuthority).toHaveBeenCalledTimes(1))
     expect(promoteAuthority).toHaveBeenCalledWith('photo', 'co_primary', '1234', 'console', undefined, true)
+  })
+
+  it('쓰는 모델 판이 없는 시나리오의 판정을 통째로 맡기려 하면 판정 불가로 끝난다고 말한다', async () => {
+    getAuthority.mockResolvedValue({ stage: 'co_primary', history: [], evidence: EVIDENCE })
+    getMetrics.mockResolvedValue({ promotion_eligible: null })
+    listModels.mockResolvedValue({ active_version: null, previous_version: null, versions: [] })
+    render(<AuthorityPanel scenarios={scenarios} initialScenarioId="photo" runWithPin={runWithPin} />)
+
+    fireEvent.click(await screen.findByText(/단계로 올리기$/))
+    expect((await screen.findByTestId('no-model-warning')).textContent).toContain('판정 불가')
   })
 
   it('취소하면 아무것도 보내지 않는다', async () => {

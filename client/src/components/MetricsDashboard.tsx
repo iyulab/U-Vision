@@ -30,11 +30,14 @@ export function MetricsDashboard({
   scenarios,
   initialScenarioId,
   onApplyMemoryDistance,
+  onPick,
 }: {
   scenarios: Scenario[]
   initialScenarioId: string | null
   /** 추천 문턱을 시나리오에 적용한다(관리 PIN 필요). 없으면 추천만 보이고 적용 단추는 없다. */
   onApplyMemoryDistance?: (scenario: Scenario, distance: number) => Promise<ApplyDistanceResult>
+  /** 시나리오를 고른 뒤 — 다른 탭도 그 시나리오로 열리게. */
+  onPick?: (scenarioId: string) => void
 }) {
   const [scenarioId, setScenarioId] = useState(
     () => initialScenarioId ?? scenarios[0]?.scenario_id ?? '',
@@ -95,6 +98,7 @@ export function MetricsDashboard({
           value={scenarioId}
           onChange={(e) => {
             setScenarioId(e.target.value)
+            onPick?.(e.target.value)
           }}
           className="rounded-lg border border-slate-600 bg-slate-800 px-3 py-2 text-sm text-white"
         >

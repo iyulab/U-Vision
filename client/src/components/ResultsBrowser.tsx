@@ -77,6 +77,7 @@ export function ResultsBrowser({
   startOnly,
   runWithPin,
   openImageId,
+  onPick,
 }: {
   /** 관리자 PIN 러너 — 있으면(관리 콘솔) 판정 근거에 «다시 판정» 조작이 더해진다. 작업자 화면은 넘기지 않는다. */
   runWithPin?: RunWithPin
@@ -93,6 +94,8 @@ export function ResultsBrowser({
   startOnly?: string[]
   /** 지정 시 이 결과가 목록에 있으면 열린 채로 시작한다(미결 캡처 장부의 «결과 조회에서 열기»). 목록에 없으면 목록만 보인다. */
   openImageId?: string
+  /** 시나리오를 고른 뒤 — 다른 탭도 그 시나리오로 열리게. */
+  onPick?: (scenarioId: string) => void
 }) {
   const [scenarioId, setScenarioId] = useState(
     () => lockedScenarioId ?? initialScenarioId ?? scenarios[0]?.scenario_id ?? '',
@@ -168,6 +171,7 @@ export function ResultsBrowser({
   const loading = view.loading || openingRes.loading
 
   function changeScenario(id: string) {
+    onPick?.(id)
     setScenarioId(id) // 고른 날은 그대로 — 같은 날의 다른 라인을 보러 온 것이다
     setFilter(NO_FILTER)
     setOnly(null)

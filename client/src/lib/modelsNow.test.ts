@@ -29,6 +29,27 @@ const withV4 = { roles: { v3: 'serving', v4: 'candidate' } }
 const say = (over: Parameters<typeof input>[0] = {}) => modelsNow(input(over)).now!
 const cells = (over: Parameters<typeof input>[0] = {}) => modelsNow(input(over)).cells
 
+describe('전용 모델 서버가 답하지 않을 때', () => {
+  const down = { role: 'ml', consecutive_failures: 2, last_error_at: '2026-12-10T00:10:00Z' }
+  const primary = { scenario_id: 's1', stage: 'ml_primary', previous_stage: null, updated_at: '', updated_by: '', reason: null, history: [] } as unknown as NowInput['authority']
+
+  it('모델이 판정하는 시나리오면 판정이 멈췄다고 먼저 말한다', () => {
+    const now = say({ modelCalls: down, authority: primary })
+    expect(now.now).toBe('전용 모델 서버가 답하지 않아 판정이 멈췄습니다.')
+    expect(now.you.note).toContain('권한 단계')
+  })
+
+  it('VLM 이 판정하는 시나리오면 판정은 계속된다고 말한다', () => {
+    expect(say({ modelCalls: down }).why).toContain('VLM 이 계속합니다')
+    expect(say({ modelCalls: { ...down, consecutive_failures: 0, last_success_at: '2026-12-10T00:20:00Z' } }).tone).not.toBe('bad')
+  })
+
+  it('판정을 전용 모델에 맡겼는데 등록된 판이 없으면 «VLM 이 판정» 이라고 하지 않는다', () => {
+    const over = { active: null, roles: {}, runs: [], authority: primary }
+    expect(JSON.stringify(modelsNow(input(over)))).not.toContain('VLM 이 판정')
+  })
+})
+
 describe('지금 한 문장과 내가 할 일', () => {
   it('라벨이 모이는 중이면 몇 장 남았는지 — 할 일은 «없음»', () => {
     const now = say()

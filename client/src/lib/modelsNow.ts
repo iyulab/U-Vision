@@ -1,10 +1,10 @@
 import { givesMlAuthority, nextStageUp, stageLabel } from './authority'
-import { shortTime } from './judges'
+import { failingNow, shortTime } from './judges'
 import { bySide } from './modelDuel'
 import { whyNotText } from './modelSwap'
 import { accuracyText } from './models'
 import { trainingPulse } from './training'
-import type { AuthorityState, ModelDuel, ModelDuelStatus, ModelList, ModelSwapStatus, TrainingList, TrainingReadiness } from './types'
+import type { AuthorityState, HealthStatus, ModelDuel, ModelDuelStatus, ModelList, ModelSwapStatus, TrainingList, TrainingReadiness } from './types'
 
 /**
  * 학습 · 모델 탭 맨 위(시안 `auto-flywheel.html` F1 · F2) — 지금 한 문장과 «내가 할 일» 하나, 그리고 한 바퀴의 네 칸(라벨 · 학습 · 겨루기 · 서빙).
@@ -46,6 +46,8 @@ export interface NowInput {
   authority: AuthorityState | undefined
   /** 권한을 올릴 신호(권한 탭과 같은 창의 집계) — 읽지 못했으면 undefined. */
   signal?: 'eligible' | 'unmet' | 'insufficient'
+  /** 전용 모델 서버의 마지막 호출(`GET /health`) — 읽지 못했으면 undefined. */
+  modelCalls?: NonNullable<HealthStatus['judge_calls']>[number]
   /** 클래스 id → 이름(없으면 id 그대로). */
   nameOf?: (id: string) => string
   /** 읽기가 실패했고 보일 마지막 값도 없는 것 — «읽는 중» 대신 «읽지 못함». */
@@ -87,10 +89,24 @@ function nowOf(i: NowInput): ModelsNow | null {
 
   const auto = t.enabled && t.auto?.enabled ? t.auto : undefined
   const serving = m.active_version ?? undefined
-  const keep = serving ? `쓰는 모델은 ${serving} 그대로입니다.` : '그동안은 VLM 이 판정합니다.'
+  const mlDecides = i.authority?.stage === 'ml_primary'
+  const keep = serving ? `쓰는 모델은 ${serving} 그대로입니다.` : mlDecides ? '판정은 전용 모델 서버에 맡겨져 있습니다.' : '그동안은 VLM 이 판정합니다.'
   const latest = t.enabled ? t.runs[0] : undefined
   const duels = duel !== undefined && duel.state !== 'off' && duel.state !== 'simulated'
   const nextCheck = t.auto ? `다음 점검(${t.auto.check_minutes}분 안)` : '다음 점검'
+
+  // 판정이 멈춰 있으면 학습 이야기보다 먼저다.
+  if (i.modelCalls && failingNow(i.modelCalls) && (mlDecides || serving))
+    return {
+      tone: 'bad',
+      now: mlDecides ? '전용 모델 서버가 답하지 않아 판정이 멈췄습니다.' : '전용 모델 서버가 답하지 않습니다.',
+      why: mlDecides ? '이 시나리오는 전용 모델이 판정합니다. 답하지 않는 동안 찍은 것은 «판정 불가» 로 남습니다.' : '판정은 VLM 이 계속합니다. 모델과 견주는 일은 멈춰 있습니다.',
+      you: {
+        title: '전용 모델 서버가 켜져 있는지 보기',
+        note: mlDecides ? '오래 걸리면 «권한 단계» 탭에서 한 단계 내리세요 — VLM 이 판정합니다.' : '오류의 까닭은 연결 상태에 있습니다.',
+        action: judges('연결 상태 보기'),
+      },
+    }
 
   if (latest && (latest.state === 'queued' || latest.state === 'running')) {
     const pulse = t.checked_at ? trainingPulse(latest, Date.parse(t.checked_at)) : null
@@ -282,7 +298,7 @@ function nowOf(i: NowInput): ModelsNow | null {
     return {
       tone: 'off',
       now: short > 0 ? `첫 모델까지 라벨 ${short}장이 남았습니다.` : '아직 쓰는 모델이 없습니다.',
-      why: `두 클래스가 ${r.min_per_class}장씩 모이면 ${auto ? '스스로 첫 모델을 배웁니다' : '첫 모델을 배울 수 있습니다'}(지금 ${counts || '없음'}). 모자란 클래스는 나중에 배우고, 그때까지는 VLM 이 판정합니다.`,
+      why: `두 클래스가 ${r.min_per_class}장씩 모이면 ${auto ? '스스로 첫 모델을 배웁니다' : '첫 모델을 배울 수 있습니다'}(지금 ${counts || '없음'}). 모자란 클래스는 나중에 배웁니다. ${keep}`,
       you: short > 0 ? { title: '문제 풀기', note: '답이 라벨이 됩니다. 결과 조회에서 확정해도 쌓입니다.', action: QUESTIONS } : none(''),
     }
   }
@@ -396,7 +412,7 @@ function duelCell({ duel, swap, failed }: NowInput): NowCell {
 function servingCell({ models: m, swap, authority, failed }: NowInput): NowCell {
   const base = { key: 'serving' as const, title: '서빙', target: 'models' as const }
   if (!m) return { ...base, ...unread(failed?.has('models')) }
-  if (!m.active_version) return { ...base, value: NOTHING, detail: 'VLM 이 판정', state: 'idle' }
+  if (!m.active_version) return { ...base, value: NOTHING, detail: authority?.stage === 'ml_primary' ? '전용 모델 서버에 맡김' : 'VLM 이 판정', state: 'idle' }
   const watch = swap?.watch && !swap.watch.outcome && swap.watch.version === m.active_version ? swap.watch : null
   const how = swap?.mode === 'held' ? '교체 멈춤' : watch ? `지켜보는 중 · ${watch.photos} / ${watch.photos_target}장` : swap?.mode === 'auto' ? '교체는 스스로' : '교체는 사람이'
   return {

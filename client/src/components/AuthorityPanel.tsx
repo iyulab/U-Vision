@@ -1,6 +1,6 @@
 import { useState } from 'react'
 
-import { demoteAuthority, getAuthority, getMetrics, listScenarioTypes, promoteAuthority, updateScenario } from '../lib/api'
+import { demoteAuthority, getAuthority, getMetrics, listModels, listScenarioTypes, promoteAuthority, updateScenario } from '../lib/api'
 import { changedBy } from '../lib/deviceIdentity'
 import type { PinRunResult } from '../hooks/usePin'
 import { useResource } from '../hooks/useResource'
@@ -27,12 +27,15 @@ export function AuthorityPanel({
   initialScenarioId,
   runWithPin,
   onScenarioChanged,
+  onPick,
 }: {
   scenarios: Scenario[]
   initialScenarioId: string | null
   runWithPin: (action: (pin: string) => Promise<void>) => Promise<PinRunResult>
   /** 시나리오 설정(스스로 올리기)을 바꾼 뒤 — 목록을 다시 읽어 다음 수정이 옛 값을 되돌려 보내지 않게. */
   onScenarioChanged?: () => Promise<unknown> | void
+  /** 시나리오를 고른 뒤 — 다른 탭도 그 시나리오로 열리게. */
+  onPick?: (scenarioId: string) => void
 }) {
   const [scenarioId, setScenarioId] = useState(initialScenarioId ?? scenarios[0]?.scenario_id ?? '')
   // 유형이 하는 일은 서버의 유형 선언에서 읽는다(유형 이름으로 분기하지 않는다). 사진을 판정하지 않는 유형(스트림 감시)은 권한
@@ -61,6 +64,10 @@ export function AuthorityPanel({
   const [note, setNote] = useState('')
   // 근거 없는 격상은 «알고 하는가» 를 한 번 더 묻는다 — 서버도 확인 없이는 409 로 거절한다.
   const [confirming, setConfirming] = useState<AuthorityStage | null>(null)
+
+  // 판정을 통째로 맡기려 할 때만 — 등록된 판이 없으면 그 뒤의 촬영이 모두 판정 불가로 끝날 수 있다.
+  const models = useResource(confirming === 'ml_primary' ? `models|${scenarioId}` : null, () => listModels(scenarioId), '모델 판 조회 실패')
+  const noModel = confirming === 'ml_primary' && models.data !== undefined && !models.data.active_version
 
   async function mutate(action: (pin: string) => Promise<void>) {
     setBusy(true)
@@ -100,6 +107,7 @@ export function AuthorityPanel({
           value={scenarioId}
           onChange={(e) => {
             setScenarioId(e.target.value)
+            onPick?.(e.target.value)
             setActionError(null)
             setConfirming(null)
             setNote('')
@@ -191,6 +199,11 @@ export function AuthorityPanel({
                 «{stageLabel(confirming, neverStops)}» 단계로 올리는데 격상 신호가 «적격» 이 아닙니다(아래 근거). 올리면 라인이 ML 에 더 의존하고, 근거 없이 올렸다는 사실이
                 격상 이력에 남습니다. 알고 올리시겠습니까?
               </p>
+              {noModel && (
+                <p data-testid="no-model-warning" className="font-semibold text-red-300">
+                  이 시나리오에는 쓰는 모델 판이 없습니다. 전용 모델 서버에 따로 올려 둔 모델이 없다면 올린 뒤의 촬영은 모두 «판정 불가» 로 끝납니다.
+                </p>
+              )}
               <div className="flex gap-2">
                 <button
                   disabled={busy}

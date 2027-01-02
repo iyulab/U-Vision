@@ -43,7 +43,7 @@ const OFF_MEANING: Record<string, string> = {
 
 const ERROR_EFFECT: Record<string, string> = {
   vlm: '이 동안의 판정은 «판정 불가»(503)로 끝납니다.',
-  ml: '이 동안은 VLM 단독으로 판정합니다.',
+  ml: '이 동안은 VLM 단독으로 판정합니다. «ML 주판정» 시나리오는 판정 불가로 끝납니다.',
   memory: '이 동안은 기억 단이 기권합니다(판정에 영향 없음).',
   training: '학습을 시작하거나 진행을 읽지 못합니다.',
 }
@@ -66,7 +66,7 @@ export function shortTime(iso: string): string {
 }
 
 /** 마지막 호출이 실패였는가 — 연속 실패가 있거나, 마지막 오류가 마지막 성공보다 늦다. */
-function failingNow(j: Pick<JudgeStatus, 'consecutive_failures' | 'last_error_at' | 'last_success_at'>): boolean {
+export function failingNow(j: Pick<JudgeStatus, 'consecutive_failures' | 'last_error_at' | 'last_success_at'>): boolean {
   if (j.consecutive_failures > 0) return true
   if (!j.last_error_at) return false
   if (!j.last_success_at) return true

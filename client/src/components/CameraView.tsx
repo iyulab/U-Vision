@@ -265,8 +265,8 @@ export function CameraView({
             <span data-testid="unavailable-next" className="mt-1 text-sm font-semibold">
               {unavailableNextStep(auto, inspection.unavailable?.held)}
             </span>
-            {unavailableHintText(inspection.unavailable?.mlHint) && (
-              <span className="mt-1 text-sm text-white/90">{unavailableHintText(inspection.unavailable?.mlHint)}</span>
+            {unavailableHintText(inspection.unavailable?.mlHint, inspection.unavailable?.reason) && (
+              <span className="mt-1 text-sm text-white/90">{unavailableHintText(inspection.unavailable?.mlHint, inspection.unavailable?.reason)}</span>
             )}
           </div>
         )}

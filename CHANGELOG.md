@@ -15,6 +15,12 @@ Changes to the `UVision.Hosting` and `UVision.Client` NuGet packages. Versions 0
 
 ### Fixed
 
+- When the training server refused a large dataset (for example, because the token had expired), the screen only said that copying to a stream failed. It now shows the server's reason, such as 401.
+- The training server's status stayed at "no calls yet" after training had failed to start. It now shows the last error.
+- When the dedicated model did not answer and the VLM did, the "cannot judge" panel called the VLM's opinion the ML's.
+- The training tab said there was nothing to do while the dedicated model server was down. It now says so, and says whether judging has stopped for the scenario.
+- The console keeps the chosen scenario when you move between tabs, and an error from one scenario no longer stays on screen for another.
+- Raising a scenario to "ML decides" without a serving model version now warns that every capture may end as "cannot judge".
 - After a lost connection came back, the card kept showing the product judged before the outage, often a green OK, while newer products had been judged since. It now shows the newest judged product.
 - Reopening the app while captures were waiting for a slow judge hid them until the first answer arrived. The count, how long they have waited and their photos show at once.
 - On a slow tablet, auto capture could take a photo of a nearly empty place with only the edge of the next product in it. It now waits until no part of the view is moving, for at most five more frames (about half a second on a tablet that keeps up).

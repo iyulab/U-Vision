@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 
 import type { RunWithPin } from '../hooks/usePin'
 import { useResource } from '../hooks/useResource'
-import { getAuthority, getDatasetSummary, getMemory, getMetrics, getModelDuel, getModelHistory, getModelSwap, getStrictness, getTraining, getTrainingReadiness, listModels, listScenarioTypes, startTraining } from '../lib/api'
+import { getAuthority, getDatasetSummary, getHealth, getMemory, getMetrics, getModelDuel, getModelHistory, getModelSwap, getStrictness, getTraining, getTrainingReadiness, listModels, listScenarioTypes, startTraining } from '../lib/api'
 import { evidenceSummary } from '../lib/authority'
 import { modelsNow, type NowAction, type NowTarget } from '../lib/modelsNow'
 import { classNameOf } from '../lib/labels'
@@ -32,6 +32,7 @@ export function ModelsConsole({
   initialScenarioId,
   runWithPin,
   onOpenAuthority,
+  onPick,
 }: {
   scenarios: Scenario[]
   initialScenarioId: string | null
@@ -39,6 +40,8 @@ export function ModelsConsole({
   runWithPin?: RunWithPin
   /** 이 시나리오의 권한 탭으로 — «내가 할 일» 이 권한 단계일 때. */
   onOpenAuthority?: (scenarioId: string) => void
+  /** 시나리오를 고른 뒤 — 다른 탭도 그 시나리오로 열리게. */
+  onPick?: (scenarioId: string) => void
 }) {
   const [scenarioId, setScenarioId] = useState(() => initialScenarioId ?? scenarios[0]?.scenario_id ?? '')
   const scenario = scenarios.find((s) => s.scenario_id === scenarioId)
@@ -64,7 +67,8 @@ export function ModelsConsole({
   const swap = useResource(scenarioId && trainable ? `swap|${scenarioId}` : null, () => getModelSwap(scenarioId), '모델 교체 조회 실패')
   const history = useResource(scenarioId && trainable ? `history|${scenarioId}` : null, () => getModelHistory(scenarioId), '한 일 조회 실패')
   const authority = useResource(scenarioId && trainable ? `authority|${scenarioId}` : null, () => getAuthority(scenarioId), '권한 단계 조회 실패')
-  const refresh = () => void Promise.all([readiness.reload(), datasets.reload(), models.reload(), training.reload(), duel.reload(), swap.reload(), history.reload(), authority.reload()])
+  const health = useResource(scenarioId && trainable ? `health|${scenarioId}` : null, getHealth, '판정 서버 상태 조회 실패')
+  const refresh = () => void Promise.all([health.reload(), readiness.reload(), datasets.reload(), models.reload(), training.reload(), duel.reload(), swap.reload(), history.reload(), authority.reload()])
   const watching = swap.data?.watch !== undefined && !swap.data.watch.outcome
   const auto = training.data?.auto
   const learnsSoon = auto?.enabled === true && (auto.why === 'new_labels' || auto.why === 'first_build')
@@ -111,6 +115,7 @@ export function ModelsConsole({
     swap: latest(swap),
     authority: latest(authority),
     signal: evidence.data ? evidenceSummary(evidence.data).signal : undefined,
+    modelCalls: health.data?.judge_calls?.find((j) => j.role === 'ml'),
     nameOf: classNameOf(scenario),
     failed,
   })
@@ -145,7 +150,11 @@ export function ModelsConsole({
       <select
         aria-label="시나리오"
         value={scenarioId}
-        onChange={(e) => setScenarioId(e.target.value)}
+        onChange={(e) => {
+          setScenarioId(e.target.value)
+          setActionError(null) // 앞 시나리오의 실패다
+          onPick?.(e.target.value)
+        }}
         className="rounded-lg border border-slate-600 bg-slate-800 px-3 py-2 text-sm text-white"
       >
         {scenarios.map((s) => (
@@ -210,6 +219,7 @@ export function ModelsConsole({
 
       {scenarioId && trainable && (
         <DatasetsPanel
+          key={`datasets|${scenarioId}`}
           scenarioId={scenarioId}
           list={datasets}
           readiness={readiness.data ?? null}
@@ -221,6 +231,7 @@ export function ModelsConsole({
 
       {scenarioId && trainable && (
         <TrainingPanel
+          key={`training|${scenarioId}`}
           scenarioId={scenarioId}
           training={training}
           activeVersion={readiness.data?.active_version}
@@ -239,6 +250,7 @@ export function ModelsConsole({
 
       {scenarioId && trainable && (
         <ModelVersionsPanel
+          key={`versions|${scenarioId}`}
           scenarioId={scenarioId}
           models={models}
           datasets={datasets.data?.datasets}

@@ -26,9 +26,12 @@ async function sampleOf(scenarioId: string, folder: string, day: string) {
 export function LabelAudit({
   scenarios,
   initialScenarioId,
+  onPick,
 }: {
   scenarios: Scenario[]
   initialScenarioId: string | null
+  /** 시나리오를 고른 뒤 — 다른 탭도 그 시나리오로 열리게. */
+  onPick?: (scenarioId: string) => void
 }) {
   const [scenarioId, setScenarioId] = useState(
     () => initialScenarioId ?? scenarios[0]?.scenario_id ?? '',
@@ -53,7 +56,10 @@ export function LabelAudit({
 
   // 시나리오 · 날짜를 바꾸면 새 표본의 처음부터 — 진행 위치와 직전 제출 결과는 이전 표본의 것이다.
   function changeView(next: { scenarioId?: string; date?: string }) {
-    if (next.scenarioId !== undefined) setScenarioId(next.scenarioId)
+    if (next.scenarioId !== undefined) {
+      setScenarioId(next.scenarioId)
+      onPick?.(next.scenarioId)
+    }
     if (next.date !== undefined) setDate(next.date)
     setIdx(0)
     setSkipped(0)

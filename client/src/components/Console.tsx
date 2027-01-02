@@ -128,10 +128,11 @@ export function Console({ onClose, onChanged, activeScenarioId, onActivate }: Co
   const [opened, setOpened] = useState<{ scenarioId: string; day: string; hour: number | null; review?: boolean; only?: string[] } | null>(null)
   /** 하루 요약에서 이력으로 건너간 날 — 돌아오면 그날부터 다시 본다. */
   const [summaryDay, setSummaryDay] = useState<string | null>(null)
-  const [jumpScenarioId, setJumpScenarioId] = useState<string | null>(null)
-  const focusScenarioId = jumpScenarioId ?? activeScenarioId
+  // 관리 화면에서 마지막으로 고른 시나리오 — 탭을 옮겨도 그대로 둔다. 되돌아가면 엉뚱한 라인의 권한이나 보존을 바꾸게 된다.
+  const [pickedScenarioId, setPickedScenarioId] = useState<string | null>(null)
+  const focusScenarioId = pickedScenarioId ?? activeScenarioId
   const jump = (to: Tab, scenarioId: string) => {
-    setJumpScenarioId(scenarioId)
+    setPickedScenarioId(scenarioId)
     setTab(to)
   }
   const { data, error, reload: reloadList } = useResource('scenarios', listScenarios, '목록 로드 실패')
@@ -245,7 +246,8 @@ export function Console({ onClose, onChanged, activeScenarioId, onActivate }: Co
           <ResultsBrowser
             key={opened === null ? '' : `${opened.scenarioId}|${opened.day}|${opened.hour}|${opened.review ?? false}|${opened.only?.join() ?? ''}`}
             scenarios={scenarios}
-            initialScenarioId={opened?.scenarioId ?? activeScenarioId}
+            initialScenarioId={opened?.scenarioId ?? focusScenarioId}
+            onPick={setPickedScenarioId}
             startDay={opened?.day}
             startHour={opened?.hour}
             startReview={opened?.review}
@@ -259,6 +261,7 @@ export function Console({ onClose, onChanged, activeScenarioId, onActivate }: Co
             judgeStatus={<JudgesPanel runWithPin={runWithPin} />}
             onOpen={(scenarioId, day, hour, review, only) => {
               setSummaryDay(day)
+              setPickedScenarioId(scenarioId)
               setOpened({ scenarioId, day, hour, review, only })
               setTab('results')
             }}
@@ -269,7 +272,8 @@ export function Console({ onClose, onChanged, activeScenarioId, onActivate }: Co
             <EventsStatusPanel runWithPin={runWithPin} />
             <MetricsDashboard
               scenarios={scenarios}
-              initialScenarioId={activeScenarioId}
+              initialScenarioId={focusScenarioId}
+              onPick={setPickedScenarioId}
               onApplyMemoryDistance={async (scenario, distance) => {
                 const result = await runWithPin(async (pin) => {
                   await updateScenario(scenario.scenario_id, distanceUpdateInput(scenario, distance), pin)
@@ -281,26 +285,29 @@ export function Console({ onClose, onChanged, activeScenarioId, onActivate }: Co
           </>
         ) : tab === 'models' ? (
           <ModelsConsole
-            key={focusScenarioId ?? ''}
+            key={activeScenarioId ?? ''}
             scenarios={scenarios}
             initialScenarioId={focusScenarioId}
+            onPick={setPickedScenarioId}
             runWithPin={runWithPin}
             onOpenAuthority={(id) => jump('authority', id)}
           />
         ) : tab === 'audit' ? (
-          <LabelAudit scenarios={scenarios} initialScenarioId={activeScenarioId} />
+          <LabelAudit scenarios={scenarios} initialScenarioId={focusScenarioId} onPick={setPickedScenarioId} />
         ) : tab === 'authority' ? (
           <AuthorityPanel
-            key={focusScenarioId ?? ''}
+            key={activeScenarioId ?? ''}
             scenarios={scenarios}
             initialScenarioId={focusScenarioId}
+            onPick={setPickedScenarioId}
             runWithPin={runWithPin}
             onScenarioChanged={reload}
           />
         ) : tab === 'retention' ? (
           <RetentionPanel
             scenarios={scenarios}
-            initialScenarioId={activeScenarioId}
+            initialScenarioId={focusScenarioId}
+            onPick={setPickedScenarioId}
             runWithPin={runWithPin}
             onOpenDatasets={(id) => jump('models', id)}
           />

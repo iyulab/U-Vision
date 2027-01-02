@@ -28,6 +28,7 @@ vi.mock('../lib/api', () => ({
   getModelDuel: () => getModelDuel(),
   getModelSwap: () => Promise.resolve({ mode: 'off', events: [] }),
   getJudges: () => getJudges(),
+  getHealth: () => Promise.resolve({}),
   getDatasetSummary: () => getDatasetSummary(),
   getMetrics: () => getMetrics(),
   getStrictness: () => getStrictness(),
@@ -57,6 +58,22 @@ describe('ModelsConsole', () => {
     await action('1234')
     return 'ok' as const
   }
+
+  it('학습 시작의 실패는 다른 시나리오로 따라가지 않고, 고른 시나리오를 알린다', async () => {
+    getTraining.mockResolvedValue({ enabled: true, provider: 'mloop', runs: [], checked_at: null })
+    startTraining.mockRejectedValue(new Error('학습기가 거절했다'))
+    const onPick = vi.fn()
+    const two = [...inspection, { scenario_id: 's2', name: '다른 검사', type: 'inspection' }] as unknown as Scenario[]
+    render(<ModelsConsole scenarios={two} initialScenarioId="s1" runWithPin={pin} onPick={onPick} />)
+
+    fireEvent.click(await screen.findByRole('button', { name: '학습 시작' }))
+    await screen.findByText('학습기가 거절했다')
+    fireEvent.change(screen.getByLabelText('시나리오'), { target: { value: 's2' } })
+
+    await screen.findByRole('button', { name: '학습 시작' })
+    expect(screen.queryByText('학습기가 거절했다')).toBeNull()
+    expect(onPick).toHaveBeenCalledWith('s2')
+  })
 
   it('학습하지 않는 유형은 학습 칸 대신 서버가 준 이유를 보인다', async () => {
     const verification = [{ scenario_id: 's1', name: '오투입', type: 'verification' }] as unknown as Scenario[]

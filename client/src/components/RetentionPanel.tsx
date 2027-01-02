@@ -27,12 +27,15 @@ export function RetentionPanel({
   initialScenarioId,
   runWithPin,
   onOpenDatasets,
+  onPick,
 }: {
   scenarios: Scenario[]
   initialScenarioId: string | null
   runWithPin: (action: (pin: string) => Promise<void>) => Promise<PinRunResult>
   /** 있으면 «export 를 먼저» 안내가 그 시나리오의 데이터셋 목록(학습 · 모델 탭 — 만들기 · 받기)으로 잇는다. */
   onOpenDatasets?: (scenarioId: string) => void
+  /** 시나리오를 고른 뒤 — 다른 탭도 그 시나리오로 열리게. */
+  onPick?: (scenarioId: string) => void
 }) {
   const today = useUtcToday()
   const [scenarioId, setScenarioId] = useState(initialScenarioId ?? scenarios[0]?.scenario_id ?? '')
@@ -123,7 +126,10 @@ export function RetentionPanel({
         <span className="text-sm text-slate-300">시나리오</span>
         <select
           value={scenarioId}
-          onChange={(e) => edit(() => setScenarioId(e.target.value))}
+          onChange={(e) => {
+            edit(() => setScenarioId(e.target.value))
+            onPick?.(e.target.value)
+          }}
           className="w-full rounded-lg border border-slate-600 bg-slate-900 px-3 py-2 text-white"
         >
           {scenarios.map((s) => (

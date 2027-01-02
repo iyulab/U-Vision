@@ -27,8 +27,11 @@ export function unavailableNextStep(auto: boolean, held = false): string {
     : '제품을 직접 확인하세요. 다시 판정하려면 셔터를 다시 누르세요.'
 }
 
-/** 판정 불가 패널 문구 — mlHint 있으면 참고 의견 부가(③.5 E2). */
-export function unavailableHintText(mlHint: MlResult | undefined): string | null {
+/**
+ * 판정 불가 패널 문구 — 답한 쪽의 의견이 있으면 참고로. 판정을 맡은 쪽이 답하지 못했으니 의견은 그 반대쪽의 것이다:
+ * 전용 ML 이 못 답한 자리(`ml_unavailable`)의 의견은 이름이 `ml_hint` 여도 VLM 이 낸 것이다.
+ */
+export function unavailableHintText(mlHint: MlResult | undefined, reason?: string): string | null {
   if (!mlHint) return null
-  return `ML 참고 의견: ${mlHint.label.toUpperCase()} (${(mlHint.confidence * 100).toFixed(0)}%)`
+  return `${reason === 'ml_unavailable' ? 'VLM' : 'ML'} 참고 의견: ${mlHint.label.toUpperCase()} (${(mlHint.confidence * 100).toFixed(0)}%)`
 }
