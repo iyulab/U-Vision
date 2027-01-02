@@ -156,6 +156,17 @@ describe('PendingPill · StuckChip', () => {
     expect(refused).toContain('1번째 시도')
   })
 
+  it('끊긴 동안에도 얼마나 기다렸는지 말하고, 지워질 수 있다는 말은 한 시간이 지나야 한다', () => {
+    const pill = (ago: number) => <PendingPill pending={2} cause="offline" retry={null} storageDurable={false} oldestWaiting={Date.now() - ago * 1000} onOpen={() => {}} />
+    const { rerender } = render(pill(40))
+    const text = () => screen.getByTestId('pending-pill').textContent ?? ''
+    expect(text()).toContain('40초째')
+    expect(text()).not.toContain('지워질 수 있음')
+    rerender(pill(3 * 3600 + 5))
+    expect(text()).toContain('3시간째')
+    expect(text()).toContain('지워질 수 있음')
+  })
+
   it('누르면 어느 제품이 기다리는지 연다', () => {
     const onOpen = vi.fn()
     render(<PendingPill pending={2} cause={null} retry={null} storageDurable onOpen={onOpen} />)

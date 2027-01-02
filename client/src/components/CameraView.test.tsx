@@ -38,6 +38,7 @@ const state = (over: Partial<InspectionState> = {}): InspectionState => ({
   ledger: [],
   acknowledgedCount: 0,
   settledLater: 0,
+  dismissSettledLater: () => {},
   judgeBack: false,
   judgeReachable: false,
   checkHeld: vi.fn(),

@@ -49,7 +49,7 @@ export interface InspectionState {
   agoOf: (item: Pick<JudgedItem, 'stage'>) => number
   /** 지금 품목의 판정을 기다리고 있으면 그 품목을 찍은 시각(ms). */
   waitingSince: number | null
-  /** 지금 품목을 뺀, 서버의 답을 기다리는 캡처 가운데 가장 먼저 찍은 시각(ms). */
+  /** 지금 품목을 뺀, 판정을 기다리는 캡처(연결이 없어 기기에 남은 것 포함) 가운데 가장 먼저 찍은 시각(ms). */
   oldestWaiting: number | null
   /** **지금 카메라 앞 품목**의 판정(차단 게이트가 걸려 있으면 게이트를 세운 판정). 품목이 떠나면 null — `previous` 로 간다. */
   latest: InspectResult | null
@@ -86,6 +86,8 @@ export interface InspectionState {
   acknowledgeLedger: (ids: string[]) => void
   /** 판정하지 못했던 캡처 가운데 그 뒤 판정돼 확인할 것이 없어진 수(이 화면을 연 뒤). */
   settledLater: number
+  /** 위 수를 보았다 — 다음 사고의 목록에 남지 않게 0 으로 되돌린다. */
+  dismissSettledLater: () => void
   /** 판정하지 못한 캡처가 남아 있는데 판정원이 다시 답하기 시작했다 — 지금 다시 판정하면 된다. */
   judgeBack: boolean
   /** 판정하지 못한 캡처가 남아 있고, 끊겼던 판정 서버에 엔진이 다시 닿았다 — 판정이 되는지는 아직 모른다. */
@@ -198,6 +200,8 @@ export function useInspection(
   const [judgeAnswers, setJudgeAnswers] = useState(false)
   const [heldChecks, setHeldChecks] = useState(0)
   const [pending, setPending] = useState(0)
+  /** 기기 큐에서 가장 먼저 찍은 캡처의 시각(ms) — 이 화면이 보내지 않은 것(끊겼던 것 · 다시 열기 전의 것)까지. */
+  const [oldestQueued, setOldestQueued] = useState<number | null>(null)
   const [storageDurable, setStorageDurable] = useState<boolean | null>(null)
   const [ledgerAll, setLedgerAll] = useState<LedgerEntry[]>([])
   const [ledgerDurable, setLedgerDurable] = useState(true)
@@ -234,8 +238,10 @@ export function useInspection(
   const scenarioRef = useRef(scenarioId)
   /** 지금 화면이 기다리는 캡처 — 큐 비우기가 먼저 보내도 이 캡처면 화면 판정으로 낸다. */
   const currentId = useRef<string | null>(null)
-  /** 판정을 기다리다 떠난 품목의 캡처와 그 자리 — 답이 오면 «앞 제품» 으로 보인다(끊겼다 나중에 간 캡처는 여기 없다: 이력 · 장부만). */
+  /** 판정을 기다리다 떠난 품목의 캡처와 그 자리 — 답이 오면 «앞 제품» 으로 보이고 «경보» 면 멈춘다. */
   const passedIds = useRef(new Map<string, number>())
+  /** 보내지 못해 기기에 남은 캡처와 그 자리 — 나중에 답이 오면 «앞 제품» 으로만 보인다(촬영을 멈추지 않는다). */
+  const deferredIds = useRef(new Map<string, number>())
   /** 화면에 내기로 하고 장부에 올리지 않은 캡처 — 큐에서 빠지는 사이 품목이 떠나면 그때 장부에 올린다. */
   const claimedIds = useRef(new Set<string>())
   /** 지금 자리의 제품이 받지 못한 판정 — 다시 찍어 판정받지 않은 채 제품이 떠나면 장부에 올린다(화면의 안내는 다음 제품이 덮는다). */
@@ -248,6 +254,7 @@ export function useInspection(
   const refreshPending = useCallback(async () => {
     const sender = await getCaptureSender()
     setPending(sender ? await sender.count() : 0)
+    setOldestQueued(sender ? await oldestOf(sender) : null)
     if (sender) {
       setRetryInfo(sender.retryInfo())
       setStuckCount(sender.stuckCount())
@@ -402,6 +409,8 @@ export function useInspection(
       const claimed = claimedIds.current.delete(item.id)
       const passedStage = passedIds.current.get(item.id)
       passedIds.current.delete(item.id)
+      const itemStage = passedStage ?? deferredIds.current.get(item.id)
+      deferredIds.current.delete(item.id)
       if (o.kind === 'failed' && item.scenarioId === scenarioRef.current)
         setUnjudgedAt((at) => (at !== null && at > item.capturedAt ? at : item.capturedAt))
       if (item.id === currentId.current) {
@@ -419,11 +428,11 @@ export function useInspection(
       if (o.kind === 'sent' && item.scenarioId === scenarioRef.current) {
         const late = { ...o.result, late: true, captured_at: item.capturedAt }
         setHistory((h) => withRecent(h, late))
-        if (passedStage !== undefined) {
-          const judged = { result: late, photo: { bytes: item.bytes, type: item.type }, capturedAt: item.capturedAt, stage: passedStage }
-          setPassedResult(judged)
+        if (itemStage !== undefined) {
+          const judged = { result: late, photo: { bytes: item.bytes, type: item.type }, capturedAt: item.capturedAt, stage: itemStage }
+          setPassedResult((p) => newerOf(judged, p))
           // 소리는 장부에 오를 때 이미 울렸다.
-          if (late.alert === 'stop') setStops((s) => [...s, { ...judged, id: item.id, passed: true }])
+          if (passedStage !== undefined && late.alert === 'stop') setStops((s) => [...s, { ...judged, id: item.id, passed: true }])
         }
       }
     },
@@ -440,12 +449,18 @@ export function useInspection(
       if (!sender || cancelled) return
       setStorageDurable(sender.durable)
       const queued = await sender.count()
-      if (queued > 0) setDraining(true)
+      if (queued > 0) {
+        // 첫 항목의 답이 올 때까지 «기다리는 것 없음» 으로 보이지 않게 — 다시 연 화면에서는 이것이 유일한 표시다.
+        setPending(queued)
+        setOldestQueued(await oldestOf(sender))
+        setDraining(true)
+      }
       const { offline } = await sender.drain(onOutcome, { force, onSettle: settle })
       setDraining(false)
       if (cancelled) return
       const left = await sender.count()
       setPending(left)
+      setOldestQueued(await oldestOf(sender))
       if (offline) {
         setQueueCause('offline')
         setSettled([])
@@ -511,6 +526,7 @@ export function useInspection(
             // 화면은 다음 캡처로 넘어간다 — 이 캡처의 판정은 나중에 이력으로만(차단 게이트를 걸지 않는다).
             // retry(서버가 저장 못 함)도 같다: 큐에 남아 다시 보낸다 — 다만 «연결 없음» 이 아니라 «서버가 받지 못함» 으로 보인다.
             passedIds.current.delete(item.id)
+            if (!item.fromFile) deferredIds.current.set(item.id, startedAt)
             setQueueCause(outcome.kind === 'offline' ? 'offline' : retryCause(outcome.error))
             setSettled([])
             if (item.id === currentId.current) {
@@ -656,6 +672,8 @@ export function useInspection(
     setView((v) => (v.phase === 'unavailable' || v.phase === 'rejected' ? { ...v, phase: 'idle' } : v))
   }, [])
 
+  const dismissSettledLater = useCallback(() => setSettledLater(0), [])
+
   const checkHeld = useCallback(() => setHeldChecks((n) => n + 1), [])
 
   const itemStayed = useCallback(() => {
@@ -675,7 +693,8 @@ export function useInspection(
   const phase: InspectionPhase =
     stopped !== null ? 'blocked' : left || (view.phase === 'queued' && queueCause === null) ? 'idle' : view.phase
   const waitingSince = phase === 'uploading' ? (view.since ?? null) : null
-  const oldestWaiting = inProgress.find((t) => t !== waitingSince) ?? null
+  const notMine = queueCause !== null || inProgress.length === 0 // 이 화면이 답을 기다리는 것이 아니라 큐에 남은 것들이다
+  const oldestWaiting = notMine ? oldestQueued : (inProgress.find((t) => t !== waitingSince) ?? null)
   const here = shown !== null && shown.stage === stage
   const latest = stopped !== null ? stopped.result : here ? shown.result : null
   const passed = newerOf(here ? null : shown, passedResult)
@@ -706,6 +725,7 @@ export function useInspection(
     arrival,
     acknowledgeLedger,
     settledLater,
+    dismissSettledLater,
     judgeBack: judgeAnswers && heldHere,
     judgeReachable,
     checkHeld,
@@ -732,6 +752,11 @@ function withRecent(history: InspectResult[], result: InspectResult): InspectRes
   const at = (r: InspectResult) => r.captured_at ?? ''
   const newer = history.filter((r) => at(r) > at(result))
   return [...newer, result, ...history.filter((r) => at(r) <= at(result))].slice(0, HISTORY_LIMIT)
+}
+
+const oldestOf = async (sender: NonNullable<Awaited<ReturnType<typeof getCaptureSender>>>): Promise<number | null> => {
+  const [first] = await sender.peek(1)
+  return first ? Date.parse(first.capturedAt) : null
 }
 
 function newerOf(a: JudgedItem | null, b: JudgedItem | null): JudgedItem | null {

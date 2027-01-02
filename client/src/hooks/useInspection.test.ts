@@ -631,6 +631,46 @@ describe('useInspection', () => {
     expect(hook.current.phase).toBe('idle')
   })
 
+  it('끊겼던 제품들의 답이 오면 «앞 제품» 은 그 가운데 가장 나중 것이다 — 끊기기 전의 OK 에 머물지 않고, 경보여도 촬영은 멈추지 않는다', async () => {
+    await useRealQueue()
+    h.send.mockResolvedValue(result('OK'))
+    const { result: hook } = await mounted()
+    act(() => hook.current.trigger())
+    await waitFor(() => expect(hook.current.phase).toBe('done'))
+    act(() => void hook.current.itemLeft())
+    const before = hook.current.previous?.capturedAt
+
+    h.send.mockRejectedValue(new NetworkError(new TypeError('fetch failed')))
+    for (const n of [1, 2]) {
+      await new Promise((r) => setTimeout(r, 5)) // 찍은 시각이 서로 다르게
+      act(() => hook.current.trigger())
+      await waitFor(() => expect(hook.current.pending).toBe(n))
+      await waitFor(() => expect(hook.current.phase).toBe('queued'))
+      act(() => void hook.current.itemLeft())
+    }
+    await waitFor(() => expect(hook.current.oldestWaiting).not.toBeNull()) // 얼마나 밀렸는지 끊긴 동안에도 안다
+    expect(hook.current.previous?.capturedAt).toBe(before)
+
+    const last = result('NG', { alert: 'stop' })
+    h.send.mockReset().mockResolvedValueOnce(result('OK')).mockResolvedValueOnce(last)
+    await act(async () => void window.dispatchEvent(new Event('online')))
+    await waitFor(() => expect(hook.current.pending).toBe(0))
+    expect(hook.current.previous?.result.image_id).toBe(last.image_id)
+    expect(hook.current.agoOf(hook.current.previous!)).toBe(1)
+    expect(hook.current.phase).not.toBe('blocked')
+  })
+
+  it('기다리던 캡처가 있는 채 다시 열면 답이 오기 전에도 몇 건이 언제부터 기다리는지 보인다', async () => {
+    const queue = await useRealQueue()
+    const capturedAt = '2026-10-22T01:00:00.000Z'
+    await queue.add({ id: 'before', bytes: new ArrayBuffer(1), type: 'image/jpeg', scenarioId: 's', deviceId: 'd', deviceLabel: '', capturedAt })
+    h.send.mockImplementation(() => new Promise<InspectResult>(() => {})) // 느린 서버
+    const { result: hook } = render()
+    await waitFor(() => expect(hook.current.pending).toBe(1))
+    await waitFor(() => expect(hook.current.oldestWaiting).toBe(Date.parse(capturedAt)))
+    expect(hook.current.queueCause).toBeNull()
+  })
+
   it('장부는 다시 열어도(새로고침) 남는다', async () => {
     await useRealQueue()
     h.send.mockRejectedValue(new NetworkError(new TypeError('fetch failed')))

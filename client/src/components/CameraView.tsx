@@ -393,7 +393,10 @@ export function CameraView({
           sending={inspection.draining}
           onAcknowledge={inspection.acknowledgeLedger}
           onOpenResult={onOpenResult}
-          onClose={() => setSheetOpen(false)}
+          onClose={() => {
+            setSheetOpen(false)
+            inspection.dismissSettledLater()
+          }}
         />
       )}
       {inspection.phase === 'blocked' && inspection.stopped && (
