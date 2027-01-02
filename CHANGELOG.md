@@ -29,6 +29,9 @@ Changes to the `UVision.Hosting` and `UVision.Client` NuGet packages. Versions 0
 - A stage that was raised without enough evidence says so next to the current stage, not only inside the folded history. A scenario whose stage never changed says that too.
 - In the 14-day trend, the rate bars of all scenarios share one scale, so a 3% line no longer looks as tall as a 29% line.
 - The flywheel warning about a rising defect pass rate says it comes from the photos people confirmed, and may predate a later change of judge.
+- Pressing the label a photo already has asks before it clears the label. It used to clear without a word.
+- The evidence for handing judgement to the dedicated model says which recall is what: the share its own answers caught, and the share it would have caught with its threshold set again. The two can be far apart.
+- The stage descriptions no longer suggest that a low-confidence answer always stops the line. The server has no confidence floor unless `UVision:Ml:ReviewConfidenceThreshold` is set.
 
 ## [0.16.0] - 2027-01-02
 

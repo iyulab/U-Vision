@@ -19,9 +19,9 @@ export function stageLabel(stage: AuthorityStage, neverStops = false): string {
 
 const HINT: Record<AuthorityStage, string> = {
   shadow: '판정은 VLM 이 합니다. 전용 모델의 답은 기록에만 남고 작업 화면에는 나오지 않습니다.',
-  advisory: '판정은 VLM 이 합니다. 전용 모델의 답이 다르거나 확신이 낮으면 «검토 대기» 로 표시하고, 라인은 계속 갑니다.',
-  co_primary: '판정은 VLM 이 합니다. 전용 모델의 답이 다르거나 확신이 낮으면 사람이 확인할 때까지 촬영을 멈춥니다.',
-  ml_primary: '판정을 전용 모델이 합니다. VLM 의 답이 다르거나 확신이 낮으면 멈추고 사람에게 묻습니다. 전용 모델이 답하지 못하면 판정하지 않습니다.',
+  advisory: '판정은 VLM 이 합니다. 전용 모델의 답이 다르거나 확신이 서버에 정한 하한(기본은 없음)보다 낮으면 «검토 대기» 로 표시하고, 라인은 계속 갑니다.',
+  co_primary: '판정은 VLM 이 합니다. 전용 모델의 답이 다르거나 확신이 서버에 정한 하한(기본은 없음)보다 낮으면 사람이 확인할 때까지 촬영을 멈춥니다.',
+  ml_primary: '판정을 전용 모델이 합니다. VLM 의 답이 다르거나 확신이 서버에 정한 하한(기본은 없음)보다 낮으면 멈추고 사람에게 묻습니다. 전용 모델이 답하지 못하면 판정하지 않습니다.',
 }
 
 /** 단계가 라인에서 실제로 하는 일 한 줄 — 서버 `AuthorityLadder` 의 규칙을 말로 옮긴 것이다. */
@@ -30,8 +30,8 @@ export function stageHint(stage: AuthorityStage, neverStops = false): string {
 }
 
 const GOES_ON_HINT: Partial<Record<AuthorityStage, string>> = {
-  co_primary: '판정은 VLM 이 합니다. 전용 모델의 답이 다르거나 확신이 낮으면 «검토 대기» 로 표시하고, 라인은 계속 갑니다.',
-  ml_primary: '판정을 전용 모델이 합니다. VLM 의 답이 다르거나 확신이 낮으면 «검토 대기» 로 표시하고, 라인은 계속 갑니다. 전용 모델이 답하지 못하면 판정하지 않습니다.',
+  co_primary: '판정은 VLM 이 합니다. 전용 모델의 답이 다르거나 확신이 서버에 정한 하한(기본은 없음)보다 낮으면 «검토 대기» 로 표시하고, 라인은 계속 갑니다.',
+  ml_primary: '판정을 전용 모델이 합니다. VLM 의 답이 다르거나 확신이 서버에 정한 하한(기본은 없음)보다 낮으면 «검토 대기» 로 표시하고, 라인은 계속 갑니다. 전용 모델이 답하지 못하면 판정하지 않습니다.',
 }
 
 /** 스스로 올리고 내리기의 지금 한 줄(서버 `auto_release`). 모르는 상태는 지어내지 않고 그대로 보인다. */
@@ -204,7 +204,7 @@ const CHECK_NAME: Record<string, string> = {
   judged: '전용 모델이 답한 판정',
   defect_samples: '불량 표본 (사람 라벨 + 모델 점수)',
   ok_samples: '정상 표본 (사람 라벨 + 모델 점수)',
-  recall: '불량을 잡은 비율 (오경보를 상한으로 묶었을 때)',
+  recall: '불량을 잡았을 비율 (점수 순서로만 · 오경보를 상한으로 묶었을 때)',
   recall_confident: '그 비율을 표본이 받치는가 (95 % 신뢰 하한 · 같은 물건의 사진은 하나로 셈)',
   recall_vs_vlm: 'VLM 보다 못하지 않은가 (잡은 비율)',
   false_alarm: '정상을 불량으로 부른 비율',
@@ -242,10 +242,10 @@ export function evidenceSummary(m: EvidenceMetrics): EvidenceSummary {
     rows: [
       ...versus,
       { label: '사람 라벨 불량 / 정상', value: `${m.labeled_ng ?? 0} / ${m.labeled_ok ?? 0}` },
-      { label: 'ML 이 점수 매긴 불량 중 적중 (재현율)', value: `${frac(m.ml_ng_hits, m.ml_ng_scored)} (${pct(m.ml_ng_recall)})` },
+      { label: '모델이 실제로 낸 답으로 잡은 불량 (재현율 — 판정을 맡기면 이만큼 잡는다)', value: `${frac(m.ml_ng_hits, m.ml_ng_scored)} (${pct(m.ml_ng_recall)})` },
       { label: 'ML 이 점수 매긴 정상 중 불량으로 부름 (오경보율)', value: `${frac(m.ml_false_alarms, m.ml_ok_scored)} (${pct(m.ml_false_alarm_rate)})` },
       // 신호의 재현율 항은 위 한 작동점(적중)이 아니라 이 값이다 — 같은 모델도 작동점은 문턱 하나로 크게 갈린다.
-      { label: '정상 오경보를 상한으로 묶었을 때 잡은 불량 (신호의 재현율 항)', value: `${pct(m.ml_recall_at_far)} · 점수 표본 불량 ${m.ml_ranked_ng ?? 0} / 정상 ${m.ml_ranked_ok ?? 0}` },
+      { label: '정상 오경보를 상한으로 묶었을 때 잡았을 불량 (신호의 재현율 항 — 기준을 다시 맞춘 값이라 실제 답과 다를 수 있다)', value: `${pct(m.ml_recall_at_far)} · 점수 표본 불량 ${m.ml_ranked_ng ?? 0} / 정상 ${m.ml_ranked_ok ?? 0}` },
       { label: '순위 품질 (AUROC — 불량 점수가 정상보다 높을 확률)', value: m.ml_auroc == null ? '—' : m.ml_auroc.toFixed(3) },
       // 신호의 ML 쪽 항은 창 전체가 아니라 가장 최근에 답한 모델 판의 표본만 읽는다 — 위 줄들(창 전체)과 다른 표본이다.
       ...(b ? [{ label: '신호가 읽는 모델 판 (이 판의 표본만 잰다)', value: `${b.model.slice(0, 12)} · 불량 ${b.ng_scored} / 정상 ${b.ok_scored}` }] : []),

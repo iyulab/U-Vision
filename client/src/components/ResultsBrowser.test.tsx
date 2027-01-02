@@ -365,4 +365,18 @@ describe('ResultsBrowser — 다른 곳에서 정한 라벨', () => {
     await waitFor(() => expect(api.putLabel).toHaveBeenCalledTimes(1))
     expect(screen.queryByTestId('confirm-dialog')).toBeNull()
   })
+
+  it('이미 정해진 값을 다시 누르면 이 태블릿이 정한 것이라도 지우기 전에 묻는다', async () => {
+    labelledBy(getDeviceId())
+    const remove = vi.spyOn(api, 'deleteLabel').mockResolvedValue(undefined as never)
+    render(<ResultsBrowser scenarios={[scenario]} initialScenarioId="flange" lockedScenarioId="flange" startDay="2026-12-25" />)
+    await waitFor(() => expect(shownImages()).toHaveLength(2))
+    const row = document.querySelector('img[src*="after-nine"]')!.closest('tr')!
+    fireEvent.click(within(row).getByRole('button', { name: 'NG' }))
+    const dialog = await screen.findByTestId('confirm-dialog')
+    expect(dialog.textContent).toContain('정한 라벨을 지울까요?')
+    expect(remove).not.toHaveBeenCalled()
+    fireEvent.click(within(dialog).getByRole('button', { name: '라벨 지우기' }))
+    await waitFor(() => expect(remove).toHaveBeenCalledTimes(1))
+  })
 })

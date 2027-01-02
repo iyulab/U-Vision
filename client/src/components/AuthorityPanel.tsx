@@ -292,7 +292,7 @@ export function AuthorityPanel({
               </p>
               {ev.basis && ev.signal !== 'eligible' && (
                 <p data-testid="promotion-basis-note" className="text-xs text-slate-400">
-                  신호는 지금 서빙되는 모델 판({ev.basis.model.slice(0, 12)})이 점수 매긴 표본만 읽습니다. 모델을 다시 지었다면 새 판이 표본을 채울 때까지 신호가 비어 있는 것이 정상이고, 위 창 집계(재현율 · 오경보율)는 옛 판의 표본까지 섞여 있습니다.
+                  신호는 가장 최근에 답한 모델 판({ev.basis.model.slice(0, 12)})이 점수 매긴 표본만 읽습니다. 모델을 바꿨다면 새 판이 첫 판정을 할 때까지 이전 판의 기록이 보이고, 새 판이 표본을 채울 때까지 신호가 비어 있는 것이 정상이고, 위 창 집계(재현율 · 오경보율)는 옛 판의 표본까지 섞여 있습니다.
                 </p>
               )}
             </div>

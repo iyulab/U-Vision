@@ -208,7 +208,8 @@ export function ResultsBrowser({
   function requestLabel(imageId: string, wanted: string | null) {
     const label = labelMapOf(labels).get(imageId)
     const decision = operativeEventOf(label)
-    if (viewKey !== null && label?.label && decision?.by && decision.by !== getDeviceId())
+    // 지우기는 이 기기가 정한 것도 묻는다 — 이미 눌린 단추를 확인차 다시 누르면 라벨이 말없이 사라진다.
+    if (viewKey !== null && label?.label && decision?.by && (wanted === null || decision.by !== getDeviceId()))
       setConflict({ key: viewKey, imageId, wanted, current: label.label, at: decision.at, by: decision.by })
     else handleLabel(imageId, wanted)
   }
@@ -442,8 +443,8 @@ export function ResultsBrowser({
 
       {conflict && conflict.key === viewKey && (
         <ConfirmDialog
-          title={conflict.by === undefined ? '그 사이 라벨이 바뀌었습니다' : '다른 곳에서 정한 라벨입니다'}
-          confirmLabel={conflict.wanted === null ? '그래도 지우기' : `«${nameOf(conflict.wanted)}» 로 바꾸기`}
+          title={conflict.by === undefined ? '그 사이 라벨이 바뀌었습니다' : conflict.by === getDeviceId() ? '정한 라벨을 지울까요?' : '다른 곳에서 정한 라벨입니다'}
+          confirmLabel={conflict.wanted === null ? (conflict.by === getDeviceId() ? '라벨 지우기' : '그래도 지우기') : `«${nameOf(conflict.wanted)}» 로 바꾸기`}
           cancelLabel="그대로 두기"
           onConfirm={() => {
             setConflict(null)
