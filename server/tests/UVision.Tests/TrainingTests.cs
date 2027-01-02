@@ -2,6 +2,9 @@ using System.Globalization;
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using UVision.Api.Configuration;
@@ -209,6 +212,37 @@ public class TrainingTests
             await File.WriteAllBytesAsync(Path.Combine(root.FullName, "loose.jpg"), [1]);
             var ex = await Assert.ThrowsAsync<InvalidOperationException>(() => trainer.StageAsync(root.FullName, "uv-x"));
             Assert.Contains("subfolder per class", ex.Message);
+        }
+        finally
+        {
+            root.Delete(recursive: true);
+        }
+    }
+
+    /// <summary>토큰이 만료되면 학습기는 머리만 보고 401 을 돌려준다 — 데이터가 커도 그 까닭이 보여야 한다(전송이 끊겼다는 말만 남지 않게).</summary>
+    [Fact]
+    public async Task ALargeUpload_RefusedBeforeItsBodyIsRead_StillSaysWhy()
+    {
+        var builder = WebApplication.CreateSlimBuilder();
+        builder.WebHost.UseUrls("http://127.0.0.1:0");
+        await using var learner = builder.Build();
+        learner.Run(async context =>
+        {
+            context.Response.StatusCode = 401;
+            await context.Response.WriteAsync("token expired");
+        });
+        await learner.StartAsync(TestContext.Current.CancellationToken);
+        var root = Directory.CreateTempSubdirectory("uv-train-");
+        try
+        {
+            Directory.CreateDirectory(Path.Combine(root.FullName, "ok"));
+            await File.WriteAllBytesAsync(Path.Combine(root.FullName, "ok", "a.jpg"), new byte[40_000_000], TestContext.Current.CancellationToken);
+            var trainer = ModelTrainerFactory.Create(new TrainingOptions { Provider = "mloop", Endpoint = learner.Urls.Single() }, new MlOptions());
+
+            var ex = await Assert.ThrowsAsync<InvalidOperationException>(() =>
+                trainer.StageAsync(root.FullName, "uv-pills-e1", TestContext.Current.CancellationToken));
+
+            Assert.Contains("401", ex.Message);
         }
         finally
         {
@@ -579,6 +613,36 @@ public class TrainingTests
             Interlocked.Increment(ref Gets);
             return Task.FromResult(new TrainingProgress(TrainingStates.Running));
         }
+    }
+
+    private sealed class RefusingTrainer : IModelTrainer
+    {
+        public string Name => "scripted";
+        public bool IsEnabled => true;
+        public Task<StagedData> StageAsync(string classFoldersRoot, string folderName, CancellationToken cancellationToken = default) =>
+            throw new InvalidOperationException("401 token expired");
+        public Task ReleaseAsync(string uploadId, CancellationToken cancellationToken = default) => Task.CompletedTask;
+        public Task<string> StartAsync(string modelSlot, string dataLocation, CancellationToken cancellationToken = default) => Task.FromResult("job-1");
+        public Task CancelAsync(string jobId, CancellationToken cancellationToken = default) => Task.CompletedTask;
+        public Task<TrainingProgress> GetAsync(string jobId, CancellationToken cancellationToken = default) => Task.FromResult(new TrainingProgress(TrainingStates.Running));
+    }
+
+    /// <summary>학습이 시작조차 못 하면 화면은 «연결 상태» 를 보라고 한다 — 거기서도 학습기의 오류가 보여야 한다.</summary>
+    [Fact]
+    public async Task Start_TheLearnerRefuses_Is502_AndTheLearnersStatusKeepsTheReason()
+    {
+        using var factory = new PinFactory();
+        var client = Pin(factory.WithWebHostBuilder(b => b
+            .UseSetting("UVision:Training:Provider", "mock")
+            .ConfigureTestServices(s => s.AddSingleton<IModelTrainer>(new RefusingTrainer()))).CreateClient());
+        await LabelOneAsync(client, "OK");
+        await LabelOneAsync(client, "NG");
+
+        var start = await client.PostAsync("/api/u-vision/scenarios/demo/training", null);
+
+        Assert.Equal(HttpStatusCode.BadGateway, start.StatusCode);
+        var judges = await client.GetStringAsync("/api/u-vision/admin/judges");
+        Assert.Contains("token expired", judges);
     }
 
     [Fact]

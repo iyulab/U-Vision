@@ -88,11 +88,13 @@ public sealed class TrainingService(
                 staged = await trainer.StageAsync(
                     paths.DatasetImagesRoot(scenarioId, manifest.ExportId), $"{slot}-{manifest.ExportId}", ct);
                 jobId = await trainer.StartAsync(slot, staged.Location, ct);
+                health?.Succeeded(Health.JudgeRoles.Training);
             }
             catch (Exception ex) when (IsLearnerFailure(ex, ct))
             {
                 // 학습기에 닿지 못했거나 요청을 거절했다 — 기록을 남기지 않는다(시작하지 못한 것은 학습이 아니다). 올린 데이터는 바로 지운다.
                 logger.LogWarning(ex, "학습 시작 실패 (scenario={ScenarioId}, export={ExportId})", scenarioId, manifest.ExportId);
+                health?.Failed(Health.JudgeRoles.Training, MloopModelTrainer.Scrub(ex.Message)); // 화면이 «연결 상태» 로 보낸다 — 거기에도 까닭이 있어야 한다
                 if (staged?.UploadId is { } orphan) await TryReleaseAsync(orphan, scenarioId, ct);
                 throw Discarding(scenarioId, madeHere, new TrainingRefusedException(502, "학습기가 학습을 시작하지 못했다: " + (MloopModelTrainer.Scrub(ex.Message) ?? ex.GetType().Name)));
             }

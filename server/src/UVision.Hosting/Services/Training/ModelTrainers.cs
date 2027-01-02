@@ -210,7 +210,7 @@ public static class ModelTrainerFactory
                     throw new ArgumentException("UVision:Training:UploadTimeoutSeconds 는 1~3600 이어야 합니다");
                 // 업로드만 긴 시간 제한의 클라이언트로 — 시작 · 상태 조회가 오래 매달리지 않게 둘을 나눈다.
                 return new MloopModelTrainer(MloopClient.Create(endpoint, options.TimeoutSeconds, token),
-                    MloopClient.Create(endpoint, options.UploadTimeoutSeconds, token));
+                    MloopClient.Create(endpoint, options.UploadTimeoutSeconds, token, askFirst: true));
 
             default:
                 throw new ArgumentException($"알 수 없는 training provider: {options.Provider}");
