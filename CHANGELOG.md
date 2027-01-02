@@ -17,6 +17,7 @@ Changes to the `UVision.Hosting` and `UVision.Client` NuGet packages. Versions 0
 
 ### Fixed
 
+- `samples/OnPrem/restore.sh` deleted the current data before it unpacked the backup, so a damaged or cut-off backup file left an empty server. It now unpacks first, swaps only when the whole archive came out, and otherwise leaves the data as it was.
 - When the training server refused a large dataset (for example, because the token had expired), the screen only said that copying to a stream failed. It now shows the server's reason, such as 401.
 - The training server's status stayed at "no calls yet" after training had failed to start. It now shows the last error.
 - When the dedicated model did not answer and the VLM did, the "cannot judge" panel called the VLM's opinion the ML's.
