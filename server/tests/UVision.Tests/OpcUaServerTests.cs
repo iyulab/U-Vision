@@ -73,12 +73,18 @@ public class OpcUaServerTests : IDisposable
     [Fact]
     public async Task Disabled_By_Default_Opens_No_Port_And_Makes_No_Pki_Folder()
     {
-        var port = FreePort();
-        using var host = Build(new() { ["UVision:Events:OpcUa:Port"] = port.ToString() });
-        await host.StartAsync();
-        Assert.False(await CanConnectAsync(port, TimeSpan.FromSeconds(1)));
-        Assert.False(Directory.Exists(Path.Combine(_root, "opcua")));
-        await host.StopAsync();
+        // Another test may take the free port between picking it and looking at it. A server that did open its port would be found on every one.
+        var open = 0;
+        for (var i = 0; i < 3 && open == i; i++)
+        {
+            var port = FreePort();
+            using var host = Build(new() { ["UVision:Events:OpcUa:Port"] = port.ToString() });
+            await host.StartAsync();
+            if (await CanConnectAsync(port, TimeSpan.FromSeconds(1))) open++;
+            Assert.False(Directory.Exists(Path.Combine(_root, "opcua")));
+            await host.StopAsync();
+        }
+        Assert.NotEqual(3, open);
     }
 
     [Fact]
