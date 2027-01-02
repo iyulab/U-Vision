@@ -16,7 +16,7 @@
     "generate:notices": "node scripts/generate-notices.mjs"
   },
   "dependencies": {
-    "@uplatform/brand": "^0.5.0",
+    "@uplatform/brand": "^0.7.0",
     "barcode-detector": "^3.2.5",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"

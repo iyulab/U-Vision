@@ -12,7 +12,6 @@ import { PinChangePanel } from './PinChangePanel'
 import { ProductNotice } from './ProductNotice'
 import { countDraftOf, countLine, EMPTY_COUNT_DRAFT, EXTRA_POLICIES, parseCountDraft, type CountDraft } from '../lib/counting'
 import { defectsOf } from '../lib/defectClasses'
-import { openExternalInNewWindow } from '../lib/externalLinks'
 import {
   classDraftsError,
   classDraftsOf,
@@ -313,13 +312,10 @@ export function Console({ onClose, onChanged, activeScenarioId, onActivate }: Co
       </main>
 
       {/* 우산 브랜드 소속 표시 — 횡단 제품이 패밀리와 닿는 유일한 자리. 네트워크·쿠키 없음(목록은 패키지에 내장). */}
-      <footer
-        // TODO(upstream: the affiliation element opens its links in the current window and has no target option)
-        onClickCapture={openExternalInNewWindow}
-        className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-700 px-6 py-3"
-      >
+      <footer className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-700 px-6 py-3">
         <ProductNotice />
-        <uplatform-affiliation product="u-vision" lang="ko" theme="dark" />
+        {/* 새 창으로 — 같은 창이면 카메라와 판정을 기다리는 화면이 사라진다. */}
+        <uplatform-affiliation product="u-vision" lang="ko" theme="dark" target="_blank" />
       </footer>
 
       {prompting && <PinPrompt onSubmit={submitPin} onCancel={cancelPin} />}
