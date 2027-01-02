@@ -1,3 +1,4 @@
+using SkiaSharp;
 using UVision.Api.Auth;
 using UVision.Api.Configuration;
 using UVision.Api.Models;
@@ -53,7 +54,43 @@ public static class JudgeStatusEndpoints
             .Produces<JudgesStatusResponse>()
             .ProducesProblem(401)
             .ProducesProblem(503);
+
+        // 시험의 실패는 요청의 실패가 아니라 결과다 — 200 으로 까닭을 돌려준다. 503 은 PIN 이 아직 없다는 뜻으로 남는다.
+        parent.MapPost("/admin/judges/vlm/test", async (
+                IVlmProvider vlm, VlmOptions options, JudgeHealthTracker health, CancellationToken cancellationToken) =>
+            {
+                var call = await VlmCall.AskAsync(vlm, options, health, TestPicture.Value, TestContext, cancellationToken);
+                return Results.Ok(new JudgeTestResult
+                {
+                    Ok = call.Error is null,
+                    DurationMs = (long)call.Took.TotalMilliseconds,
+                    Error = call.Error is null ? null : JudgeHealthTracker.Truncate(call.Error),
+                });
+            })
+            .RequireAdminPin()
+            .WithName("TestVlmConnection")
+            .Produces<JudgeTestResult>()
+            .ProducesProblem(401)
+            .ProducesProblem(503);
     }
+
+    private static readonly ScenarioContext TestContext = new()
+    {
+        ScenarioId = "connection-test", Name = "연결 시험", Criteria = "회색 판에 검은 줄이 있으면 NG, 없으면 OK.",
+    };
+
+    /// <summary>시험에 보내는 그림 — 현장 사진을 쓰지 않는다(시험이 사진을 밖으로 내보내지 않게).</summary>
+    private static readonly Lazy<byte[]> TestPicture = new(() =>
+    {
+        using var bitmap = new SKBitmap(256, 256);
+        using var canvas = new SKCanvas(bitmap);
+        canvas.Clear(SKColors.LightGray);
+        using var stripe = new SKPaint { Color = SKColors.Black };
+        canvas.DrawRect(40, 120, 176, 16, stripe);
+        canvas.Flush();
+        using var encoded = bitmap.Encode(SKEncodedImageFormat.Jpeg, 85);
+        return encoded.ToArray();
+    });
 
     /// <summary>끝점에서 <c>scheme://host[:port]</c> 만 — 자격 · 경로 · 쿼리는 응답에 싣지 않는다. 읽을 수 없으면 null.</summary>
     public static string? Origin(string? endpoint) =>

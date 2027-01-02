@@ -79,6 +79,23 @@ public sealed record JudgesStatusResponse
 }
 
 /// <summary>
+/// VLM 연결 시험의 결과(<c>POST /admin/judges/vlm/test</c>) — 엔진이 만든 그림 한 장을 실제 판정과 같은 길로 물었다. 답의 내용은 보지
+/// 않는다: 답이 왔으면 주소 · 모델 · 키 · 그림 입력 · 답의 형식이 모두 맞은 것이다. 레코드 · 사진 · 메트릭은 남지 않는다.
+/// </summary>
+public sealed record JudgeTestResult
+{
+    [JsonPropertyName("ok")] public required bool Ok { get; init; }
+
+    /// <summary>답하거나 실패하기까지 걸린 밀리초.</summary>
+    [JsonPropertyName("duration_ms")] public required long DurationMs { get; init; }
+
+    /// <summary>실패한 까닭 — 답이 왔으면 생략.</summary>
+    [JsonPropertyName("error")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Error { get; init; }
+}
+
+/// <summary>
 /// 데이터셋 목록(<c>GET /datasets/summary</c>) — 최신 먼저. 데이터셋마다 «어느 모델 판이 이것으로 배웠나» 와 지울 수 있는가를 함께 준다.
 /// </summary>
 public sealed record DatasetSummaryResponse

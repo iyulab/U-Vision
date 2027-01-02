@@ -8,6 +8,7 @@ using System.IO;
 using System.Threading.Tasks;
 using System.Threading;
 using System;
+using UVision.Client.Admin.Judges.Vlm;
 using UVision.Client.Models;
 namespace UVision.Client.Admin.Judges
 {
@@ -17,6 +18,11 @@ namespace UVision.Client.Admin.Judges
     [global::System.CodeDom.Compiler.GeneratedCode("Kiota", "1.0.0")]
     public partial class JudgesRequestBuilder : BaseRequestBuilder
     {
+        /// <summary>The vlm property</summary>
+        public global::UVision.Client.Admin.Judges.Vlm.VlmRequestBuilder Vlm
+        {
+            get => new global::UVision.Client.Admin.Judges.Vlm.VlmRequestBuilder(PathParameters, RequestAdapter);
+        }
         /// <summary>
         /// Instantiates a new <see cref="global::UVision.Client.Admin.Judges.JudgesRequestBuilder"/> and sets the default values.
         /// </summary>

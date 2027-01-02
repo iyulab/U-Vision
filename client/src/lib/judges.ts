@@ -101,6 +101,11 @@ export function judgeTroubles(calls: HealthStatus['judge_calls']): string[] {
   })
 }
 
+/** 찍지 않고 불러 볼 수 있는 판정원인가 — 모의는 사진을 보지 않아 시험이 아무것도 말하지 않는다. */
+export function canTest(j: Pick<JudgeStatus, 'role' | 'enabled' | 'simulated'>): boolean {
+  return j.role === 'vlm' && j.enabled && !j.simulated
+}
+
 export function describeJudge(j: JudgeStatus): JudgeView {
   const chip = judgeChip(j)
   const rows: [string, string][] = [['방식', j.provider]]
@@ -118,9 +123,10 @@ export function describeJudge(j: JudgeStatus): JudgeView {
   let note: string | null = null
   if (chip === 'off') note = OFF_MEANING[j.role] ?? '꺼져 있습니다 — 오류가 아닙니다.'
   else if (chip === 'mock') note = '모의 판정원은 사진을 보지 않습니다 — 그 답과 메트릭을 격상 근거로 쓰지 마세요.'
-  else if (chip === 'error') note = [ERROR_EFFECT[j.role], '마지막 호출의 결과입니다 — 고친 뒤에는 한 번 판정해야 바뀝니다.'].filter(Boolean).join(' ')
+  else if (chip === 'error') note = [ERROR_EFFECT[j.role], `마지막 호출의 결과입니다 — 고친 뒤에는 ${canTest(j) ? '«연결 시험» 을 누르거나 ' : ''}한 번 판정해야 바뀝니다.`].filter(Boolean).join(' ')
   else if (chip === 'slow') note = '답은 오지만 오래 걸립니다 — 찍은 제품의 판정이 그만큼 늦게 나옵니다. 판정 서버의 부하와 네트워크를 점검하세요.'
-  else if (chip === 'idle') note = '엔진이 시작된 뒤 아직 부르지 않았습니다(마지막 성공 · 오류는 엔진이 기억하는 동안만 남습니다).'
+  else if (chip === 'idle')
+    note = `엔진이 시작된 뒤 아직 부르지 않았습니다(마지막 성공 · 오류는 엔진이 기억하는 동안만 남습니다).${canTest(j) ? ' «연결 시험» 으로 찍지 않고도 확인할 수 있습니다.' : ''}`
   return {
     role: j.role,
     title: TITLES[j.role] ?? j.role,

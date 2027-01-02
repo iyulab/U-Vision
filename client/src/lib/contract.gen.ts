@@ -119,6 +119,7 @@ export interface Contract {
   JudgeSources?: JudgeSources
   JudgesStatusResponse?: JudgesStatusResponse
   JudgeStatus?: JudgeStatus
+  JudgeTestResult?: JudgeTestResult
   LabelAudit?: LabelAudit
   LabelEvent?: LabelEvent
   LabelInput?: LabelInput
@@ -1396,6 +1397,15 @@ export interface JudgeStatus {
   last_error?: string
   consecutive_failures: number
   last_duration_ms?: number
+}
+/**
+ * This interface was referenced by `Contract`'s JSON-Schema
+ * via the `definition` "JudgeTestResult".
+ */
+export interface JudgeTestResult {
+  ok: boolean
+  duration_ms: number
+  error?: string
 }
 /**
  * This interface was referenced by `Contract`'s JSON-Schema

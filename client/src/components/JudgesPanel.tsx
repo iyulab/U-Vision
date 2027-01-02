@@ -2,9 +2,9 @@ import { useState } from 'react'
 
 import type { RunWithPin } from '../hooks/usePin'
 import { readableError } from '../hooks/useResource'
-import { getJudges } from '../lib/api'
-import { describeJudge, shortTime, type JudgeChip } from '../lib/judges'
-import type { JudgeStatus } from '../lib/types'
+import { getJudges, testVlm } from '../lib/api'
+import { canTest, describeJudge, shortTime, type JudgeChip } from '../lib/judges'
+import type { JudgeStatus, JudgeTestResult } from '../lib/types'
 
 const CHIP_STYLE: Record<JudgeChip, string> = {
   off: 'bg-slate-700 text-slate-300',
@@ -31,6 +31,8 @@ export function JudgesPanel({ runWithPin, detail }: { runWithPin: RunWithPin; de
   const [judges, setJudges] = useState<JudgeStatus[] | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [testing, setTesting] = useState(false)
+  const [tested, setTested] = useState<JudgeTestResult | null>(null)
 
   async function load() {
     setBusy(true)
@@ -45,6 +47,26 @@ export function JudgesPanel({ runWithPin, detail }: { runWithPin: RunWithPin; de
       setJudges(null)
       setError(readableError(e, '판정원 상태를 읽지 못했습니다'))
     } finally {
+      setBusy(false)
+    }
+  }
+
+  async function test() {
+    setBusy(true)
+    setTesting(true)
+    setTested(null)
+    setError(null)
+    try {
+      const result = await runWithPin(async (pin) => {
+        setTested(await testVlm(pin))
+        // 시험도 한 번의 호출이라 마지막 성공 · 오류가 바뀐다.
+        setJudges((await getJudges(pin)).judges)
+      })
+      if (result === 'unauthorized') setError('PIN 이 올바르지 않습니다.')
+    } catch (e) {
+      setError(readableError(e, '연결을 시험하지 못했습니다'))
+    } finally {
+      setTesting(false)
       setBusy(false)
     }
   }
@@ -100,6 +122,26 @@ export function JudgesPanel({ runWithPin, detail }: { runWithPin: RunWithPin; de
                   ))}
                 </dl>
                 {view.note && <p className={`text-xs ${view.chip === 'mock' ? 'text-violet-300' : view.chip === 'error' ? 'text-red-300' : view.chip === 'slow' ? 'text-amber-300' : 'text-slate-400'}`}>{view.note}</p>}
+                {canTest(j) && (
+                  <div className="space-y-1">
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() => void test()}
+                      className="min-h-11 rounded-lg bg-slate-700 px-4 py-2 text-sm font-semibold text-slate-100 hover:bg-slate-600 disabled:opacity-50"
+                    >
+                      {testing ? '시험하는 중…' : '연결 시험'}
+                    </button>
+                    <p className="text-xs text-slate-400">시험 그림 한 장으로 모델을 한 번 부릅니다. 판정 기록은 남지 않습니다.</p>
+                    {tested && (
+                      <p role="status" className={`break-words text-sm ${tested.ok ? 'text-emerald-300' : 'text-red-300'}`}>
+                        {tested.ok
+                          ? `답했습니다 — ${(tested.duration_ms / 1000).toFixed(1)}초 걸렸습니다.`
+                          : `답을 받지 못했습니다(${(tested.duration_ms / 1000).toFixed(1)}초) — ${tested.error ?? '까닭을 알 수 없습니다'}`}
+                      </p>
+                    )}
+                  </div>
+                )}
                 {view.setting && <p className="text-xs text-slate-400">설정: <code>{view.setting}</code> (바꾼 뒤 엔진을 새로 띄워야 합니다 — 컨테이너 설치는 <code>docker compose up -d</code>, <code>restart</code> 는 새 값을 읽지 않습니다)</p>}
               </div>
             )

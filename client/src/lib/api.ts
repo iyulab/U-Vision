@@ -1,4 +1,4 @@
-import type { JudgeOutage, UnjudgedCapture, UnjudgedCaptures, CriteriaStatus, AdminStatus, Ambiguity, AnomalyMap, AuthorityState, DatasetExportManifest, DatasetSummaryList, DecisionEvidence, EdgeNode, EdgeNodeEvents, EdgeTokenInput, EdgeTokenIssued, RejudgeResponse, EventsStatus, FlywheelReport, HealthStatus, InspectResultV2, JudgeSources, JudgesStatus, ModelDuel, ModelDuelStatus, ModelHistory, ModelSwapStatus, ModelList, MemoryReport, MetricsSummary, MlResult, Question, QuestionAnswer, Reference, RetentionPurgeInput, RetentionPurgeResponse, Scenario, ResultsSummary, ScenarioRecords, ScenarioTypeInfo, SolverTrust, StrictnessReport, ScenarioInput, StoredLabel, StoredResult, TrainingList, TabletReport, TabletState, TrainingReadiness, TrainingRun } from './types'
+import type { JudgeOutage, UnjudgedCapture, UnjudgedCaptures, CriteriaStatus, AdminStatus, Ambiguity, AnomalyMap, AuthorityState, DatasetExportManifest, DatasetSummaryList, DecisionEvidence, EdgeNode, EdgeNodeEvents, EdgeTokenInput, EdgeTokenIssued, RejudgeResponse, EventsStatus, FlywheelReport, HealthStatus, InspectResultV2, JudgeSources, JudgesStatus, JudgeTestResult, ModelDuel, ModelDuelStatus, ModelHistory, ModelSwapStatus, ModelList, MemoryReport, MetricsSummary, MlResult, Question, QuestionAnswer, Reference, RetentionPurgeInput, RetentionPurgeResponse, Scenario, ResultsSummary, ScenarioRecords, ScenarioTypeInfo, SolverTrust, StrictnessReport, ScenarioInput, StoredLabel, StoredResult, TrainingList, TabletReport, TabletState, TrainingReadiness, TrainingRun } from './types'
 import type { QuestionAnswerInput } from './contract.gen'
 import type { AuthorityStage } from './authority'
 import { resolveApiBase } from './runtimeConfig'
@@ -612,6 +612,13 @@ export async function getJudges(pin: string): Promise<JudgesStatus> {
   const res = await fetch(`${API_BASE}/admin/judges`, { headers: { [PIN_HEADER]: pin } })
   await ensureOk(res, '판정원 연결 상태 조회')
   return (await res.json()) as JudgesStatus
+}
+
+/** VLM 을 시험 그림 한 장으로 한 번 불러 본다(PIN) — 기록은 남지 않는다. 답하지 않아도 200 이고 까닭은 `error` 에 있다. */
+export async function testVlm(pin: string): Promise<JudgeTestResult> {
+  const res = await fetch(`${API_BASE}/admin/judges/vlm/test`, { method: 'POST', headers: { [PIN_HEADER]: pin } })
+  await ensureOk(res, '연결 시험')
+  return (await res.json()) as JudgeTestResult
 }
 
 /** 데이터셋 목록(무인증) — 최신 먼저, 데이터셋마다 그것으로 배운 모델 판 · 지울 수 있는가 · 디스크 크기. */

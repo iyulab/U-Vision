@@ -180,6 +180,23 @@ public sealed class JudgeStatusTests
         Assert.False(vlm.TryGetProperty("last_success_at", out _));
     }
 
+    [Fact]
+    public async Task ConnectionTest_SaysWhyItFailed_AndTheStatusRemembersIt()
+    {
+        using var factory = new PinFactory().WithWebHostBuilder(b =>
+            b.ConfigureTestServices(s => s.AddSingleton<IVlmProvider>(new DownVlm())));
+        var c = factory.CreateClient();
+        Assert.Equal(HttpStatusCode.Unauthorized, (await c.PostAsync(Url + "/vlm/test", null)).StatusCode);
+        c.DefaultRequestHeaders.Add("X-Admin-Pin", PinFactory.Pin);
+
+        var resp = await c.PostAsync(Url + "/vlm/test", null);
+        Assert.Equal(HttpStatusCode.OK, resp.StatusCode); // 시험의 실패는 결과이지 요청의 실패가 아니다
+        var result = JsonDocument.Parse(await resp.Content.ReadAsStringAsync()).RootElement;
+        Assert.False(result.GetProperty("ok").GetBoolean());
+        Assert.Contains("simulated VLM endpoint down", result.GetProperty("error").GetString());
+        Assert.Contains("\"consecutive_failures\":1", await c.GetStringAsync(Url));
+    }
+
     public sealed class Gate(PinFactory factory) : IClassFixture<PinFactory>
     {
         [Fact]
@@ -207,6 +224,18 @@ public sealed class JudgeStatusTests
                 Assert.Equal(0, judges[off].GetProperty("consecutive_failures").GetInt32());
                 Assert.False(judges[off].TryGetProperty("last_error", out _));
             }
+        }
+
+        [Fact]
+        public async Task ConnectionTest_Answered_LeavesNoRecord()
+        {
+            var c = factory.CreateClient();
+            c.DefaultRequestHeaders.Add("X-Admin-Pin", PinFactory.Pin);
+            var result = JsonDocument.Parse(await (await c.PostAsync(Url + "/vlm/test", null)).Content.ReadAsStringAsync()).RootElement;
+            Assert.True(result.GetProperty("ok").GetBoolean());
+            Assert.False(result.TryGetProperty("error", out _));
+            Assert.DoesNotContain("connection-test", await c.GetStringAsync("/api/u-vision/scenarios"));
+            Assert.Contains("last_success_at", await c.GetStringAsync(Url));
         }
 
         [Fact]

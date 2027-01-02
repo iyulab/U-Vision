@@ -99,6 +99,6 @@ public sealed class JudgeHealthTracker(TimeProvider clock, JudgeOutageLog? outag
             return new(cell.LastSuccessAt, cell.LastErrorAt, cell.LastError, cell.ConsecutiveFailures, cell.LastDurationMs, cell.ReachableAt);
     }
 
-    private static string Truncate(string message) =>
+    internal static string Truncate(string message) =>
         message.Length <= MaxMessageLength ? message : message[..MaxMessageLength] + "…";
 }

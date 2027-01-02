@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { JudgesStatus, Scenario } from '../lib/types'
 
 const getJudges = vi.fn<() => Promise<JudgesStatus>>()
+const testVlm = vi.fn()
 const getAuthority = vi.fn()
 const getMetrics = vi.fn()
 const getDatasetSummary = vi.fn()
@@ -28,6 +29,7 @@ vi.mock('../lib/api', () => ({
   getModelDuel: () => getModelDuel(),
   getModelSwap: () => Promise.resolve({ mode: 'off', events: [] }),
   getJudges: () => getJudges(),
+  testVlm: (pin: string) => testVlm(pin),
   getHealth: () => Promise.resolve({}),
   getDatasetSummary: () => getDatasetSummary(),
   getMetrics: () => getMetrics(),
@@ -104,6 +106,24 @@ describe('ModelsConsole', () => {
     expect((await screen.findByTestId('judge-vlm')).textContent).toContain('모의')
     expect(screen.getByTestId('judge-ml').textContent).toContain('꺼짐')
     expect(screen.getByRole('button', { name: '다시 확인' })).toBeTruthy()
+  })
+
+  it('«연결 시험» 은 찍지 않고 불러 보고, 답하지 않은 까닭과 새 상태를 보인다 — 모의에는 단추가 없다', async () => {
+    const vlm = { role: 'vlm', provider: 'openai-compatible', enabled: true, simulated: false, consecutive_failures: 0 }
+    getJudges
+      .mockResolvedValueOnce({ judges: [vlm, { ...vlm, role: 'ml', simulated: true }] })
+      .mockResolvedValue({ judges: [{ ...vlm, consecutive_failures: 1, last_error_at: '2026-12-30T00:00:00Z', last_error: '401' }] })
+    testVlm.mockResolvedValue({ ok: false, duration_ms: 1200, error: '401 Unauthorized' })
+    render(<ModelsConsole scenarios={inspection} initialScenarioId="s1" runWithPin={pin} />)
+    fireEvent.click(await screen.findByRole('button', { name: '확인' }))
+    await screen.findByTestId('judge-ml')
+    expect(screen.getAllByRole('button', { name: '연결 시험' })).toHaveLength(1)
+
+    fireEvent.click(screen.getByRole('button', { name: '연결 시험' }))
+
+    expect((await screen.findByText(/답을 받지 못했습니다/)).textContent).toContain('1.2초) — 401 Unauthorized')
+    expect(testVlm).toHaveBeenCalledWith('1234')
+    expect(screen.getByTestId('judge-vlm').textContent).toContain('오류')
   })
 
   it('맨 위가 지금 한 문장과 할 일을 말하고, 문제는 이 화면 위에서 푼다', async () => {
