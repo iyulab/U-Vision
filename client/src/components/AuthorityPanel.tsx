@@ -126,7 +126,7 @@ export function AuthorityPanel({
 
       {streamOnly && (
         <p data-testid="stream-only" className="rounded-2xl border border-slate-700 bg-slate-800/50 p-5 text-sm text-slate-300">
-          이 시나리오는 스트림 감시(monitoring)라 사진을 판정하지 않습니다 — 권한 단계는 사진 판정 시나리오에만 있습니다. 엣지 노드가
+          이 시나리오는 영상 감시라 사진을 판정하지 않습니다 — 권한 단계는 사진 판정 시나리오에만 있습니다. 엣지 노드가
           규칙으로 사건을 냅니다(노드 탭).
         </p>
       )}

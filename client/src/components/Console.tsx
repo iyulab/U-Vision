@@ -27,7 +27,7 @@ import {
   type ClassDraft,
 } from '../lib/classification'
 import { ClassesField } from './ClassesField'
-import { streamSummary } from '../lib/streamScenario'
+import { emptyStream, outputsAfter, ruleSentence, streamDraftError, streamDraftOf, streamFieldsOf, type StreamDraft } from '../lib/streamScenario'
 import { distanceUpdateInput } from '../lib/memory'
 import { DEFAULT_MOTION_CONFIG } from '../lib/motion'
 import { DEFAULT_ROI, fromScenarioRoi, toScenarioRoi, type Roi } from '../lib/roi'
@@ -48,6 +48,7 @@ import { RetentionPanel } from './RetentionPanel'
 import { DaySummary } from './DaySummary'
 import { JudgesPanel } from './JudgesPanel'
 import { ResultsBrowser } from './ResultsBrowser'
+import { StreamEditor } from './StreamEditor'
 import { RoiEditor } from './RoiEditor'
 
 const DEFAULT_MIN_SHARPNESS = 100
@@ -107,11 +108,11 @@ interface DraftScenario {
   originalClassDrafts: ClassDraft[]
   /** 저장된 시나리오의 유형을 바꾸는 저장을 작업자가 확인했는가 — 바꾸면 유형에 묶인 클래스 · 판정 단이 지워진다. */
   typeChangeConfirmed?: boolean
-  /** 스트림 감시(type=monitoring)의 읽기 전용 요약 — 이 화면은 이름만 고친다(정의는 API 로). */
-  stream?: { sources: string[]; rules: string[] }
+  /** 영상 감시(type=monitoring)의 카메라 · 구역 · 규칙. */
+  stream: StreamDraft
 }
 
-/** 시나리오 유형 — 이 화면이 고를 수 있는 것은 'inspection' · 'verification' · 'counting' · 'classification' 이고, 모르는 유형(서버가 더 지은 것)은 그대로 둔다. */
+/** 시나리오 유형 — 이 화면이 고를 수 있는 것은 'inspection' · 'verification' · 'counting' · 'classification' · 'monitoring'(새로 만들 때만)이고, 모르는 유형(서버가 더 지은 것)은 그대로 둔다. */
 type ScenarioType = string
 
 /**
@@ -241,6 +242,7 @@ export function Console({ onClose, onChanged, activeScenarioId, onActivate }: Co
             runWithPin={runWithPin}
             activeScenarioId={activeScenarioId}
             onActivate={onActivate}
+            onOpenNodes={() => setTab('nodes')}
           />
         ) : tab === 'results' ? (
           <ResultsBrowser
@@ -408,12 +410,14 @@ function ScenarioManager({
   runWithPin,
   activeScenarioId,
   onActivate,
+  onOpenNodes,
 }: {
   scenarios: Scenario[]
   reload: () => Promise<void>
   runWithPin: (action: (pin: string) => Promise<void>) => Promise<PinRunResult>
   activeScenarioId: string | null
   onActivate: (scenarioId: string) => void
+  onOpenNodes: () => void
 }) {
   /** 방금 만든 시나리오 — 이 태블릿이 쓰던 것은 그대로 두고, 바꿀지 묻는다. */
   const [created, setCreated] = useState<Scenario | null>(null)
@@ -468,11 +472,15 @@ function ScenarioManager({
     const classesChanged =
       classification &&
       (draft.originalType !== 'classification' || !sameClassDrafts(draft.classDrafts, draft.originalClassDrafts))
-    if (draft.type === 'monitoring' && draft.id) {
-      const id = draft.id
+    if (draft.type === 'monitoring') {
+      const { id, name, stream } = draft
+      const saved = scenarios.find((s) => s.scenario_id === id)
+      const changes = monitoringChanges(saved, stream)
+      if (!changes || streamDraftError(stream)) return
       void mutate(
         async (pin) => {
-          await updateScenario(id, { name: draft.name.trim() }, pin)
+          if (id) await updateScenario(id, { name: name.trim(), ...changes }, pin)
+          else setCreated(await createScenario({ ...(newId ? { scenario_id: newId } : {}), name: name.trim(), type: 'monitoring', ...changes }, pin))
         },
         () => setDraft(null),
       )
@@ -542,6 +550,7 @@ function ScenarioManager({
               count: EMPTY_COUNT_DRAFT,
               classDrafts: emptyClassDrafts(),
               originalClassDrafts: [],
+              stream: emptyStream(),
             })
           }
           className="rounded-lg bg-emerald-700 px-4 py-2 text-sm font-semibold hover:bg-emerald-600"
@@ -550,7 +559,16 @@ function ScenarioManager({
         </button>
       </div>
 
-      {created && inUse && created.scenario_id !== inUse.scenario_id && !draft && (
+      {created?.type === 'monitoring' && !draft && (
+        <div role="status" className="flex flex-wrap items-center gap-3 rounded-lg bg-slate-800 px-4 py-3 text-sm">
+          <span>«{created.name}» 를 만들었습니다. 현장 장비에 배정해야 돌기 시작합니다.</span>
+          <button onClick={onOpenNodes} className="min-h-11 rounded-lg bg-slate-700 px-4 py-2 font-medium hover:bg-slate-600">
+            «노드» 탭에서 배정하기
+          </button>
+        </div>
+      )}
+
+      {created && created.type !== 'monitoring' && inUse && created.scenario_id !== inUse.scenario_id && !draft && (
         <div role="status" className="flex flex-wrap items-center gap-3 rounded-lg bg-slate-800 px-4 py-3 text-sm">
           <span>
             «{created.name}» 를 만들었습니다. 이 태블릿은 «{inUse.name}» 로 계속 판정합니다.
@@ -590,12 +608,18 @@ function ScenarioManager({
                   다중 분류 · {classSummary(s)}
                 </span>
               )}
+              {s.type === 'monitoring' && (
+                <span className="ml-2 rounded bg-teal-500/20 px-1.5 py-0.5 text-teal-300">
+                  영상 감시 · 카메라 {s.sources?.length ?? 0}대 · 규칙 {s.rules?.length ?? 0}개
+                </span>
+              )}
               {defectsOf(s).length > 0 && (
                 <span className="ml-2 rounded bg-red-500/20 px-1.5 py-0.5 text-red-300">
                   불량 유형 {defectsOf(s).map((d) => d.label ?? d.id).join(' · ')}
                 </span>
               )}
             </p>
+            {s.type === 'monitoring' && <StreamLines scenario={s} />}
             {s.criteria && <p className="mt-1 line-clamp-2 text-sm text-slate-300">{s.criteria}</p>}
           </div>
           <div className="ml-4 flex shrink-0 gap-2">
@@ -619,7 +643,7 @@ function ScenarioManager({
                   count: countDraftOf(s),
                   classDrafts: classDraftsOf(s),
                   originalClassDrafts: classDraftsOf(s),
-                  stream: s.type === 'monitoring' ? streamSummary(s) : undefined,
+                  stream: s.type === 'monitoring' ? streamDraftOf(s) : emptyStream(),
                 })
               }
               className="rounded-lg bg-slate-700 px-3 py-1.5 text-sm hover:bg-slate-600"
@@ -660,6 +684,116 @@ function ScenarioManager({
         />
       )}
     </div>
+  )
+}
+
+/**
+ * 영상 감시의 저장에 실을 필드 — 고치지 않았으면 비운다(생략 = 저장된 값 그대로). null = 이대로는 저장할 수 없다(내보내기로 정한 사건의
+ * 규칙이 모두 사라짐).
+ */
+function monitoringChanges(saved: Scenario | undefined, stream: StreamDraft) {
+  const fields = streamFieldsOf(stream)
+  if (!saved) return fields
+  if (JSON.stringify(fields) === JSON.stringify(streamFieldsOf(streamDraftOf(saved)))) return {}
+  const outputs = outputsAfter(saved.outputs, stream)
+  return outputs === null ? null : { ...fields, ...(outputs ? { outputs } : {}) }
+}
+
+/** 영상 감시 시나리오의 창 — 이름 · 카메라와 구역 · 규칙. */
+function MonitoringForm({
+  draft,
+  saved,
+  busy,
+  error,
+  onChange,
+  onSave,
+  onCancel,
+}: {
+  draft: DraftScenario
+  saved: Scenario | undefined
+  busy: boolean
+  error: string | null
+  onChange: (d: DraftScenario) => void
+  onSave: () => void
+  onCancel: () => void
+}) {
+  const [unfinished, setUnfinished] = useState(false)
+  const blocked = !draft.name.trim()
+    ? '이름을 적으세요.'
+    : !draft.id && draft.newId?.trim() && !isValidScenarioId(draft.newId.trim())
+      ? '식별자를 고치세요.'
+      : unfinished
+        ? '그리던 구역이나 선을 끝내거나 취소하세요.'
+        : (streamDraftError(draft.stream) ??
+          (monitoringChanges(saved, draft.stream) === null
+            ? '이 시나리오는 정한 사건만 내보내는데 그 규칙이 모두 사라집니다 — 시나리오 API 에서 outputs 를 먼저 고치세요.'
+            : null))
+  return (
+    <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/60 p-2 sm:p-6">
+      <div data-testid="monitoring-form" className="max-h-[94vh] w-full max-w-3xl space-y-4 overflow-y-auto rounded-2xl bg-slate-800 p-4 shadow-xl sm:p-6">
+        <h2 className="text-lg font-semibold text-white">{draft.id ? '시나리오 수정' : '새 시나리오'} — 영상 감시</h2>
+        <p className="text-sm text-slate-400">
+          고정 카메라 영상에서 개수를 세고 개수 경보를 냅니다. 지나가는 제품의 불량은 판정하지 않습니다. 저장한 뒤 «노드» 탭에서 현장 장비에
+          배정해야 돌기 시작합니다.
+        </p>
+        <label className="block space-y-1">
+          <span className="text-sm text-slate-300">이름</span>
+          <input
+            value={draft.name}
+            onChange={(e) => onChange({ ...draft, name: e.target.value })}
+            placeholder="예: 도크 재고"
+            className="w-full rounded-lg border border-slate-600 bg-slate-900 px-3 py-2 text-white placeholder-slate-500 focus:border-emerald-400 focus:outline-none"
+          />
+        </label>
+        {!draft.id && (
+          <>
+            <ScenarioIdField draft={draft} onChange={onChange} />
+            <div className="space-y-1">
+              <span className="text-sm text-slate-300">유형</span>
+              <ScenarioTypeField
+                scenarioId={undefined}
+                type={draft.type}
+                originalType={undefined}
+                onPick={(type) => onChange({ ...draft, type })}
+                onCopyAs={() => {}}
+              />
+            </div>
+          </>
+        )}
+        <StreamEditor value={draft.stream} onChange={(stream) => onChange({ ...draft, stream })} onUnfinished={setUnfinished} />
+        {draft.id && <p className="text-xs text-slate-400">저장하면 배정된 장비가 다음에 엔진에 물을 때(기본 30초) 바뀐 규칙으로 돕니다.</p>}
+        <SaveError error={error} />
+        {blocked && (
+          <p data-testid="save-blocked" className="text-sm text-amber-300">
+            아직 저장할 수 없습니다 — {blocked}
+          </p>
+        )}
+        <div className="flex justify-end gap-2">
+          <button onClick={onCancel} className="min-h-11 rounded-lg bg-slate-700 px-4 py-2 text-sm font-medium text-slate-200 hover:bg-slate-600">
+            취소
+          </button>
+          <button
+            onClick={onSave}
+            disabled={busy || blocked !== null}
+            className="min-h-11 rounded-lg bg-emerald-700 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-600 disabled:opacity-40"
+          >
+            저장
+          </button>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+function StreamLines({ scenario }: { scenario: Scenario }) {
+  const stream = streamDraftOf(scenario)
+  return (
+    <ul className="mt-1 space-y-0.5 text-sm text-slate-300">
+      {stream.rules.slice(0, 3).map((r) => (
+        <li key={r.id}>{ruleSentence(r, stream)}</li>
+      ))}
+      {stream.rules.length > 3 && <li className="text-slate-400">그 밖에 {stream.rules.length - 3}개</li>}
+    </ul>
   )
 }
 
@@ -904,60 +1038,9 @@ function ScenarioForm({
   onSave: () => void
   onCancel: () => void
 }) {
-  // 스트림 감시는 사진을 판정하지 않는다 — 판정 기준 · 영역 · 캡처 · 해상도 · 기준 이미지는 뜻이 없고, 유형 단추를 누르면 서버가 소스 · 규칙을 버린다.
-  // 그래서 이름만 고치게 하고 정의는 읽기 전용으로 보인다(정의는 API 로 — 편집기는 아직 없다).
-  if (draft.type === 'monitoring' && draft.id) {
-    return (
-      <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/60 p-6">
-        <div className="max-h-[90vh] w-full max-w-lg space-y-4 overflow-y-auto rounded-2xl bg-slate-800 p-6 shadow-xl">
-          <h2 className="text-lg font-semibold text-white">시나리오 수정 — 스트림 감시</h2>
-          <label className="block space-y-1">
-            <span className="text-sm text-slate-300">이름</span>
-            <input
-              value={draft.name}
-              onChange={(e) => onChange({ ...draft, name: e.target.value })}
-              className="w-full rounded-lg border border-slate-600 bg-slate-900 px-3 py-2 text-white focus:border-emerald-400 focus:outline-none"
-            />
-          </label>
-          <p data-testid="stream-readonly" className="text-xs text-slate-400">
-            스트림 감시는 사진을 판정하지 않습니다 — 엣지 노드가 아래 규칙으로 사건을 냅니다. 소스와 규칙은 이 화면에서 고치지 않습니다(API 로
-            바꿉니다). 카메라 주소는 시나리오에 없고 노드 안에만 있습니다.
-          </p>
-          <div className="space-y-1">
-            <h3 className="text-sm font-semibold text-slate-200">소스 ({draft.stream?.sources.length ?? 0})</h3>
-            <ul className="space-y-0.5 text-xs text-slate-300">
-              {(draft.stream?.sources ?? []).map((line) => (
-                <li key={line}>{line}</li>
-              ))}
-            </ul>
-          </div>
-          <div className="space-y-1">
-            <h3 className="text-sm font-semibold text-slate-200">규칙 ({draft.stream?.rules.length ?? 0})</h3>
-            <ul className="space-y-0.5 text-xs text-slate-300">
-              {(draft.stream?.rules ?? []).map((line) => (
-                <li key={line}>{line}</li>
-              ))}
-            </ul>
-          </div>
-          <SaveError error={error} />
-          <div className="flex justify-end gap-2">
-            <button
-              onClick={onCancel}
-              className="rounded-lg bg-slate-700 px-4 py-2 text-sm font-medium text-slate-200 hover:bg-slate-600"
-            >
-              취소
-            </button>
-            <button
-              onClick={onSave}
-              disabled={busy || !draft.name.trim()}
-              className="rounded-lg bg-emerald-700 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-600 disabled:opacity-40"
-            >
-              저장
-            </button>
-          </div>
-        </div>
-      </div>
-    )
+  // 영상 감시는 사진을 판정하지 않는다 — 판정 기준 · 영역 · 캡처 · 기준 이미지가 없고, 저장된 것의 유형을 바꾸면 서버가 카메라 · 규칙을 버린다.
+  if (draft.type === 'monitoring') {
+    return <MonitoringForm draft={draft} saved={saved} busy={busy} error={error} onChange={onChange} onSave={onSave} onCancel={onCancel} />
   }
   return (
     <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/60 p-6">

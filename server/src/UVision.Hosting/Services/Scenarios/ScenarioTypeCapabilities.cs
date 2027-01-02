@@ -104,7 +104,7 @@ public static class ScenarioTypes
     {
         Type = ScenarioVocabulary.Monitoring,
         TakesPhotos = false,
-        NotTrainableBecause = "스트림 감시 시나리오는 사진을 판정하지 않아 학습하지 않는다",
+        NotTrainableBecause = "영상 감시 시나리오는 사진을 판정하지 않아 학습하지 않는다",
         TopTier = null, ImageDecidedClasses = false, DescribesClasses = false,
         NeedsExpectedPart = false, V2Only = false,
     };

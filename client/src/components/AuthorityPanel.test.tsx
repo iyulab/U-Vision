@@ -42,7 +42,7 @@ const scenarios = [
 ] as unknown as Scenario[]
 
 describe('AuthorityPanel', () => {
-  it('스트림 감시 시나리오는 권한 사다리 대신 이유를 보이고 서버를 부르지 않는다', async () => {
+  it('영상 감시 시나리오는 권한 사다리 대신 이유를 보이고 서버를 부르지 않는다', async () => {
     render(<AuthorityPanel scenarios={scenarios} initialScenarioId="watch" runWithPin={vi.fn()} />)
 
     expect(await screen.findByTestId('stream-only')).toBeTruthy()

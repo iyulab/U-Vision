@@ -99,7 +99,7 @@ export function EdgeNodesPanel({ scenarios, runWithPin }: { scenarios: Scenario[
       </p>
       <p className="text-sm text-slate-400">
         노드가 하는 일은 고정 카메라 영상에서 <strong className="font-semibold text-slate-300">개수를 세고 개수 경보를 내는 것</strong>까지입니다 —
-        지나가는 제품의 불량은 판정하지 않습니다. 영상 시나리오는 아직 관리 화면에서 만들 수 없고 시나리오 API 로 만듭니다.
+        지나가는 제품의 불량은 판정하지 않습니다. 무엇을 셀지는 «시나리오» 탭에서 유형이 «영상 감시» 인 시나리오로 만듭니다.
       </p>
 
       {error && errorNode === null && <div className="rounded-lg bg-red-600/90 px-4 py-2 text-sm">{error}</div>}

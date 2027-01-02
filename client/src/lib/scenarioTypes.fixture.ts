@@ -14,6 +14,6 @@ export const SCENARIO_TYPES: ScenarioTypeInfo[] = [
   },
   {
     type: 'monitoring', takes_photos: false, trainable: false, ml_can_judge: false, tiers: [],
-    not_trainable_because: '스트림 감시 시나리오는 사진을 판정하지 않아 학습하지 않는다',
+    not_trainable_because: '영상 감시 시나리오는 사진을 판정하지 않아 학습하지 않는다',
   },
 ]

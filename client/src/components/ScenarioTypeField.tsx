@@ -10,6 +10,9 @@ const TYPES = [
   ['classification', '다중 분류 (여러 클래스 중 하나를 고름)'],
 ] as const
 
+/** 사진이 아니라 고정 카메라 영상을 본다 — 저장된 사진 시나리오를 이것으로 바꿀 일은 없어 새로 만들 때만 고른다. */
+const MONITORING = ['monitoring', '영상 감시 (고정 카메라 · 개수와 경보)'] as const
+
 /**
  * 유형 고르기 — 판정 기록이 있는 시나리오는 유형을 바꿀 수 없다(지난 기록이 새 유형의 뜻으로 읽힌다). 다 채운 뒤 저장에서 거절되지 않게
  * 누른 자리에서 말하고, 적던 내용으로 새 시나리오를 만드는 길을 준다.
@@ -43,7 +46,7 @@ export function ScenarioTypeField({
   return (
     <>
       <div className="flex flex-wrap gap-1.5">
-        {TYPES.map(([value, label]) => (
+        {(scenarioId ? TYPES : [...TYPES, MONITORING]).map(([value, label]) => (
           <button
             key={value}
             type="button"
