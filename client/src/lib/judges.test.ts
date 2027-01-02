@@ -69,4 +69,10 @@ describe('describeJudge', () => {
     expect(v.note).toContain('격상 근거')
     expect(v.setting).toBe('VLM_PROVIDER')
   })
+
+  it('VLM 이 답하지 않으면 켜는 이름이 아니라 주소 · 모델 · 키를 가리킨다', () => {
+    const v = describeJudge(base({ role: 'vlm', provider: 'openai-compatible', last_error_at: '2026-12-03T10:00:00Z', consecutive_failures: 1 }))
+    expect(v.setting).toContain('VLM_ENDPOINT')
+    expect(v.setting).not.toContain('VLM_PROVIDER')
+  })
 })

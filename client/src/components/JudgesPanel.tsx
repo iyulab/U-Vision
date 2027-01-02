@@ -100,7 +100,7 @@ export function JudgesPanel({ runWithPin, detail }: { runWithPin: RunWithPin; de
                   ))}
                 </dl>
                 {view.note && <p className={`text-xs ${view.chip === 'mock' ? 'text-violet-300' : view.chip === 'error' ? 'text-red-300' : view.chip === 'slow' ? 'text-amber-300' : 'text-slate-400'}`}>{view.note}</p>}
-                {view.setting && <p className="text-xs text-slate-400">설정: <code>{view.setting}</code> (바꾸면 엔진을 다시 시작합니다)</p>}
+                {view.setting && <p className="text-xs text-slate-400">설정: <code>{view.setting}</code> (바꾼 뒤 엔진을 새로 띄워야 합니다 — 컨테이너 설치는 <code>docker compose up -d</code>, <code>restart</code> 는 새 값을 읽지 않습니다)</p>}
               </div>
             )
           })}

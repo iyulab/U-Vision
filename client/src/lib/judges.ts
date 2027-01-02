@@ -6,8 +6,8 @@ import type { HealthStatus, JudgeStatus } from './types'
  */
 export type JudgeChip = 'off' | 'mock' | 'error' | 'idle' | 'slow' | 'ok'
 
-/** 마지막 응답이 이보다 오래 걸렸으면 «느림» — 닿기는 하지만 라인이 기다린다. */
-export const SLOW_MS = 10_000
+/** 마지막 응답이 이보다 오래 걸렸으면 «느림» — 사진을 여러 장 함께 보는 모델은 탈이 없어도 10초를 조금 넘기므로 그 위에 둔다. */
+export const SLOW_MS = 20_000
 
 export interface JudgeView {
   role: string
@@ -17,7 +17,7 @@ export interface JudgeView {
   rows: [string, string][]
   /** 칸 아래 한 줄 — 꺼짐의 뜻 · 모의의 경고 · 오류가 판정에 미치는 영향. */
   note: string | null
-  /** 이 판정원을 켜고 끄는 설치자 설정. */
+  /** 지금 볼 설치자 설정 — 평소에는 켜고 끄는 이름, 오류면 연결을 정하는 이름. */
   setting: string
 }
 
@@ -34,6 +34,9 @@ const SETTINGS: Record<string, string> = {
   memory: 'UVision:Memory:Provider',
   training: 'UVision:Training:Provider',
 }
+
+/** 답하지 않을 때 볼 설정 — 켜고 끄는 이름이 아니라 주소 · 모델 · 키다. */
+const CONNECTION_SETTINGS: Record<string, string> = { vlm: 'VLM_ENDPOINT · VLM_MODEL · VLM_API_KEY' }
 
 const OFF_MEANING: Record<string, string> = {
   ml: '전용 모델 없이 VLM 이 판정합니다 — 오류가 아닙니다.',
@@ -125,6 +128,6 @@ export function describeJudge(j: JudgeStatus): JudgeView {
     chipText: CHIP_TEXT[chip],
     rows,
     note,
-    setting: SETTINGS[j.role] ?? '',
+    setting: (chip === 'error' ? CONNECTION_SETTINGS[j.role] : undefined) ?? SETTINGS[j.role] ?? '',
   }
 }

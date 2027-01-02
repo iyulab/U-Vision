@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as api from '../lib/api'
 import type { Scenario, ScenarioResultsSummary } from '../lib/types'
 import { DaySummary } from './DaySummary'
+import { JudgeOutages } from './JudgeOutages'
 
 vi.mock('../lib/api', async (original) => ({ ...(await original<typeof api>()), getResultsSummary: vi.fn(), listUnjudged: vi.fn(), listTablets: vi.fn(async () => []), listJudgeOutages: vi.fn(async () => []) }))
 
@@ -59,6 +60,14 @@ describe('DaySummary', () => {
       from === TODAY ? [] : [{ role: 'vlm', started_at: '2026-12-27T01:00:00Z', last_failed_at: '2026-12-27T01:58:00Z', failures: 7, ended_at: '2026-12-27T02:00:00Z' }])
     render(<DaySummary scenarios={scenarios} startDay="2026-12-27" onOpen={vi.fn()} />)
     expect((await screen.findByTestId('judge-outages')).textContent).toContain('10:00 ~ 11:00 답하지 않음(실패 7건)')
+  })
+
+  it('다시 판정한 뒤에는 멈춤 이력을 다시 읽는다', async () => {
+    vi.mocked(api.listJudgeOutages).mockResolvedValue([])
+    const { rerender } = render(<JudgeOutages day="2026-12-27" />)
+    await waitFor(() => expect(api.listJudgeOutages).toHaveBeenCalledTimes(1))
+    rerender(<JudgeOutages day="2026-12-27" judged={1} />)
+    await waitFor(() => expect(api.listJudgeOutages).toHaveBeenCalledTimes(2))
   })
 
   it('비율은 보류를 뺀 판정으로 내고 전날과 견주며, 시간 막대는 그 시간의 이력을 연다', async () => {

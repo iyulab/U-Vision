@@ -54,6 +54,7 @@ export function DaySummary({
   const day = picked ?? today
   const [view, setView] = useState<'day' | 'trend' | 'period'>('day')
   const trend = view === 'trend'
+  const [judged, setJudged] = useState(0)
   const res = useResource(
     day,
     async () => {
@@ -94,9 +95,12 @@ export function DaySummary({
       </div>
       {view !== 'period' && <DayNav day={day} today={today} onChange={(d) => setPicked(d === today ? null : d)} />}
       {day === today && <JudgeTrouble />}
-      <HeldCaptures scenarios={scenarios} onJudged={() => void res.reload()} onLook={(id, on, ids) => onOpen(id, on, null, false, ids)} status={judgeStatus} />
+      <HeldCaptures scenarios={scenarios} onJudged={() => {
+          setJudged((n) => n + 1)
+          void res.reload()
+        }} onLook={(id, on, ids) => onOpen(id, on, null, false, ids)} status={judgeStatus} />
       {day === today && <TabletQueues />}
-      {view === 'day' && <JudgeOutages day={day} />}
+      {view === 'day' && <JudgeOutages day={day} judged={judged} />}
       {view === 'period' ? (
         <PeriodReport scenarios={scenarios} last={day} today={today} />
       ) : trend ? (

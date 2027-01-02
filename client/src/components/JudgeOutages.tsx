@@ -6,9 +6,9 @@ import { outageLines } from '../lib/outages'
 const SHOWN = 5
 
 /** 그날 판정 서버가 멈췄던 구간 — 밤사이 고장을 아침에 연 사람이 «언제부터 언제까지» 를 안다. 없었으면 그리지 않는다. */
-export function JudgeOutages({ day }: { day: string }) {
+export function JudgeOutages({ day, judged = 0 }: { day: string; /** 다시 판정한 횟수 — 판정되면 멈춤이 끝나므로 다시 읽는다. */ judged?: number }) {
   const { data } = useResource(
-    day,
+    `${day}#${judged}`,
     () => {
       const { from, to } = boundsOfLocalDay(day)
       return listJudgeOutages(from, to)
