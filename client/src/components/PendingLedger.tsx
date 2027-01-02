@@ -51,13 +51,16 @@ export function StuckChip({ count }: { count: number }) {
 }
 
 /** 찍지 못하고 지나간 제품 — 차단 게이트 · 대기 상한 동안 멈췄다 떠난 것. 기록이 없으므로 작업자가 «확인함» 을 누를 때까지 남는다. */
-export function MissedChip({ count, onAcknowledge }: { count: number; onAcknowledge: () => void }) {
+export function MissedChip({ count, inAdmin = 0, onAcknowledge }: { count: number; inAdmin?: number; onAcknowledge: () => void }) {
   if (count === 0) return null
   return (
     <div data-testid="missed-chip" role="status" className="flex items-center gap-3 self-start rounded-2xl bg-red-800 px-4 py-2.5 text-white shadow-lg">
       <div>
         <span className="text-base font-extrabold">찍지 못하고 지나간 제품 {count}개</span>
-        <span className="mt-0.5 block text-xs font-medium text-white/90">촬영이 멈춘 동안 지나갔습니다 — 판정도 기록도 없으니 직접 확인하세요.</span>
+        <span className="mt-0.5 block text-xs font-medium text-white/90">
+          {inAdmin >= count ? '관리 화면을 보는 동안' : inAdmin > 0 ? `촬영이 멈춘 동안(${inAdmin}개는 관리 화면을 보는 동안)` : '촬영이 멈춘 동안'} 지나갔습니다 — 판정도 기록도
+          없으니 직접 확인하세요.
+        </span>
       </div>
       <button type="button" onClick={onAcknowledge} className="min-h-11 shrink-0 rounded-xl bg-white px-4 text-sm font-bold text-red-800">
         확인함

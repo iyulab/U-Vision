@@ -8,10 +8,12 @@ Changes to the `UVision.Hosting` and `UVision.Client` NuGet packages. Versions 0
 
 - **The day summary says when the judge server was down.** The engine keeps each stretch in which a judge (`vlm` or `ml`) did not answer, from the first failed call to the first successful one, across restarts. `GET /judge-outages?from=&to=` returns them (no PIN; no endpoint address or error text).
 - **A report over a chosen period.** The day summary has «기간 보고»: pick a first and a last day (up to 92 days) and each scenario shows its totals, the share of verdicts a person checked, and the share of those the person corrected. Two CSV downloads: one line per day, or every record of the period.
+- The software edge worker notices a picture that is too dark to look at. Until now a dark camera stayed «ok» while the count quietly shrank. Dark frames are no longer counted; after a few in a row the camera is reported `degraded` with `reason: "dark"` in the `source_state` event and in the node's current sources, and the screen asks to check the light and the lens. `UVISION_DARK_BELOW` sets the limit (mean brightness 0–255, default 16, 0 turns it off for a camera whose normal picture is that dark).
 - `GET /results/summary` counts `labeled`: verdicts a person answered, including those they agreed with.
 
 ### Changed
 
+- **The promotion signal also asks what the model actually answered.** It used to look only at how well the scores rank, so a model whose own cut-off let more than half of the defects through could still be «eligible». Two criteria are added, `recall_answered` (at least `RecallFloor`) and `recall_answered_vs_vlm` (not below the VLM). A scenario that showed «eligible» may no longer do so; stages already granted do not change.
 - The app icon and the U-Platform line in the admin footer use the new U series mark (`@uplatform/brand` 0.7.0). Tablets that already have the app on their home screen may keep the old icon until it is added again.
 - While the tablet is offline, the waiting pill says how long the oldest capture has waited. The warning that the browser may clear captures appears after an hour, not in the first second.
 
@@ -21,6 +23,7 @@ Changes to the `UVision.Hosting` and `UVision.Client` NuGet packages. Versions 0
 - `samples/OnPrem/compose.yaml` passed only six settings to the engine; others in `.env`, such as `VLM_MAX_OUTPUT_TOKENS`, were silently ignored. It now passes all of them (docker compose 2.24 or later).
 - A `VLM_API_KEY` with characters that cannot be sent, typically a comment after an empty value, made every judgement fail as if the server were down. The engine now says so and does not start.
 - Opened over plain http, the camera screen showed a program error. It now says to open the https address.
+- «Products that passed without a photo» piled up on a tablet or PC that was only being used for the admin screens. They are no longer counted on a device that has not taken a photo yet, and otherwise the message says they passed while the admin screen was open.
 - With the shutter, the large verdict stayed up to ten seconds after the product was replaced, so an «OK» could lie over the next, defective one. Motion now folds it away as in auto capture.
 - The node screen kept showing the last count and camera state in green after the scenario was taken off the node or deleted, or after the node went silent. Such values now say they are not current, and why. While the values are open, the node's last contact and warnings refresh with them.
 - A node that still had a deleted scenario assigned refused every other assignment, and the screen did not show the deleted one. It can now be seen and taken off, and no longer blocks the rest.

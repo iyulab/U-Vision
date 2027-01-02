@@ -310,6 +310,37 @@ describe('CameraView 지난 품목', () => {
   })
 })
 
+describe('CameraView 관리 화면 동안 지나간 제품', () => {
+  const pass = () => {
+    const options = vi.mocked(h.continuous).mock.lastCall![4] as { onLeave: () => void; onMissed: () => void; onSameItem: () => void }
+    act(() => (options.onLeave(), options.onMissed()))
+    return options
+  }
+
+  it('한 장도 찍지 않은 기기면 세지 않는다 — 설치 중이거나 관리용 PC 다. 이력을 보는 동안은 센다', () => {
+    h.inspection = state()
+    const view = render(<CameraView {...props} captureMode="auto" paused="admin" />)
+    pass()
+    expect(screen.queryByTestId('missed-chip')).toBeNull()
+    view.rerender(<CameraView {...props} captureMode="auto" paused />)
+    pass()
+    expect(screen.getByTestId('missed-chip').textContent).toContain('1개')
+  })
+
+  it('찍던 기기면 세고 까닭을 적는다 — 손만 드나든 것은 물린다', () => {
+    h.inspection = state({ lastCapturedAt: '2027-01-02T01:00:00Z' })
+    const view = render(<CameraView {...props} captureMode="auto" paused="admin" />)
+    pass()
+    expect(screen.getByTestId('missed-chip').textContent).toContain('관리 화면을 보는 동안')
+    const options = pass()
+    act(() => options.onSameItem())
+    expect(screen.getByTestId('missed-chip').textContent).toContain('1개')
+    view.rerender(<CameraView {...props} captureMode="auto" paused />)
+    pass()
+    expect(screen.getByTestId('missed-chip').textContent).toMatch(/2개.*1개는 관리 화면/)
+  })
+})
+
 describe('CameraView 셔터 촬영', () => {
   const judged = { verdict: 'OK' as const, findings: '', confidence: 0.9, timestamp: '2026-12-30T01:00:00Z', image_id: 'img_1' }
 

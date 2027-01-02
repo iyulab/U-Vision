@@ -137,7 +137,7 @@ export default function App() {
           reactionClasses={activeReactionClasses}
           labels={labelsOf(active)}
           nameOf={classNameOf(active)}
-          paused={overlaid}
+          paused={showAdmin ? 'admin' : overlaid}
           onOpenResult={(entry) => {
             setOpenImageId(entry.imageId)
             setShowTodayList(true)

@@ -43,8 +43,8 @@ interface CameraViewProps {
   onOpenResult?: (entry: LedgerEntry) => void
   /** «최근» 줄에서 그 판정을 이력에서 연다. */
   onOpenRecent?: (imageId: string) => void
-  /** 운영 화면 위에 다른 화면(관리 · 오늘 이력 · 사진 확인)이 덮여 있다 — 자동 촬영을 멈춘다(보이지 않는 화면 뒤에서 찍지 않게). 카메라 · 판정 상태는 그대로 산다. */
-  paused?: boolean
+  /** 운영 화면 위에 다른 화면(관리 · 오늘 이력 · 사진 확인)이 덮여 있다 — 자동 촬영을 멈춘다(보이지 않는 화면 뒤에서 찍지 않게). 카메라 · 판정 상태는 그대로 산다. 관리 화면이면 `admin`. */
+  paused?: boolean | 'admin'
 }
 
 /** 셔터로 찍은 판정을 크게 보이는 시간. */
@@ -75,6 +75,8 @@ export function CameraView({
   const { videoRef, ready, error, retry: retryCamera } = useCamera()
   /** 촬영이 멈춘 동안(차단 게이트 · 대기 상한) 찍지 못하고 지나간 품목 수 — 작업자가 확인할 때까지 남는다. */
   const [missed, setMissed] = useState(0)
+  /** 그 가운데 관리 화면을 보는 동안 지나간 수 — 사람이 일부러 멈춰 둔 것이라 까닭을 달리 적는다. */
+  const [missedInAdmin, setMissedInAdmin] = useState(0)
   /** 자동으로 다시 찍기를 다 썼다 — 그때부터 흐림은 작업자가 할 일이다. */
   const [gaveUp, setGaveUp] = useState(false)
   const auto = captureMode === 'auto'
@@ -85,9 +87,9 @@ export function CameraView({
   /** 방금 떠난 것이 한 번도 찍지 못한 제품인가 — 빈 자리나 이미 찍은 제품이 지나간 것은 놓친 것이 아니다. */
   const leftItem = useRef(false)
   /** 그 떠남을 «지나간 제품» 으로 셌는가 — 손만 드나든 것이면 물린다. */
-  const countedLeave = useRef(false)
+  const countedLeave = useRef<false | 'admin' | 'line'>(false)
   useContinuousCapture(motion, inspection.phase, inspection.trigger, ready && auto, {
-    held: inspection.backlogFull || paused, // 덮인 화면 뒤에서 지나간 제품도 «찍지 못하고 지나간 제품» 이다
+    held: inspection.backlogFull || paused !== false, // 덮인 화면 뒤에서 지나간 제품도 «찍지 못하고 지나간 제품» 이다
     onLeave: () => {
       setGaveUp(false)
       leftItem.current = inspection.itemLeft()
@@ -96,14 +98,18 @@ export function CameraView({
     onSameItem: () => {
       inspection.itemStayed()
       if (countedLeave.current) setMissed((n) => Math.max(0, n - 1))
+      if (countedLeave.current === 'admin') setMissedInAdmin((n) => Math.max(0, n - 1))
       countedLeave.current = false
     },
     onLook: inspection.look,
     onGiveUp: () => setGaveUp(true),
     onMissed: () => {
       if (!leftItem.current) return
-      countedLeave.current = true
+      // 아직 한 장도 찍지 않은 기기에서 관리 화면을 보는 중이면 검사하던 라인이 아니다(설치 중 · 관리용 PC) — 지나간 제품이라 하지 않는다.
+      if (paused === 'admin' && inspection.lastCapturedAt === null) return
+      countedLeave.current = paused === 'admin' ? 'admin' : 'line'
       setMissed((n) => n + 1)
+      if (paused === 'admin') setMissedInAdmin((n) => n + 1)
     },
   })
   useWakeLock(ready)
@@ -223,7 +229,14 @@ export function CameraView({
             </span>
           </button>
         )}
-        <MissedChip count={inspection.phase === 'blocked' ? 0 : missed} onAcknowledge={() => setMissed(0)} />
+        <MissedChip
+          count={inspection.phase === 'blocked' ? 0 : missed}
+          inAdmin={missedInAdmin}
+          onAcknowledge={() => {
+            setMissed(0)
+            setMissedInAdmin(0)
+          }}
+        />
         {inspection.backlogFull && (
           <div role="alert" data-testid="backlog-full" className="w-full rounded-xl bg-red-700 px-4 py-2 text-sm font-semibold text-white shadow">
             판정이 제품 속도를 따라가지 못해 촬영을 멈췄습니다 — 라인을 늦추거나 세우세요. 대기가 줄면 다시 찍습니다.
