@@ -4,6 +4,21 @@ Changes to the `UVision.Hosting` and `UVision.Client` NuGet packages. Versions 0
 
 ## [Unreleased]
 
+### Added
+
+- **The day summary says when the judge server was down.** The engine keeps each stretch in which a judge (`vlm` or `ml`) did not answer, from the first failed call to the first successful one, across restarts. `GET /judge-outages?from=&to=` returns them (no PIN; no endpoint address or error text).
+
+### Changed
+
+- The app icon and the U-Platform line in the admin footer use the new U series mark (`@uplatform/brand` 0.7.0). Tablets that already have the app on their home screen may keep the old icon until it is added again.
+- While the tablet is offline, the waiting pill says how long the oldest capture has waited. The warning that the browser may clear captures appears after an hour, not in the first second.
+
+### Fixed
+
+- After a lost connection came back, the card kept showing the product judged before the outage, often a green OK, while newer products had been judged since. It now shows the newest judged product.
+- Reopening the app while captures were waiting for a slow judge hid them until the first answer arrived. The count, how long they have waited and their photos show at once.
+- The note about captures that were judged later goes away when the list is closed instead of staying through the next outage.
+
 ## [0.16.0] - 2027-01-02
 
 ### Added
