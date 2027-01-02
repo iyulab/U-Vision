@@ -33,6 +33,17 @@ public class VlmProviderFactoryTests
     }
 
     [Theory]
+    [InlineData("# 서버가 요구할 때만")]
+    [InlineData("sk-a b")]
+    public void ApiKeyThatCannotBeSent_IsRejected_WithoutShowingIt(string key)
+    {
+        var ex = Assert.Throws<ArgumentException>(() => VlmProviderFactory.Create(
+            new VlmOptions { Provider = "openai-compatible", Endpoint = "http://vlm:8000", ApiKey = key }));
+        Assert.Contains("VLM_API_KEY", ex.Message);
+        Assert.DoesNotContain(key, ex.Message);
+    }
+
+    [Theory]
     [InlineData(-1)]
     [InlineData(601)]
     public void TimeoutOutOfRange_IsRejected(int seconds) =>

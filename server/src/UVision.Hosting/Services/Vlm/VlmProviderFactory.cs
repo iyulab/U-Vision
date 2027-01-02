@@ -22,6 +22,9 @@ public static class VlmProviderFactory
         if (options.MaxOutputTokens is < 256 or > 131072)
             throw new ArgumentException("UVision:Vlm:MaxOutputTokens 는 256~131072 이어야 합니다");
         var effort = ParseEffort(options.ThinkingEffort);
+        // 키는 HTTP 헤더로 나간다 — 설정 파일의 주석이 키로 딸려 오면 모든 판정이 실패하므로 기동에서 말한다. 값은 적지 않는다.
+        if (options.ApiKey is { } key && key.Trim().Any(c => c is <= ' ' or > '~'))
+            throw new ArgumentException("UVision:Vlm:ApiKey(VLM_API_KEY) 에 쓸 수 없는 글자(빈칸 · 한글 등)가 있습니다 — 설정 파일의 그 줄 끝에 주석이 붙었는지 보세요");
 
         switch (options.Provider.ToLowerInvariant())
         {

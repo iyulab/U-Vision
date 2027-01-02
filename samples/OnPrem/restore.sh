@@ -10,6 +10,7 @@ ENGINE=$(docker compose ps -aq engine)
 [ -n "$ENGINE" ] || { echo "no engine container here — run 'docker compose up -d' once first" >&2; exit 1; }
 docker compose stop engine
 trap 'docker compose start engine' EXIT
+trap 'exit 130' INT TERM   # dash skips the EXIT trap on Ctrl+C unless the shell exits by itself
 # Unpack next to the data first and swap only when the whole archive came out: a damaged or cut-off backup, or a disk
 # without room for both, leaves the current data as it was.
 docker run --rm --volumes-from "$ENGINE" -v "$DIR:/backup:ro" alpine sh -c '
@@ -22,5 +23,6 @@ docker run --rm --volumes-from "$ENGINE" -v "$DIR:/backup:ro" alpine sh -c '
   find /data -mindepth 1 -maxdepth 1 ! -name .restoring -exec rm -rf {} + &&
   find /data/.restoring -mindepth 1 -maxdepth 1 -exec mv {} /data/ \; &&
   rmdir /data/.restoring ||
-  { echo "Stopped while replacing the data. Run the same restore again." >&2; exit 1; }' sh "$FILE"
+  { echo "Stopped while replacing the data. Run the same restore again." >&2; exit 1; }
+  cd /data && echo "holds $(ls -d */scenario.json 2>/dev/null | wc -l) scenarios, $(find . -type f | wc -l) files — compare with what backup.sh said"' sh "$FILE"
 echo "restored $FILE"

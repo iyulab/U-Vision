@@ -11,6 +11,8 @@ ENGINE=$(docker compose ps -aq engine)
 [ -n "$ENGINE" ] || { echo "no engine container here — run this where compose.yaml is" >&2; exit 1; }
 docker compose stop engine
 trap 'docker compose start engine' EXIT
-docker run --rm --volumes-from "$ENGINE" -v "$HERE/backup:/backup" alpine \
-  tar czf "/backup/u-vision-data-$STAMP.tgz" -C /data .
+trap 'exit 130' INT TERM   # dash skips the EXIT trap on Ctrl+C unless the shell exits by itself
+docker run --rm --volumes-from "$ENGINE" -v "$HERE/backup:/backup" alpine sh -c '
+  tar czf "/backup/$1" -C /data . && cd /data &&
+  echo "holds $(ls -d */scenario.json 2>/dev/null | wc -l) scenarios, $(find . -type f | wc -l) files"' sh "u-vision-data-$STAMP.tgz"
 echo "backup/u-vision-data-$STAMP.tgz"

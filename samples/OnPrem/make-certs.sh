@@ -21,7 +21,7 @@ done
 docker run --rm -v "$HERE/certs:/certs" -e HOST="$HOST" -e SAN="$SAN" --entrypoint sh alpine/openssl -c '
   set -eu
   cd /certs
-  if [ ! -f ca.key ]; then
+  if [ ! -f ca.key ] || [ ! -f ca.crt ]; then   # one without the other is a run that was cut off
     openssl req -x509 -newkey rsa:3072 -nodes -keyout ca.key -out ca.crt -days 3650 -subj "/CN=U-Vision site CA" \
       -addext "basicConstraints=critical,CA:TRUE" -addext "keyUsage=critical,keyCertSign,cRLSign"
   fi

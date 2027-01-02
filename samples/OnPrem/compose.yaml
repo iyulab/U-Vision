@@ -11,6 +11,10 @@ services:
   engine:
     image: ${UVISION_IMAGE:-ghcr.io/iyulab/u-vision:0.16.0}
     restart: always
+    # Everything in .env reaches the engine; the lines below only add defaults. Needs docker compose 2.24 or later.
+    env_file:
+      - path: .env
+        required: false
     environment:
       ADMIN_PIN: ${ADMIN_PIN:-}
       VLM_PROVIDER: ${VLM_PROVIDER:-mock}

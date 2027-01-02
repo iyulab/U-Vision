@@ -21,7 +21,8 @@ The step-by-step procedure (what should be visible after every step, what to do 
 Environment for `docker compose` (put them in a `.env` file next to `compose.yaml`):
 `UVISION_IMAGE` (default `ghcr.io/iyulab/u-vision:0.16.0`), `HTTPS_PORT` (default 443),
 `VLM_PROVIDER` (`mock` until a vision model is connected) · `VLM_ENDPOINT` · `VLM_MODEL` · `VLM_API_KEY` ·
-`VLM_TIMEOUT_SECONDS` (default 120), `ADMIN_PIN` (leave empty to set the first PIN in the admin screen).
+`VLM_TIMEOUT_SECONDS` (default 120), `ADMIN_PIN` (leave empty to set the first PIN in the admin screen). Every other
+variable of the engine works here too. Do not put a comment after an empty value: compose takes the comment as the value.
 
 ## Authentication is this deployment, not the engine
 
