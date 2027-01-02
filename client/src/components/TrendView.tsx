@@ -40,6 +40,19 @@ export function TrendView({ scenarios, last, onPick }: { scenarios: Scenario[]; 
     sums.set(s.scenario_id, { scenario_id: s.scenario_id, total: (sum?.total ?? 0) + s.total, hours: [...(sum?.hours ?? []), ...s.hours] })
   }
   const active = [...sums.values()].filter((s) => s.total > 0).sort((a, b) => b.total - a.total)
+  const shown = active.map((s) => {
+    const scenario = scenarios.find((x) => x.scenario_id === s.scenario_id)
+    const classification = scenario?.type === 'classification'
+    const showNg = !classification || (scenario?.classes?.some((c) => c.must_catch === true) ?? false)
+    return {
+      id: s.scenario_id,
+      name: scenario?.name ?? s.scenario_id,
+      days: trendDays(s.hours, last, read),
+      badTerm: showNg ? (classification ? '꼭 잡을 값' : termOf('NG', scenario?.type)) : null,
+    }
+  })
+  // 비율 막대는 모든 시나리오가 한 눈금을 쓴다 — 따로 재면 3% 인 라인이 29% 인 라인만큼 높아 보인다.
+  const topRate = Math.max(0, ...shown.filter((s) => s.badTerm !== null).flatMap((s) => s.days.map((d) => d.rate ?? 0)))
   return (
     <>
       {failed ? (
@@ -58,28 +71,17 @@ export function TrendView({ scenarios, last, onPick }: { scenarios: Scenario[]; 
       ) : (
         active.length === 0 && <p className="text-slate-400">이 {TREND_DAYS}일에는 검사 기록이 없습니다.</p>
       )}
-      {active.map((s) => {
-        const scenario = scenarios.find((x) => x.scenario_id === s.scenario_id)
-        const classification = scenario?.type === 'classification'
-        const showNg = !classification || (scenario?.classes?.some((c) => c.must_catch === true) ?? false)
-        return (
-          <Trend
-            key={s.scenario_id}
-            name={scenario?.name ?? s.scenario_id}
-            days={trendDays(s.hours, last, read)}
-            badTerm={showNg ? (classification ? '꼭 잡을 값' : termOf('NG', scenario?.type)) : null}
-            onPick={onPick}
-          />
-        )
-      })}
+      {shown.map((s) => (
+        <Trend key={s.id} name={s.name} days={s.days} badTerm={s.badTerm} topRate={topRate} onPick={onPick} />
+      ))}
     </>
   )
 }
 
-function Trend({ name, days, badTerm, onPick }: { name: string; days: TrendDay[]; badTerm: string | null; onPick: (day: string) => void }) {
+function Trend({ name, days, badTerm, topRate, onPick }: { name: string; days: TrendDay[]; badTerm: string | null; topRate: number; onPick: (day: string) => void }) {
   // 비율이 없는 분류는 막대가 검사 수를 말한다.
   const sizeOf = (d: TrendDay) => (badTerm === null ? d.total : (d.rate ?? 0))
-  const top = Math.max(...days.map(sizeOf))
+  const top = badTerm === null ? Math.max(...days.map(sizeOf)) : topRate
   const missed = days.some((d) => d.missed > 0)
   return (
     <section aria-label={name} className="space-y-2 rounded-2xl border border-slate-700 bg-slate-800/50 p-4">

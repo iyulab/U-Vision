@@ -20,6 +20,9 @@ Changes to the `UVision.Hosting` and `UVision.Client` NuGet packages. Versions 0
 - On a slow tablet, auto capture could take a photo of a nearly empty place with only the edge of the next product in it. It now waits until no part of the view is moving, for at most five more frames (about half a second on a tablet that keeps up).
 - White text on the red confirm buttons and the crossed-out verdict in the recent list are easier to read.
 - The note about captures that were judged later goes away when the list is closed instead of staying through the next outage.
+- A stage that was raised without enough evidence says so next to the current stage, not only inside the folded history. A scenario whose stage never changed says that too.
+- In the 14-day trend, the rate bars of all scenarios share one scale, so a 3% line no longer looks as tall as a 29% line.
+- The flywheel warning about a rising defect pass rate says it comes from the photos people confirmed, and may predate a later change of judge.
 
 ## [0.16.0] - 2027-01-02
 

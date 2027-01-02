@@ -59,7 +59,7 @@ export function trendLine(points: readonly FlywheelPoint[]): string {
   if (pass) {
     parts.push(
       pass.kind === 'up'
-        ? `불량 통과율이 오릅니다 (${span(pass)}) — 확인이 필요합니다`
+        ? `사람이 확인한 사진에서 불량 통과율이 오릅니다 (${span(pass)}) — 확인이 필요합니다. 그 뒤에 판정 방식을 바꿨다면 바꾸기 전의 값일 수 있습니다`
         : `불량 통과율은 오르지 않았습니다 (${span(pass)})`,
     )
   }

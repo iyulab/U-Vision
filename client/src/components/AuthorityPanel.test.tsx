@@ -254,6 +254,30 @@ describe('AuthorityPanel', () => {
     expect(screen.getByTestId('next-stage-hint').textContent).toContain('촬영을 멈춥니다')
   })
 
+  it('근거 없이 올린 단계에 머무는 동안은 현재 단계 곁에서 그 사실을 말하고, 내리면 사라진다', async () => {
+    const up = { from: 'advisory', to: 'co_primary', at: '2026-11-06T02:00:00Z', by: 'console', mode: 'promote', reason: null,
+      acknowledged_unverified: true, unverified_basis: ['signal_insufficient'] }
+    const toggle = { from: 'co_primary', to: 'co_primary', at: '2026-11-07T02:00:00Z', by: 'console', mode: 'auto-release-on', reason: null }
+    const down = { from: 'co_primary', to: 'advisory', at: '2026-11-08T02:00:00Z', by: 'console', mode: 'demote', reason: null }
+    getMetrics.mockResolvedValue({})
+    getAuthority.mockResolvedValue({ stage: 'co_primary', history: [up, toggle], evidence: EVIDENCE })
+    const view = render(<AuthorityPanel scenarios={scenarios} initialScenarioId="photo" runWithPin={vi.fn()} />)
+    expect((await screen.findByTestId('standing-unverified')).textContent).toContain('근거 없이 올림')
+    view.unmount()
+
+    getAuthority.mockResolvedValue({ stage: 'advisory', history: [up, down], evidence: EVIDENCE })
+    render(<AuthorityPanel scenarios={scenarios} initialScenarioId="photo" runWithPin={vi.fn()} />)
+    await screen.findByText(/전이 이력/)
+    expect(screen.queryByTestId('standing-unverified')).toBeNull()
+  })
+
+  it('단계를 바꾼 적이 없으면 없다고 말한다', async () => {
+    getMetrics.mockResolvedValue({})
+    getAuthority.mockResolvedValue({ stage: 'shadow', history: [], evidence: EVIDENCE })
+    render(<AuthorityPanel scenarios={scenarios} initialScenarioId="photo" runWithPin={vi.fn()} />)
+    expect((await screen.findByTestId('no-history')).textContent).toContain('바꾼 적이 없습니다')
+  })
+
   it('전이 이력에서 확인하고 올린 격상에만 «근거 없이 올림» 표지를 보인다', async () => {
     getAuthority.mockResolvedValue({
       stage: 'co_primary',

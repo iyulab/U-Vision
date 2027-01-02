@@ -86,6 +86,9 @@ export function AuthorityPanel({
   // 요청을 409 로 거절하는 것과 같은 판정을 응답에 싣는다(`ml_authority_blocked`). 유형 선언만 보면 ML 이 꺼진 설치를 놓친다.
   const mlBlocked = next !== null && givesMlAuthority(next) ? (auth?.ml_authority_blocked ?? null) : null
   const up = mlBlocked ? null : next
+  // 지금 단계로 온 마지막 이동 — 근거 없이 올린 것이면 접힌 이력을 펴지 않아도 보이게 한다.
+  const lastMove = auth?.history.filter((h) => h.from !== h.to).at(-1)
+  const standingUnverified = lastMove ? unverifiedMark(lastMove) : null
   const release = auth?.auto_release ?? null
   const neverStops = release !== null && release.state !== 'must_catch'
 
@@ -127,6 +130,11 @@ export function AuthorityPanel({
             <p className="mt-1 text-lg font-bold text-white">{stageLabel(auth.stage, neverStops)}</p>
             <p data-testid="stage-hint" className="mt-1 text-sm text-slate-300">{stageHint(auth.stage, neverStops)}</p>
             {auth.reason && <p className="mt-1 text-xs text-slate-400">{auth.reason}</p>}
+            {lastMove && standingUnverified && (
+              <p data-testid="standing-unverified" className="mt-2 rounded bg-amber-500/20 px-2 py-1 text-xs text-amber-300">
+                {standingUnverified} · {changedByText(lastMove)} · {new Date(lastMove.at).toLocaleString('ko-KR')}
+              </p>
+            )}
           </div>
 
           {(up || auth.stage !== 'shadow') && (
@@ -281,6 +289,9 @@ export function AuthorityPanel({
             격상은 데이터 신호(메트릭 탭의 '격상 가능')를 확인한 뒤 사람이 확정합니다{neverStops && ' — 위 «스스로 올리고 내리기» 를 켠 시나리오만 엔진이 합니다'}. 격하는 ML 열화 시 서버가 자동 수행하기도 합니다.
           </p>
 
+          {auth.history.length === 0 && (
+            <p data-testid="no-history" className="text-xs text-slate-400">단계를 바꾼 적이 없습니다.</p>
+          )}
           {auth.history.length > 0 && (
             <details className="text-xs text-slate-400">
               <summary className="cursor-pointer">전이 이력 ({auth.history.length})</summary>
