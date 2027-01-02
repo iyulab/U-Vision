@@ -1,4 +1,4 @@
-import { listLabels, listResults } from './api'
+import { listLabels, listResults, listSources } from './api'
 import { localDayOf } from './localDay'
 import { takenAt } from './resultFilter'
 
@@ -23,3 +23,7 @@ export async function loadResults(scenarioId: string, dates: string[], localDay:
 /** 그 폴더들의 사람 라벨. */
 export const loadLabels = async (scenarioId: string, dates: string[]) =>
   (await Promise.all(dates.map((d) => listLabels(scenarioId, d)))).flat()
+
+/** 그 폴더들의 판정원별 답. */
+export const loadSources = async (scenarioId: string, dates: string[]) =>
+  (await Promise.all(dates.map((d) => listSources(scenarioId, d)))).flat()

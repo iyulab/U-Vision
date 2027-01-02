@@ -5,9 +5,9 @@ import { csvFileName, downloadCsv, resultsToCsv } from '../lib/csvExport'
 import { classNameOf, labelMapOf } from '../lib/labels'
 import { addDays, shortDayText, utcDatesOfLocalDay } from '../lib/localDay'
 import { daysBetween, LONGEST_PERIOD, periodToCsv, sumPeriod, type PeriodSum } from '../lib/period'
-import { loadLabels, loadResults } from '../lib/resultsOfDay'
+import { loadLabels, loadResults, loadSources } from '../lib/resultsOfDay'
 import { percent } from '../lib/resultSummary'
-import type { Scenario, StoredLabel, StoredResult } from '../lib/types'
+import type { JudgeSources, Scenario, StoredLabel, StoredResult } from '../lib/types'
 import { termOf } from '../lib/verification'
 
 const button = 'min-h-11 rounded-lg bg-slate-700 px-4 py-2 text-sm font-medium text-slate-200 hover:bg-slate-600 disabled:opacity-40'
@@ -141,15 +141,21 @@ function RecordsCsv({ sum, scenario, from, to }: { sum: PeriodSum; scenario: Sce
     try {
       const results: StoredResult[] = []
       const labels = new Map<string, StoredLabel>()
+      const sources = new Map<string, JudgeSources>()
       for (let back = 0; back < count; back++) {
         setState({ read: back })
         const day = addDays(to, -back)
         const folders = utcDatesOfLocalDay(day)
-        const [found, said] = await Promise.all([loadResults(sum.scenario_id, folders, day), loadLabels(sum.scenario_id, folders)])
+        const [found, said, judged] = await Promise.all([
+          loadResults(sum.scenario_id, folders, day),
+          loadLabels(sum.scenario_id, folders),
+          loadSources(sum.scenario_id, folders),
+        ])
         results.push(...found.results)
         for (const [id, label] of labelMapOf(said)) labels.set(id, label)
+        for (const s of judged) sources.set(s.image_id, s)
       }
-      downloadCsv(csvFileName(sum.scenario_id, `${from}_${to}`), resultsToCsv(results, labels, scenario))
+      downloadCsv(csvFileName(sum.scenario_id, `${from}_${to}`), resultsToCsv(results, labels, scenario, sources))
       setState(null)
     } catch {
       setState('failed')

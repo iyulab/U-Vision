@@ -6,7 +6,7 @@ describe('auditResultText', () => {
     expect(auditResultText('consistent')).toEqual({ text: '✓ 일관됨', ok: true })
   })
   it('conflicted → 충돌 문구, ok false', () => {
-    expect(auditResultText('conflicted')).toEqual({ text: '⚠ 충돌 — 검토 필요', ok: false })
+    expect(auditResultText('conflicted')).toEqual({ text: '⚠ 답이 갈렸습니다', ok: false })
   })
   it('기타 → 중립', () => {
     expect(auditResultText('whatever').ok).toBe(false)

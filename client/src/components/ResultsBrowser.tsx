@@ -2,10 +2,11 @@ import { useEffect, useEffectEvent, useRef, useState } from 'react'
 
 import { useResource } from '../hooks/useResource'
 
-import { deleteLabel, LabelConflictError, listResultDates, listResults, listSources, putLabel, referResult } from '../lib/api'
+import { deleteLabel, LabelConflictError, listResultDates, listResults, putLabel, referResult } from '../lib/api'
 import { useLocalToday } from '../hooks/useToday'
 import { getDeviceId } from '../lib/deviceIdentity'
 import { localDayOf, utcDatesOfLocalDay } from '../lib/localDay'
+import { isConflicted } from '../lib/audit'
 import { classNameOf, labelMapOf, labelsOf, labelToneOf, operativeEventOf, undecidedText } from '../lib/labels'
 import { hasReviewQueue, pendingReasons, pendingReviewCount, reviewStateOf } from '../lib/review'
 import { unansweredText, vlmOpinionText } from '../lib/judgeSources'
@@ -17,6 +18,7 @@ import { ConfirmDialog } from './ConfirmDialog'
 import { CountImage } from './CountImage'
 import { DayNav } from './DayNav'
 import { HeldCaptures } from './HeldCaptures'
+import { DISPUTED_HELP } from './conflictBadge'
 import { EvidencePanel } from './EvidencePanel'
 import type { RunWithPin } from '../hooks/usePin'
 import { ResultsTable } from './ResultsTable'
@@ -24,7 +26,7 @@ import { classColorOf } from '../lib/labelColors'
 import type { Scenario, StoredLabel, StoredResult } from '../lib/types'
 import { termOf, verdictPillText } from '../lib/verification'
 import { csvFileName, downloadCsv, resultsToCsv } from '../lib/csvExport'
-import { loadLabels, loadResults } from '../lib/resultsOfDay'
+import { loadLabels, loadResults, loadSources } from '../lib/resultsOfDay'
 
 /** `before` 앞에서 기록이 있는 가장 늦은 현지 하루 — 없으면 null. 폴더는 UTC 라 열어 보아야 어느 현지 하루인지 안다. */
 async function latestDayBefore(scenarioId: string, before: string): Promise<string | null> {
@@ -110,7 +112,7 @@ export function ResultsBrowser({
   // 판정원별 답은 따로 읽는다 — 실패해도 표는 그대로 두고 판정원 칸만 «근거를 읽지 못했습니다».
   const sourcesRes = useResource(
     viewKey,
-    async () => (await Promise.all(folders.map((d) => listSources(scenarioId, d)))).flat(),
+    () => loadSources(scenarioId, folders),
     '판정원 근거 로드 실패',
   )
   const sources = sourcesRes.data ? new Map(sourcesRes.data.map((s) => [s.image_id, s])) : undefined
@@ -188,6 +190,8 @@ export function ResultsBrowser({
   function requestLabel(imageId: string, wanted: string | null) {
     const label = labelMapOf(labels).get(imageId)
     const decision = operativeEventOf(label)
+    // 감사에서 갈린 라벨은 지금 라벨을 다시 눌러 «이게 맞다» 로 정한다 — 바뀌는 것이 없으니 묻지 않는다.
+    if (wanted !== null && wanted === label?.label) return handleLabel(imageId, wanted)
     // 지우기는 이 기기가 정한 것도 묻는다 — 이미 눌린 단추를 확인차 다시 누르면 라벨이 말없이 사라진다.
     if (viewKey !== null && label?.label && decision?.by && (wanted === null || decision.by !== getDeviceId()))
       setConflict({ key: viewKey, imageId, wanted, current: label.label, at: decision.at, by: decision.by })
@@ -284,7 +288,7 @@ export function ResultsBrowser({
         {date && <DayNav day={date} today={today} onChange={changeDay} />}
         {shown.length > 0 && !loading && (
           <button
-            onClick={() => downloadCsv(csvFileName(scenarioId, date), resultsToCsv(shown, labelMap, scenario))}
+            onClick={() => downloadCsv(csvFileName(scenarioId, date), resultsToCsv(shown, labelMap, scenario, sources))}
             className="ml-auto min-h-11 self-end rounded-lg bg-slate-700 px-3 py-2 text-sm font-medium text-slate-200 hover:bg-slate-600"
           >
             CSV 내보내기 ({shown.length}건)
@@ -449,6 +453,7 @@ export function ResultsBrowser({
           nameOf={nameOf}
           result={detail}
           label={labelMap.get(detail.image_id)?.label}
+          disputed={isConflicted(labelMap.get(detail.image_id))}
           date={dateOf(detail.image_id)}
           runWithPin={runWithPin}
           labelSet={labelsOf(scenario)}
@@ -466,7 +471,7 @@ export function ResultsBrowser({
   )
 }
 
-const CHOICE_TEXT: Record<string, string> = { held: '판단 보류', unjudged: '판정 못함', corrected: '사람이 고침' }
+const CHOICE_TEXT: Record<string, string> = { held: '판단 보류', unjudged: '판정 못함', corrected: '사람이 고침', ml_wrong: '전용 모델이 틀림', disputed: '라벨 갈림' }
 
 /** 거르기 — 그날 있는 값만 고르게 하고 건수를 함께 보인다. 태블릿 · 시간이 하나뿐이면 그 고르기는 없다. */
 function FilterBar({
@@ -628,6 +633,7 @@ function ResultDetail({
   labelSet,
   toneOf,
   onLabel,
+  disputed,
   at,
   total,
   onGo,
@@ -638,6 +644,8 @@ function ResultDetail({
   toneOf: (value: string) => 'ok' | 'ng'
   /** null = 라벨 해제. */
   onLabel: (label: string | null) => void
+  /** 감사에서 답이 갈려 사람이 정하기를 기다린다. */
+  disputed: boolean
   /** 연 때의 목록에서 몇 번째인가(0부터) — 이전 · 다음으로 넘긴다. */
   at: number
   total: number
@@ -782,12 +790,13 @@ function ResultDetail({
       {/* 넘기고 정하는 단추는 늘 같은 자리에 — 사진을 여닫지 않고 이어서 본다. */}
       <div className="space-y-2 border-t border-slate-700 bg-slate-800 px-4 py-3">
         {error && <p className="text-sm text-red-300">{error}</p>}
+        {disputed && <p className="text-center text-sm text-amber-300">{DISPUTED_HELP}</p>}
         <div className="flex flex-wrap items-center justify-center gap-2" role="group" aria-label="사람 라벨">
           {labelSet.map((value) => (
             <button
               key={value}
               aria-pressed={label === value}
-              onClick={() => onLabel(label === value ? null : value)}
+              onClick={() => onLabel(label === value && !disputed ? null : value)}
               className={`min-h-11 min-w-16 rounded-lg px-4 text-sm font-bold ${
                 label === value ? (toneOf(value) === 'ok' ? 'bg-emerald-700 text-white' : 'bg-red-600 text-white') : 'bg-slate-700 text-slate-200 hover:bg-slate-600'
               }`}

@@ -8,7 +8,7 @@ function lbl(status: StoredLabel['audit']): StoredLabel {
 
 describe('conflictBadgeLabel', () => {
   it('conflicted → 배지 문구', () => {
-    expect(conflictBadgeLabel(lbl({ status: 'conflicted' }))).toBe('⚠ 충돌')
+    expect(conflictBadgeLabel(lbl({ status: 'conflicted' }))).toBe('⚠ 라벨 갈림')
   })
   it('그 외 → null', () => {
     expect(conflictBadgeLabel(lbl({ status: 'resolved' }))).toBeNull()

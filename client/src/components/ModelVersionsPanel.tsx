@@ -251,6 +251,9 @@ export function ModelVersionsPanel({
         </div>
       )}
       <p className="text-xs text-slate-400">승격과 되돌리기는 같은 동작입니다(서빙 판을 옮깁니다). 실패한 학습은 판이 되지 않아 위 «학습» 칸에 남습니다.</p>
+      <p className="text-xs text-slate-400">
+        정확도는 학습기가 보고한 값이고, 몇 장으로 쟀는지는 알려 오지 않습니다. 현장 사진에서 틀린 것은 «결과 조회» 의 «전용 모델이 틀림» 으로 봅니다.
+      </p>
     </section>
   )
 }

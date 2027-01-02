@@ -3,7 +3,7 @@ import { useState } from 'react'
 import { useResource } from '../hooks/useResource'
 import { useLocalToday } from '../hooks/useToday'
 
-import { listAuditSample, listResults, putAudit, resultImageUrl } from '../lib/api'
+import { listAuditSample, listResults, putAudit, putLabel, resultImageUrl } from '../lib/api'
 import { getDeviceId } from '../lib/deviceIdentity'
 import { classNameOf, labelsOf, labelToneOf } from '../lib/labels'
 import { localDayOf, utcDatesOfLocalDay } from '../lib/localDay'
@@ -49,7 +49,7 @@ export function LabelAudit({
   const queue = sample.data ?? []
   const [idx, setIdx] = useState(0)
   const [skipped, setSkipped] = useState(0)
-  const [result, setResult] = useState<{ status: string; prior_label: string } | null>(null)
+  const [result, setResult] = useState<{ status: string; prior_label: string; answer: string; settled?: string } | null>(null)
   const [submitError, setSubmitError] = useState<string | null>(null)
   const error = submitError ?? sample.error
   const [busy, setBusy] = useState(false)
@@ -75,9 +75,24 @@ export function LabelAudit({
     setSubmitError(null)
     try {
       const out = await putAudit(scenarioId, current.folder, current.imageId, label, getDeviceId())
-      setResult(out) // 제출 후에야 직전 라벨/결과 공개(블라인드)
+      setResult({ ...out, answer: label }) // 제출 후에야 직전 라벨/결과 공개(블라인드)
     } catch (e) {
       setSubmitError(e instanceof Error ? e.message : '감사 제출 실패')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  /** 갈린 답을 그 자리에서 정한다 — 직전 라벨이 이미 공개된 뒤라 감사를 흐리지 않는다. */
+  async function settle(label: string) {
+    if (!current || !result || busy) return
+    setBusy(true)
+    setSubmitError(null)
+    try {
+      await putLabel(scenarioId, current.folder, current.imageId, label, getDeviceId(), 'results', result.prior_label)
+      setResult({ ...result, settled: label })
+    } catch (e) {
+      setSubmitError(e instanceof Error ? e.message : '라벨 저장 실패')
     } finally {
       setBusy(false)
     }
@@ -146,6 +161,29 @@ export function LabelAudit({
               <p className={auditResultText(result.status).ok ? 'text-emerald-400' : 'text-amber-400'}>
                 {auditResultText(result.status).text} · 직전 라벨: {nameOf(result.prior_label)}
               </p>
+              {result.settled !== undefined ? (
+                <p className="text-sm text-emerald-400">«{nameOf(result.settled)}» 로 정했습니다.</p>
+              ) : (
+                result.status === 'conflicted' && (
+                  <div className="space-y-2">
+                    <p className="text-sm text-slate-300">
+                      어느 쪽이 맞나요? 정할 때까지 이 사진은 학습에 쓰지 않습니다. 모르겠으면 «다음» 으로 넘어가고, 나중에 «결과 조회» 의 «라벨 갈림» 에서 정합니다.
+                    </p>
+                    <div className="flex flex-wrap gap-3">
+                      {[result.prior_label, result.answer].map((l, i) => (
+                        <button
+                          key={l}
+                          disabled={busy}
+                          onClick={() => void settle(l)}
+                          className="min-h-11 rounded-lg border border-slate-500 px-4 font-semibold text-white hover:bg-slate-700 disabled:opacity-50"
+                        >
+                          {i === 0 ? '직전' : '방금'} 답 «{nameOf(l)}» 가 맞다
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )
+              )}
               <button
                 onClick={next}
                 className="rounded-lg bg-slate-700 px-4 py-2 text-sm font-medium text-white hover:bg-slate-600"

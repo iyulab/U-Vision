@@ -12,6 +12,11 @@ Changes to the `UVision.Hosting` and `UVision.Client` NuGet packages. Versions 0
 - **A report over a chosen period.** The day summary has «기간 보고»: pick a first and a last day (up to 92 days) and each scenario shows its totals, the share of verdicts a person checked, and the share of those the person corrected. Two CSV downloads: one line per day, or every record of the period.
 - The software edge worker notices a picture that is too dark to look at. Until now a dark camera stayed «ok» while the count quietly shrank. Dark frames are no longer counted; after a few in a row the camera is reported `degraded` with `reason: "dark"` in the `source_state` event and in the node's current sources, and the screen asks to check the light and the lens. `UVISION_DARK_BELOW` sets the limit (mean brightness 0–255, default 16, 0 turns it off for a camera whose normal picture is that dark).
 - `GET /results/summary` counts `labeled`: verdicts a person answered, including those they agreed with.
+- `GET /questions/next?exam=true` asks only photos set aside for the exam on which two models are compared. «시험 문제 풀기» in the training tab uses it. Until now that button opened the ordinary queue, so a dozen answers could leave the exam at 0 of 30.
+- `GET /metrics` counts `labeled_learning`: photos whose label is kept for training only, such as a correction on the camera screen. The metrics screen used to call them unlabeled.
+- The result list can be narrowed to photos the dedicated model got wrong and to photos whose label is disputed.
+- The result CSV says which judge decided (`judged_by`) and which model version answered (`ml_model_version`), when that is known.
+- The dataset panel says how many labeled photos will not be learned from, and why, without opening the create box. A question photo can be enlarged.
 
 ### Changed
 
@@ -39,6 +44,8 @@ Changes to the `UVision.Hosting` and `UVision.Client` NuGet packages. Versions 0
 - The training tab said there was nothing to do while the dedicated model server was down. It now says so, and says whether judging has stopped for the scenario.
 - The console keeps the chosen scenario when you move between tabs, and an error from one scenario no longer stays on screen for another.
 - Raising a scenario to "ML decides" without a serving model version now warns that every capture may end as "cannot judge".
+- A label on which an audit disagreed could not be confirmed: pressing the label it already had offered to delete it. Pressing it now settles the dispute, and the audit screen lets you settle it on the spot.
+- Opening the training tab at the moment a training finished could show «done», «still learning» and «no new version» together until you left the tab and came back.
 - After a lost connection came back, the card kept showing the product judged before the outage, often a green OK, while newer products had been judged since. It now shows the newest judged product.
 - Reopening the app while captures were waiting for a slow judge hid them until the first answer arrived. The count, how long they have waited and their photos show at once.
 - On a slow tablet, auto capture could take a photo of a nearly empty place with only the edge of the next product in it. It now waits until no part of the view is moving, for at most five more frames (about half a second on a tablet that keeps up).

@@ -87,6 +87,7 @@ export function selectionPreview(r: Pick<TrainingReadiness, 'classes' | 'selecti
     const shown = reasons.filter(([, n]) => n > 0)
     const dropped = shown.reduce((sum, [, n]) => sum + n, 0)
     if (dropped > 0) excluded = `제외 ${dropped}장: ${shown.map(([what, n]) => `${what} ${n}`).join(' · ')}`
+    if (s.dropped_conflicted > 0) excluded += ' — 감사 충돌은 «결과 조회» 의 «라벨 갈림» 에서 맞는 답을 누르면 풀립니다'
     if (s.hard_negatives > 0) hardNegatives = `판정원이 엇갈렸거나 검토가 필요했던 ${s.hard_negatives}장은 상한 없이 넣습니다.`
   }
   return { included, excluded, waiting, hardNegatives, empty: total === 0 }

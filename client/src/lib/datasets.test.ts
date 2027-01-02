@@ -32,7 +32,7 @@ describe('selectionPreview — 만들기 전에 무엇이 들고 왜 빠지나',
       nameOf,
     )
     expect(p.included).toBe('지금 만들면 — 클래스 2개 · 선정 30장(정상 20 · 불량 10)')
-    expect(p.excluded).toBe('제외 7장: 감사 충돌이 풀리지 않은 라벨 2 · 정상 상한 초과(불량 쪽의 2배까지) 5')
+    expect(p.excluded).toBe('제외 7장: 감사 충돌이 풀리지 않은 라벨 2 · 정상 상한 초과(불량 쪽의 2배까지) 5 — 감사 충돌은 «결과 조회» 의 «라벨 갈림» 에서 맞는 답을 누르면 풀립니다')
     expect(p.hardNegatives).toContain('3장')
     expect(p.empty).toBe(false)
   })

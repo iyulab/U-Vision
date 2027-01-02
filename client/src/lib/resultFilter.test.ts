@@ -65,3 +65,19 @@ describe('이력 거르기', () => {
     expect(ids(filterResults(rs, new Map(), { ...NO_FILTER, verdict: 'nut' }, true))).toEqual(['b', 'c'])
   })
 })
+
+describe('모델이 틀린 것 · 라벨이 갈린 것', () => {
+  const ml = (label: string) => ({ ml: { label, confidence: 0.9 } })
+  const results = [rec('right', ml('ok')), rec('wrong', ml('ng')), rec('silent'), rec('unlabeled', ml('ng'))]
+  const labels = new Map([label('right', 'OK'), label('wrong', 'OK'), label('silent', 'NG')])
+
+  it('전용 모델이 답했고 사람이 다르게 답한 것만 틀린 것으로 센다', () => {
+    expect(ids(filterResults(results, labels, { ...NO_FILTER, verdict: 'ml_wrong' }, false))).toEqual(['wrong'])
+  })
+
+  it('감사에서 갈린 라벨은 풀릴 때까지 고를 수 있다', () => {
+    const disputed = new Map(labels).set('silent', { ...labels.get('silent')!, audit: { status: 'conflicted', at: 't' } } as StoredLabel)
+    expect(ids(filterResults(results, disputed, { ...NO_FILTER, verdict: 'disputed' }, false))).toEqual(['silent'])
+    expect(verdictChoices(results, labels, false).some((c) => c.value === 'disputed')).toBe(false)
+  })
+})

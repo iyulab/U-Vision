@@ -123,6 +123,21 @@ describe('ResultsBrowser — 다른 기기가 먼저 고친 라벨', () => {
   })
 })
 
+describe('ResultsBrowser — 감사에서 갈린 라벨', () => {
+  it('지금 라벨을 다시 누르면 지우지 않고 그 답으로 정한다', async () => {
+    vi.mocked(api.listLabels).mockImplementation(async (_s, folder) =>
+      folder === '2026-12-25' ? [{ image_id: 'after-nine', label: 'NG', timestamp: 't', audit: { status: 'conflicted', at: 't' } }] : [])
+    render(<ResultsBrowser scenarios={[scenario]} initialScenarioId="flange" lockedScenarioId="flange" startDay="2026-12-25" />)
+    await screen.findByText('⚠ 라벨 갈림')
+    fireEvent.click(within(document.querySelector('img[src*="after-nine"]')!.closest('tr')!).getByRole('button', { name: 'NG' }))
+
+    await waitFor(() => expect(api.putLabel).toHaveBeenCalled())
+    expect(vi.mocked(api.putLabel).mock.calls[0][3]).toBe('NG')
+    expect(api.deleteLabel).not.toHaveBeenCalled()
+    expect(screen.queryByText('⚠ 라벨 갈림')).toBeNull()
+  })
+})
+
 describe('ResultsBrowser — 사진 창에서 이어 보고 정하기', () => {
   const pending = ['a', 'b', 'c'].map((id, i): StoredResult => ({ ...record(id, `2026-12-25T0${3 - i}:00:00Z`), requires_review: true, posture: 'review_block' }))
   const open = async (more = {}) => {

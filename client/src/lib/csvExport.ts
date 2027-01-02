@@ -1,7 +1,7 @@
 import { classNameOf, operativeLabel } from './labels'
 import { localDayOf } from './localDay'
 import { takenAt } from './resultFilter'
-import type { Scenario, StoredLabel, StoredResult } from './types'
+import type { JudgeSources, Scenario, StoredLabel, StoredResult } from './types'
 import { termOf } from './verification'
 
 /**
@@ -14,6 +14,8 @@ export function resultsToCsv(
   results: StoredResult[],
   labels: Map<string, StoredLabel>,
   scenario?: Pick<Scenario, 'type' | 'classes'>,
+  /** 판정마다 실제로 답을 쓴 판정원(결정 장부) — 있으면 `judged_by` 열. 장부가 없는 기록은 빈 칸이다(지어내지 않는다). */
+  sources?: Map<string, JudgeSources>,
 ): string {
   const scenarioType = scenario?.type
   const verification = scenarioType === 'verification'
@@ -29,6 +31,8 @@ export function resultsToCsv(
   // 전용 모델이 판정한 레코드가 있으면 VLM 은 무엇이라 했는지, 교차 확인이 빠진 것이 있으면 누가 답하지 못했는지.
   const opinions = results.some((r) => r.vlm !== undefined)
   const unanswered = results.some((r) => r.unanswered !== undefined)
+  const versioned = results.some((r) => r.ml?.model_version !== undefined)
+  const judged = results.some((r) => sources?.get(r.image_id)?.operative !== undefined)
   const header = [
     'image_id',
     'timestamp',
@@ -52,6 +56,8 @@ export function resultsToCsv(
     ...(judgedLater ? ['judged_at'] : []),
     ...(opinions ? ['vlm_label', 'vlm_confidence', 'vlm_findings'] : []),
     ...(unanswered ? ['unanswered'] : []),
+    ...(judged ? ['judged_by'] : []),
+    ...(versioned ? ['ml_model_version'] : []),
   ]
   const rows = results.map((r) => [
     r.image_id,
@@ -76,6 +82,8 @@ export function resultsToCsv(
     ...(judgedLater ? [r.judged_at] : []),
     ...(opinions ? [r.vlm?.class, r.vlm?.confidence, r.vlm?.findings] : []),
     ...(unanswered ? [r.unanswered] : []),
+    ...(judged ? [sources?.get(r.image_id)?.operative] : []),
+    ...(versioned ? [r.ml?.model_version] : []),
   ])
   return csvOf([header, ...rows])
 }

@@ -91,6 +91,13 @@ export function DatasetsPanel({
         )}
       </div>
 
+      {/* 라벨 수와 데이터셋 장수가 왜 다른지 — 만들기 상자를 열지 않아도 보인다. */}
+      {!creating && preview?.excluded && (
+        <p data-testid="dataset-excluded" className="text-xs text-slate-400">
+          사람 라벨이 있어도 다음 학습에 들지 않는 사진 — {preview.excluded}
+        </p>
+      )}
+
       {creating && runWithPin && (
         <div data-testid="dataset-create-box" className="space-y-2 rounded-lg border border-sky-500/60 bg-sky-950/40 p-3 text-sm">
           {preview ? (

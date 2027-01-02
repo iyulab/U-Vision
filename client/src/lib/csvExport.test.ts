@@ -98,6 +98,14 @@ describe('resultsToCsv', () => {
     expect(dent).toContain('NG,dent,dent,0.91')
   })
 
+  it('실제로 판정한 판정원과 모델 판은 아는 것만 싣는다', () => {
+    const results = [{ ...base, image_id: 'a', findings: '', ml: { label: 'NG', confidence: 0.9, model_version: 'v2' } }, { ...base, image_id: 'b', findings: '', ml: undefined }]
+    const [header, a, b] = resultsToCsv(results, new Map(), undefined, new Map([['a', { image_id: 'a', operative: 'ml', judges: [] }]])).slice(1).split('\r\n')
+    expect(header.endsWith(',judged_by,ml_model_version')).toBe(true)
+    expect(a.endsWith(',ml,v2')).toBe(true)
+    expect(b.endsWith(',,')).toBe(true)
+  })
+
   it('수식으로 실행될 셀은 막는다', () => {
     const row = resultsToCsv([{ ...base, findings: '=HYPERLINK("x")' }], new Map()).split('\r\n')[1]
     expect(row).toContain(`"'=HYPERLINK(""x"")"`)

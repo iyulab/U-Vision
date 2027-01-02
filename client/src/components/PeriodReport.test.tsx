@@ -7,7 +7,7 @@ import { boundsOfLocalDay } from '../lib/localDay'
 import type { Scenario, StoredResult } from '../lib/types'
 import { PeriodReport } from './PeriodReport'
 
-vi.mock('../lib/api', async (original) => ({ ...(await original<typeof api>()), getResultsSummary: vi.fn(), listResults: vi.fn(), listLabels: vi.fn() }))
+vi.mock('../lib/api', async (original) => ({ ...(await original<typeof api>()), getResultsSummary: vi.fn(), listResults: vi.fn(), listLabels: vi.fn(), listSources: vi.fn() }))
 vi.mock('../lib/csvExport', async (original) => ({ ...(await original<typeof csv>()), downloadCsv: vi.fn() }))
 
 const flange = { scenario_id: 'flange', name: '플랜지', type: 'inspection' } as unknown as Scenario
@@ -21,6 +21,7 @@ beforeEach(() => {
   vi.mocked(api.getResultsSummary).mockReset().mockImplementation(async (from, to) => ({ from, to, scenarios: [day] }))
   vi.mocked(api.listResults).mockReset().mockResolvedValue([])
   vi.mocked(api.listLabels).mockReset().mockResolvedValue([])
+  vi.mocked(api.listSources).mockReset().mockResolvedValue([])
   vi.mocked(csv.downloadCsv).mockReset()
 })
 afterEach(cleanup)

@@ -1,6 +1,7 @@
 import { useState } from 'react'
 
 import { resultImageUrl } from '../lib/api'
+import { isConflicted } from '../lib/audit'
 import { agreementOf, decidedClassOf, latestOracleOpinion, operativeEventOf, sameClass, undecidedText } from '../lib/labels'
 import { hasReviewQueue, reviewReasonOf, reviewStateOf, type ReviewState } from '../lib/review'
 import { abstainText } from '../lib/evidence'
@@ -8,7 +9,7 @@ import { channelText, judgeCell, judgeColumns, judgeTitle, scoreText } from '../
 import type { JudgeSources, Scenario, StoredLabel, StoredResult } from '../lib/types'
 import { deviceOf, deviceText } from '../lib/resultFilter'
 import { verdictPillText } from '../lib/verification'
-import { conflictBadgeLabel } from './conflictBadge'
+import { conflictBadgeLabel, DISPUTED_HELP } from './conflictBadge'
 
 /** 한 번에 더 그리는 줄 수 — 하루 수천 건을 모두 그리면 태블릿에서 여는 데 수십 초가 걸린다. */
 const ROWS_PER_STEP = 100
@@ -153,7 +154,7 @@ export function ResultsTable({
                     {labelSet.map((value) => (
                       <button
                         key={value}
-                        onClick={() => onLabel(r.image_id, current === value ? null : value)}
+                        onClick={() => onLabel(r.image_id, current === value && !isConflicted(labels.get(r.image_id)) ? null : value)}
                         className={`rounded font-bold ${touch ? 'min-h-11 min-w-14 px-3 text-sm' : 'min-h-6 px-2 py-1 text-xs'} ${
                           current === value
                             ? toneOf(value) === 'ok'
@@ -184,7 +185,7 @@ export function ResultsTable({
                     </span>
                   )}
                   {conflictBadgeLabel(labels.get(r.image_id)) && (
-                    <span className="ml-2 rounded-full bg-amber-500/20 px-2 py-0.5 text-xs font-bold text-amber-300">
+                    <span title={DISPUTED_HELP} className="ml-2 rounded-full bg-amber-500/20 px-2 py-0.5 text-xs font-bold text-amber-300">
                       {conflictBadgeLabel(labels.get(r.image_id))}
                     </span>
                   )}

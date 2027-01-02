@@ -1,7 +1,8 @@
-import { agreementOf, decidedClassOf, operativeLabel, undecidedText } from './labels'
+import { isConflicted } from './audit'
+import { agreementOf, decidedClassOf, operativeLabel, sameClass, undecidedText } from './labels'
 import type { StoredLabel, StoredResult } from './types'
 
-/** 이력을 거르는 조건 — 빈 값은 «모두». `verdict` 는 `held` · `unjudged` · `corrected`, 아니면 판정 값(다중 분류면 클래스 id). */
+/** 이력을 거르는 조건 — 빈 값은 «모두». `verdict` 는 `held` · `unjudged` · `corrected` · `ml_wrong` · `disputed`, 아니면 판정 값(다중 분류면 클래스 id). */
 export interface ResultFilter {
   verdict: string
   /** 현지 시각의 시(0~23). */
@@ -19,11 +20,19 @@ export const takenAt = (r: Pick<StoredResult, 'captured_at' | 'timestamp'>): Dat
 const correctedOf = (r: StoredResult, labels: Map<string, StoredLabel>) =>
   undecidedText(r) === undefined && agreementOf(decidedClassOf(r), operativeLabel(labels.get(r.image_id))) === 'mismatch'
 
+/** 전용 모델의 답이 사람의 답과 다르다 — 그 모델이 판정했는지와 무관하다. 답하지 않은 것은 틀린 것이 아니다. */
+const mlWrong = (r: StoredResult, labels: Map<string, StoredLabel>) => {
+  const human = operativeLabel(labels.get(r.image_id))
+  return r.ml !== undefined && human !== undefined && !sameClass(r.ml.label, human)
+}
+
 const matchesVerdict = (r: StoredResult, verdict: string, labels: Map<string, StoredLabel>, byClass: boolean) => {
   if (verdict === '') return true
   if (verdict === 'held') return r.abstained === true
   if (verdict === 'unjudged') return r.unjudged !== undefined
   if (verdict === 'corrected') return correctedOf(r, labels)
+  if (verdict === 'ml_wrong') return mlWrong(r, labels)
+  if (verdict === 'disputed') return isConflicted(labels.get(r.image_id))
   return undecidedText(r) === undefined && (byClass ? (r.class ?? r.verdict) : r.verdict) === verdict
 }
 
@@ -52,7 +61,7 @@ export function verdictChoices(
   const count = (value: string) => ({ value, count: results.filter((r) => matchesVerdict(r, value, labels, byClass)).length })
   const verdicts = values.map(count)
   if (byClass) verdicts.sort((a, b) => b.count - a.count || a.value.localeCompare(b.value))
-  return [...verdicts, count('held'), count('unjudged'), count('corrected')].filter((c) => c.count > 0)
+  return [...verdicts, count('held'), count('unjudged'), count('corrected'), count('ml_wrong'), count('disputed')].filter((c) => c.count > 0)
 }
 
 /** 태블릿을 부르는 말 — 이름을 적지 않은 태블릿은 끝 네 자리로 가른다(긴 식별자는 사람이 읽을 수 없다). */
