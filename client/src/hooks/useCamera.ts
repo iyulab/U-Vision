@@ -96,6 +96,11 @@ export function useCamera(): CameraState {
     }
 
     async function start() {
+      // http 로 열면 브라우저가 카메라 기능을 아예 주지 않는다 — 다시 시도해도 같으니 주소를 말하고 멈춘다.
+      if (navigator.mediaDevices === undefined) {
+        setError('이 주소로는 카메라를 쓸 수 없습니다 — https:// 로 시작하는 주소로 여세요')
+        return
+      }
       try {
         stream = await navigator.mediaDevices.getUserMedia({
           video: {

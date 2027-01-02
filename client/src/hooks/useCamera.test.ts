@@ -44,6 +44,14 @@ describe('useCamera — 권한이 꺼져 있으면', () => {
   })
 })
 
+describe('useCamera — http 로 열면', () => {
+  it('프로그램 오류 글 대신 https 주소로 열라고 한다', async () => {
+    vi.stubGlobal('navigator', {})
+    const hook = renderHook(() => useCamera())
+    await waitFor(() => expect(hook.result.current.error).toContain('https://'))
+  })
+})
+
 describe('useCamera — 처음에 카메라가 없으면', () => {
   it('화면이 카메라보다 먼저 떴을 뿐이면 누르지 않아도 스스로 열린다', async () => {
     vi.useFakeTimers()

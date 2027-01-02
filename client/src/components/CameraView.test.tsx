@@ -10,12 +10,13 @@ import { CameraView } from './CameraView'
 const h = vi.hoisted(() => ({
   inspection: null as unknown as InspectionState,
   cameraReady: false,
+  motionOn: undefined as unknown,
   continuous: undefined as unknown as (...args: unknown[]) => void,
 }))
 vi.mock('../hooks/useCamera', () => ({
   useCamera: () => ({ videoRef: { current: null }, ready: h.cameraReady, error: h.cameraReady ? null : 'NotFoundError' }),
 }))
-vi.mock('../hooks/useMotionDetection', () => ({ useMotionDetection: () => null }))
+vi.mock('../hooks/useMotionDetection', () => ({ useMotionDetection: (_v: unknown, _c: unknown, on: boolean) => ((h.motionOn = on), null) }))
 vi.mock('../hooks/useContinuousCapture', () => ({ useContinuousCapture: (...args: unknown[]) => h.continuous(...args) }))
 vi.mock('../hooks/useTabletReport', () => ({ useTabletReport: () => undefined }))
 vi.mock('../hooks/useWakeLock', () => ({ useWakeLock: () => undefined }))
@@ -372,6 +373,18 @@ describe('CameraView 셔터 촬영', () => {
     } finally {
       vi.useRealTimers()
     }
+  })
+
+  it('셔터로 찍을 때도 움직임을 보되 스스로 찍지는 않는다 — 제품이 바뀌면 10초를 기다리지 않고 큰 OK 를 접는다', () => {
+    h.cameraReady = true
+    h.continuous = vi.fn()
+    h.inspection = state({ phase: 'done' })
+    render(<CameraView {...props} />)
+    expect(h.motionOn).toBe(true)
+    const call = vi.mocked(h.continuous).mock.calls.at(-1)!
+    expect(call[3]).toBe(false)
+    ;(call[4] as { onLeave: () => void }).onLeave()
+    expect(h.inspection.itemLeft).toHaveBeenCalledTimes(1)
   })
 
   it('답이 10초를 넘게 늦으면 그 제품은 떠난 것이다 — 늦은 큰 OK 가 다음 제품 위에 뜨지 않게', () => {

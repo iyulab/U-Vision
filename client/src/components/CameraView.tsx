@@ -80,8 +80,8 @@ export function CameraView({
   const auto = captureMode === 'auto'
   const inspection = useInspection(videoRef, scenarioId, roi, minSharpness, expectedPart, classes, reactionClasses, auto)
   useTabletReport(inspection.pending)
-  // 자동 모드만 모션 감지 worker 가동. 수동은 셔터로 trigger.
-  const motion = useMotionDetection(videoRef, motionConfig, ready && auto)
+  // 셔터로 찍을 때도 움직임을 본다 — 찍는 것은 사람이지만, 제품이 바뀌면 앞 제품의 큰 «OK» 를 바로 접어야 한다.
+  const motion = useMotionDetection(videoRef, motionConfig, ready)
   /** 방금 떠난 것이 한 번도 찍지 못한 제품인가 — 빈 자리나 이미 찍은 제품이 지나간 것은 놓친 것이 아니다. */
   const leftItem = useRef(false)
   /** 그 떠남을 «지나간 제품» 으로 셌는가 — 손만 드나든 것이면 물린다. */
@@ -108,7 +108,7 @@ export function CameraView({
   })
   useWakeLock(ready)
 
-  // 셔터로 찍으면 제품이 떠난 것을 모른다 — 큰 판정이 다음 제품의 것으로 읽히지 않게, 읽을 시간이 지나면 사진과 찍은 때가 붙은 작은 판으로 접는다.
+  // 손에 든 태블릿은 멈춘 적이 없어 제품이 떠난 것을 모른다 — 큰 판정이 다음 제품의 것으로 읽히지 않게, 셔터로 찍은 것은 읽을 시간이 지나면 사진과 찍은 때가 붙은 작은 판으로 접는다.
   const { itemLeft, dismissNotice, waitingSince } = inspection
   const shownId = inspection.phase === 'done' ? (inspection.latest?.image_id ?? null) : null
   useEffect(() => {
