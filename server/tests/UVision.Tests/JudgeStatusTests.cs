@@ -2,12 +2,15 @@ using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
+using UVision.Api.Configuration;
 using UVision.Api.Endpoints;
 using UVision.Api.Models;
 using UVision.Api.Services.Health;
 using UVision.Api.Services.Vlm;
+using UVision.Api.Storage;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging.Abstractions;
 using Xunit;
 
 namespace UVision.Tests;
@@ -51,6 +54,74 @@ public sealed class JudgeStatusTests
         Assert.Equal(44_800, after.LastDurationMs); // 닿았지만 느린 것이 보인다
         Assert.Equal("연결 거부 2", after.LastError); // 마지막 오류는 다음 오류까지 남는다 — «언제 마지막으로 났나» 를 볼 수 있게
         Assert.Equal(new JudgeHealthSnapshot(null, null, null, 0), tracker.Read(JudgeRoles.Vlm)); // 다른 역할은 영향 없음
+    }
+
+    [Fact]
+    public void Outages_SurviveARestart_AndEndAtTheFirstAnswer()
+    {
+        var root = Directory.CreateTempSubdirectory("uv-outage-").FullName;
+        try
+        {
+            var start = new DateTimeOffset(2026, 11, 30, 9, 0, 0, TimeSpan.Zero);
+            var clock = new FixedClock(start);
+            var paths = new StoragePaths(new StorageOptions { DataPath = root }, root);
+            JudgeOutageLog Log() => new(paths, NullLogger<JudgeOutageLog>.Instance);
+
+            var tracker = new JudgeHealthTracker(clock, Log());
+            tracker.Succeeded(JudgeRoles.Vlm);
+            tracker.Failed(JudgeRoles.Training, "판정원이 아니다");
+            Assert.False(File.Exists(paths.JudgeOutagesFile())); // 평소에는 아무것도 쓰지 않는다
+            tracker.Failed(JudgeRoles.Vlm, "http://judge.local refused");
+            clock.Now = start.AddMinutes(10);
+            tracker.Failed(JudgeRoles.Vlm, "refused");
+            Assert.DoesNotContain("judge.local", File.ReadAllText(paths.JudgeOutagesFile())); // 무인증으로 읽히는 이력이다
+
+            var log = Log(); // 엔진이 다시 섰다
+            tracker = new JudgeHealthTracker(clock, log);
+            Assert.Null(Assert.Single(log.Between(start.AddHours(5), start.AddHours(6))).EndedAt); // 끝나지 않은 것은 이어진다
+            clock.Now = start.AddMinutes(30);
+            tracker.Failed(JudgeRoles.Vlm, "refused");
+            tracker.Reached(JudgeRoles.Vlm, answers: false);
+            clock.Now = start.AddMinutes(40);
+            tracker.Reached(JudgeRoles.Vlm, answers: true);
+            clock.Now = start.AddMinutes(50);
+            tracker.Succeeded(JudgeRoles.Vlm);
+            tracker.Succeeded(JudgeRoles.Vlm);
+
+            var one = Assert.Single(Log().Between(start.AddMinutes(45), start.AddHours(1)));
+            Assert.Equal(new JudgeOutage
+            {
+                Role = "vlm", StartedAt = start, LastFailedAt = start.AddMinutes(30), Failures = 3,
+                ReachableAt = start.AddMinutes(40), EndedAt = start.AddMinutes(50),
+            }, one);
+            Assert.Empty(log.Between(start.AddHours(1), start.AddHours(2)));
+            Assert.Empty(log.Between(start.AddHours(-1), start));
+        }
+        finally { Directory.Delete(root, recursive: true); }
+    }
+
+    [Fact]
+    public void Outages_KeepOnlyTheNewest_AndStartOverWhenTheFileIsBroken()
+    {
+        var root = Directory.CreateTempSubdirectory("uv-outage-").FullName;
+        try
+        {
+            var start = new DateTimeOffset(2026, 11, 30, 9, 0, 0, TimeSpan.Zero);
+            var paths = new StoragePaths(new StorageOptions { DataPath = root }, root);
+            Directory.CreateDirectory(Path.GetDirectoryName(paths.JudgeOutagesFile())!);
+            File.WriteAllText(paths.JudgeOutagesFile(), "[{");
+            var log = new JudgeOutageLog(paths, NullLogger<JudgeOutageLog>.Instance);
+            for (var i = 0; i <= JudgeOutageLog.MaxKept; i++)
+            {
+                log.Failed(JudgeRoles.Ml, start.AddMinutes(i));
+                log.Succeeded(JudgeRoles.Ml, start.AddMinutes(i).AddSeconds(30));
+            }
+
+            var kept = log.Between(start, start.AddDays(1));
+            Assert.Equal(JudgeOutageLog.MaxKept, kept.Count);
+            Assert.Equal(start.AddMinutes(1), kept[0].StartedAt);
+        }
+        finally { Directory.Delete(root, recursive: true); }
     }
 
     [Fact]

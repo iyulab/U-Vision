@@ -61,6 +61,9 @@ public sealed partial class StoragePaths
 
     public string TabletFile(string deviceId) => Path.Combine(TabletsDir(), Id(deviceId) + ".json");
 
+    /// <summary>판정원이 답하지 못한 구간의 이력 <c>{DataPath}/edge/judge-outages.json</c>.</summary>
+    public string JudgeOutagesFile() => Path.Combine(_root, EdgeSegment, "judge-outages.json");
+
     /// <summary>노드 레코드 디렉터리들의 부모 <c>{DataPath}/edge/nodes</c>.</summary>
     public string EdgeNodesDir() => Path.Combine(_root, EdgeSegment, "nodes");
 

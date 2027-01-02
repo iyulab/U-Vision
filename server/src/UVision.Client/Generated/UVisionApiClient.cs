@@ -17,6 +17,7 @@ using UVision.Client.Events;
 using UVision.Client.Flywheel;
 using UVision.Client.Health;
 using UVision.Client.Inspect;
+using UVision.Client.JudgeOutages;
 using UVision.Client.Memory;
 using UVision.Client.Metrics;
 using UVision.Client.Questions;
@@ -67,6 +68,11 @@ namespace UVision.Client
         public global::UVision.Client.Inspect.InspectRequestBuilder Inspect
         {
             get => new global::UVision.Client.Inspect.InspectRequestBuilder(PathParameters, RequestAdapter);
+        }
+        /// <summary>The judgeOutages property</summary>
+        public global::UVision.Client.JudgeOutages.JudgeOutagesRequestBuilder JudgeOutages
+        {
+            get => new global::UVision.Client.JudgeOutages.JudgeOutagesRequestBuilder(PathParameters, RequestAdapter);
         }
         /// <summary>The memory property</summary>
         public global::UVision.Client.Memory.MemoryRequestBuilder Memory

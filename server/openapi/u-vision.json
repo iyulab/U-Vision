@@ -252,6 +252,57 @@
         }
       }
     },
+    "/api/u-vision/judge-outages": {
+      "get": {
+        "tags": [
+          "U-Vision"
+        ],
+        "operationId": "ListJudgeOutages",
+        "parameters": [
+          {
+            "name": "from",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/JudgeOutage"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/u-vision/inspect": {
       "post": {
         "tags": [
@@ -8597,6 +8648,40 @@
           "max_ms": {
             "type": "integer",
             "format": "int64"
+          }
+        }
+      },
+      "JudgeOutage": {
+        "required": [
+          "role",
+          "started_at",
+          "last_failed_at",
+          "failures"
+        ],
+        "type": "object",
+        "properties": {
+          "role": {
+            "type": "string"
+          },
+          "started_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "last_failed_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "failures": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "reachable_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "ended_at": {
+            "type": "string",
+            "format": "date-time"
           }
         }
       },

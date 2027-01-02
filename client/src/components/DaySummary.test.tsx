@@ -5,7 +5,7 @@ import * as api from '../lib/api'
 import type { Scenario, ScenarioResultsSummary } from '../lib/types'
 import { DaySummary } from './DaySummary'
 
-vi.mock('../lib/api', async (original) => ({ ...(await original<typeof api>()), getResultsSummary: vi.fn(), listUnjudged: vi.fn(), listTablets: vi.fn(async () => []) }))
+vi.mock('../lib/api', async (original) => ({ ...(await original<typeof api>()), getResultsSummary: vi.fn(), listUnjudged: vi.fn(), listTablets: vi.fn(async () => []), listJudgeOutages: vi.fn(async () => []) }))
 
 const sum = (id: string, over: Partial<ScenarioResultsSummary> = {}): ScenarioResultsSummary => ({
   scenario_id: id,
@@ -52,6 +52,14 @@ afterEach(() => {
 })
 
 describe('DaySummary', () => {
+  it('지난날에도 그날 판정 서버가 멈췄던 구간을 보인다', async () => {
+    answer([busy], [busy])
+    vi.mocked(api.listJudgeOutages).mockImplementation(async (from) =>
+      from === TODAY ? [] : [{ role: 'vlm', started_at: '2026-12-27T01:00:00Z', last_failed_at: '2026-12-27T01:58:00Z', failures: 7, ended_at: '2026-12-27T02:00:00Z' }])
+    render(<DaySummary scenarios={scenarios} startDay="2026-12-27" onOpen={vi.fn()} />)
+    expect((await screen.findByTestId('judge-outages')).textContent).toContain('10:00 ~ 11:00 답하지 않음(실패 7건)')
+  })
+
   it('비율은 보류를 뺀 판정으로 내고 전날과 견주며, 시간 막대는 그 시간의 이력을 연다', async () => {
     answer([busy, sum('idle')], [sum('flange', { total: 100, ng: 5 }), sum('idle')])
     const onOpen = vi.fn()

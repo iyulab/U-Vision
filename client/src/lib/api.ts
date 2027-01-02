@@ -1,4 +1,4 @@
-import type { UnjudgedCapture, UnjudgedCaptures, CriteriaStatus, AdminStatus, Ambiguity, AnomalyMap, AuthorityState, DatasetExportManifest, DatasetSummaryList, DecisionEvidence, EdgeNode, EdgeNodeEvents, EdgeTokenInput, EdgeTokenIssued, RejudgeResponse, EventsStatus, FlywheelReport, HealthStatus, InspectResultV2, JudgeSources, JudgesStatus, ModelDuel, ModelDuelStatus, ModelHistory, ModelSwapStatus, ModelList, MemoryReport, MetricsSummary, MlResult, Question, QuestionAnswer, Reference, RetentionPurgeInput, RetentionPurgeResponse, Scenario, ResultsSummary, ScenarioRecords, ScenarioTypeInfo, SolverTrust, StrictnessReport, ScenarioInput, StoredLabel, StoredResult, TrainingList, TabletReport, TabletState, TrainingReadiness, TrainingRun } from './types'
+import type { JudgeOutage, UnjudgedCapture, UnjudgedCaptures, CriteriaStatus, AdminStatus, Ambiguity, AnomalyMap, AuthorityState, DatasetExportManifest, DatasetSummaryList, DecisionEvidence, EdgeNode, EdgeNodeEvents, EdgeTokenInput, EdgeTokenIssued, RejudgeResponse, EventsStatus, FlywheelReport, HealthStatus, InspectResultV2, JudgeSources, JudgesStatus, ModelDuel, ModelDuelStatus, ModelHistory, ModelSwapStatus, ModelList, MemoryReport, MetricsSummary, MlResult, Question, QuestionAnswer, Reference, RetentionPurgeInput, RetentionPurgeResponse, Scenario, ResultsSummary, ScenarioRecords, ScenarioTypeInfo, SolverTrust, StrictnessReport, ScenarioInput, StoredLabel, StoredResult, TrainingList, TabletReport, TabletState, TrainingReadiness, TrainingRun } from './types'
 import type { QuestionAnswerInput } from './contract.gen'
 import type { AuthorityStage } from './authority'
 import { resolveApiBase } from './runtimeConfig'
@@ -655,6 +655,13 @@ export async function getHealth(): Promise<HealthStatus> {
   const res = await fetch(`${API_BASE}/health`)
   await ensureOk(res, '서버 상태 조회')
   return (await res.json()) as HealthStatus
+}
+
+/** 그 구간에 판정원이 답하지 못한 때(무인증). */
+export async function listJudgeOutages(from: string, to: string): Promise<JudgeOutage[]> {
+  const res = await fetch(`${API_BASE}/judge-outages?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`)
+  await ensureOk(res, '고장 이력 조회')
+  return (await res.json()) as JudgeOutage[]
 }
 
 /** 이 기기에 남은 캡처를 알린다(무인증) — 서버는 기기 안의 대기열을 볼 수 없다. */

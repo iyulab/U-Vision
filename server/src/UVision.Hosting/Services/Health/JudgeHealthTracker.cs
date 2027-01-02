@@ -21,9 +21,9 @@ public sealed record JudgeHealthSnapshot(
 /// <summary>
 /// 판정원(VLM · ML · 기억 · 학습기) 호출의 마지막 성공 · 마지막 오류 · 연속 실패 수. 콘솔의 «연결 상태» 가 «왜 안 되는가» 를 보이는 근거다 —
 /// 판정원 실패는 판정을 막지 않고(degrade) 로그로만 남아 설치자가 알 길이 없었다. 프로세스 안 메모리뿐이고(재시작하면 «아직 호출 없음»),
-/// 판정 · 기록의 경로는 이 추적기의 실패와 무관하다(기록은 예외를 던지지 않는다).
+/// 판정 · 기록의 경로는 이 추적기의 실패와 무관하다(기록은 예외를 던지지 않는다). 재시작을 넘어 남는 것은 <see cref="JudgeOutageLog"/> 의 고장 구간이다.
 /// </summary>
-public sealed class JudgeHealthTracker(TimeProvider clock)
+public sealed class JudgeHealthTracker(TimeProvider clock, JudgeOutageLog? outages = null)
 {
     /// <summary>오류 문구의 길이 상한 — 응답 본문 전체가 실려 화면과 응답을 부풀리지 않게.</summary>
     public const int MaxMessageLength = 300;
@@ -48,10 +48,12 @@ public sealed class JudgeHealthTracker(TimeProvider clock)
         var cell = _cells.GetOrAdd(role, _ => new Cell());
         lock (cell.Gate)
         {
-            cell.LastSuccessAt = clock.GetUtcNow();
+            var now = clock.GetUtcNow();
+            cell.LastSuccessAt = now;
             cell.LastDurationMs = took is { } t ? (long)t.TotalMilliseconds : null;
             cell.ConsecutiveFailures = 0;
             (cell.ReachableAt, cell.SeenDown) = (null, false);
+            outages?.Succeeded(role, now);
         }
     }
 
@@ -61,10 +63,12 @@ public sealed class JudgeHealthTracker(TimeProvider clock)
         var text = string.IsNullOrWhiteSpace(message) ? "알 수 없는 오류" : Truncate(message.Trim());
         lock (cell.Gate)
         {
-            cell.LastErrorAt = clock.GetUtcNow();
+            var now = clock.GetUtcNow();
+            cell.LastErrorAt = now;
             cell.LastError = text;
             cell.ConsecutiveFailures++;
             (cell.ReachableAt, cell.SeenDown) = (null, false);
+            outages?.Failed(role, now);
         }
     }
 
@@ -79,7 +83,12 @@ public sealed class JudgeHealthTracker(TimeProvider clock)
         {
             if (cell.ConsecutiveFailures == 0) return;
             if (!answers) cell.SeenDown = true;
-            else if (cell.SeenDown) cell.ReachableAt ??= clock.GetUtcNow();
+            else if (cell.SeenDown && cell.ReachableAt is null)
+            {
+                var now = clock.GetUtcNow();
+                cell.ReachableAt = now;
+                outages?.Reached(role, now);
+            }
         }
     }
 

@@ -147,6 +147,12 @@ public sealed class HeldCapturesTests : IDisposable
         var back = Assert.Single((await HealthAsync()).GetProperty("judge_calls").EnumerateArray());
         Assert.Equal(0, back.GetProperty("consecutive_failures").GetInt32());
         Assert.True(back.GetProperty("last_duration_ms").GetInt64() > 0);
+
+        string At(int hours) => Uri.EscapeDataString(DateTimeOffset.UtcNow.AddHours(hours).ToString("o"));
+        var outage = Assert.Single((await _client.GetFromJsonAsync<JsonElement>($"/api/u-vision/judge-outages?from={At(-1)}&to={At(1)}")).EnumerateArray());
+        Assert.Equal(1, outage.GetProperty("failures").GetInt32());
+        Assert.True(outage.TryGetProperty("ended_at", out _));
+        Assert.Equal(HttpStatusCode.BadRequest, (await _client.GetAsync($"/api/u-vision/judge-outages?from={At(1)}&to={At(-1)}")).StatusCode);
     }
 
     [Fact]

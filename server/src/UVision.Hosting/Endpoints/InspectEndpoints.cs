@@ -60,6 +60,14 @@ public static class InspectEndpoints
             .WithName("GetHealth")
             .Produces<HealthResponse>();
 
+        group.MapGet("/judge-outages", ([FromQuery(Name = "from")] string from, [FromQuery(Name = "to")] string to, JudgeOutageLog outages) =>
+                TryInstant(from, out var start) && TryInstant(to, out var end) && end > start
+                    ? Results.Ok(outages.Between(start, end))
+                    : Results.Problem(statusCode: 400, detail: "from · to 는 시간대가 붙은 ISO-8601 시각이고 from < to 다"))
+            .WithName("ListJudgeOutages")
+            .Produces<IReadOnlyList<JudgeOutage>>()
+            .ProducesProblem(400);
+
         group.MapPost("/inspect", InspectAsync)
             .DisableAntiforgery() // multipart/form-data — API 는 antiforgery 토큰 미사용
             .WithName("Inspect")

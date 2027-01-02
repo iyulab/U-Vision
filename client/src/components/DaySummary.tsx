@@ -11,6 +11,7 @@ import type { Scenario, ScenarioResultsSummary } from '../lib/types'
 import { termOf } from '../lib/verification'
 import { DayNav } from './DayNav'
 import { HeldCaptures } from './HeldCaptures'
+import { JudgeOutages } from './JudgeOutages'
 import { JudgeTrouble } from './JudgeTrouble'
 import { TabletQueues } from './TabletQueues'
 import { TrendView } from './TrendView'
@@ -93,6 +94,7 @@ export function DaySummary({
       {day === today && <JudgeTrouble />}
       <HeldCaptures scenarios={scenarios} onJudged={() => void res.reload()} onLook={(id, on, ids) => onOpen(id, on, null, false, ids)} status={judgeStatus} />
       {day === today && <TabletQueues />}
+      {!trend && <JudgeOutages day={day} />}
       {trend ? (
         <TrendView
           key={day}

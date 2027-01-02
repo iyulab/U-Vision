@@ -115,6 +115,7 @@ export interface Contract {
   JudgeComparison?: JudgeComparison
   JudgeHeldRequest?: JudgeHeldRequest
   JudgeLatencySummary?: JudgeLatencySummary
+  JudgeOutage?: JudgeOutage
   JudgeSources?: JudgeSources
   JudgesStatusResponse?: JudgesStatusResponse
   JudgeStatus?: JudgeStatus
@@ -1350,6 +1351,18 @@ export interface JudgeLatencySummary {
   p50_ms: number
   p95_ms: number
   max_ms: number
+}
+/**
+ * This interface was referenced by `Contract`'s JSON-Schema
+ * via the `definition` "JudgeOutage".
+ */
+export interface JudgeOutage {
+  role: string
+  started_at: string
+  last_failed_at: string
+  failures: number
+  reachable_at?: string
+  ended_at?: string
 }
 /**
  * This interface was referenced by `Contract`'s JSON-Schema

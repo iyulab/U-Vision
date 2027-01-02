@@ -71,6 +71,7 @@ export type EventsStatus = Wire.EventsStatusResponse
 export type HealthStatus = Wire.HealthResponse
 export type TabletReport = Wire.TabletReport
 export type TabletState = Wire.TabletState
+export type JudgeOutage = Wire.JudgeOutage
 export type UnjudgedCapture = Wire.UnjudgedCapture
 export type UnjudgedCaptures = Wire.UnjudgedCaptures
 export type Question = Wire.QuestionResponse
