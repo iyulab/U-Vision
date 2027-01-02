@@ -38,6 +38,37 @@ export function meanAbsDiff(a: Uint8ClampedArray, b: Uint8ClampedArray): number 
   return pixels ? sum / pixels : 0
 }
 
+/** 한 조각(가로 4 × 세로 8 칸)의 평균 차이가 이보다 크면 화면의 그 자리는 아직 움직인다. 고르게 평균 낸 축소본이라 카메라 잡음은 1 을 넘지 않는다. */
+export const LOCAL_MOTION = 4
+/** 화면 한쪽만 움직이는 동안 멈춤을 미루는 최대 프레임 — 늘 깜박이는 표시등이 비쳐도 촬영이 막히지 않는다. */
+export const MAX_LOCAL_WAIT = 5
+const TILE_W = 4
+const TILE_H = 8
+
+/**
+ * 가장 많이 바뀐 조각의 차이(0~255). 화면 전체의 평균은 가장자리에 막 걸친 제품을 놓친다 — 바뀐 칸이 적어 나머지에 묻히기 때문이다.
+ * `width` 는 축소본의 폭(칸)이다.
+ */
+export function localMotion(prev: Uint8ClampedArray, curr: Uint8ClampedArray, width: number): number {
+  const height = Math.floor(Math.min(prev.length, curr.length) / 4 / width)
+  let most = 0
+  for (let top = 0; top < height; top += TILE_H) {
+    for (let left = 0; left < width; left += TILE_W) {
+      let sum = 0
+      let n = 0
+      for (let y = top; y < Math.min(top + TILE_H, height); y++) {
+        for (let x = left; x < Math.min(left + TILE_W, width); x++) {
+          const p = (y * width + x) * 4
+          sum += Math.abs(prev[p] - curr[p]) + Math.abs(prev[p + 1] - curr[p + 1]) + Math.abs(prev[p + 2] - curr[p + 2])
+          n += 3
+        }
+      }
+      most = Math.max(most, sum / n)
+    }
+  }
+  return most
+}
+
 /** 밝기 차이를 걷어 냈을 때 원래 차이의 이 비율 아래만 남으면 «조명만 바뀌었다» 로 본다. */
 const LIGHTING_RESIDUAL = 0.25
 
@@ -109,22 +140,30 @@ export interface StillnessState {
  * edge(justBecameStill) 책임은 제거됐다 — "지금 캡처할까"는 검사기 free 상태와
  * 조인해야 하는 정책이므로 capturePolicy/useContinuousCapture 가 소유한다.
  * 이 클래스는 "정지인가?"만 답한다.
+ *
+ * 화면 전체로는 멈췄어도 한쪽(`local`)이 아직 움직이면 멈춤을 잠깐 미룬다 — 안 그러면 빈 자리에 다음 제품의 끝만 걸린 사진이 찍힌다.
+ * 미루는 것은 멈춤이 정해지는 순간뿐이다. 이미 멈춘 화면에서 한쪽이 움직인다고 멈춤을 풀지 않는다.
  */
 export class StillnessDetector {
   private streak = 0
+  private still = false
 
   constructor(private readonly config: MotionConfig) {}
 
-  push(score: number): StillnessState {
+  push(score: number, local = 0): StillnessState {
     if (score < this.config.motionThreshold) {
       this.streak++
     } else {
       this.streak = 0
+      this.still = false
     }
-    return { isStill: this.streak >= this.config.stillFrames, stillStreak: this.streak }
+    const extra = this.streak - this.config.stillFrames
+    if (extra >= 0 && (local < LOCAL_MOTION || extra >= MAX_LOCAL_WAIT)) this.still = true
+    return { isStill: this.still, stillStreak: this.streak }
   }
 
   reset(): void {
     this.streak = 0
+    this.still = false
   }
 }

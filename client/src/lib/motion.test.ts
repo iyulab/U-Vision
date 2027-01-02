@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import {
+  LOCAL_MOTION,
+  MAX_LOCAL_WAIT,
+  localMotion,
   DEFAULT_MOTION_CONFIG,
   meanAbsDiff,
   motionScore,
@@ -75,6 +78,28 @@ describe('motionScore — 조명과 움직임을 가른다', () => {
   })
 })
 
+describe('localMotion — 가장자리에 걸친 제품', () => {
+  const W = 64
+  const H = 36
+  const frame = (edge: number) => {
+    const f = new Uint8ClampedArray(W * H * 4).fill(40)
+    for (let y = 0; y < H; y++) for (let x = W - edge; x < W; x++) f.fill(90, (y * W + x) * 4, (y * W + x) * 4 + 3)
+    return f
+  }
+
+  it('전체 평균으로는 멈춘 화면이라도 끝에 걸린 제품을 본다', () => {
+    expect(meanAbsDiff(frame(0), frame(4))).toBeLessThan(DEFAULT_MOTION_CONFIG.motionThreshold)
+    expect(localMotion(frame(0), frame(4), W)).toBeGreaterThan(LOCAL_MOTION)
+  })
+
+  it('같은 그림은 0 이고, 나누어떨어지지 않는 높이의 마지막 줄도 본다', () => {
+    expect(localMotion(frame(4), frame(4), W)).toBe(0)
+    const last = frame(0)
+    last.fill(90, (H - 1) * W * 4)
+    expect(localMotion(frame(0), last, W)).toBeGreaterThan(LOCAL_MOTION)
+  })
+})
+
 describe('StillnessDetector', () => {
   const config: MotionConfig = { motionThreshold: 6, stillFrames: 3, downscaleWidth: 64 }
 
@@ -111,6 +136,22 @@ describe('StillnessDetector', () => {
     d.push(1)
     d.push(1)
     expect(d.push(1).isStill).toBe(true) // 2차 정지
+  })
+
+  it('한쪽이 아직 움직이면 멈춤을 미루고, 그치면 바로 멈춘다', () => {
+    const d = new StillnessDetector(config)
+    d.push(1)
+    d.push(1)
+    expect(d.push(1, LOCAL_MOTION + 5).isStill).toBe(false)
+    expect(d.push(1, 0.5).isStill).toBe(true)
+    expect(d.push(1, LOCAL_MOTION + 5).isStill).toBe(true) // 멈춘 뒤의 깜박임은 새 제품이 아니다
+  })
+
+  it('한쪽이 내내 깜박여도 미루는 데는 끝이 있다', () => {
+    const d = new StillnessDetector(config)
+    const seen = Array.from({ length: config.stillFrames + MAX_LOCAL_WAIT }, () => d.push(1, 50).isStill)
+    expect(seen.at(-2)).toBe(false)
+    expect(seen.at(-1)).toBe(true)
   })
 
   it('reset 후 streak 초기화', () => {

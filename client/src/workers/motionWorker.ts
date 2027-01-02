@@ -16,6 +16,7 @@
  */
 
 import {
+  localMotion,
   motionScore,
   StillnessDetector,
   type MotionConfig,
@@ -99,9 +100,10 @@ self.onmessage = (e: MessageEvent<InMessage>) => {
       const score = prev
         ? motionScore(prev.sharp, curr.sharp, { prev: prev.smooth, curr: curr.smooth })
         : Number.MAX_SAFE_INTEGER
+      const local = prev ? localMotion(prev.smooth, curr.smooth, config.downscaleWidth) : 0
       prev = curr
 
-      const state = detector.push(score)
+      const state = detector.push(score, local)
       sameItem = tracker.push(curr.smooth, state.isStill) ?? (state.isStill && sameItem)
       const out: OutMessage = { type: 'motion', score, ...state, sameItem }
       self.postMessage(out)
