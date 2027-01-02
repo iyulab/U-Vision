@@ -17,6 +17,8 @@ Changes to the `UVision.Hosting` and `UVision.Client` NuGet packages. Versions 0
 
 - After a lost connection came back, the card kept showing the product judged before the outage, often a green OK, while newer products had been judged since. It now shows the newest judged product.
 - Reopening the app while captures were waiting for a slow judge hid them until the first answer arrived. The count, how long they have waited and their photos show at once.
+- On a slow tablet, auto capture could take a photo of a nearly empty place with only the edge of the next product in it. It now waits until no part of the view is moving, for at most five more frames (about half a second on a tablet that keeps up).
+- White text on the red confirm buttons and the crossed-out verdict in the recent list are easier to read.
 - The note about captures that were judged later goes away when the list is closed instead of staying through the next outage.
 
 ## [0.16.0] - 2027-01-02
