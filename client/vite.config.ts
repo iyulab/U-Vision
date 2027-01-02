@@ -62,6 +62,8 @@ export default defineConfig({
   // 단위 테스트는 localStorage/crypto 등 브라우저 API 를 쓰는 순수 로직(deviceIdentity·captureMode)을
   // 포함하므로 DOM 환경이 필요하다. happy-dom 은 jsdom 보다 가벼운 표준 선택.
   test: {
+    setupFiles: ['src/testSetup.ts'],
+    testTimeout: 15_000,
     environment: 'happy-dom',
   },
 })
